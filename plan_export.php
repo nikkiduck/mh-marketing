@@ -7,7 +7,8 @@
  * a saved piece by plan_week + plan_slot (2026-11-03) + plan_piece (post |
  * story, 2026-11-09). A copy of each PNG,
  * or the ZIP, is kept under CREATIVES_DIR/social/admin-<user id>/. Admins
- * only. See inc/plan.php.
+ * only; on the agents' side (portal/post_export.php) a property post of the
+ * agent's own listing, never a week's saved piece. See inc/plan.php.
  */
 require_once __DIR__ . '/inc/plan.php';
 
@@ -18,7 +19,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !portal_csrf_ok()) {
 $in = $_POST;
 $caption = (string)($in['caption'] ?? '');   // the builder's Caption box (not sent on a story); a saved piece's own below
 // From the week page (2026-11-03): no form, just the week and slot; the saved piece's form is the request.
-if (!isset($in['kind']) && isset($in['plan_week'], $in['plan_slot'])) {
+if (!plan_portal() && !isset($in['kind']) && isset($in['plan_week'], $in['plan_slot'])) {
     $item = plan_week_load((string)$in['plan_week'])['items'][(int)$in['plan_slot']] ?? null;
     $pieces = plan_item_pieces($item);
     $pc = (string)($in['plan_piece'] ?? '');   // post | story (2026-11-09); the only piece when not said

@@ -49,6 +49,12 @@ require_once __DIR__ . '/photos.php';          // mk_photo_scale(), mk_photo_srg
 require_once __DIR__ . '/social_render.php';
 
 if (!defined('SOCIAL_CHROMIUM')) define('SOCIAL_CHROMIUM', '/usr/bin/chromium');
+// The agents' Listing Post + Set (portal/post.php, 2026-11-28: the admin's Property Post + Set through a second door;
+// "Whose side" in inc/plan.php). false: only an admin previewing an agent's portal can open it, and no agent sees a
+// link to it. true: open to every agent, the Templates card and portal/social.php lead to it, and an agent's saved
+// videos offer Create Post version. Nikki's word turns it on.
+const PLAN_PORTAL_OPEN = false;
+
 const SOCIAL_UPLOAD_MAX = 20 * 1024 * 1024;    // bytes; the server allows 25M
 /**
  * The long side of an upload's print copy (Nikki, 2026-11-17: keep an agent's

@@ -21,6 +21,7 @@ require_once __DIR__ . '/../inc/social.php';
 
 $ctx = portal_context($conn);
 social_gate();
+if (PLAN_PORTAL_OPEN) { header('Location: ' . portal_url($ctx, '/portal/post.php')); exit; }   // Listing Post + Set took this page's place (2026-11-28); old links and bookmarks follow
 
 $listings  = array_values(social_listings($conn, $ctx));
 $templates = social_templates_offered();

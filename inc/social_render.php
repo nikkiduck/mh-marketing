@@ -383,7 +383,7 @@ function social_render(array $p, ?string $base = null, bool $export = false): st
     $fontCss = social_font_css($base, $export);
 
     $type   = isset(social_templates()[(string)($p['type'] ?? '')]) ? (string)$p['type'] : 'featured';
-    $oh     = social_is_openhouse($type);
+    $oh     = social_is_openhouse($type) || !empty($p['openhouse']);   // the flag: a property post of the plan tools, at any size and layout (2026-11-28)
     $full   = social_is_full($type);
     $theme  = ($p['theme'] ?? 'dark') === 'light' ? 'light' : 'dark';
     $format = social_template_format($type);   // the story templates are 1080 x 1920 with a photo-only safe area
@@ -525,7 +525,7 @@ CSS;
                 ? array_values(array_filter(array_map('trim', preg_split('/\r?\n/', $when)), fn($x) => $x !== ''))
                 : ($format === 'story' ? array_values(array_filter([$date, $time], fn($s) => $s !== '')) : array_filter([implode('  ·  ', array_filter([$date, $time], fn($s) => $s !== ''))], fn($s) => $s !== ''));
             $whenHtml = implode('<br>', array_map($e, $whenLines));
-            if ($whenHtml !== '' && $format === 'story') $whenTop = '<p class="whentop">' . $whenHtml . '</p>';
+            if ($whenHtml !== '' && $format === 'story' && $badge !== 'body') $whenTop = '<p class="whentop">' . $whenHtml . '</p>';   // under the badge in its corner; with the badge above the headline (the plan tools), the time sits there too
             elseif ($whenHtml !== '') $body .= '<p class="whenline">' . $whenHtml . '</p>';
         } else {
             if ($date !== '') $body .= '<h1 class="when" style="font-size:' . social_fit_size($date, 66, [24 => 56, 30 => 48]) . 'px">' . $e($date) . '</h1>';

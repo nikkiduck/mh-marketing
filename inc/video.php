@@ -66,22 +66,10 @@ function video_url(array $ctx, string $file, array $q = []): string {
 /**
  * The listings offered, keyed "market|listing_key", in plan_listings()'s
  * shape: every Mont Haus listing in the feed for the admin, the agent's own
- * for an agent (social_listings(): theirs and their teams'). The two lists
- * drop a second board's copy by rules of their own, so an agent's listing is
- * found by its id, then by its address.
+ * for an agent (plan_own_listings() in inc/plan.php: theirs and their teams').
  */
 function video_listings(mysqli $conn, array $ctx): array {
-    $all = plan_listings($conn);
-    if (!video_portal()) return $all;
-    $key = fn(array $l) => strtolower(preg_replace('/\s+/', ' ', trim((string)$l['address']))) . '|' . strtolower(trim((string)$l['city'])) . '|' . (int)$l['is_rental'];
-    $by = [];
-    foreach ($all as $id => $l) $by[$key($l)] ??= $id;
-    $out = [];
-    foreach (social_listings($conn, $ctx) as $id => $l) {
-        $at = isset($all[$id]) ? $id : ($by[$key($l)] ?? null);
-        if ($at !== null) $out[$at] = $all[$at];
-    }
-    return $out;
+    return video_portal() ? plan_own_listings($conn, $ctx) : plan_listings($conn);
 }
 
 function video_listing(mysqli $conn, array $ctx, string $id): ?array { return video_listings($conn, $ctx)[$id] ?? null; }
@@ -609,6 +597,7 @@ function video_property_form(array $saved): ?array {
         'line_text' => [$s('line1'), $s('line2'), $s('line3'), ''], 'line_style' => ['town', 'price', 'details', 'note'],
         'label' => $label === '' ? '__none' : (in_array($label, plan_labels(), true) ? $label : '__custom'), 'label_custom' => $label,
         'badge' => in_array($s('badge'), ['left', 'right'], true) ? $s('badge') : 'body',
+        'badge_color' => isset(social_badge_colors()[$s('badge_color')]) ? $s('badge_color') : 'slate',
         'logo_kind' => ($kind === 'none' || !$ticked($order[0], 0)) ? 'none' : $kind, 'logo' => 'center', 'logo_color' => 'auto',
         'logo_scale' => (string)max(50, min(200, (int)$s('logo_scale', '130'))), 'logo_dx' => (string)(int)$s('logo_dx', '0'),
         'logo_dy' => (string)(int)$s('logo_dy', '0'), 'logo_shadow' => (string)max(0, min(100, (int)$s('logo_shadow', '0'))),

@@ -104,8 +104,38 @@ function plan_admin_css(): string {
     ';
 }
 
-/** Admins only; the admin's own social context (uploads, stock, export copies), a CSRF token made. */
+// Whose side (Nikki, 2026-11-28: agents "should have the same capabilities vis-a-vis Post Sets etc."; "Same page as
+// mine"). Property Post + Set has two doors, as Video has: the admin pages at the root (super admin) and the agents'
+// under portal/ (portal/post.php and thin portal/post_*.php files that define PLAN_PORTAL and include the root one).
+// On the agents' side the kind is always property, the listings are the agent's own (plan_own_listings()), the
+// uploads and export copies are theirs, and nothing of Weekly Plans, the saved captions or the other kinds is reachable.
+// PLAN_PORTAL_OPEN (inc/social.php): false while Nikki tests it as an agent (View as agent: an admin previewing a
+// portal gets in, an agent gets a 404 and sees no link to it); true opens it to every agent, puts it on the Templates
+// card in place of the old Listing Post/Story page (portal/social.php redirects) and shows Create Post version on their videos.
+
+/** True on the agents' side. */
+function plan_portal(): bool { return defined('PLAN_PORTAL') && PLAN_PORTAL; }
+
+/** May this portal context open the agents' Property Post + Set: everyone once it is open, until then an admin previewing an agent's portal. */
+function plan_portal_allowed(array $ctx): bool { return PLAN_PORTAL_OPEN || !empty($ctx['preview']); }
+
+/** The address of the agents' page, with ?preview= carried as every portal link does. */
+function plan_portal_href(array $ctx, array $q = []): string { return portal_url($ctx, '/portal/post.php', $q); }
+
+/** The gate of every plan page and endpoint: the super admin's own social context (uploads, stock, export copies), or on the agents' side the agent's portal. A CSRF token made. */
 function plan_gate(mysqli $conn): array {
+    if (plan_portal()) {
+        $ctx = portal_context($conn);
+        social_gate();
+        if (!plan_portal_allowed($ctx)) {
+            http_response_code(404);
+            header('Content-Type: text/html; charset=utf-8');
+            echo "<!DOCTYPE HTML PUBLIC \"-//IETF//DTD HTML 2.0//EN\">\n<html><head>\n<title>404 Not Found</title>\n</head><body>\n<h1>Not Found</h1>\n<p>The requested URL was not found on this server.</p>\n</body></html>\n";
+            exit;
+        }
+        if (empty($_SESSION['csrf_token'])) $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+        return $ctx;
+    }
     require_login();
     require_role('super_admin');   // the Social Media area is Nikki's alone (2026-11-03; was admin)
     if (empty($_SESSION['csrf_token'])) $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
@@ -512,6 +542,27 @@ function plan_listings(mysqli $conn): array {
 /** One listing by "market|listing_key", or null. */
 function plan_listing(mysqli $conn, string $id): ?array { return plan_listings($conn)[$id] ?? null; }
 
+/**
+ * An agent's own listings in plan_listings()'s shape (the agents' side of Video and of Property Post + Set): theirs
+ * and their teams' (social_listings()). The two lists drop a second board's copy by rules of their own, so an agent's
+ * listing is found by its id, then by its address.
+ */
+function plan_own_listings(mysqli $conn, array $ctx): array {
+    $all = plan_listings($conn);
+    $key = fn(array $l) => strtolower(preg_replace('/\s+/', ' ', trim((string)$l['address']))) . '|' . strtolower(trim((string)$l['city'])) . '|' . (int)$l['is_rental'];
+    $by = [];
+    foreach ($all as $id => $l) $by[$key($l)] ??= $id;
+    $out = [];
+    foreach (social_listings($conn, $ctx) as $id => $l) {
+        $at = isset($all[$id]) ? $id : ($by[$key($l)] ?? null);
+        if ($at !== null) $out[$at] = $all[$at];
+    }
+    return $out;
+}
+
+/** The listings a Property Post + Set page offers and its endpoints accept: every Mont Haus listing for the admin, the agent's own on the agents' side. */
+function plan_listings_for(mysqli $conn, array $ctx): array { return plan_portal() ? plan_own_listings($conn, $ctx) : plan_listings($conn); }
+
 /** The dropdown's groups, in order: New Listings, Listings, Rentals, Just Sold (each only when it has rows). */
 function plan_listing_groups(array $listings): array {
     $g = ['New Listings' => [], 'Listings' => [], 'Rentals' => [], 'Just Sold' => []];
@@ -650,6 +701,7 @@ function plan_social_type(string $format): string {
  */
 function plan_post_from_request(mysqli $conn, array $ctx, array $in): array|string {
     $kind   = isset(plan_kinds()[(string)($in['kind'] ?? '')]) ? (string)$in['kind'] : 'property';
+    if (plan_portal()) $kind = 'property';   // the agents' side makes property posts, of the agent's own listings, and nothing else
     $format = isset(social_formats()[(string)($in['size'] ?? '')]) ? (string)$in['size'] : 'post';
     $theme  = isset(plan_themes($kind)[(string)($in['theme'] ?? '')]) ? (string)$in['theme'] : 'dark';
     $mark   = isset(social_marks()[(string)($in['mark'] ?? '')]) ? (string)$in['mark'] : 'triangle';
@@ -676,7 +728,7 @@ function plan_post_from_request(mysqli $conn, array $ctx, array $in): array|stri
     // The subject.
     $listing = null; $loc = null; $team = [];
     if ($kind === 'property') {
-        $listing = plan_listing($conn, (string)($in['listing'] ?? ''));
+        $listing = plan_listings_for($conn, $ctx)[(string)($in['listing'] ?? '')] ?? null;
         if (!$listing) return 'Choose a listing to see the post.';
     } elseif ($kind === 'broker') {
         $agent = plan_agents($conn)[(int)($in['agent'] ?? 0)] ?? null;
@@ -726,6 +778,16 @@ function plan_post_from_request(mysqli $conn, array $ctx, array $in): array|stri
     ];
     $common = ['theme' => $theme, 'mark' => $mark, 'logo_kind' => $logoKind, 'logo' => $logo, 'badge' => $badge, 'format' => $format,
                'label' => $label, 'photo' => (string)($in['photo'] ?? ''), 'photo_url' => $photo_url, 'photo_file' => $photo_file] + $frame + $logoOpts;
+    // The badge's color on a property post (2026-11-28, from the agents' Listing Post): one of social_badge_colors(); slate is the look's own.
+    if ($kind === 'property' && isset(social_badge_colors()[(string)($in['badge_color'] ?? '')])) $common['badge_color'] = (string)$in['badge_color'];
+    // An open house (2026-11-28, from the agents' Listing Post): the date and time above the headline of a property post, the
+    // person's own words when typed (Enter is a new line), else built from the pickers.
+    $oh = ['openhouse' => false, 'date_text' => '', 'time_text' => '', 'when_text' => ''];
+    if ($kind === 'property' && !empty($in['openhouse'])) {
+        $oh = ['openhouse' => true, 'date_text' => social_date_text((string)($in['oh_date'] ?? '')),
+               'time_text' => social_time_range_text((string)($in['oh_start'] ?? ''), (string)($in['oh_end'] ?? '')),
+               'when_text' => mb_substr(trim(str_replace("\r", '', (string)($in['oh_when'] ?? ''))), 0, 90)];
+    }
     $slug = fn(string $s) => mb_substr(strtolower(trim(preg_replace('/[^a-z0-9]+/i', '-', $s), '-')), 0, 60) ?: 'post';
 
     if ($kind === 'broker') $headline = mb_substr(trim(str_replace("\r", '', (string)($in['headline'] ?? ''))), 0, 140);   // the hook keeps its line breaks in every agent style
@@ -745,7 +807,7 @@ function plan_post_from_request(mysqli $conn, array $ctx, array $in): array|stri
         : ($layout === 'split'
         ? ['renderer' => 'split', 'post' => $common + ['headline' => $headline, 'lines' => $lines, 'team' => plan_team_for_render($team), 'kind' => $kind]]
         : ['renderer' => 'social', 'post' => $common + ['type' => plan_social_type($format), 'layout' => $layout === 'center' ? 'center' : 'corner', 'multiline' => true, 'logo_corner' => true,
-                                                         'headline' => $headline, 'lines' => $lines, 'date_text' => '', 'time_text' => '', 'when_text' => '']]);
+                                                         'headline' => $headline, 'lines' => $lines] + $oh]);
     $main['name'] = $slug($headline !== '' ? $headline : ($label ?: $kind));
 
     $out = ['kind' => $kind, 'set' => false, 'preview' => 0, 'frames' => [$main]];

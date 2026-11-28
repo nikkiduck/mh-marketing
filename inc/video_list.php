@@ -17,7 +17,8 @@
 $e = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
 $vd_saved = video_saved_list($ctx);
 $vd_kinds = ['listing' => 'Listing', 'mine' => 'My Photos', 'clip' => 'Video Clip'];
-$vd_menu = !video_portal();   // the three dot menu and Create Post version: the admin side only for now; the agents' cards keep their pills
+$vd_menu = !video_portal();   // the three dot menu: the admin side only for now; the agents' cards keep their pills
+$vd_post = video_portal() && plan_portal_allowed($ctx);   // Create Post version on an agent's cards: once their Listing Post + Set is open (PLAN_PORTAL_OPEN), until then an admin previewing
 ?>
 <div class="vl-top">
   <a class="sp-btn" href="<?= $e($vd_href(['new' => 1])) ?>">Create new video</a>
@@ -52,6 +53,7 @@ $vd_menu = !video_portal();   // the three dot menu and Create Post version: the
       <div class="vl-acts">
         <a class="vd-mini" href="<?= $e($vd_href(['open' => $s['id']])) ?>">Edit</a>
         <a class="vd-mini" href="<?= $e($vd_href(['copy' => $s['id']])) ?>" title="Start a new video with everything this one holds">Replicate</a>
+        <?php if ($vd_post && $s['kind'] === 'listing' && $s['photos'] > 0): ?><a class="vd-mini" href="<?= $e(plan_portal_href($ctx, ['video' => $s['id']])) ?>" title="Open Listing Post + Set with this video's listing, photos and cover">Create Post version</a><?php endif; ?>
         <button type="button" class="vd-mini vl-del">Delete</button>
       </div>
       <?php endif; ?>

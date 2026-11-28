@@ -9,6 +9,8 @@
  * when anything here fails (the form is then sent the plain way, which also shows the server's own message).
  *
  *   mhTemplateSave(form)   wire a builder form whose action answers with a PNG attachment
+ *   mhTemplateSave(form, { skip: fn(event) })   the same; a submit for which skip() is true is left alone
+ *                          (the Post + Set page, 2026-11-28: a set answers with a ZIP, which iOS downloads the ordinary way)
  */
 (function () {
   var ua = navigator.userAgent || '';
@@ -41,11 +43,12 @@
     o.appendChild(x);
     document.body.appendChild(o);
   }
-  window.mhTemplateSave = function (form) {
+  window.mhTemplateSave = function (form, opts) {
     if (!IOS || !form || !window.fetch || !window.File || form.dataset.mhSave) return;
     form.dataset.mhSave = '1';
     var busy = false;
     form.addEventListener('submit', function (e) {
+      if (opts && opts.skip && opts.skip(e)) return;
       e.preventDefault();
       if (busy) return;   // one picture at a time
       busy = true;

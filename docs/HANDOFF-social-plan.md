@@ -581,6 +581,38 @@ monthaus.com/linkinbio. A saved Story piece shows its sticker link (the same
 destination) with a Copy button; stories are not covers. The store, the
 feed and the rules: inc/linkinbio.php and CLAUDE.md > Link in Bio.
 
+## The agents' side: Listing Post + Set (2026-11-28, built, not open)
+
+Nikki, told that the agents' Listing Post/Story made one picture and no set:
+"They should have the same capabilities vis-a-vis Post Sets etc." Asked
+whether to add sets to their page or give them hers: "Same page as mine".
+
+- `portal/post.php` is `template_property.php` on the portal: the same
+  `inc/plan_body.php`, the same three endpoints through
+  `portal/post_render.php`, `post_export.php`, `post_photos.php` (each
+  defines `PLAN_PORTAL` and includes the root file). `plan_portal()` in
+  inc/plan.php is asked wherever the two sides differ: the gate, the
+  listings (`plan_listings_for()`: the agent's own and their teams'), the
+  kind (always property), the caption (edit and copy only), no Weekly Plans.
+- `PLAN_PORTAL_OPEN` (inc/social.php) is false: only an admin previewing an
+  agent's portal can open `/portal/post.php?preview=<agent id>`. Set true
+  (her OK, an agent-facing deploy) and the Templates card, the old
+  `portal/social.php` (a redirect) and the agents' saved videos (Create
+  Post version) all lead to it.
+- What her page lacked and the agents' old one had is now on the shared
+  page, for both: the Open house tick with date and time, the badge's
+  color, the stock library under the listing's photos, Save to Photos on an
+  iPhone for a single picture. A set on an iPhone is still a ZIP in Files;
+  saving a set's pictures to Photos one tap at a time would need the export
+  to answer one frame at a time. Not built.
+- Tested on a server copy as a previewing admin and as a real agent's
+  session: the page, the 404 while closed, another agent's listing refused
+  by the photos, render and export doors, a set's ZIP with caption.txt, a
+  saved video opened as a post, the switch on (card, redirect, page).
+  Not clicked through in a browser, and not on an iPhone.
+- Left as they are: the admin's Listing Post/Story for a chosen agent
+  (template_social.php, the old builder) and General Social.
+
 ## Not done / ideas
 
 - The seasonal taglines are drafts in `plan_seasons()`; Nikki's branding

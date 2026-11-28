@@ -2,7 +2,8 @@
 /**
  * plan_render.php — one frame of a Social Media Plan template as HTML, for
  * the preview iframe. POST (the builder form, with csrf_token) → text/html,
- * the same document plan_export.php screenshots. Admins only. See inc/plan.php.
+ * the same document plan_export.php screenshots. Admins only; the agents'
+ * door is portal/post_render.php. See inc/plan.php.
  */
 require_once __DIR__ . '/inc/plan.php';
 

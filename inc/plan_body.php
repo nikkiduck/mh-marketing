@@ -27,6 +27,14 @@
  * saved piece: its form restores into the controls, its caption into the
  * Caption section, the last one; Save to the week posts to plan_save.php). Nothing is drawn here
  * but the controls: the picture is plan_render.php's HTML in the iframe.
+ *
+ * The property kind is also the agents' Listing Post + Set (portal/post.php,
+ * 2026-11-28; plan_portal()): the same body with the agent's own listings in
+ * $pk_listings and the portal's endpoints; the caption is to edit and copy,
+ * not to save. From the agents' old Listing Post it took, for both sides: the
+ * open house tick with its date and time, the badge's color, the stock
+ * library under the listing's photos, and Save to Photos on an iPhone for a
+ * single picture (assets/js/template-save.js; a set stays a ZIP).
  */
 $e = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
 $pk_preset = (array)($pk_preset ?? []);
@@ -51,6 +59,7 @@ $default_logo  = $default_layout === 'split' ? 'top' : ($default_layout === 'cen
 $default_badge = $pk === 'property' ? 'body' : (($default_size === 'story' && $default_logo !== 'top') ? 'right' : 'left');
 $themes = plan_themes($pk); $labels = plan_labels(); $styles = social_line_styles(); $defaults = social_line_defaults();
 $line_names = ['Text 1', 'Text 2', 'Text 3', 'Text 4'];   // the Broker Feature draws none (2026-11-05 evening)
+$pk_portal = plan_portal();   // the agents' side (property only)
 ?>
   <div class="sp-grid">
     <form id="spForm" class="sp-form" method="post" action="<?= $e($export_url) ?>" autocomplete="off">
@@ -72,7 +81,7 @@ $line_names = ['Text 1', 'Text 2', 'Text 3', 'Text 4'];   // the Broker Feature 
       <?php if ($pk === 'property'): ?>
       <section class="sp-step">
         <h2 class="sp-step-h">Listing</h2>
-        <label class="sp-field">Which listing (every Mont Haus listing in the feed)
+        <label class="sp-field"><?= $pk_portal ? 'Which listing' : 'Which listing (every Mont Haus listing in the feed)' ?>
           <select name="listing" id="spSubject">
             <?php $want = (string)($pk_preset['listing'] ?? ''); $first = true;
             foreach (plan_listing_groups($pk_listings) as $gname => $group): ?>
@@ -89,7 +98,14 @@ $line_names = ['Text 1', 'Text 2', 'Text 3', 'Text 4'];   // the Broker Feature 
         <div class="sp-set">
           <label class="sp-check"><input type="checkbox" name="set" value="1"<?= $default_size === 'story' ? ' checked' : '' ?>> Make a set (several photos as one story or carousel)</label>
           <label class="sp-check sp-only-set"><input type="checkbox" name="endcard" value="1"> Add a closing card (the logo, the address, who listed it)</label>
+          <label class="sp-check"><input type="checkbox" name="openhouse" value="1"> Open house (the date and time above the headline)</label>
         </div>
+        <div class="sp-when sp-only-oh" hidden>
+          <label class="sp-field">Date <input type="date" name="oh_date" value="<?= $e((new DateTimeImmutable('next saturday'))->format('Y-m-d')) ?>"></label>
+          <label class="sp-field">From <input type="time" name="oh_start" value="11:00" step="900"></label>
+          <label class="sp-field">To <input type="time" name="oh_end" value="14:00" step="900"></label>
+        </div>
+        <label class="sp-field sp-only-oh" hidden>Date and time, as it will read (Enter for a new line) <textarea name="oh_when" maxlength="90" rows="2" placeholder="Today 11am-2pm"></textarea></label>
       </section>
       <?php elseif ($pk === 'broker'): ?>
       <section class="sp-step">
@@ -264,6 +280,14 @@ $line_names = ['Text 1', 'Text 2', 'Text 3', 'Text 4'];   // the Broker Feature 
           <label class="sp-pillopt"><input type="radio" name="badge" value="<?= $e($k) ?>"<?= $k === $default_badge ? ' checked' : '' ?>><span><?= $e($t) ?></span></label>
           <?php endforeach; ?>
         </div>
+        <?php if ($pk === 'property'): /* the badge's color, as the agents' Listing Post has had it since 2026-11-24 (here 2026-11-28) */ ?>
+        <div class="sp-look sp-badgecolor" id="spBadgeColor">
+          <span class="sp-look-l">Badge color</span>
+          <?php foreach (social_badge_colors() as $k => [$t, $bg]): ?>
+          <label class="sp-pillopt"><input type="radio" name="badge_color" value="<?= $e($k) ?>"<?= $k === 'slate' ? ' checked' : '' ?>><span><i class="sp-swatch" style="background:<?= $e($bg) ?>"></i><?= $e($t) ?></span></label>
+          <?php endforeach; ?>
+        </div>
+        <?php endif; ?>
         <?php if ($pk === 'broker'): ?>
         <div class="sp-look">
           <span class="sp-look-l">Badge color</span>
@@ -335,9 +359,9 @@ $line_names = ['Text 1', 'Text 2', 'Text 3', 'Text 4'];   // the Broker Feature 
           <textarea name="caption" id="spCaption" maxlength="2200" rows="14" data-saved="<?= $e($pk_saved['caption'] ?? '') ?>"></textarea></label>
         <div class="sp-capbar">
           <button type="button" class="sp-capbtn" id="spCapCopy">Copy Caption</button>
-          <button type="button" class="sp-capbtn" id="spCapKeep">Save Changes</button>
+          <?php if (!$pk_portal): ?><button type="button" class="sp-capbtn" id="spCapKeep">Save Changes</button><?php endif; ?>
           <span class="sp-capcount" id="spCapCount"></span>
-          <a class="sp-link" href="social_captions.php">All captions</a>
+          <?php if (!$pk_portal): ?><a class="sp-link" href="social_captions.php">All captions</a><?php endif; ?>
         </div>
       </section>
       <?php elseif ($pk_plan): ?>
@@ -372,6 +396,7 @@ $line_names = ['Text 1', 'Text 2', 'Text 3', 'Text 4'];   // the Broker Feature 
     </aside>
   </div>
 
+<script src="/assets/js/template-save.js?v=<?= (int)@filemtime(__DIR__ . '/../assets/js/template-save.js') ?>"></script>
 <script>
 (function () {
   const KIND = <?= json_encode($pk) ?>;
@@ -386,7 +411,7 @@ $line_names = ['Text 1', 'Text 2', 'Text 3', 'Text 4'];   // the Broker Feature 
   <?php if ($pk === 'property'): ?>
   const LISTINGS = <?= json_encode(array_values(array_map(fn($l) => ['id' => $l['id'], 'headline' => $l['headline'], 'town' => $l['town'], 'price_text' => $l['price_text'], 'specs_text' => $l['specs_text'],
       'is_rental' => (int)$l['is_rental'], 'closed' => (bool)$l['closed'], 'new' => (bool)$l['new'], 'agent' => $l['agent'], 'city' => trim((string)$l['city'])], $pk_listings)), JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS) ?>;
-  const CAPTIONS = <?php $cap_store = captions_store(); echo json_encode(array_map(fn($l) => caption_for($conn, $l, false, $cap_store)['caption'], $pk_listings), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS) ?>;   // by listing id (2026-11-12)
+  const CAPTIONS = <?php $cap_store = captions_store(); echo json_encode(array_map(fn($l) => caption_for($conn, $l, $pk_portal, $cap_store)['caption'], $pk_listings), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS) ?>;   // by listing id (2026-11-12)
   <?php elseif ($pk === 'broker'): ?>
   const AGENTS = <?= json_encode(array_values(array_map(fn($a) => ['id' => $a['id'], 'name' => $a['name'], 'first' => $a['first'], 'title' => $a['title'], 'market' => $a['market'], 'region' => $a['region']], $pk_agents)), JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS) ?>;
   <?php elseif ($pk === 'location'): ?>
@@ -497,7 +522,7 @@ $line_names = ['Text 1', 'Text 2', 'Text 3', 'Text 4'];   // the Broker Feature 
   pills.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.add) {
-      const next = allTiles.find(p => !frames.includes(p.id)); if (!next || frames.length >= MAX_FRAMES) return;
+      const next = allTiles.find(p => !p.stock && !frames.includes(p.id)) || allTiles.find(p => !frames.includes(p.id)); if (!next || frames.length >= MAX_FRAMES) return;   // the listing's and the person's own before the stock library
       frames.push(next.id); tabShow(frames.length - 1);
     } else if (b.dataset.remove) {
       const i = cur(); if (!(i > 0 && i < frames.length)) return;
@@ -533,10 +558,30 @@ $line_names = ['Text 1', 'Text 2', 'Text 3', 'Text 4'];   // the Broker Feature 
     if (agent && bdFramer) bdFramer.style.aspectRatio = framer.style.aspectRatio;
     else framer.style.aspectRatio = '1080 / ' + (L === 'split' ? ({ post: 780, square: 520, story: 860 })[fmt()] : fmtH());
     customWrap.hidden = labelSel.value !== '__custom';
+    const bc = document.getElementById('spBadgeColor'); if (bc) bc.hidden = labelSel.value === '__none';   // no badge, no color to pick
   }
 
   // ── The words, from the subject ──
   const setLabel = v => { labelSel.value = v; if (labelSel.value !== v) labelSel.value = '__none'; };
+  // ── The open house (property): the date and time text, built from the pickers until the person types their own ──
+  const ohOn = () => !!(f('openhouse') && f('openhouse').checked);
+  const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  const DAYS = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  function tText(hm) { if (!/^\d{2}:\d{2}$/.test(hm)) return ''; const h = +hm.slice(0, 2), m = hm.slice(3); const h12 = ((h + 11) % 12) + 1, ap = h < 12 ? 'AM' : 'PM'; return m === '00' ? h12 + ' ' + ap : h12 + ':' + m + ' ' + ap; }
+  function whenFromPickers() {
+    const d = f('oh_date').value, parts = [];
+    if (/^\d{4}-\d{2}-\d{2}$/.test(d)) { const dt = new Date(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)); parts.push(DAYS[dt.getDay()] + ', ' + MONTHS[dt.getMonth()] + ' ' + dt.getDate()); }
+    const s = tText(f('oh_start').value), t = tText(f('oh_end').value);
+    if (s && t) parts.push(s + ' to ' + t); else if (s) parts.push('From ' + s);
+    return parts.join(fmt() === 'story' ? '\n' : '  ·  ');   // a story: the time under the date
+  }
+  function syncOH() {
+    if (!f('openhouse')) return;
+    form.querySelectorAll('.sp-only-oh').forEach(el => el.hidden = !ohOn());
+    if (ohOn() && !f('oh_when').dataset.touched) f('oh_when').value = whenFromPickers();
+  }
+  const variantLabel = () => { const l = LISTINGS.find(x => x.id === subject()), v = f('variant').value;
+    return { new: 'New Listing', featured: l && l.is_rental ? 'Featured Rental' : 'Featured Listing', sold: 'Just Sold', rental: 'Featured Rental' }[v] || 'Featured Listing'; };
   const setLines = arr => { for (let i = 0; i < 4; i++) { if (!lineText(i)) continue; lineText(i).value = (arr[i] && arr[i][0]) || ''; if (arr[i] && arr[i][1]) lineStyle(i).value = arr[i][1]; } };
   function fill() {
     if (KIND === 'property') {
@@ -544,7 +589,7 @@ $line_names = ['Text 1', 'Text 2', 'Text 3', 'Text 4'];   // the Broker Feature 
       const v = f('variant').value;
       f('headline').value = l.headline;
       setLines([[l.town, 'town'], [l.price_text, 'price'], [l.specs_text, 'details'], [l.agent ? 'Listed by ' + l.agent : '', 'note']]);
-      setLabel({ new: 'New Listing', featured: l.is_rental ? 'Featured Rental' : 'Featured Listing', sold: 'Just Sold', rental: 'Featured Rental' }[v] || 'Featured Listing');
+      setLabel(ohOn() ? 'Open House' : variantLabel());
     } else if (KIND === 'broker') {
       const a = AGENTS.find(x => String(x.id) === subject()); if (!a) return;
       const mk = f('market'), market = mk.value.trim() || a.market;
@@ -665,7 +710,7 @@ $line_names = ['Text 1', 'Text 2', 'Text 3', 'Text 4'];   // the Broker Feature 
     photos.innerHTML = html;
     // A fresh listing: the set starts with its first photos in feed order (the cover first), up to the limit.
     if (KIND === 'property') {
-      const own = allTiles.filter(p => !p.own).map(p => p.id);
+      const own = allTiles.filter(p => !p.own && !p.stock).map(p => p.id);   // the listing's own: not the uploads, not the stock library
       frames = (selectId && frames.length) ? frames.filter(id => allTiles.some(p => p.id === id)) : own.slice(0, Math.min(MAX_FRAMES, 5));
       if (selectId && !frames.includes(selectId)) frames.push(selectId);
       if (!frames.length) frames = [first];
@@ -845,7 +890,8 @@ $line_names = ['Text 1', 'Text 2', 'Text 3', 'Text 4'];   // the Broker Feature 
       try { await navigator.clipboard.writeText(capBox.value); } catch (_) { capBox.select(); document.execCommand('copy'); }
       const b = e.currentTarget, t = b.textContent; b.textContent = 'Copied'; setTimeout(() => { b.textContent = t; }, 1400);
     });
-    document.getElementById('spCapKeep').addEventListener('click', async e => {
+    const capKeep = document.getElementById('spCapKeep');   // the admin side only: an agent edits and copies, and saves nothing
+    if (capKeep) capKeep.addEventListener('click', async e => {
       const b = e.currentTarget, t = b.textContent, fd = new FormData();
       fd.append('csrf_token', f('csrf_token').value); fd.append('id', f('listing').value); fd.append('caption', capBox.value);
       b.disabled = true;
@@ -871,11 +917,14 @@ $line_names = ['Text 1', 'Text 2', 'Text 3', 'Text 4'];   // the Broker Feature 
     if (n === 'season') { fillTaglines(); fill(); loadPhotos(); return; }
     if (n === 'hook' || n === 'market' || n === 'tagline') fill();
     if (n === 'angle') { if (e.target.value === 'team') f('layout').value = 'split'; fillTeam(true); fill(); syncLayout(); }
-    if (n === 'size') { syncLayout(); scale(); syncSet(); syncTextSizes(); capShow(); }
+    if (n === 'size') { syncLayout(); scale(); syncSet(); syncTextSizes(); capShow(); syncOH(); }
+    if (n === 'oh_when') e.target.dataset.touched = '1';
+    if (n === 'oh_date' || n === 'oh_start' || n === 'oh_end') syncOH();
+    if (n === 'openhouse') { syncOH(); if (ohOn()) setLabel('Open House'); else if (labelSel.value === 'Open House') setLabel(variantLabel()); syncLayout(); }
     if (n === 'hook_size') { const c = f('call_size'); if (!c.dataset.touched) { c.value = Math.round(+e.target.value * 0.9); showRange(c); } }
     if (n === 'layout' || n === 'style' || n === 'arrange' || n === 'logo_kind') { syncLayout(); framerApply(); }
     if (n === 'set' || n === 'endcard' || n === 'logo' || n === 'logo_kind') syncSet();
-    if (n === 'label') customWrap.hidden = labelSel.value !== '__custom';
+    if (n === 'label') syncLayout();
     if (n === 'photo') { if (setOn()) { frames = [e.target.value].concat(frames.filter(id => id !== e.target.value)).slice(0, MAX_FRAMES); syncSet(); } if (KIND !== 'broker') framerSet(e.target.dataset.large, e.target.value); else bdSet(e.target.value === 'none' ? '' : e.target.dataset.large); }
     if (n === 'theme') syncShadowDefault();
     if (['logo_scale', 'logo_dx', 'logo_dy', 'text_shadow', 'logo_shadow', 'backdrop_veil', 'hook_size', 'call_size', 'badge_size'].includes(n)) { showRange(e.target); e.target.dataset.touched = '1'; }
@@ -886,7 +935,10 @@ $line_names = ['Text 1', 'Text 2', 'Text 3', 'Text 4'];   // the Broker Feature 
   form.addEventListener('keydown', e => {
     if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.type !== 'submit') e.preventDefault();
   });
-  form.addEventListener('submit', e => { if (e.submitter && /plan_save/.test(e.submitter.getAttribute('formaction') || '')) return; busy.classList.add('on'); setTimeout(() => busy.classList.remove('on'), setOn() ? 45000 : 10000); });
+  const toWeek = e => !!(e.submitter && /plan_save/.test(e.submitter.getAttribute('formaction') || ''));
+  form.addEventListener('submit', e => { if (toWeek(e)) return; busy.classList.add('on'); setTimeout(() => busy.classList.remove('on'), setOn() ? 45000 : 10000); });
+  // iPhone and iPad: one picture comes with a Save to Photos button (assets/js/template-save.js); a set is a ZIP and downloads the ordinary way.
+  if (window.mhTemplateSave) mhTemplateSave(form, { skip: e => setOn() || toWeek(e) });
 
   // ── A saved piece (Weekly Plans): every control from the saved form, then the photos with the saved pick and frames ──
   function restoreSaved() {
@@ -902,7 +954,8 @@ $line_names = ['Text 1', 'Text 2', 'Text 3', 'Text 4'];   // the Broker Feature 
     };
     for (const [k, v] of Object.entries(SAVED)) { if (skip.has(k) || Array.isArray(v)) continue; setField(k, v); }
     if (SAVED.logo === 'none') setField('logo_kind', 'none');   // a piece saved before 2026-11-12 kept None as the logo's place
-    ['set', 'endcard'].forEach(n => { if (f(n)) f(n).checked = !!SAVED[n]; });   // unticked boxes are absent from a post
+    ['set', 'endcard', 'openhouse'].forEach(n => { if (f(n)) f(n).checked = !!SAVED[n]; });   // unticked boxes are absent from a post
+    if (f('oh_when') && SAVED.oh_when) f('oh_when').dataset.touched = '1';
     (SAVED.line_text || []).forEach((t, i) => { if (lineText(i)) lineText(i).value = t; });
     (SAVED.line_style || []).forEach((t, i) => { if (lineStyle(i)) lineStyle(i).value = t; });
     form.querySelectorAll('.sp-range input').forEach(r => { r.dataset.touched = '1'; showRange(r); });
@@ -925,7 +978,7 @@ $line_names = ['Text 1', 'Text 2', 'Text 3', 'Text 4'];   // the Broker Feature 
   if (KIND === 'broker') { const o = f('agent').selectedOptions[0]; f('market').value = o ? o.dataset.market : ''; }
   const restored = restoreSaved();
   if (!restored) { fillTaglines(); fillTeam(true); }
-  syncLayout(); syncTextSizes();
+  syncLayout(); syncTextSizes(); syncOH();
   if (!restored) fill();
   loadPhotos(restored ? SAVED.photo : undefined).then(() => {
     if (!restored || setOn()) return;   // a set's tabs were framed by loadPhotos
