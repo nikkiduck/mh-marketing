@@ -9,12 +9,15 @@
  * Changed 1|0, Name); or JSON {error} when there is nothing to send back.
  * The file is never written to the site: it is read from PHP's upload
  * folder, and a copy of the smaller one is kept under
- * CREATIVES_DIR/social/admin-<user id>/. Super admin only.
+ * CREATIVES_DIR/social/admin-<user id>/. Super admin only. The page that
+ * posts here is the card on digital_print.php (inc/ads_compress_body.php).
+ * Every refusal is written to the error log with the body's size.
  */
 require_once __DIR__ . '/inc/ads.php';
 
 $ctx = plan_gate($conn);
 $stop = function (string $msg): void {
+    error_log('ad_compress: ' . $msg . ' [body ' . (int)($_SERVER['CONTENT_LENGTH'] ?? 0) . ' bytes, upload error ' . (is_array($_FILES['gif'] ?? null) && !is_array($_FILES['gif']['error'] ?? null) ? (int)$_FILES['gif']['error'] : -1) . ']');
     header('Content-Type: application/json; charset=utf-8');
     header('Cache-Control: no-store');
     echo json_encode(['error' => $msg]);

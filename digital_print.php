@@ -13,6 +13,11 @@
  * Print group carries the agent picker (inc/admin_tool_shell.php). A group
  * with no card for this person is not drawn.
  *
+ * Compress your own GIF (2026-11-28, the evening it was made: "move this
+ * tool to the landing page for Digital + Print") is not a link but the tool
+ * itself, a card beside Digital Ads in the Digital group, the super admin's
+ * (inc/ads_compress_body.php, ad_compress.php).
+ *
  * To add a tool: one row in $groups.
  */
 require_once __DIR__ . '/inc/social.php';
@@ -26,6 +31,8 @@ $agent_id = (int)($_GET['agent'] ?? 0);
 if (!isset($agents[$agent_id])) $agent_id = 0;
 $q = $agent_id ? '?agent=' . $agent_id : '';
 $e = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
+if (empty($_SESSION['csrf_token'])) $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+$csrf = (string)$_SESSION['csrf_token']; $compress_url = 'ad_compress.php';
 
 // heading => [ note under the heading, the agent picker above the cards?, cards ]
 // a card: title, href, what it is, the link's words, shown, needs an agent
@@ -63,6 +70,7 @@ foreach ($groups as $heading => [$sub, $picker, $cards]):
         <span><?= $e($go) ?></span>
       </a>
       <?php endforeach; ?>
+      <?php if ($heading === 'Digital' && $super) include __DIR__ . '/inc/ads_compress_body.php'; ?>
     </div>
 <?php
     $first = false;

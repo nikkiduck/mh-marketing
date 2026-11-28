@@ -4176,27 +4176,44 @@ sizes, InDesign for one-offs. The prototype, a card on social_media.php
   was left out on purpose; lossy 40 on all of them is the change to make
   if a paper lowers its cap.
 - **Compress your own GIF (2026-11-28, Nikki: "an uploader so I can add a
-  gif I've created myself on my computer").** A section under the builder,
-  outside `#adForm` on purpose (a file inside it would ride along with every
-  preview and export): Upload a GIF, How much to take off
-  (`ads_shrink_levels()`: Enough to fit under 1 MB, Light, Medium, Strong),
-  then what it weighed and weighs, the GIF itself and Download the smaller
-  GIF (`{her file name}_small.gif`). `ad_compress.php` (multipart POST,
-  super admin, up to `ADS_UPLOAD_MAX` 20 MB; PHP on the box takes 25 MB a
-  file) reads the upload, checks it is a GIF (`ads_gif_facts()`), runs
-  `ads_gif_shrink()` and sends the bytes back with X-Ad-* headers, or JSON
-  {error}. Fit = left alone when already under 1 MB, else the lightest of:
-  repacked with nothing lost, lossy 20 to 200, then 128 and 64 colors as
-  well; Light / Medium / Strong = lossy 40 / 80 / 120 whatever it weighs.
-  Changing the choice runs the same file again. A copy of each smaller GIF
-  is kept under CREATIVES_DIR/social/admin-<user id>/. It only compresses:
-  the upload is not brought into the builder (no resize, no slides). A
-  1.8 MB three-frame Impact came back at 995 KB (compression 80, 2.4 s); an
-  eight-frame one at 4.8 MB stops at 1.3 MB and the page says it needs
-  fewer frames. Tried over real HTTP uploads with `php -S` on the server's
-  loopback, a prepend file standing in for the sign-in and a mirror folder
-  of symlinks holding the changed files (an SSH tunnel brings it to a
-  browser): the way to test an upload page that sits behind SSO.
+  gif I've created myself on my computer"; that evening: "move this tool to
+  the landing page for Digital + Print").** A card beside Digital Ads in
+  the Digital group of `digital_print.php`, the tool itself and not a link,
+  super admin only (`inc/ads_compress_body.php`, its own `gc-` styles; it
+  sat under the builder on template_ad.php for an hour). Upload a GIF, How
+  much to take off (`ads_shrink_levels()`: Enough to fit under 1 MB, Light,
+  Medium, Strong), then what it weighed and weighs, the GIF itself and
+  Download the smaller GIF (`{her file name}_small.gif`). `ad_compress.php`
+  (multipart POST, plan_gate(), up to `ADS_UPLOAD_MAX` 20 MB; PHP on the
+  box takes 25 MB a file) reads the upload, checks it is a GIF
+  (`ads_gif_facts()`), runs `ads_gif_shrink()` and sends the bytes back
+  with X-Ad-* headers, or JSON {error}. Fit = left alone when already under
+  1 MB, else the lightest of: repacked with nothing lost, lossy 20 to 200,
+  then 128 and 64 colors as well; Light / Medium / Strong = lossy 40 / 80 /
+  120 whatever it weighs. Changing the choice runs the same file again. A
+  copy of each smaller GIF is kept under CREATIVES_DIR/social/admin-<user
+  id>/. It only compresses: the upload is not brought into the builder (no
+  resize, no slides). A 1.8 MB three-frame Impact comes back at 995 KB
+  (compression 80, 2.4 s); a 17.5 MB thirty-frame one stops at 4.1 MB after
+  70 s and the page says it needs fewer frames.
+  - **Her first try on the live page failed and was never explained:** the
+    page said only "The GIF did not come back", Apache logged the POST as a
+    200 of 347 bytes (headers and no body, without even PHP's session
+    headers) and the error log had nothing; the same endpoint then took a
+    1.8 MB and a 17.5 MB GIF correctly over HTTPS. Claude's reading, not
+    proven: the upload broke off on the way up. Since then the page reads
+    the file into memory before sending (a file the browser cannot read,
+    one still in iCloud, is said so), sends it by XMLHttpRequest with the
+    percent uploaded, and names what failed (connection dropped, signed
+    out, the server's answer and its status); every refusal in
+    ad_compress.php goes to the error log with the body's size. **If it
+    fails again, the message on the page and `grep ad_compress` in
+    marketing_error.log and marketing_access.log are where to look.**
+  - Tried over real HTTP uploads two ways: `php -S` on the server's
+    loopback with a prepend file standing in for the sign-in and a mirror
+    folder of symlinks holding the changed files (an SSH tunnel brings it
+    to a browser), and against Apache itself with a session file written
+    for the test as www-data and removed straight after.
 - **Full Bleed as InDesign files (2026-11-18, Nikki: "export the files/sizes
   you just created ... as an InDesign idml file so I can tweak locally").**
   `tests/export_ads_idml.php <outdir> <links-uri>` (run on the server) writes

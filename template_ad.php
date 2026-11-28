@@ -18,7 +18,7 @@ $ad_listings = plan_listings($conn);
 $ad_agents   = plan_agents($conn);
 $ad_phones   = ads_agent_phones($conn);
 $csrf = (string)$_SESSION['csrf_token'];
-$render_url = 'ad_render.php'; $export_url = 'ad_export.php'; $photos_url = 'plan_photos.php'; $compress_url = 'ad_compress.php';
+$render_url = 'ad_render.php'; $export_url = 'ad_export.php'; $photos_url = 'plan_photos.php';
 
 admin_tool_header([
     'title'   => 'Digital Ads',
@@ -57,10 +57,6 @@ admin_tool_header([
     .ad-badge { position:absolute; left:6px; top:6px; font:600 11px/1 var(--sans); letter-spacing:.1em; color:#fff; background:rgba(43,48,56,.9); border-radius:999px; padding:4px 7px; }
     .ad-badge:empty { display:none; }
     .sp-help.bad { color:#8f2424; }
-    .ad-own { margin-top:8px; }
-    .ad-own .sp-two { max-width:560px; }
-    .ad-own-img { display:block; max-width:100%; height:auto; margin-top:12px; border-radius:6px; }
-    a.sp-btn { text-decoration:none; }
     .sp-field textarea { font-family:inherit; }
     ',
 ]);
