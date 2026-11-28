@@ -195,16 +195,6 @@ function video_page_css(): string {
     .vl-menu a, .vl-menu button { font:inherit; font-size:15px; line-height:1.3; text-align:left; text-decoration:none; color:inherit; background:none; border:0; border-radius:8px; padding:9px 12px; cursor:pointer; white-space:nowrap; }
     .vl-menu a:hover, .vl-menu button:hover { background:#eef1f5; }
     .vl-menu .vl-del { color:#8f2424; border-top:1px solid var(--line, #dfe3e8); border-radius:0 0 8px 8px; margin-top:4px; padding-top:11px; }
-    /* The Post version of a saved video. */
-    .vp { display:grid; grid-template-columns:1fr; gap:24px; align-items:start; margin-top:18px; }
-    @media (min-width:900px) { .vp { grid-template-columns:1fr 340px; } .vp-side { position:sticky; top:82px; } }
-    .vp-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(190px, 1fr)); gap:16px; }
-    .vp-slide { margin:0; }
-    .vp-slide img { display:block; width:100%; height:auto; aspect-ratio:4 / 5; background:#14181e; border-radius:10px; }
-    .vp-slide figcaption { display:flex; justify-content:space-between; gap:10px; font-size:13px; color:#6b7a8f; padding:7px 2px 0; }
-    .vp-slide.bad img { opacity:.25; }
-    .vp-side textarea { width:100%; box-sizing:border-box; }
-    .vp-acts { display:flex; flex-wrap:wrap; gap:10px; margin:12px 0 0; }
     [hidden] { display:none !important; }
 
     ';
@@ -572,6 +562,66 @@ function video_from_request(mysqli $conn, array $ctx, array $in): array|string {
     }
     $v['name'] = 'MH_' . ($listing && trim((string)$listing['address']) !== '' ? ads_slug((string)$listing['address']) : ($kind === 'clip' ? 'clip' : ($mine ? 'photos' : 'listing'))) . '_video';
     return $v;
+}
+
+// ── A saved video as a post ──────────────────────────────────────────────────
+
+/**
+ * A saved listing video as the Property Post + Set form (inc/plan_body.php)
+ * would post it, so "Create Post version" opens template_property.php with
+ * the video's listing, photos and cover filled in and everything still to
+ * edit (Nikki, 2026-11-28: "it just opens the template_property.php with the
+ * listing, photo choices, and cover design pre-filled"). Returns ['form' =>
+ * the fields restoreSaved() reads, 'caption' => the caption saved with the
+ * video ('' = the listing's Suggested Caption)], or null for a video with no
+ * listing or no photos (My Photos, a clip). Nothing here is trusted later:
+ * the form is posted through plan_post_from_request() like any other.
+ *
+ * What carries: the photos in order as a post set (the video's limit and the
+ * set's are both ten), each photo's zoom and position, the cover's badge,
+ * headline and first two texts, the logo with its size, nudge and shadow,
+ * the watermark, and a photo's logo tick (ticked = the logo, not = none, so
+ * only the cover has anything on it unless she ticked more). What does not:
+ * the photos' own text, the third text (a Centered cover holds two), the
+ * badge's color, the motion and the closing card.
+ */
+function video_property_form(array $saved): ?array {
+    $d = is_array($saved['data'] ?? null) ? $saved['data'] : [];
+    $f = array_filter(is_array($d['fields'] ?? null) ? $d['fields'] : [], 'is_scalar');
+    $s = fn(string $k, string $def = '') => trim((string)($f[$k] ?? $def));
+    if ($s('kind', 'listing') !== 'listing' || $s('listing') === '') return null;
+    $order = array_slice(array_values(array_filter(is_array($d['order'] ?? null) ? $d['order'] : [], fn($x) => is_string($x) && $x !== '')), 0, PLAN_MAX_FRAMES);
+    if (!$order) return null;
+    $map = fn(string $k) => is_array($d[$k] ?? null) ? $d[$k] : [];
+    $zooms = $map('zooms'); $focus = $map('focus'); $logos = $map('logos');
+    $kind = in_array($s('logo_kind', 'full'), ['full', 'mark', 'none'], true) ? $s('logo_kind', 'full') : 'full';
+    $ticked = fn(string $id, int $n): bool => array_key_exists($id, $logos) ? !empty($logos[$id]) : $n === 0;   // as the video page reads a tick nobody set: on for the cover
+    $zoom = fn(string $id) => max(1.0, min(3.0, round((is_numeric($zooms[$id] ?? null) ? (float)$zooms[$id] : 100) / 100, 2)));
+    $at = function (string $id) use ($focus): array {
+        $p = is_array($focus[$id] ?? null) ? array_values($focus[$id]) : [];
+        return [max(0, min(100, (int)round(is_numeric($p[0] ?? null) ? (float)$p[0] : 50))), max(0, min(100, (int)round(is_numeric($p[1] ?? null) ? (float)$p[1] : 50)))];
+    };
+    $label = $s('label');
+    $form = [
+        'kind' => 'property', 'listing' => $s('listing'), 'variant' => 'featured', 'size' => 'post', 'set' => '1',
+        'layout' => 'center', 'theme' => 'dark',
+        'headline' => str_replace("\r", '', (string)($f['headline'] ?? '')),
+        'line_text' => [$s('line1'), $s('line2'), $s('line3'), ''], 'line_style' => ['town', 'price', 'details', 'note'],
+        'label' => $label === '' ? '__none' : (in_array($label, plan_labels(), true) ? $label : '__custom'), 'label_custom' => $label,
+        'badge' => in_array($s('badge'), ['left', 'right'], true) ? $s('badge') : 'body',
+        'logo_kind' => ($kind === 'none' || !$ticked($order[0], 0)) ? 'none' : $kind, 'logo' => 'center', 'logo_color' => 'auto',
+        'logo_scale' => (string)max(50, min(200, (int)$s('logo_scale', '130'))), 'logo_dx' => (string)(int)$s('logo_dx', '0'),
+        'logo_dy' => (string)(int)$s('logo_dy', '0'), 'logo_shadow' => (string)max(0, min(100, (int)$s('logo_shadow', '0'))),
+        'text_shadow' => '35', 'mark' => isset(social_marks()[$s('mark')]) ? $s('mark') : 'none',
+        'photo' => $order[0], 'frame' => '0', 'frames' => $order, 'frame_logo' => [], 'frame_zoom' => [], 'frame_fx' => [], 'frame_fy' => [],
+    ];
+    foreach ($order as $n => $id) {
+        [$x, $y] = $at($id);
+        $form['frame_logo'][] = ($n > 0 && $kind !== 'none' && $ticked($id, $n)) ? $kind : 'none';
+        $form['frame_zoom'][] = (string)$zoom($id); $form['frame_fx'][] = (string)$x; $form['frame_fy'][] = (string)$y;
+    }
+    [$form['cover_zoom'], $form['cover_fx'], $form['cover_fy']] = [$form['frame_zoom'][0], $form['frame_fx'][0], $form['frame_fy'][0]];
+    return ['form' => $form, 'caption' => trim(str_replace("\r", '', (string)($f['caption'] ?? '')))];
 }
 
 // ── The job ──────────────────────────────────────────────────────────────────

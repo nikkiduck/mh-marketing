@@ -3632,8 +3632,8 @@ now Social Media, and they mark that link current (`'active' => 'social'`).**
   figure (`data-figure` on the broker option) for drag and zoom.
 
 - **The set, second pass (Nikki, same day):** offered at every size (a post
-  or square set is a carousel), the cover plus up to 8 more photos
-  (`PLAN_MAX_FRAMES` 9), the frames after the cover are the photo ALONE
+  or square set is a carousel), the cover plus up to 9 more photos
+  (`PLAN_MAX_FRAMES` 10 since 2026-11-28, was 9), the frames after the cover are the photo ALONE
   (`plan_render_photo_frame()` in inc/plan_render.php: no words, fade or
   watermark) with the logo lower right on every other one (the first after
   the cover, the third ...; none when the cover's logo is None; the logo
@@ -3750,25 +3750,26 @@ licensed track cannot be baked in; it is added in Instagram.
   save; the one copied is never touched). The saved video is handed to the
   page as `OPEN`; after a save the address becomes `?open=<its id>`. A
   card's picture and length are `thumb` and `secs` in what the page saved.
-- **Post version, an experiment on the ADMIN SIDE ONLY** (Nikki,
-  2026-11-28: "create an Insta Post from one of the videos ... static
-  images (no text except for cover) and suggested caption"): a saved photo
-  video (not a clip) as a carousel of 1080 x 1350 JPGs, one for each photo
-  in the video's order with its own zoom and position; the first carries
-  the video's cover (logo, badge, text, watermark), the rest are the photos
-  alone; no closing card. `template_video.php?post=<id>` (inc/
-  video_post_body.php: the pictures, the caption saved with the video or
-  the listing's, Copy caption, Download all as a ZIP with caption.txt),
-  endpoint `video_post.php`, code `inc/video_post.php`. Nothing is kept
-  about a post: it is made from the saved video through
-  video_from_request(), and the pictures are held in the person's
-  `post/{id}-{saved}-{VIDEO_POST_VERSION}/` (raise the version when they
-  are drawn differently). The cover's layers are the video's own, placed
-  by `video_frame()` (`$v['frame']`, which no form can set). There is NO
-  file for it under portal/; opening it to agents needs one, a `$post_url`
-  on portal/video.php and Nikki's word. Known: a photo's zoom was set to
-  frame it for 9:16, and the wider 4:5 cut can show a board watermark the
-  video hid.
+- **Create Post version opens the Property Post + Set page, filled in from
+  the video; ADMIN SIDE ONLY** (Nikki, 2026-11-28: "it just opens the
+  template_property.php with the listing, photo choices, and cover design
+  pre-filled", so there is one Post page and not two; the page of its own
+  made that morning, video_post.php, is gone).
+  `template_property.php?video=<saved id>`: `video_property_form()`
+  (inc/video.php) turns the saved video into the form a Weekly Plans piece
+  holds, and the page restores it by the same path (`$pk_saved`, `SAVED`,
+  `restoreSaved()`), with no week: nothing is saved, the video is not
+  touched. Carried: the listing, the photos in order as a POST SET, each
+  photo's zoom and position, the cover's badge, headline and first two
+  texts (Centered), the logo with its size, nudge and shadow, the
+  watermark, a photo's logo tick (ticked = the logo, not ticked = None, so
+  only the cover carries anything unless more were ticked), and the caption
+  saved with the video (none = the listing's Suggested Caption). Not
+  carried: the photos' own text, the third text (a Centered cover holds
+  two), the badge's color, the motion, the closing card. Only a LISTING
+  video has the menu item (My Photos and a clip have no listing). A set
+  holds ten photos since then (`PLAN_MAX_FRAMES`, was nine), a video's
+  limit. For agents this waits on sets in their Listing Post/Story.
 - **The saved videos' cards have a three dot menu on the admin side**
   (Nikki, 2026-11-28: "a three dot menu instead of pills so more options
   like this can be included"): Edit, Replicate, Create Post version,

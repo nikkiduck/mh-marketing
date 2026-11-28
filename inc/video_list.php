@@ -9,8 +9,10 @@
  * Expects: $ctx, $csrf, $saved_url, $vd_href (this page's address with a query: the admin's or the agents'). Each card: Edit (?open=<id>), Replicate
  * (?copy=<id>: the editor opens with everything that video holds, as a NEW
  * video; the one copied is not touched) and Delete. On the admin side they
- * are a three dot menu on the card, with Create Post version (?post=<id>,
- * inc/video_post.php) for a video made from photos.
+ * are a three dot menu on the card, with Create Post version for a video of a
+ * listing's photos: it opens the Property Post + Set page with the video's
+ * listing, photos and cover filled in (template_property.php?video=<id>,
+ * video_property_form()).
  */
 $e = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
 $vd_saved = video_saved_list($ctx);
@@ -42,7 +44,7 @@ $vd_menu = !video_portal();   // the three dot menu and Create Post version: the
         <div class="vl-menu" hidden>
           <a href="<?= $e($vd_href(['open' => $s['id']])) ?>">Edit</a>
           <a href="<?= $e($vd_href(['copy' => $s['id']])) ?>" title="Start a new video with everything this one holds">Replicate</a>
-          <?php if ($s['kind'] !== 'clip' && $s['photos'] > 0): ?><a href="<?= $e($vd_href(['post' => $s['id']])) ?>" title="An Instagram portrait post from this video's photos">Create Post version</a><?php endif; ?>
+          <?php if ($s['kind'] === 'listing' && $s['photos'] > 0): ?><a href="template_property.php?video=<?= $e(rawurlencode($s['id'])) ?>" title="Open Property Post + Set with this video's listing, photos and cover">Create Post version</a><?php endif; ?>
           <button type="button" class="vl-del">Delete</button>
         </div>
       </div>

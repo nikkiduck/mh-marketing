@@ -49,7 +49,7 @@ require_once __DIR__ . '/linkinbio.php';       // the Link in Bio store: the cov
 
 const PLAN_NEW_DAYS    = 21;   // a listing is "new" this long after the feed first saw it (or its new_listing change)
 const PLAN_CLOSED_DAYS = 30;   // a closing stays in the Just Sold list this long (the agents' tools keep 7)
-const PLAN_MAX_FRAMES  = 9;    // photos in a set: the cover plus up to 8 more (Nikki, 2026-11-02); the end card is extra
+const PLAN_MAX_FRAMES  = 10;   // photos in a set: the cover plus up to 9 more, the end card extra (9 until 2026-11-28; ten is a video's limit, so a video opened as a post keeps every photo)
 const PLAN_TEXT1_MAX   = 160;  // Text 1 takes line breaks since 2026-11-11 (up to four rows); the other lines stay one line of 90
 
 // ── Access ───────────────────────────────────────────────────────────────────
