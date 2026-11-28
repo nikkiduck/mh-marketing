@@ -43,7 +43,7 @@ portal_header($ctx, 'Video', 'social');
 <?= video_page_css() ?>
     /* The portal's page is narrower than the editor needs, and its header scrolls away. */
     .pt-main { max-width:1180px; }
-    @media (min-width:900px) { .vd-side { top:16px; max-height:calc(100vh - 28px); } }
+    .vd { --vd-top:16px; }
 </style>
   <h1 class="pt-h1">Video</h1>
   <p class="pt-lead">A story or reel as a video: a listing's photos in motion, your own photos, or a video clip you upload, with the logo, your text and a closing card. It downloads as an MP4; add music in Instagram when you post.</p>

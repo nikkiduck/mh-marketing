@@ -3804,6 +3804,13 @@ licensed track cannot be baked in; it is added in Instagram.
   listing's own first), and **Save to Photos on an iPhone** for one
   picture (`mhTemplateSave(form, { skip })`; a set is a ZIP and downloads
   the ordinary way, which on an iPhone lands in Files).
+- **The editor's left column never scrolls inside itself** (Nikki,
+  2026-11-28: on a short window it did, and the caption with its buttons
+  looked cut off at the bottom of the page). The preview with its two
+  buttons is pinned (`.vd-pin` in `.vd-pinbox`, top `--vd-top`: 82px under
+  the admin header, 16px on the portal) and sized to fit the window (340
+  wide at most, 190 at least); the caption rests at the foot of the column,
+  beside Make video. Do not give `.vd-side` a max-height or overflow again.
 - **The saved videos' cards have a three dot menu on the admin side**
   (Nikki, 2026-11-28: "a three dot menu instead of pills so more options
   like this can be included"): Edit, Replicate, Create Post version,

@@ -107,8 +107,8 @@ a4344439c0eca5af174a5edf377f95db  inc/social.php
 157f59a418e26a5ed916585164f96050  inc/social_body.php
 33b12d2ba947bebd26ff8d0a114a8853  inc/social_render.php
 b3e1949ec8c009c7f17380f820e86130  inc/sso.php
-1ab8ca03e43f705876ade157054e64f0  inc/video.php
-a7ad565f65f7a478dca38e7b1b3739cc  inc/video_body.php
+7b4ac0f711a478dd23b345d064ef0b9d  inc/video.php
+4e4a6649409dc0e3a6b436179e570726  inc/video_body.php
 c6942120ff3d2d94060c6d298734d88c  inc/video_export.php
 49eb5be5e635e0d121381f370f67f103  inc/video_render.php
 7a36f2831fc80bb7153aae9c63aad9f8  inc/whats_new.php
@@ -205,7 +205,7 @@ ac7253d3d26d489738de25cc9a67cfc6  video_saved.php
 ccd91626c0d74a121f910a6dddcda324  inc/video_list.php
 bc08db06075fc5c5c03567f7f408f30f  video_caption.php
 3ca04d175fc715a5fa1b41b61d5f84fd  video_photos.php
-78f4bf02875ee4126d42126288875dd9  portal/video.php
+893446c02981f8e599e7af9cbd0b6b76  portal/video.php
 8a433d3f77721e5c893b9a2c3146824c  portal/video_render.php
 a4d0be8bb466375177281a826ef2017d  portal/video_export.php
 8b4de7a7dc32d4329b7dec9f208f602c  portal/video_clip.php

@@ -99,7 +99,19 @@ function video_page_css(): string {
     return plan_admin_css() . '
     .wrap { max-width:1180px; }
     .vd { display:grid; grid-template-columns:1fr; gap:20px; align-items:start; }
-    @media (min-width:900px) { .vd { grid-template-columns:340px 1fr; } .vd-side { position:sticky; top:82px; max-height:calc(100vh - 94px); overflow-y:auto; scrollbar-width:thin; } }
+    /* Two columns: the preview is pinned while the form scrolls (--vd-top: the room above it, the admin header; the portal page
+       sets its own), sized so it and its two buttons always fit the window; the caption sits at the foot of the column, beside
+       Make video. Nothing scrolls inside the column (Nikki, 2026-11-28: the column had its own scroll on a short window, and
+       the caption and its buttons looked cut off at the bottom of the page). */
+    .vd { --vd-top:82px; }
+    @media (min-width:900px) {
+        .vd { grid-template-columns:340px 1fr; align-items:stretch; }
+        .vd-side { display:flex; flex-direction:column; }
+        .vd-pinbox { flex:1 1 auto; }
+        .vd-pin { position:sticky; top:var(--vd-top); }
+        .vd-side .vd-stage { max-width:max(190px, min(340px, calc((100vh - var(--vd-top) - 124px) * 9 / 16))); }
+        .vd-side .vd-capbox { margin-top:28px; width:100%; }
+    }
     .vd-stage { position:relative; width:100%; max-width:340px; margin:0 auto; aspect-ratio:9 / 16; overflow:hidden; border-radius:14px; background:#14181e; }
     .vd-stage iframe, .vd-stage video { position:absolute; left:0; top:0; border:0; }
     .vd-stage iframe { width:1080px; height:1920px; transform-origin:0 0; pointer-events:none; background:#14181e; }

@@ -36,10 +36,13 @@ $vd_label = fn(array $l) => $l['closed'] ? 'Just Sold' : ($l['new'] ? 'New Listi
   <div id="vdPicked"></div>
   <div class="vd">
     <aside class="vd-side">
+      <?php /* The preview is pinned in its box while the form scrolls; the caption under it rests at the foot of the column (video_page_css()). */ ?>
+      <div class="vd-pinbox"><div class="vd-pin">
       <div class="vd-stage" id="vdStage"><iframe id="vdFrame" title="Preview" scrolling="no"></iframe><video id="vdResult" controls playsinline hidden></video></div>
       <div class="vd-tabs"><button type="button" class="vd-tab on" id="vdTabPreview">Preview</button><button type="button" class="vd-tab" id="vdTabResult" disabled>Finished video</button></div>
       <p class="vd-len" id="vdLen"></p>
       <p class="vd-len" id="vdMoveTip" hidden>Drag a photo in the preview to move it.</p>
+      </div></div>
       <?php /* The caption for the post: a listing writes it (video_caption.php), the person changes and copies it; kept with a saved video. */ ?>
       <div class="vd-capbox">
         <label for="vdCaption">Caption</label>
