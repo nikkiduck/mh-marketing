@@ -67,6 +67,9 @@ admin_tool_header([
     .ad-mark { font:500 14px/1 var(--sans); padding:6px 12px; border:1.5px solid #dfe3e8; border-radius:999px; background:#fff; color:#1f242c; cursor:pointer; font-variant-numeric:diagonal-fractions; }
     .ad-mark:hover { border-color:#4a5566; }
     .ad-mark.on { border-color:#4a5566; background:#4a5566; color:#fff; }
+    .ad-pb { margin:10px 0 0 26px; padding:12px 14px 4px; background:#f6f7f9; border-radius:10px; }
+    .ad-pb .sp-two { margin-bottom:10px; }
+    .ad-pb .sp-ranges { background:#fff; }
     .ad-grad-reset { background:none; border:0; padding:0; margin-left:8px; font:inherit; font-size:13px; color:#4a5569; text-decoration:underline; cursor:pointer; }
     .ad-badge { position:absolute; left:6px; top:6px; font:600 11px/1 var(--sans); letter-spacing:.1em; color:#fff; background:rgba(43,48,56,.9); border-radius:999px; padding:4px 7px; }
     .ad-badge:empty { display:none; }

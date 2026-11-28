@@ -264,8 +264,13 @@ function ads_render_frame(array $ad, int $i, ?string $base = null, bool $export 
     $agents = array_slice(array_values(array_filter((array)($ad['agents'] ?? (isset($ad['agent']) ? [$ad['agent']] : [])))), 0, 2);
     $two  = $kind === 'agent' && count($agents) >= 2;
     $A    = $two ? $S['two'] : $S['agent'];          // the Presented by slide's numbers for this many brokers
-    $headPhoto = $kind === 'agent' && !empty($A['head_photo']);   // the headshot(s) take the photo's place (320 x 50)
-    if ($headPhoto) { $PW = $H * count($agents); $panX = $PW; $panW = $W - $PW; }
+    // What she set for the Presented by slide (ads_from_request()): the line above the names, the website line, the headshots
+    // shown or not and their size. Unset = as designed.
+    $pb = (array)($ad['pb'] ?? []) + ['label' => 'Presented by', 'site' => 'monthaus.com', 'heads' => true, 'head_scale' => 1.0];
+    if (empty($pb['heads'])) foreach ($agents as &$ag0) { $ag0['headshot_url'] = ''; $ag0['headshot_file'] = null; } unset($ag0);
+    $heads = count(array_filter($agents, fn($a) => !empty($a['headshot_file']) || (string)($a['headshot_url'] ?? '') !== ''));
+    $headPhoto = $kind === 'agent' && !empty($A['head_photo']) && $heads > 0;   // the headshot(s) take the photo's place (320 x 50)
+    if ($headPhoto) { $PW = $H * $heads; $panX = $PW; $panW = $W - $PW; }
     // The words' column (inside .panel, so its left is the padding). On the marquee the type scales down as the Photo
     // width choice narrows the column ($k); every other size has one width and $k is 1.
     $textW = $panW - $pad - $S['text_r'];
@@ -354,12 +359,62 @@ function ads_render_frame(array $ad, int $i, ?string $base = null, bool $export 
         return $S['valign'] === 'top' ? 'top:' . round(($S['top'] - 2) * $k + 2) . 'px' : 'top:50%;transform:translateY(-50%)';
     };
 
-    // The Presented by slide's sizes: the name fitted to the room beside the headshot.
-    $hp = (int)$A['head'];
-    $nameW = $textW - ($hp > 0 ? $hp + $A['gap'] * $k : 0);
+    // The Presented by slide's sizes. The headshot grows or shrinks with her slider ($pb['head_scale']) but stops where the
+    // words beside it would meet the logo or the block would leave the panel: $presRoom() works out, for a headshot
+    // size, the room the name, the phone and the website text each have (less for a line level with a logo that sits
+    // lower right) and whether they fit at their smallest. The designed size is always allowed.
+    $tel = fn(array $a) => trim((string)($a['phone'] ?? '')) !== '' ? ads_phone_text((string)$a['phone']) : '';
+    $hp = $heads > 0 ? (int)round($A['head'] * max(.5, min(1.4, (float)$pb['head_scale']))) : 0;   // no headshot: its room goes to the name
     $nameSize = round($A['name'] * $k, 1);
     $telSize = round($A['tel'] * $k, 1);
+    $siteSize = round(($A['site'] ?? 0) * $k, 1);
+    $gapPx = round(($A['gap'] ?? 0) * $k);
+    $lblOn = !empty($A['label']) && $pb['label'] !== '';
+    $siteOn = $siteSize > 0 && $pb['site'] !== '';
+    $telN = $kind === 'agent' ? max(array_map(fn($a) => mb_strlen($tel($a)), $agents ?: [[]])) : 0;
+    $nameN = $kind === 'agent' ? max(array_map(fn($a) => mb_strlen((string)($a['name'] ?? '')), $agents ?: [[]])) : 0;
+    $telPer = .55 + (float)$A['tel_ls']; $sitePer = .72;   // a character's width in em, letter-spacing included (measured on the marquee)
+    $brLogo = $kind === 'agent' && $twoLogo === 'full' && $L['pos'] === 'br';
+    $logoTop = $brLogo ? $panH - $L['b'] - $L['h'] - $panH * .02 : 0;   // with a little air above it
+    $clearW = $brLogo ? min($textW, $panW - $L['r'] - $L['h'] * 1.328 - $pad - 10) : $textW;   // the stack is 1.328 wide to 1 high
+    $presRoom = function (int $hp) use ($A, $S, $k, $two, $panH, $textW, $clearW, $brLogo, $logoTop, $gapPx, $lblOn, $siteOn, $nameSize, $telSize, $siteSize, $capsBase, $telN, $nameN, $per, $pb): array {
+        $side = $hp > 0 ? $hp + $gapPx : 0;
+        $col = $textW - $side; $clear = $clearW - $side;
+        $lblH = $lblOn ? $capsBase * 1.5 + ($two ? round(10 * $k) : round(6 * max(1, $capsBase / 12.5))) : 0;
+        $siteH = $siteOn ? ($two ? round(10 * $k) : round(4 * max(1, $siteSize / 12.5))) + $siteSize * 1.45 : 0;
+        $telH = $telN > 0 ? ($A['tel_gap'] ?? 3) + $telSize * 1.35 : 0;
+        $top = function (float $B) use ($A, $S, $k, $panH): float {   // where $place() puts a block $B tall
+            if (isset($A['top'])) return round(($A['top'] - 2) * $k + 2);
+            if (isset($A['mid'])) return $panH * $A['mid'] / 100 - $B / 2;
+            return $S['valign'] === 'top' ? round(($S['top'] - 2) * $k + 2) : ($panH - $B) / 2;
+        };
+        if ($two) {
+            $rowT = $nameSize * 1.15 + (empty($A['inline']) ? $telH : 0);
+            $rowH = max($hp, $rowT);
+            $B = $lblH + 2 * $rowH + round(($A['row_gap'] ?? 0) * $k) + $siteH;
+            $y = $top($B);
+            $low = $brLogo && $y + $B - $siteH - ($rowH - $rowT) / 2 > $logoTop;   // the second broker is level with the logo
+            $nameRoom = $low ? $clear : $col; $telRoom = $nameRoom; $siteRoom = $brLogo ? $clearW : $textW;
+            $air = max(4, round($panH * .07));   // kept clear above and below two rows of headshots
+            $ok = $hp <= 0 || ($y >= $air && $y + $B <= $panH - $air);
+        } else {
+            $lines = (!empty($A['wrap']) && $nameN * $nameSize * $per((int)$A['nweight']) > $col) ? 2 : 1;
+            $T = $lblH + $nameSize * 1.15 * $lines + $telH + $siteH;
+            $y = $top(max($hp, $T)) + (max($hp, $T) - $T) / 2;
+            $nameRoom = $col;
+            $telRoom = ($brLogo && $y + $T - $siteH > $logoTop) ? $clear : $col;
+            $siteRoom = ($brLogo && $siteOn && $y + $T > $logoTop) ? $clear : $col;
+            $ok = $hp <= $panH;
+        }
+        $ok = $ok && ($telN < 1 || !empty($A['inline']) || $telN * $telSize * (.55 + (float)$A['tel_ls']) * .85 <= $telRoom)
+                  && (!$siteOn || mb_strlen((string)$pb['site']) * $siteSize * .72 * .8 <= $siteRoom);
+        return [$ok, $nameRoom, $telRoom, $siteRoom];
+    };
+    $nameW = $textW;
     if ($kind === 'agent') {
+        $least = min($hp, (int)$A['head']);
+        while ($hp > $least && !$presRoom($hp)[0]) $hp -= 2;
+        [, $nameW, $telRoom, $siteRoom] = $presRoom($hp);
         foreach ($agents as $a) {
             $n = mb_strlen((string)($a['name'] ?? ''));
             if (!empty($A['inline'])) $n += 1 + (int)round(mb_strlen(ads_phone_text((string)($a['phone'] ?? ''))) * 1.05);
@@ -367,8 +422,9 @@ function ads_render_frame(array $ad, int $i, ?string $base = null, bool $export 
             $nameSize = min($nameSize, ads_fit($nameSize, $n, $nameW, $per((int)$A['nweight']) + (!empty($A['inline']) ? .03 : 0), .7));
         }
         if (!empty($A['inline'])) $telSize = $nameSize;
+        elseif ($telN > 0) $telSize = ads_fit($telSize, $telN, $telRoom, $telPer, .8);
+        if ($siteOn) $siteSize = ads_fit($siteSize, mb_strlen((string)$pb['site']), $siteRoom, $sitePer, .7);
     }
-    $siteSize = round(($A['site'] ?? 0) * $k, 1);
 
     $css = "html,body{margin:0;padding:0;width:{$W}px;height:{$H}px;overflow:hidden;background:{$c['panel']}}\n{$fontCss}\n"
          . ".ad{position:relative;width:{$W}px;height:{$H}px;overflow:hidden;font-family:'Jost','Helvetica Neue',Helvetica,Arial,sans-serif;color:{$c['text']};-webkit-font-smoothing:antialiased}\n"
@@ -403,10 +459,9 @@ function ads_render_frame(array $ad, int $i, ?string $base = null, bool $export 
          . ".pres2 .row:first-child{margin-top:0}\n"
          . ".pres2 .site{margin-top:" . round(10 * $k) . "px}\n";
 
-    $tel = fn(array $a) => trim((string)($a['phone'] ?? '')) !== '' ? ads_phone_text((string)$a['phone']) : '';
     $panel = '';
     if ($two) {
-        $panel = '<div class="pres2">' . (!empty($A['label']) ? '<p class="lbl">Presented by</p>' : '');
+        $panel = '<div class="pres2">' . ((!empty($A['label']) && $pb['label'] !== '') ? '<p class="lbl">' . $e($pb['label']) . '</p>' : '');
         foreach ($agents as $a) {
             $hs = $headSrc($a);
             $panel .= '<div class="row">' . (($hp > 0 && $hs !== '') ? '<img class="head" src="' . $e($hs) . '" alt="">' : '') . '<div>'
@@ -415,14 +470,14 @@ function ads_render_frame(array $ad, int $i, ?string $base = null, bool $export 
                         : '<p class="name">' . $e((string)($a['name'] ?? '')) . '</p>' . ($tel($a) !== '' ? '<p class="tel">' . $e($tel($a)) . '</p>' : ''))
                     . '</div></div>';
         }
-        $panel .= ($siteSize > 0 ? '<p class="site">monthaus.com</p>' : '') . '</div>';
+        $panel .= (($siteSize > 0 && $pb['site'] !== '') ? '<p class="site">' . $e($pb['site']) . '</p>' : '') . '</div>';
     } elseif ($kind === 'agent') {
         $a = $agents[0] ?? [];
         $hs = $headSrc($a);
         $panel = '<div class="pres">' . (($hp > 0 && $hs !== '') ? '<img class="head" src="' . $e($hs) . '" alt="">' : '')
-               . '<div>' . (!empty($A['label']) ? '<p class="lbl">Presented by</p>' : '') . '<p class="name">' . $e((string)($a['name'] ?? '')) . '</p>'
+               . '<div>' . ((!empty($A['label']) && $pb['label'] !== '') ? '<p class="lbl">' . $e($pb['label']) . '</p>' : '') . '<p class="name">' . $e((string)($a['name'] ?? '')) . '</p>'
                . ($tel($a) !== '' ? '<p class="tel">' . $e($tel($a)) . '</p>' : '')
-               . ($siteSize > 0 ? '<p class="site">monthaus.com</p>' : '') . '</div></div>';
+               . (($siteSize > 0 && $pb['site'] !== '') ? '<p class="site">' . $e($pb['site']) . '</p>' : '') . '</div></div>';
     } else {
         $panel = '<div class="words"><h1 class="h">' . $hHtml . '</h1>';
         foreach ($rows as [$cls, $text]) $panel .= '<p class="' . $cls . '">' . $e($text) . '</p>';

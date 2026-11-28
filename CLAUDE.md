@@ -4314,6 +4314,33 @@ sizes, InDesign for one-offs. The prototype, a card on social_media.php
   fraction lands on the pixel (half of 728 is 364). On All sizes the slider
   stays a per cent of the design, and a mark goes to every size with room
   for it.
+- **Slide 3 is editable (2026-11-28, Nikki: "give me the option to edit the
+  3rd slide with the headshots").** A block under the Slide 3 tick box
+  (`.ad-pb` in inc/ads_body.php; the hidden `pb_form` says the block was
+  posted): `pb_label` (the text above the name, default "Presented by") and
+  `pb_site` (the website text, default "monthaus.com"), each blank = left
+  out; `pb_name[1|2]` and `pb_phone[1|2]` (the name and phone as they read,
+  blank = the chosen broker's, shown as the placeholder); `pb_heads` (show
+  the headshots) and `pb_head_size` (50 to 140 per cent of the designed
+  headshot). `ads_from_request()` builds the agents from the two slots and
+  hands both renderers `$ad['pb']` = { label, site, heads, head_scale };
+  with no `pb` an ad renders as designed (harnesses, the IDML export).
+  **A name typed with no broker chosen makes the slide by itself**, without
+  a headshot (a team such as Weber Boxer Group, whose listings pick None):
+  the headshot's room goes to the name, and on 320 x 50 the photo stays.
+  **The headshot stops growing where it would collide.** Classic:
+  `$presRoom()` in `ads_render_frame()` works out the room the name, phone
+  and website text have beside a headshot of a given size (less for a line
+  level with a logo that sits lower right) and whether two rows fit the
+  panel with air above and below; the size steps down until they do, never
+  below the designed one, then phone and website text are fitted to their
+  room. Full Bleed: capped to the ad's height less 7 per cent top and
+  bottom (two brokers one above the other count the text above them and
+  the gaps). The sizes that carry no text above the name or no website
+  text by design still carry none. Checked on sheets of eight cases at all
+  seven sizes in both layouts (own text + largest headshot, none + smallest,
+  headshots off, team alone, team + broker, two at the largest, both as
+  designed).
 - Not built yet (the plan, if Nikki goes on): the RoS agents ad, the
   corporate single-image JPG ads with saved taglines, saved ad sets,
   attaching an export to the agent's placement on the Advertising tab, the

@@ -162,30 +162,51 @@ function ads_render_style(array $ad, int $i, ?string $base = null, bool $export 
     $hsrc = fn(array $a) => ($export && !empty($a['headshot_file'])) ? 'file://' . $a['headshot_file'] : (string)($a['headshot_url'] ?? '');
     $tel = fn(array $a) => trim((string)($a['phone'] ?? '')) !== '' ? ads_phone_text((string)$a['phone']) : '';
     [$hd, $nm, $tl, $lb, $st, $gap, $room] = $B['ag']; [$hd2, $nm2, $tl2, $room2] = $B['ag2'];
-    $flush = !empty($B['head_flush']);
+    // What she set for this slide (ads_from_request()): the line above the names, the website line, the headshots shown or
+    // not and their size. Unset = as designed.
+    $pb = (array)($ad['pb'] ?? []) + ['label' => 'Presented by', 'site' => 'monthaus.com', 'heads' => true, 'head_scale' => 1.0];
+    if (empty($pb['heads'])) foreach ($agents as &$ag0) { $ag0['headshot_url'] = ''; $ag0['headshot_file'] = null; } unset($ag0);
+    $anyHead = (bool)array_filter($agents, fn($a) => $hsrc($a) !== '');
+    $hk = max(.5, min(1.4, (float)$pb['head_scale']));
+    $flushCfg = !empty($B['head_flush']);            // the smallest size: two brokers read name and phone on one line each
+    $flush = $flushCfg && $anyHead;                  // and the headshots sit flush left at full height; with none the words sit as on a headline slide
+    if (!$flush) { $hd = (int)round($hd * $hk); $hd2 = (int)round($hd2 * $hk); }
+    if (!$anyHead) { $room += $hd + $gap; $room2 += $hd2 + $gap; }   // the headshot's room goes to the name
+    if ($pb['label'] === '') $lb = 0;
+    if ($pb['site'] === '') $st = 0;
+    // The headshot grows with her slider but stops where the block would leave the ad: a little air is kept above and
+    // below it (two brokers one above the other: the text above them, both headshots and the gaps between, which grow
+    // with the headshot). The designed size is always allowed.
+    if ($anyHead && !$flush) {
+        $air = max(4, round($H * .07));
+        $tall = $B['mode'] === 'bottom' ? $H - 14 - $air : $H - 2 * $air;
+        $hd = min($hd, max((int)$B['ag'][0], (int)$tall));
+        $cap2 = !empty($B['ag2_row']) ? $tall : ($lb > 0 ? ($tall - $lb * 1.4) / 2.27 : $tall / 2.13);
+        $hd2 = min($hd2, max((int)$B['ag2'][0], (int)floor($cap2)));
+    }
     $nameSize = (float)($two ? $nm2 : $nm);
     foreach ($agents as $a) {
         $n = mb_strlen((string)($a['name'] ?? ''));
-        if ($two && $flush) $n += 1 + (int)round(mb_strlen($tel($a)) * 1.15);   // name and phone share a line
-        $nameSize = min($nameSize, ads_fit($nameSize, $n, (float)($two ? $room2 : $room), ($two && $flush) ? .5 : $per, .7));
+        if ($two && $flushCfg) $n += 1 + (int)round(mb_strlen($tel($a)) * 1.15);   // name and phone share a line
+        $nameSize = min($nameSize, ads_fit($nameSize, $n, (float)($two ? $room2 : $room), ($two && $flushCfg) ? .5 : $per, .7));
     }
     $agHtml = '';
     if ($kind === 'agent') {
-        $one = function (array $a, bool $extra, bool $img) use ($hsrc, $tel, $e, $lb, $st, $two, $flush): string {
-            $inline = $two && $flush;
-            return (($img && $hsrc($a) !== '') ? '<img class="hd" src="' . $e($hsrc($a)) . '" alt="">' : '') . '<div>' . (($extra && $lb > 0) ? '<p class="lbl">Presented by</p>' : '')
+        $one = function (array $a, bool $extra, bool $img) use ($hsrc, $tel, $e, $lb, $st, $two, $flushCfg, $pb): string {
+            $inline = $two && $flushCfg;
+            return (($img && $hsrc($a) !== '') ? '<img class="hd" src="' . $e($hsrc($a)) . '" alt="">' : '') . '<div>' . (($extra && $lb > 0) ? '<p class="lbl">' . $e($pb['label']) . '</p>' : '')
                  . '<p class="nm">' . $e((string)($a['name'] ?? '')) . ($inline && $tel($a) !== '' ? '<span class="tl">' . $e($tel($a)) . '</span>' : '') . '</p>'
-                 . (!$inline && $tel($a) !== '' ? '<p class="tl">' . $e($tel($a)) . '</p>' : '') . (($extra && $st > 0) ? '<p class="st">monthaus.com</p>' : '') . '</div>';
+                 . (!$inline && $tel($a) !== '' ? '<p class="tl">' . $e($tel($a)) . '</p>' : '') . (($extra && $st > 0) ? '<p class="st">' . $e($pb['site']) . '</p>' : '') . '</div>';
         };
         if (!$two) $agHtml = '<div class="ag">' . $one($agents[0] ?? [], true, true) . '</div>';
-        elseif ($flush) {   // the two headshots side by side at the ad's full height, then a line each
+        elseif ($flushCfg) {   // the two headshots side by side at the ad's full height, then a line each
             $agHtml = '<div class="ag two">';
             foreach ($agents as $a) if ($hsrc($a) !== '') $agHtml .= '<img class="hd" src="' . $e($hsrc($a)) . '" alt="">';
             $agHtml .= '<div class="rows">';
             foreach ($agents as $a) $agHtml .= '<div class="row">' . $one($a, false, false) . '</div>';
             $agHtml .= '</div></div>';
         } else {
-            $agHtml = '<div class="ag two">' . (($lb > 0 && empty($B['ag2_row'])) ? '<p class="lbl">Presented by</p>' : '');
+            $agHtml = '<div class="ag two">' . (($lb > 0 && empty($B['ag2_row'])) ? '<p class="lbl">' . $e($pb['label']) . '</p>' : '');
             foreach ($agents as $a) $agHtml .= '<div class="row">' . $one($a, false, true) . '</div>';
             $agHtml .= '</div>';
         }
@@ -229,7 +250,7 @@ function ads_render_style(array $ad, int $i, ?string $base = null, bool $export 
          . ".nm{{$serif};font-weight:{$hWeight};font-size:{$nameSize}px;line-height:1.08;white-space:nowrap}"
          . ".tl{font-size:{$tlNow}px;font-weight:500;letter-spacing:.14em;line-height:1.35;margin-top:" . round($tlNow * ($two ? .2 : .45)) . "px;white-space:nowrap}"
          . ".st{font-size:{$st}px;font-weight:500;letter-spacing:.2em;color:{$soft};line-height:1.4;margin-top:" . round($st * .3) . "px}";
-    if ($two && $flush) {
+    if ($two && $flushCfg) {
         $css .= ".ag{left:0;gap:0}.rows{margin-left:{$gap}px}.row+.row{margin-top:3px}"
               . ".nm{font-family:inherit;font-weight:500;font-size:{$nameSize}px}.nm .tl{display:inline;margin:0 0 0 .5em;font-size:{$nameSize}px;font-weight:400;letter-spacing:.02em;color:{$soft}}";
     } elseif ($two && !empty($B['ag2_row'])) {

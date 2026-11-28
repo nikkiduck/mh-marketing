@@ -78,7 +78,7 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
               <select name="agent" id="adAgent">
                 <option value="0">None</option>
                 <?php foreach ($ad_agents as $a): ?>
-                <option value="<?= (int)$a['id'] ?>"><?= $e($a['name']) ?><?= isset($ad_phones[$a['id']]) ? ' · ' . $e($ad_phones[$a['id']]) : ' · no phone on the profile' ?></option>
+                <option value="<?= (int)$a['id'] ?>" data-name="<?= $e($a['name']) ?>" data-phone="<?= $e($ad_phones[$a['id']] ?? '') ?>"><?= $e($a['name']) ?><?= isset($ad_phones[$a['id']]) ? ' · ' . $e($ad_phones[$a['id']]) : ' · no phone on the profile' ?></option>
                 <?php endforeach; ?>
               </select>
             </label>
@@ -86,7 +86,7 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
               <select name="agent2">
                 <option value="0">None</option>
                 <?php foreach ($ad_agents as $a): ?>
-                <option value="<?= (int)$a['id'] ?>"><?= $e($a['name']) ?><?= isset($ad_phones[$a['id']]) ? ' · ' . $e($ad_phones[$a['id']]) : ' · no phone on the profile' ?></option>
+                <option value="<?= (int)$a['id'] ?>" data-name="<?= $e($a['name']) ?>" data-phone="<?= $e($ad_phones[$a['id']] ?? '') ?>"><?= $e($a['name']) ?><?= isset($ad_phones[$a['id']]) ? ' · ' . $e($ad_phones[$a['id']]) : ' · no phone on the profile' ?></option>
                 <?php endforeach; ?>
               </select>
             </label>
@@ -116,6 +116,40 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
             </label>
           </div>
           <label class="sp-check"><input type="checkbox" name="frame_agent" value="1" checked> Slide 3: Presented by the broker(s) (headshot, name, phone)</label>
+          <?php // Slide 3 is hers to edit (2026-11-28): the text above the names, each name and phone as they read on the ad, the
+                // website text, and the headshots. A name typed with no broker chosen makes the slide by itself (a team). ?>
+          <input type="hidden" name="pb_form" value="1">
+          <div class="ad-pb ad-only-agent">
+            <div class="sp-two">
+              <label class="sp-field">Text above the name (blank = none)
+                <input name="pb_label" value="Presented by" maxlength="40">
+              </label>
+              <label class="sp-field">Website text (blank = none)
+                <input name="pb_site" value="monthaus.com" maxlength="50">
+              </label>
+            </div>
+            <div class="sp-two">
+              <label class="sp-field">Name as it reads (blank = the broker's)
+                <input name="pb_name[1]" maxlength="60" placeholder="Name">
+              </label>
+              <label class="sp-field">Phone as it reads (blank = the broker's)
+                <input name="pb_phone[1]" maxlength="40" placeholder="Phone">
+              </label>
+            </div>
+            <div class="sp-two">
+              <label class="sp-field">Second name (blank = the second broker's)
+                <input name="pb_name[2]" maxlength="60" placeholder="Name">
+              </label>
+              <label class="sp-field">Second phone
+                <input name="pb_phone[2]" maxlength="40" placeholder="Phone">
+              </label>
+            </div>
+            <label class="sp-check"><input type="checkbox" name="pb_heads" value="1" checked> Show the headshot(s)</label>
+            <div class="sp-ranges" style="grid-template-columns:1fr">
+              <label class="sp-range">Headshot size <input type="range" name="pb_head_size" min="50" max="140" step="5" value="100"><output>100%</output></label>
+            </div>
+            <p class="sp-note" style="margin-top:10px">With no broker chosen, a name typed here makes the slide by itself, without a headshot (a team, for one). The smallest sizes leave out the text above the name and the website text.</p>
+          </div>
           <p class="sp-note" style="margin-top:12px">The strips set the headline on one line. The 320 × 50 has room for two lines only: its second slide always leads with the price.</p>
         </section>
       </div>
@@ -204,7 +238,9 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
   };
 
   // ── Which slides are on; which photo (left or right) the tiles and the framer work on ──
-  const on = k => k === 'headline' || (k === 'price' ? f('frame_price').checked : (f('frame_agent').checked && (f('agent').value !== '0' || f('agent2').value !== '0')));
+  // Slide 3 is on when it is ticked and there is someone to present: a broker chosen, or a name typed for one.
+  const anyone = () => f('agent').value !== '0' || f('agent2').value !== '0' || f('pb_name[1]').value.trim() !== '' || f('pb_name[2]').value.trim() !== '';
+  const on = k => k === 'headline' || (k === 'price' ? f('frame_price').checked : (f('frame_agent').checked && anyone()));
   const visible = () => KINDS.filter(on);
   const cur = () => mode === 'all' ? '970x250' : mode;                      // the size the framer is shaped for
   const sizesNow = () => STYLES[style].sizes;
@@ -469,7 +505,16 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
     const want = (f('listing').selectedOptions[0] || {}).dataset.agent || '0';
     f('agent').value = f('agent').querySelector('option[value="' + want + '"]') ? want : '0';
   }
-  function syncSlides() { form.querySelectorAll('.ad-only-price').forEach(el => el.hidden = !f('frame_price').checked); setActive(act, true); }
+  // The names and phones the brokers' profiles give, shown faintly in the boxes they would fill.
+  function syncPb() {
+    [['agent', 1], ['agent2', 2]].forEach(([sel, n]) => {
+      const o = f(sel).selectedOptions[0] || {}, d = o.dataset || {};
+      f('pb_name[' + n + ']').placeholder = d.name || 'Name'; f('pb_phone[' + n + ']').placeholder = d.phone || 'Phone';
+    });
+    form.querySelectorAll('.ad-only-agent').forEach(el => el.hidden = !f('frame_agent').checked);
+    f('pb_head_size').parentElement.querySelector('output').textContent = f('pb_head_size').value + '%';
+  }
+  function syncSlides() { form.querySelectorAll('.ad-only-price').forEach(el => el.hidden = !f('frame_price').checked); syncPb(); setActive(act, true); }
   form.addEventListener('change', e => {
     const n = e.target.name;
     if (n === 'listing') { syncAgent(); syncSlides(); loadPhotos(); return; }
@@ -478,8 +523,15 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
     if (n === 'agent' || n === 'agent2' || n === 'frame_price' || n === 'frame_agent') { syncSlides(); return; }
     update();
   });
+  let hadAnyone = null;
   form.addEventListener('input', e => {
     if (e.target.name === 'scrim_size' || e.target.name === 'scrim_strength') showGrad();
+    if (/^pb_/.test(e.target.name)) {   // slide 3's own fields; a first name typed with no broker chosen brings the slide in
+      if (e.target.name === 'pb_head_size') syncPb();
+      const now = anyone();
+      if (now !== hadAnyone) { hadAnyone = now; syncSlides(); } else update();
+      return;
+    }
     if (['headline', 'headline2', 'price', 'prefix', 'hold', 'scrim_size', 'scrim_strength'].includes(e.target.name)) update();
   });
 
@@ -501,7 +553,7 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
                         : (b.value === 'gif' ? 'Making the GIF' : 'Making the slides') + ' (about ten seconds)… the download starts when it is ready.';
   });
 
-  syncAgent();
+  syncAgent(); syncPb(); hadAnyone = anyone();
   form.querySelectorAll('.ad-only-price').forEach(el => el.hidden = !f('frame_price').checked);
   setStyle(style); loadPhotos();
 })();

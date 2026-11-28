@@ -74,7 +74,27 @@ function ads_from_request(mysqli $conn, array $ctx, array $in): array|string {
     $agent  = $roster[(int)($in['agent'] ?? 0)] ?? null;
     $agent2 = $roster[(int)($in['agent2'] ?? 0)] ?? null;   // a second broker on the Presented by slide (Nikki, 2026-11-09)
     if ($agent2 && $agent && $agent2['id'] === $agent['id']) $agent2 = null;
-    if (!$agent && $agent2) { $agent = $agent2; $agent2 = null; }
+    // The Presented by slide is hers to edit (Nikki, 2026-11-28: "the option to edit the 3rd slide with the headshots"): the
+    // line above the names, each broker's name and phone as they read on the ad (blank = the profile's), the website line, and
+    // the headshots (shown or not, and how large). A name typed with no broker chosen is a broker of its own, with no
+    // headshot: a team such as Weber Boxer Group, which the roster's dropdown does not list.
+    $pbNames = (array)($in['pb_name'] ?? []); $pbPhones = (array)($in['pb_phone'] ?? []);
+    $phones = ads_agent_phones($conn);
+    $ags = [];
+    foreach ([1 => $agent, 2 => $agent2] as $slot => $x) {
+        $name = mb_substr(trim((string)($pbNames[$slot] ?? '')), 0, 60); $phone = mb_substr(trim((string)($pbPhones[$slot] ?? '')), 0, 40);
+        if (!$x && $name === '') continue;
+        $u = $x ? ($x['face_url'] !== '' ? $x['face_url'] : $x['headshot_url']) : '';
+        $f = $u !== '' ? mk_photo_file($u) : '';
+        $ags[] = ['id' => $x ? $x['id'] : 0, 'name' => $name !== '' ? $name : $x['name'], 'phone' => $phone !== '' ? $phone : ($x ? ($phones[$x['id']] ?? '') : ''),
+                  'headshot_url' => $u, 'headshot_file' => ($f !== '' && is_file($f)) ? (realpath($f) ?: $f) : null];
+    }
+    // The form posts pb_form with these; without it (the harness, an older page) the slide reads as it always has.
+    $posted = !empty($in['pb_form']);
+    $pb = ['label' => $posted ? mb_substr(trim((string)($in['pb_label'] ?? '')), 0, 40) : 'Presented by',
+           'site' => $posted ? mb_substr(trim((string)($in['pb_site'] ?? '')), 0, 50) : 'monthaus.com',
+           'heads' => $posted ? !empty($in['pb_heads']) : true,
+           'head_scale' => max(50, min(140, (int)($in['pb_head_size'] ?? 100))) / 100];
     $share = isset(ads_shares()[(string)($in['share'] ?? '')]) ? (string)$in['share'] : ADS_SHARE_DEFAULT;
     // Classic's Photo size, per ad size: a per cent of the designed photo (100 = as designed); ads_photo_pct() keeps it in bounds.
     $psize = [];
@@ -99,7 +119,7 @@ function ads_from_request(mysqli $conn, array $ctx, array $in): array|string {
     // The slides: the headline slide always; the price slide and the Presented by slide when ticked (the latter needs a broker).
     $kinds = ['headline'];
     if (!empty($in['frame_price'])) $kinds[] = 'price';
-    if (!empty($in['frame_agent']) && $agent) $kinds[] = 'agent';
+    if (!empty($in['frame_agent']) && $ags) $kinds[] = 'agent';
 
     // Each slide's photo and framing are posted BY KIND (photo[headline], zoom[price], …), so a slide keeps its photo
     // when another slide is switched off.
@@ -120,18 +140,10 @@ function ads_from_request(mysqli $conn, array $ctx, array $in): array|string {
         ];
     }
 
-    $ags = [];
-    foreach ([$agent, $agent2] as $x) {
-        if (!$x) continue;
-        $u = $x['face_url'] !== '' ? $x['face_url'] : $x['headshot_url'];
-        $f = $u !== '' ? mk_photo_file($u) : '';
-        $ags[] = ['id' => $x['id'], 'name' => $x['name'], 'phone' => ads_agent_phones($conn)[$x['id']] ?? '',
-                  'headshot_url' => $u, 'headshot_file' => ($f !== '' && is_file($f)) ? (realpath($f) ?: $f) : null];
-    }
     $preview = max(0, min(count($frames) - 1, (int)($in['frame'] ?? 0)));
     return [
         'size' => $size, 'style' => $style, 'share' => $share, 'psize' => $psize, 'scrim_size' => $scrimSize, 'scrim_strength' => $scrimStrength, 'texture' => $texture, 'hold' => $hold, 'prefix' => $prefix,
-        'listing' => $listing, 'agents' => $ags, 'frames' => $frames, 'preview' => $preview,
+        'listing' => $listing, 'agents' => $ags, 'pb' => $pb, 'frames' => $frames, 'preview' => $preview,
         'name_base' => $prefix . '_' . ads_slug((string)$listing['address']) . ($style !== ADS_STYLE_DEFAULT ? '_' . $style : ''),
         'name' => $prefix . '_' . ads_slug((string)$listing['address']) . ($style !== ADS_STYLE_DEFAULT ? '_' . $style : '') . '_' . $size,
     ];
