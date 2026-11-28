@@ -4124,6 +4124,23 @@ sizes, InDesign for one-offs. The prototype, a card on social_media.php
   Impact 935 KB at 128. Harness: `--styles` renders Full Bleed at every
   size (`--classic` adds Classic's marquee and rectangle). Boards of every
   size: `Mont Haus Master/Advertising/Full Bleed all sizes 2026-11-18/`.
+- **gifsicle packs a GIF that is over the cap (2026-11-28, Nikki asked for a
+  "really good" GIF compressor in the tool).** The online compressors are
+  gifsicle's lossy mode behind a form, so it runs on the box instead:
+  `/usr/bin/gifsicle` (Debian's 1.93, `apt-get install
+  --no-install-recommends gifsicle`), `ADS_GIFSICLE` and `ads_gif_lossy()`
+  in inc/ads_export.php. **A file that fits as Imagick made it is left
+  alone**; one that does not is tried at 256 colors with `--lossy` 20, 40,
+  60, 80 before any colors are given up, then the old color steps at 80
+  (`ads_gif_steps()` is now [colors, dither, lossy]; without gifsicle the
+  old steps run). The weight check reads "256 colors, compression 40".
+  Measured on 970 Powder Lane, three slides: lossy 40 takes about 30 % off
+  a 256 color GIF and 80 about 45 %; plain `-O3` gains nothing over
+  Imagick's optimizeImageLayers. The Impact: 900 KB at 256 colors,
+  compression 40 (Full Bleed; was 935 KB at 128 colors, a mottled scrim),
+  974 KB the same way in Classic. Compressing the sizes that already fit
+  was left out on purpose; lossy 40 on all of them is the change to make
+  if a paper lowers its cap.
 - **Full Bleed as InDesign files (2026-11-18, Nikki: "export the files/sizes
   you just created ... as an InDesign idml file so I can tweak locally").**
   `tests/export_ads_idml.php <outdir> <links-uri>` (run on the server) writes

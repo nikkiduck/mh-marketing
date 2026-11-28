@@ -5,7 +5,8 @@
  * can make a real GIF on the server: headless Chromium screenshots each
  * slide (the Instagram export's command with the ad's window size and a
  * device scale factor), Imagick quantises the frames, sets the hold, loops
- * for ever and trims each frame to what changed; or writes the slides as 2x
+ * for ever and trims each frame to what changed, and gifsicle's lossy mode
+ * packs a file that is over the cap; or writes the slides as 2x
  * JPGs into a ZIP for Photoshop. Needs inc/ads_render.php.
  */
 require_once __DIR__ . '/ads_render.php';
@@ -13,14 +14,41 @@ require_once __DIR__ . '/ads_render.php';
 if (!defined('SOCIAL_CHROMIUM')) define('SOCIAL_CHROMIUM', '/usr/bin/chromium');
 const ADS_SLIDE_SCALE = 2;   // the Photoshop slides: 2x (1940 x 500 for the marquee)
 
+if (!defined('ADS_GIFSICLE')) define('ADS_GIFSICLE', '/usr/bin/gifsicle');   // Debian's package (1.93), installed 2026-11-28
+
 /**
  * The GIF settings tried, in order, until the file fits ADS_GIF_MAX: [colours,
- * dither]. Fewer colours first, then the same without dither, which packs far
- * smaller (flat areas compress) at the cost of banding in skies; the big
- * Impact unit is the only size that gets that far.
+ * dither, lossy]. A file that fits as Imagick made it is left alone. One that
+ * does not is first packed by gifsicle's lossy mode at all 256 colours (20 to
+ * 80: a faint grain in flat areas, far kinder than giving up colours; the
+ * Impact fits at 40 where it used to drop to 128 colours), then with fewer
+ * colours, then without dither (flat areas pack small, skies band). Without
+ * gifsicle on the box the lossy steps are left out and the rest is as it was
+ * before 2026-11-28.
  */
 function ads_gif_steps(): array {
-    return [[256, true], [192, true], [128, true], [96, true], [64, true], [128, false], [64, false], [32, false]];
+    $plain = [[256, true, 0], [192, true, 0], [128, true, 0], [96, true, 0], [64, true, 0], [128, false, 0], [64, false, 0], [32, false, 0]];
+    if (!is_executable(ADS_GIFSICLE)) return $plain;
+    return [[256, true, 0], [256, true, 20], [256, true, 40], [256, true, 60], [256, true, 80],
+            [192, true, 80], [128, true, 80], [96, true, 80], [64, true, 80], [128, false, 80], [64, false, 80], [32, false, 80]];
+}
+
+/**
+ * A GIF packed smaller by gifsicle's lossy mode ($lossy 20 light to 200
+ * heavy): the same frames, timing and loop, the pixels nudged so they
+ * compress. Null when gifsicle is missing or fails (the caller keeps what it had).
+ */
+function ads_gif_lossy(string $gif, int $lossy): ?string {
+    if (!is_executable(ADS_GIFSICLE)) return null;
+    $in = tempnam(sys_get_temp_dir(), 'mh-gif-');
+    if ($in === false || file_put_contents($in, $gif) === false) { error_log('ads_export: cannot write a GIF for gifsicle'); return null; }
+    $out = $in . '.out';
+    exec('/usr/bin/timeout 60 /usr/bin/nice -n 10 ' . escapeshellarg(ADS_GIFSICLE) . ' -O3 --lossy=' . max(1, min(200, $lossy))
+       . ' ' . escapeshellarg($in) . ' -o ' . escapeshellarg($out) . ' 2>&1', $lines, $rc);
+    $bytes = ($rc === 0 && is_file($out)) ? file_get_contents($out) : false;
+    @unlink($in); @unlink($out);
+    if ($bytes === false || $bytes === '') { error_log('ads_export: gifsicle rc=' . $rc . ' ' . implode(' | ', array_slice($lines, -2))); return null; }
+    return $bytes;
 }
 
 /** The ad as it is for another size: the size and the file name follow. */
@@ -128,18 +156,28 @@ function ads_build_gif(array $pngs, float $hold, int $colors, bool $dither = tru
 /**
  * The ad as a GIF under ADS_GIF_MAX where possible: the frames once, then
  * each step of ads_gif_steps() until it fits. ['gif' => bytes, 'bytes' => n,
- * 'colors' => n, 'dither' => bool, 'how' => "128 colours" | "64 colours, no
- * dither", 'fits' => bool, 'frames' => n], or null when the frames could not
- * be made.
+ * 'colors' => n, 'dither' => bool, 'lossy' => 0 | gifsicle's level, 'how' =>
+ * "256 colors" | "256 colors, compression 40" | "64 colors, no dither,
+ * compression 80", 'fits' => bool, 'frames' => n], or null when the frames
+ * could not be made.
  */
 function ads_export_gif(array $ad): ?array {
     $pngs = ads_frame_pngs($ad, 1);
     if ($pngs === null) return null;
     $best = null;
-    foreach (ads_gif_steps() as [$colors, $dither]) {
-        $gif = ads_build_gif($pngs, (float)$ad['hold'], $colors, $dither);
-        if ($gif === null) return null;
-        $best = ['gif' => $gif, 'bytes' => strlen($gif), 'colors' => $colors, 'dither' => $dither, 'how' => $colors . ' colors' . ($dither ? '' : ', no dither'),
+    $made = [];   // Imagick's GIF per colours + dither, made once however many lossy levels are tried on it
+    foreach (ads_gif_steps() as [$colors, $dither, $lossy]) {
+        $key = $colors . ($dither ? 'd' : 'n');
+        $made[$key] ??= ads_build_gif($pngs, (float)$ad['hold'], $colors, $dither);
+        if ($made[$key] === null) return null;
+        $gif = $made[$key];
+        if ($lossy > 0) {
+            $packed = ads_gif_lossy($gif, $lossy);
+            if ($packed === null || strlen($packed) >= strlen($gif)) continue;   // gifsicle failed or did not help: the next step
+            $gif = $packed;
+        }
+        $best = ['gif' => $gif, 'bytes' => strlen($gif), 'colors' => $colors, 'dither' => $dither, 'lossy' => $lossy,
+                 'how' => $colors . ' colors' . ($dither ? '' : ', no dither') . ($lossy > 0 ? ', compression ' . $lossy : ''),
                  'fits' => strlen($gif) <= ADS_GIF_MAX, 'frames' => count($pngs)];
         if ($best['fits']) break;
     }
