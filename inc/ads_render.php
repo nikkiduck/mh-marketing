@@ -114,10 +114,12 @@ function ads_size(string $k): array { return ads_sizes()[$k] ?? ads_sizes()['970
  * The boxes of a size: [photo w, photo h, panel x, panel y, panel w, panel h,
  * second photo x or null]. $share is the marquee's Photo width choice.
  */
-function ads_geometry(array $S, int $share): array {
+function ads_geometry(array $S, int $share, ?float $pct = null): array {
     $W = $S['w']; $H = $S['h'];
-    if ($S['layout'] === 'top') return [$W, $H - $S['panel_h'], 0, 0, $W, $S['panel_h'], null];
-    $pw = $S['pw'] > 0 ? $S['pw'] : (int)round($W * $share / 100);
+    // $pct, when given, is the photo's share of the ad from the Photo size slider (ads_photo_pct()): of the width, or of
+    // the height where the panel sits on top. Without it the size is drawn as designed, to the pixel.
+    if ($S['layout'] === 'top') { $ph = $pct === null ? $H - $S['panel_h'] : (int)round($H * $pct / 100); return [$W, $ph, 0, 0, $W, $H - $ph, null]; }
+    $pw = $pct !== null ? (int)round($W * $pct / 100) : ($S['pw'] > 0 ? $S['pw'] : (int)round($W * $share / 100));
     if ($S['layout'] === 'tri') return [$pw, $H, $pw, 0, $W - 2 * $pw, $H, $W - $pw];
     return [$pw, $H, $pw, 0, $W - $pw, $H, null];
 }
@@ -127,7 +129,8 @@ function ads_size_boxes(): array {
     $out = [];
     foreach (ads_sizes() as $k => $S) {
         [$pw, $ph] = ads_geometry($S, (int)ADS_SHARE_DEFAULT);
-        $out[$k] = ['name' => $S['name'], 'w' => $S['w'], 'h' => $S['h'], 'layout' => $S['layout'], 'pw' => ($S['layout'] !== 'top' && $S['pw'] === 0) ? 0 : $pw, 'ph' => $ph];
+        $out[$k] = ['name' => $S['name'], 'w' => $S['w'], 'h' => $S['h'], 'layout' => $S['layout'], 'pw' => ($S['layout'] !== 'top' && $S['pw'] === 0) ? 0 : $pw, 'ph' => $ph,
+                    'share' => array_map(fn($v) => round($v, 2), ads_share_range($k))];   // [designed, least, most] for the Photo size slider
     }
     return $out;
 }
@@ -142,6 +145,37 @@ function ads_fit(float $size, int $chars, float $width, float $per, float $floor
 /** How much of the width the photo takes (Nikki, 2026-11-09: "more of the photo, don't just split in half"). */
 function ads_shares(): array { return ['50' => 'Half', '58' => 'More photo', '65' => 'Most photo']; }
 const ADS_SHARE_DEFAULT = '58';
+
+/**
+ * Classic's Photo size, for every size (Nikki, 2026-11-28: "control (or
+ * slide?) the size of the image on the Classic style regardless of ad size
+ * (i.e., Leaderboard)"; the three pills above moved the marquee alone). How
+ * small and how large each size's photo may be made, in % of the ad's width
+ * (of its HEIGHT on the rectangle, whose panel sits on top; EACH photo on the
+ * sizes with one either side). The limits keep room for the words and the
+ * logo: past them the type would have to shrink below what reads.
+ */
+function ads_share_limits(): array {
+    // Checked at both ends on 2026-11-28 with a two-line headline and a broker slide: at 70 the marquee's broker lines ran into
+    // the logo (65 was "Most photo"), at 58 the 320 x 100's phone number ran off the edge.
+    return ['970x250' => [35, 65], '300x250' => [45, 66], '728x90' => [22, 55], '970x90' => [16, 33], '320x100' => [28, 50], '320x50' => [22, 46], '1920x400' => [20, 38]];
+}
+/** A size's photo share: [as designed, least, most], in %. $share is the marquee's designed one. */
+function ads_share_range(string $size, int $share = 0): array {
+    $S = ads_size($size); [$min, $max] = ads_share_limits()[$size] ?? [30, 60];
+    $def = $S['layout'] === 'top' ? ($S['h'] - $S['panel_h']) / $S['h'] * 100 : ($S['pw'] > 0 ? $S['pw'] / $S['w'] * 100 : (float)($share ?: (int)ADS_SHARE_DEFAULT));
+    return [$def, (float)$min, (float)$max];
+}
+/**
+ * The photo's share for a slider position: $rel is a per cent of the designed
+ * size (100 = as designed, which returns null so the size is drawn to its
+ * designed pixels), kept within the size's limits.
+ */
+function ads_photo_pct(string $size, int $rel, int $share = 0): ?float {
+    if ($rel === 100) return null;
+    [$def, $min, $max] = ads_share_range($size, $share);
+    return max($min, min($max, $def * $rel / 100));
+}
 
 /** The slide kinds. */
 function ads_frame_kinds(): array { return ['headline' => 'Headline', 'price' => 'Headline + price', 'agent' => 'Presented by']; }
@@ -221,7 +255,8 @@ function ads_render_frame(array $ad, int $i, ?string $base = null, bool $export 
     $S    = ads_size((string)($ad['size'] ?? '970x250'));
     $W = $S['w']; $H = $S['h']; $pad = $S['pad_l'];
     $share = isset(ads_shares()[(string)($ad['share'] ?? '')]) ? (int)$ad['share'] : (int)ADS_SHARE_DEFAULT;
-    [$PW, $PH, $panX, $panY, $panW, $panH, $p2x] = ads_geometry($S, $share);
+    $rel = (int)(((array)($ad['psize'] ?? []))[(string)($ad['size'] ?? '970x250')] ?? 100);   // the Photo size slider's position for this size
+    [$PW, $PH, $panX, $panY, $panW, $panH, $p2x] = ads_geometry($S, $share, ads_photo_pct((string)($ad['size'] ?? '970x250'), $rel, $share));
     $c    = ads_palette($base);
     $f    = $ad['frames'][$i] ?? ($ad['frames'][0] ?? []);
     $kind = isset(ads_frame_kinds()[(string)($f['kind'] ?? '')]) ? (string)$f['kind'] : 'headline';

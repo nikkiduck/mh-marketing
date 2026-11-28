@@ -4288,6 +4288,21 @@ sizes, InDesign for one-offs. The prototype, a card on social_media.php
   and strength every stop's opacity (the logo's small scrim takes the
   strength only). Reset appears once either has moved. The InDesign export
   does not read them.
+- **Classic's Photo size, every size (2026-11-28, Nikki: "control (or
+  slide?) the size of the image on the Classic style regardless of ad size
+  (i.e., Leaderboard)").** The Half / More photo / Most photo pills moved the
+  marquee alone, so on any other size they did nothing. Now a slider under
+  Photos: on one size it sets that size's photo, on All sizes it moves every
+  size together; Reset puts back the design. The value is a per cent of the
+  DESIGNED photo (100 = as designed, drawn to the designed pixels), one per
+  ad size, posted as `psize[size]`; `ads_photo_pct()` turns it into the
+  photo's share of the ad and keeps it within `ads_share_limits()` (per cent
+  of the width; of the HEIGHT on the rectangle, whose panel is on top; each
+  photo on the two-photo sizes), and `ads_geometry()` takes that share. The
+  limits were checked at both ends with a two-line headline and a broker
+  slide; widen one only after rendering it. `ads_shares()` and
+  `ADS_SHARE_DEFAULT` remain as the marquee's designed 58 %. Full Bleed has
+  no panel and no such slider.
 - Not built yet (the plan, if Nikki goes on): the RoS agents ad, the
   corporate single-image JPG ads with saved taglines, saved ad sets,
   attaching an export to the agent's placement on the Advertising tab, the

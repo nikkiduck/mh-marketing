@@ -76,6 +76,9 @@ function ads_from_request(mysqli $conn, array $ctx, array $in): array|string {
     if ($agent2 && $agent && $agent2['id'] === $agent['id']) $agent2 = null;
     if (!$agent && $agent2) { $agent = $agent2; $agent2 = null; }
     $share = isset(ads_shares()[(string)($in['share'] ?? '')]) ? (string)$in['share'] : ADS_SHARE_DEFAULT;
+    // Classic's Photo size, per ad size: a per cent of the designed photo (100 = as designed); ads_photo_pct() keeps it in bounds.
+    $psize = [];
+    foreach ((array)($in['psize'] ?? []) as $k => $v) if (isset(ads_sizes()[(string)$k])) $psize[(string)$k] = max(30, min(250, (int)$v));
     $style = isset(ads_styles()[(string)($in['style'] ?? '')]) ? (string)$in['style'] : ADS_STYLE_DEFAULT;   // the layout (2026-11-18): Full Bleed unless Classic is asked for
 
     // Full Bleed's gradient: its size (40 to 160 % of the designed reach) and strength (0 to 150 % of the designed darkness).
@@ -127,7 +130,7 @@ function ads_from_request(mysqli $conn, array $ctx, array $in): array|string {
     }
     $preview = max(0, min(count($frames) - 1, (int)($in['frame'] ?? 0)));
     return [
-        'size' => $size, 'style' => $style, 'share' => $share, 'scrim_size' => $scrimSize, 'scrim_strength' => $scrimStrength, 'texture' => $texture, 'hold' => $hold, 'prefix' => $prefix,
+        'size' => $size, 'style' => $style, 'share' => $share, 'psize' => $psize, 'scrim_size' => $scrimSize, 'scrim_strength' => $scrimStrength, 'texture' => $texture, 'hold' => $hold, 'prefix' => $prefix,
         'listing' => $listing, 'agents' => $ags, 'frames' => $frames, 'preview' => $preview,
         'name_base' => $prefix . '_' . ads_slug((string)$listing['address']) . ($style !== ADS_STYLE_DEFAULT ? '_' . $style : ''),
         'name' => $prefix . '_' . ads_slug((string)$listing['address']) . ($style !== ADS_STYLE_DEFAULT ? '_' . $style : '') . '_' . $size,

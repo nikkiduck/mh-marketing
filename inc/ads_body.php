@@ -29,6 +29,7 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
     <input type="hidden" name="csrf_token" value="<?= $e($csrf) ?>">
     <input type="hidden" name="size" value="970x250">
     <input type="hidden" name="style" value="<?= $e(ADS_STYLE_DEFAULT) ?>">
+    <?php foreach ($boxes as $k => $b): /* Classic's Photo size for each ad size, a per cent of the designed photo */ ?><input type="hidden" name="psize[<?= $e($k) ?>]" value="100"><?php endforeach; ?>
     <?php foreach ($kinds as $k => $t): foreach (['', '2'] as $sfx): ?>
     <input type="hidden" name="photo<?= $sfx ?>[<?= $e($k) ?>]" value=""><input type="hidden" name="zoom<?= $sfx ?>[<?= $e($k) ?>]" value="1"><input type="hidden" name="fx<?= $sfx ?>[<?= $e($k) ?>]" value="50"><input type="hidden" name="fy<?= $sfx ?>[<?= $e($k) ?>]" value="50">
     <?php endforeach; endforeach; ?>
@@ -128,11 +129,13 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
             <label class="sp-pillopt"><input type="radio" name="_side" value="" checked><span>Left</span></label>
             <label class="sp-pillopt"><input type="radio" name="_side" value="2"><span>Right (970 × 90 and Impact)</span></label>
           </div>
-          <div class="sp-look" id="adShare">
-            <span class="sp-look-l">Photo width, Marquee</span>
-            <?php foreach (ads_shares() as $k => $t): ?>
-            <label class="sp-pillopt"><input type="radio" name="share" value="<?= $e($k) ?>"<?= $k === ADS_SHARE_DEFAULT ? ' checked' : '' ?>><span><?= $e($t) ?></span></label>
-            <?php endforeach; ?>
+          <?php // Classic's Photo size (2026-11-28): a slider for the size in view, every size together on All sizes. The three
+                // Half / More photo / Most photo pills it replaces moved the marquee alone. ?>
+          <div class="ad-grad" id="adShare">
+            <span class="sp-look-l" id="adPsizeL">Photo size</span><button type="button" class="ad-grad-reset" id="adPsizeReset" hidden>Reset</button>
+            <div class="sp-ranges" style="grid-template-columns:1fr">
+              <label class="sp-range">Smaller <input type="range" id="adPsize" min="60" max="150" step="1" value="100"> Larger <output>100%</output></label>
+            </div>
           </div>
           <div class="sp-framing" style="margin-top:14px">
             <div class="sp-framer empty ad-framer" id="adFramer"><img id="adFramerImg" alt="" draggable="false"><span class="sp-framer-hint">Drag to move</span></div>
@@ -252,13 +255,13 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
     form.querySelectorAll('.ad-one').forEach(b => b.disabled = m === 'all');
     sideRow.hidden = !twoSided();
     sizeOut.textContent = m === 'all' ? HELP.all : HELP.one; sizeOut.classList.remove('bad');
-    shapeFramer(); setActive(act, true);
+    psizeSync(); shapeFramer(); setActive(act, true);
   }
   function setStyle(k) {
     style = k;
     f('style').value = k;
     stylePills.querySelectorAll('.ad-pill').forEach(p => p.classList.toggle('on', p.dataset.style === k));
-    // The Photo width choice and the panel texture are Classic's: Full Bleed has no panel.
+    // The Photo size slider and the panel texture are Classic's: Full Bleed has no panel.
     document.getElementById('adShare').hidden = k !== 'classic'; document.getElementById('adTexture').hidden = k !== 'classic';
     document.getElementById('adGrad').hidden = k !== 'bleed';   // and the gradient is Full Bleed's
     setMode(mode);
@@ -380,11 +383,35 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
   gradReset.addEventListener('click', () => { f('scrim_size').value = 100; f('scrim_strength').value = 100; showGrad(); update(); });
 
   // ── Framing: the same CSS the slide uses, as a control; drag and zoom write the active slide's fields ──
+  // Classic's Photo size: each size's own, a per cent of its designed photo, kept within that size's limits (SIZES[..].share =
+  // [designed, least, most] per cent of the ad's width; of its height on the rectangle, whose panel is on top).
+  const psizeCtl = document.getElementById('adPsize'), psizeReset = document.getElementById('adPsizeReset'), psizeL = document.getElementById('adPsizeL');
+  const psizeBounds = z => { const [d, lo, hi] = SIZES[z].share; return [Math.ceil(lo / d * 100), Math.floor(hi / d * 100)]; };
+  const psizeFld = z => f('psize[' + z + ']');
+  const psizePct = z => { const [d, lo, hi] = SIZES[z].share; return Math.max(lo, Math.min(hi, d * (+psizeFld(z).value) / 100)); };   // the photo's share now
+  function psizeSync() {   // the slider shows the size in view; on All sizes, the marquee's, and moves every size together
+    const z = cur(), all = mode === 'all', [lo, hi] = all ? [60, 150] : psizeBounds(z);
+    psizeCtl.min = lo; psizeCtl.max = hi; psizeCtl.value = psizeFld(z).value;
+    psizeL.textContent = all ? 'Photo size, every size' : 'Photo size, ' + SIZES[z].name;
+    psizeShow();
+  }
+  function psizeShow() {
+    psizeCtl.parentElement.querySelector('output').textContent = psizeCtl.value + '%';
+    psizeReset.hidden = mode === 'all' ? Object.keys(SIZES).every(z => psizeFld(z).value === '100') : psizeFld(cur()).value === '100';
+  }
+  function psizeSet(v) {
+    const set = z => { const [lo, hi] = psizeBounds(z); psizeFld(z).value = Math.max(lo, Math.min(hi, Math.round(v))); };
+    if (mode === 'all') Object.keys(SIZES).forEach(set); else set(mode);
+    psizeShow(); shapeFramer(); framerApply(); update();
+  }
+  psizeCtl.addEventListener('input', () => psizeSet(+psizeCtl.value));
+  psizeReset.addEventListener('click', () => { psizeCtl.value = 100; psizeSet(100); });
   function shapeFramer() {
-    const b = SIZES[cur()], pw = b.pw || Math.round(b.w * (+(form.querySelector('input[name="share"]:checked') || {}).value || 58) / 100);
-    // Full Bleed's photo is the whole ad, so it is framed in the whole ad; Classic's in its photo box.
+    const b = SIZES[cur()];
+    // Full Bleed's photo is the whole ad, so it is framed in the whole ad; Classic's in its photo box, at the size it has now.
     if (style === 'bleed') framer.style.aspectRatio = b.w + ' / ' + b.h;
-    else framer.style.aspectRatio = pw + ' / ' + b.ph;
+    else if (b.layout === 'top') framer.style.aspectRatio = b.w + ' / ' + Math.round(b.h * psizePct(cur()) / 100);
+    else framer.style.aspectRatio = Math.round(b.w * psizePct(cur()) / 100) + ' / ' + b.h;
   }
   function framerLoad() {
     const t = tiles.find(p => p.id === fld('photo').value), src = t ? t.large : '';
@@ -423,7 +450,6 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
     if (n === 'listing') { syncAgent(); syncSlides(); loadPhotos(); return; }
     if (n === 'agent') agentTouched = true;
     if (n === '_side') { framerLoad(); paintBadges(); return; }
-    if (n === 'share') { shapeFramer(); framerApply(); }
     if (n === 'agent' || n === 'agent2' || n === 'frame_price' || n === 'frame_agent') { syncSlides(); return; }
     update();
   });
