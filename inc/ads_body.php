@@ -11,7 +11,10 @@
  * Expects: $ctx (the admin's social context), $csrf, $ad_listings
  * (plan_listings()), $ad_agents (plan_agents()), $ad_phones
  * (ads_agent_phones()), the endpoint URLs ($render_url, $export_url,
- * $photos_url).
+ * $photos_url, $compress_url).
+ *
+ * Under the builder, on its own: Compress your own GIF (2026-11-28), a file
+ * from her computer packed by ad_compress.php and handed back.
  */
 $e = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
 $kinds = ads_frame_kinds();
@@ -155,6 +158,74 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
       </div>
     </div>
   </form>
+
+  <?php // A GIF of her own (2026-11-28): outside the builder's form on purpose, so the file never rides along with a preview or an export. ?>
+  <section class="sp-step ad-own" id="adOwn">
+    <h2 class="sp-step-h">Compress your own GIF</h2>
+    <p class="sp-help">Made a GIF yourself, in Photoshop for one? Upload it here and get it back smaller. It has nothing to do with the ad above. Up to <?= (int)(ADS_UPLOAD_MAX / 1000000) ?> MB.</p>
+    <div class="sp-two">
+      <label class="sp-field">How much to take off
+        <select id="adOwnLevel">
+          <?php foreach (ads_shrink_levels() as $k => $t): ?>
+          <option value="<?= $e($k) ?>"><?= $e($t) ?></option>
+          <?php endforeach; ?>
+        </select>
+      </label>
+    </div>
+    <div class="sp-actions">
+      <input type="file" id="adOwnFile" accept="image/gif,.gif" hidden>
+      <button type="button" class="sp-btn" id="adOwnPick">Upload a GIF</button>
+      <a class="sp-btn sp-btn-soft" id="adOwnGet" hidden>Download the smaller GIF</a>
+    </div>
+    <p class="sp-help" id="adOwnOut"></p>
+    <img class="ad-own-img" id="adOwnImg" alt="" hidden>
+  </section>
+
+<script>
+// ── A GIF of her own: uploaded, packed on the server, handed back ──
+(function () {
+  const COMPRESS = <?= json_encode($compress_url) ?>, CSRF = <?= json_encode($csrf) ?>, MAX = <?= (int)ADS_UPLOAD_MAX ?>;
+  const file = document.getElementById('adOwnFile'), pick = document.getElementById('adOwnPick'), level = document.getElementById('adOwnLevel');
+  const out = document.getElementById('adOwnOut'), get = document.getElementById('adOwnGet'), img = document.getElementById('adOwnImg');
+  const size = n => n >= 1e6 ? (n / 1e6).toFixed(2) + ' MB' : Math.round(n / 1e3).toLocaleString('en-US') + ' KB';
+  let mine = null, url = '', busy = false;
+  const say = (t, bad) => { out.textContent = t; out.classList.toggle('bad', !!bad); };
+  const clear = () => { if (url) URL.revokeObjectURL(url); url = ''; get.hidden = true; img.hidden = true; img.removeAttribute('src'); };
+  async function run() {
+    if (!mine || busy) return;
+    clear();
+    if (mine.size > MAX) { say('That file is ' + size(mine.size) + '. The limit is ' + Math.round(MAX / 1e6) + ' MB.', true); return; }
+    busy = true; pick.disabled = true; level.disabled = true;
+    say('Compressing ' + mine.name + ' (' + size(mine.size) + ')… a big one can take a minute.');
+    try {
+      const fd = new FormData(); fd.set('csrf_token', CSRF); fd.set('level', level.value); fd.set('gif', mine, mine.name);
+      const r = await fetch(COMPRESS, { method: 'POST', body: fd, credentials: 'same-origin' });
+      if ((r.headers.get('Content-Type') || '').indexOf('image/gif') !== 0) {
+        let j = {}; try { j = await r.json(); } catch (e) {}
+        say(j.error || 'The GIF did not come back. Try again.', true);
+      } else {
+        const h = n => r.headers.get('X-Ad-' + n) || '';
+        const before = +h('Before'), after = +h('After'), fits = h('Fits') === '1', changed = h('Changed') === '1';
+        const facts = h('Size').replace('x', ' x ') + ', ' + h('Frames') + (h('Frames') === '1' ? ' frame' : ' frames');
+        const blob = await r.blob();
+        url = URL.createObjectURL(blob);
+        img.src = url; img.hidden = false;
+        if (!changed) {
+          say(facts + ': ' + size(before) + (fits ? ', already under 1 MB, so it was left as it is. Choose Light, Medium or Strong to make it smaller anyway.' : '. It could not be made any smaller.'), !fits);
+        } else {
+          get.href = url; get.download = h('Name') || 'ad_small.gif'; get.hidden = false;
+          say(facts + ': ' + size(before) + ' down to ' + size(after) + ' (' + Math.round((1 - after / before) * 100) + '% smaller, ' + h('How') + ').'
+            + (fits ? ' Under the 1 MB cap.' : ' Still over the 1 MB cap: it needs fewer frames or a smaller size.'), !fits);
+        }
+      }
+    } catch (e) { say('The GIF did not come back. Try again.', true); }
+    busy = false; pick.disabled = false; level.disabled = false;
+  }
+  pick.addEventListener('click', () => file.click());
+  file.addEventListener('change', () => { if (file.files[0]) { mine = file.files[0]; run(); } file.value = ''; });
+  level.addEventListener('change', run);   // the same file again at the new setting
+})();
+</script>
 
 <script>
 (function () {

@@ -34,21 +34,73 @@ function ads_gif_steps(): array {
 }
 
 /**
- * A GIF packed smaller by gifsicle's lossy mode ($lossy 20 light to 200
- * heavy): the same frames, timing and loop, the pixels nudged so they
- * compress. Null when gifsicle is missing or fails (the caller keeps what it had).
+ * A GIF packed smaller by gifsicle: the same frames, timing and loop, the
+ * pixels nudged so they compress ($lossy 20 light to 200 heavy; 0 = only
+ * what costs nothing), and, when $colors is given, the palette cut to that
+ * many. Null when gifsicle is missing or fails (the caller keeps what it had).
  */
-function ads_gif_lossy(string $gif, int $lossy): ?string {
+function ads_gif_lossy(string $gif, int $lossy, int $colors = 0): ?string {
     if (!is_executable(ADS_GIFSICLE)) return null;
     $in = tempnam(sys_get_temp_dir(), 'mh-gif-');
     if ($in === false || file_put_contents($in, $gif) === false) { error_log('ads_export: cannot write a GIF for gifsicle'); return null; }
     $out = $in . '.out';
-    exec('/usr/bin/timeout 60 /usr/bin/nice -n 10 ' . escapeshellarg(ADS_GIFSICLE) . ' -O3 --lossy=' . max(1, min(200, $lossy))
+    exec('/usr/bin/timeout 90 /usr/bin/nice -n 10 ' . escapeshellarg(ADS_GIFSICLE) . ' -O3'
+       . ($lossy > 0 ? ' --lossy=' . min(200, $lossy) : '') . ($colors > 0 ? ' --colors ' . max(2, min(256, $colors)) : '')
        . ' ' . escapeshellarg($in) . ' -o ' . escapeshellarg($out) . ' 2>&1', $lines, $rc);
     $bytes = ($rc === 0 && is_file($out)) ? file_get_contents($out) : false;
     @unlink($in); @unlink($out);
     if ($bytes === false || $bytes === '') { error_log('ads_export: gifsicle rc=' . $rc . ' ' . implode(' | ', array_slice($lines, -2))); return null; }
     return $bytes;
+}
+
+const ADS_UPLOAD_MAX = 20000000;   // a GIF brought from her own computer (ad_compress.php): 20 MB
+
+/** How much to take off a GIF of her own: the choice on the page → what it does. */
+function ads_shrink_levels(): array {
+    return ['fit' => 'Enough to fit under 1 MB', 'light' => 'Light', 'medium' => 'Medium', 'strong' => 'Strong'];
+}
+
+/** A GIF's width, height and number of frames, or null when the bytes are not a GIF Imagick can read. */
+function ads_gif_facts(string $gif): ?array {
+    if (strncmp($gif, 'GIF8', 4) !== 0) return null;
+    $i = @getimagesizefromstring($gif);
+    if (!$i || $i[2] !== IMAGETYPE_GIF) return null;
+    $n = 1;
+    if (class_exists('Imagick')) {
+        try { $im = new Imagick(); $im->pingImageBlob($gif); $n = max(1, $im->getNumberImages()); $im->clear(); }
+        catch (Throwable $e) { return null; }
+    }
+    return ['w' => (int)$i[0], 'h' => (int)$i[1], 'frames' => $n];
+}
+
+/**
+ * A GIF made elsewhere (Photoshop, say), packed by gifsicle. $level 'fit':
+ * left alone when it is already under ADS_GIF_MAX; else the lightest of
+ * gifsicle's settings that gets it there (what costs nothing first, then
+ * lossy 20 to 200, then fewer colors as well). 'light' | 'medium' | 'strong'
+ * = lossy 40 | 80 | 120 whatever it weighs. ['gif' => bytes, 'bytes' => n,
+ * 'before' => n, 'changed' => bool, 'how' => "compression 40" | "as it was",
+ * 'fits' => bool]; null when gifsicle is missing or could not read the file.
+ */
+function ads_gif_shrink(string $gif, string $level): ?array {
+    $before = strlen($gif);
+    $res = fn(string $g, string $how) => ['gif' => $g, 'bytes' => strlen($g), 'before' => $before, 'changed' => $g !== $gif, 'how' => $how, 'fits' => strlen($g) <= ADS_GIF_MAX];
+    $fixed = ['light' => 40, 'medium' => 80, 'strong' => 120];
+    if (isset($fixed[$level])) {
+        $g = ads_gif_lossy($gif, $fixed[$level]);
+        if ($g === null) return null;
+        return strlen($g) < $before ? $res($g, 'compression ' . $fixed[$level]) : $res($gif, 'as it was');
+    }
+    if ($before <= ADS_GIF_MAX) return $res($gif, 'as it was');
+    $best = null;
+    foreach ([[0, 0], [20, 0], [40, 0], [60, 0], [80, 0], [120, 0], [160, 0], [200, 0], [200, 128], [200, 64]] as [$lossy, $colors]) {
+        $g = ads_gif_lossy($gif, $lossy, $colors);
+        if ($g === null) return null;
+        if ($best !== null && strlen($g) >= $best['bytes']) continue;
+        $best = $res($g, $lossy === 0 ? 'repacked, nothing lost' : 'compression ' . $lossy . ($colors > 0 ? ', ' . $colors . ' colors' : ''));
+        if ($best['fits']) break;
+    }
+    return $best !== null && $best['bytes'] < $before ? $best : $res($gif, 'as it was');
 }
 
 /** The ad as it is for another size: the size and the file name follow. */

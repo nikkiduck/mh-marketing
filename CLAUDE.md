@@ -3766,10 +3766,44 @@ licensed track cannot be baked in; it is added in Instagram.
   only the cover carries anything unless more were ticked), and the caption
   saved with the video (none = the listing's Suggested Caption). Not
   carried: the photos' own text, the third text (a Centered cover holds
-  two), the badge's color, the motion, the closing card. Only a LISTING
+  two), the motion, the closing card (the badge's color is carried since
+  the page took one that evening). Only a LISTING
   video has the menu item (My Photos and a clip have no listing). A set
   holds ten photos since then (`PLAN_MAX_FRAMES`, was nine), a video's
-  limit. For agents this waits on sets in their Listing Post/Story.
+  limit. On the agents' side the same link opens their Listing Post + Set
+  (`$vd_post` in inc/video_list.php), once that page is open to them.
+- **Listing Post + Set for agents is the admin's Property Post + Set
+  through a second door; BUILT, NOT OPEN** (Nikki, 2026-11-28: agents
+  "should have the same capabilities vis-a-vis Post Sets etc."; asked how,
+  "Same page as mine"). `portal/post.php` with `portal/post_render.php`,
+  `post_export.php` and `post_photos.php`, thin files that define
+  `PLAN_PORTAL` and include the root ones, as Video's do. Everything asks
+  `plan_portal()` ("Whose side" in inc/plan.php): `plan_gate()` gives the
+  agent's portal context, the kind is always property, the listings are
+  the agent's own (`plan_listings_for()`, `plan_own_listings()`, which
+  Video's list uses too), the caption is to edit and copy (no Save
+  Changes, no All captions), and a week's saved piece cannot be asked for.
+  **`PLAN_PORTAL_OPEN` in inc/social.php is the switch, false until Nikki
+  says go:** while false only an admin previewing an agent's portal (View
+  as agent) gets in, an agent gets a 404 and no link. True opens it to
+  every agent: the Templates card becomes Listing Post + Set, the old page
+  `portal/social.php` redirects to it, and an agent's saved videos show
+  Create Post version. Turning it on is an agent-facing deploy (her OK).
+  The old builder (inc/social_body.php) stays for General Social and for
+  the admin's Listing Post/Story for a chosen agent (template_social.php).
+  The name "Listing Post + Set" is Claude's, for her to confirm.
+- **Property Post + Set took four things from the agents' old Listing
+  Post, on both sides** (2026-11-28): an **Open house** tick with the date
+  and time (`openhouse`, `oh_date`, `oh_start`, `oh_end`, `oh_when`; drawn
+  by social_render() from the `openhouse` flag on the post, at any size
+  and layout: above the headline, or under the badge when a story's badge
+  sits in a corner; ticking it sets the badge to Open House), the
+  **badge's color** (`badge_color`, slate is the look's own), the **stock
+  library** under the listing's photos and the person's uploads (tiles
+  marked `stock`, folded by region; a new set and + Add photo take the
+  listing's own first), and **Save to Photos on an iPhone** for one
+  picture (`mhTemplateSave(form, { skip })`; a set is a ZIP and downloads
+  the ordinary way, which on an iPhone lands in Files).
 - **The saved videos' cards have a three dot menu on the admin side**
   (Nikki, 2026-11-28: "a three dot menu instead of pills so more options
   like this can be included"): Edit, Replicate, Create Post version,
@@ -4141,6 +4175,28 @@ sizes, InDesign for one-offs. The prototype, a card on social_media.php
   974 KB the same way in Classic. Compressing the sizes that already fit
   was left out on purpose; lossy 40 on all of them is the change to make
   if a paper lowers its cap.
+- **Compress your own GIF (2026-11-28, Nikki: "an uploader so I can add a
+  gif I've created myself on my computer").** A section under the builder,
+  outside `#adForm` on purpose (a file inside it would ride along with every
+  preview and export): Upload a GIF, How much to take off
+  (`ads_shrink_levels()`: Enough to fit under 1 MB, Light, Medium, Strong),
+  then what it weighed and weighs, the GIF itself and Download the smaller
+  GIF (`{her file name}_small.gif`). `ad_compress.php` (multipart POST,
+  super admin, up to `ADS_UPLOAD_MAX` 20 MB; PHP on the box takes 25 MB a
+  file) reads the upload, checks it is a GIF (`ads_gif_facts()`), runs
+  `ads_gif_shrink()` and sends the bytes back with X-Ad-* headers, or JSON
+  {error}. Fit = left alone when already under 1 MB, else the lightest of:
+  repacked with nothing lost, lossy 20 to 200, then 128 and 64 colors as
+  well; Light / Medium / Strong = lossy 40 / 80 / 120 whatever it weighs.
+  Changing the choice runs the same file again. A copy of each smaller GIF
+  is kept under CREATIVES_DIR/social/admin-<user id>/. It only compresses:
+  the upload is not brought into the builder (no resize, no slides). A
+  1.8 MB three-frame Impact came back at 995 KB (compression 80, 2.4 s); an
+  eight-frame one at 4.8 MB stops at 1.3 MB and the page says it needs
+  fewer frames. Tried over real HTTP uploads with `php -S` on the server's
+  loopback, a prepend file standing in for the sign-in and a mirror folder
+  of symlinks holding the changed files (an SSH tunnel brings it to a
+  browser): the way to test an upload page that sits behind SSO.
 - **Full Bleed as InDesign files (2026-11-18, Nikki: "export the files/sizes
   you just created ... as an InDesign idml file so I can tweak locally").**
   `tests/export_ads_idml.php <outdir> <links-uri>` (run on the server) writes
