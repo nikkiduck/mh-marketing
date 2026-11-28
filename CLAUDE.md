@@ -3750,6 +3750,30 @@ licensed track cannot be baked in; it is added in Instagram.
   save; the one copied is never touched). The saved video is handed to the
   page as `OPEN`; after a save the address becomes `?open=<its id>`. A
   card's picture and length are `thumb` and `secs` in what the page saved.
+- **Post version, an experiment on the ADMIN SIDE ONLY** (Nikki,
+  2026-11-28: "create an Insta Post from one of the videos ... static
+  images (no text except for cover) and suggested caption"): a saved photo
+  video (not a clip) as a carousel of 1080 x 1350 JPGs, one for each photo
+  in the video's order with its own zoom and position; the first carries
+  the video's cover (logo, badge, text, watermark), the rest are the photos
+  alone; no closing card. `template_video.php?post=<id>` (inc/
+  video_post_body.php: the pictures, the caption saved with the video or
+  the listing's, Copy caption, Download all as a ZIP with caption.txt),
+  endpoint `video_post.php`, code `inc/video_post.php`. Nothing is kept
+  about a post: it is made from the saved video through
+  video_from_request(), and the pictures are held in the person's
+  `post/{id}-{saved}-{VIDEO_POST_VERSION}/` (raise the version when they
+  are drawn differently). The cover's layers are the video's own, placed
+  by `video_frame()` (`$v['frame']`, which no form can set). There is NO
+  file for it under portal/; opening it to agents needs one, a `$post_url`
+  on portal/video.php and Nikki's word. Known: a photo's zoom was set to
+  frame it for 9:16, and the wider 4:5 cut can show a board watermark the
+  video hid.
+- **The saved videos' cards have a three dot menu on the admin side**
+  (Nikki, 2026-11-28: "a three dot menu instead of pills so more options
+  like this can be included"): Edit, Replicate, Create Post version,
+  Delete (`$vd_menu` in inc/video_list.php). The agents' cards keep the
+  pills until she says the menu goes to them too.
 - **My Photos and Video Clip start with no closing card** (Nikki,
   2026-11-28); Listing starts with one. Changing the source sets the tick until someone
   sets it by hand (`endTouched` in inc/video_body.php); a saved video opens

@@ -183,6 +183,28 @@ function video_page_css(): string {
     .vl-about, .vl-when { font-size:13px; color:#6b7a8f; margin:0; }
     .vl-acts { display:flex; flex-wrap:wrap; gap:8px; margin-top:auto; padding-top:12px; }
     .vl-acts .vd-mini { text-decoration:none; font-size:14px; padding:6px 14px; }
+    /* A card with the three dot menu: the menu hangs past the card, so the card does not clip. */
+    .vl-card:has(.vl-more) { overflow:visible; position:relative; }
+    .vl-card:has(.vl-more) .vl-thumb { border-radius:13px 13px 0 0; overflow:hidden; }
+    .vl-card.open { z-index:5; }
+    .vl-more { position:absolute; right:8px; bottom:10px; }
+    .vl-dots { display:flex; align-items:center; justify-content:center; width:36px; height:36px; border:0; border-radius:50%; background:none; color:#4a5569; cursor:pointer; }
+    .vl-dots:hover, .vl-dots[aria-expanded="true"] { background:#eef1f5; }
+    .vl-dots svg { fill:currentColor; }
+    .vl-menu { position:absolute; right:0; top:calc(100% + 4px); min-width:210px; background:#fff; border:1px solid var(--line, #dfe3e8); border-radius:12px; box-shadow:0 10px 30px rgba(20,24,30,.16); padding:6px; display:flex; flex-direction:column; }
+    .vl-menu a, .vl-menu button { font:inherit; font-size:15px; line-height:1.3; text-align:left; text-decoration:none; color:inherit; background:none; border:0; border-radius:8px; padding:9px 12px; cursor:pointer; white-space:nowrap; }
+    .vl-menu a:hover, .vl-menu button:hover { background:#eef1f5; }
+    .vl-menu .vl-del { color:#8f2424; border-top:1px solid var(--line, #dfe3e8); border-radius:0 0 8px 8px; margin-top:4px; padding-top:11px; }
+    /* The Post version of a saved video. */
+    .vp { display:grid; grid-template-columns:1fr; gap:24px; align-items:start; margin-top:18px; }
+    @media (min-width:900px) { .vp { grid-template-columns:1fr 340px; } .vp-side { position:sticky; top:82px; } }
+    .vp-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(190px, 1fr)); gap:16px; }
+    .vp-slide { margin:0; }
+    .vp-slide img { display:block; width:100%; height:auto; aspect-ratio:4 / 5; background:#14181e; border-radius:10px; }
+    .vp-slide figcaption { display:flex; justify-content:space-between; gap:10px; font-size:13px; color:#6b7a8f; padding:7px 2px 0; }
+    .vp-slide.bad img { opacity:.25; }
+    .vp-side textarea { width:100%; box-sizing:border-box; }
+    .vp-acts { display:flex; flex-wrap:wrap; gap:10px; margin:12px 0 0; }
     [hidden] { display:none !important; }
 
     ';

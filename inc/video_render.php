@@ -113,8 +113,15 @@ function video_logo_height(array $v): int {
 /** Where the middle of the text sits, px from the top: halfway between the logo's foot (the top safe zone with no logo) and the bottom safe zone. */
 function video_text_mid(array $v): int {
     $h = video_logo_height($v);
-    $from = VIDEO_SAFE_TOP + ($h > 0 ? $h + max(0, video_logo_opts($v)['dy']) : 0);
-    return (int)round(($from + VIDEO_H - VIDEO_SAFE_BOTTOM) / 2);
+    [$H, $top, $bottom] = video_frame($v);
+    $from = $top + ($h > 0 ? $h + max(0, video_logo_opts($v)['dy']) : 0);
+    return (int)round(($from + $H - $bottom) / 2);
+}
+
+/** The frame the layers are placed in: [its height, the logo's top, the room kept clear at the bottom]. A video's is the reel's safe zones; the Post version (inc/video_post.php) sets its own as $v['frame'], which no form can. */
+function video_frame(array $v): array {
+    $f = $v['frame'] ?? null;
+    return is_array($f) && count($f) === 3 ? array_map('intval', array_values($f)) : [VIDEO_H, VIDEO_SAFE_TOP, VIDEO_SAFE_BOTTOM];
 }
 /**
  * One photo's movement: ['type' => 'zoom', 'from' => 1.0, 'to' => 1.1] or

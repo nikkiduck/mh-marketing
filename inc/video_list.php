@@ -8,11 +8,14 @@
  *
  * Expects: $ctx, $csrf, $saved_url, $vd_href (this page's address with a query: the admin's or the agents'). Each card: Edit (?open=<id>), Replicate
  * (?copy=<id>: the editor opens with everything that video holds, as a NEW
- * video; the one copied is not touched) and Delete.
+ * video; the one copied is not touched) and Delete. On the admin side they
+ * are a three dot menu on the card, with Create Post version (?post=<id>,
+ * inc/video_post.php) for a video made from photos.
  */
 $e = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
 $vd_saved = video_saved_list($ctx);
 $vd_kinds = ['listing' => 'Listing', 'mine' => 'My Photos', 'clip' => 'Video Clip'];
+$vd_menu = !video_portal();   // the three dot menu and Create Post version: the admin side only for now; the agents' cards keep their pills
 ?>
 <div class="vl-top">
   <a class="sp-btn" href="<?= $e($vd_href(['new' => 1])) ?>">Create new video</a>
@@ -33,11 +36,23 @@ $vd_kinds = ['listing' => 'Listing', 'mine' => 'My Photos', 'clip' => 'Video Cli
       <h2 class="vl-name"><?= $e($s['name']) ?></h2>
       <p class="vl-about"><?= $e(implode('  ·  ', $about)) ?></p>
       <p class="vl-when">Saved <time data-t="<?= (int)$s['saved'] ?>"><?= $e(date('M j, Y', $s['saved'])) ?></time></p>
+      <?php if ($vd_menu): /* The card's menu (Nikki, 2026-11-28: "a three dot menu instead of pills so more options like this can be included"). */ ?>
+      <div class="vl-more">
+        <button type="button" class="vl-dots" aria-haspopup="true" aria-expanded="false" aria-label="Options for <?= $e($s['name']) ?>"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="5" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="12" cy="19" r="1.9"/></svg></button>
+        <div class="vl-menu" hidden>
+          <a href="<?= $e($vd_href(['open' => $s['id']])) ?>">Edit</a>
+          <a href="<?= $e($vd_href(['copy' => $s['id']])) ?>" title="Start a new video with everything this one holds">Replicate</a>
+          <?php if ($s['kind'] !== 'clip' && $s['photos'] > 0): ?><a href="<?= $e($vd_href(['post' => $s['id']])) ?>" title="An Instagram portrait post from this video's photos">Create Post version</a><?php endif; ?>
+          <button type="button" class="vl-del">Delete</button>
+        </div>
+      </div>
+      <?php else: ?>
       <div class="vl-acts">
         <a class="vd-mini" href="<?= $e($vd_href(['open' => $s['id']])) ?>">Edit</a>
         <a class="vd-mini" href="<?= $e($vd_href(['copy' => $s['id']])) ?>" title="Start a new video with everything this one holds">Replicate</a>
         <button type="button" class="vd-mini vl-del">Delete</button>
       </div>
+      <?php endif; ?>
     </div>
   </article>
   <?php endforeach; ?>
@@ -48,8 +63,15 @@ $vd_kinds = ['listing' => 'Listing', 'mine' => 'My Photos', 'clip' => 'Video Cli
   const grid = document.getElementById('vlGrid'), msg = document.getElementById('vlMsg');
   // The time each was saved, on the reader's own clock.
   grid.querySelectorAll('time[data-t]').forEach(t => { t.textContent = new Date(+t.dataset.t * 1000).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }); });
+  // The card's menu: one open at a time; a click elsewhere or Escape shuts it.
+  const shut = keep => grid.querySelectorAll('.vl-menu:not([hidden])').forEach(m => { if (m !== keep) { m.hidden = true; m.previousElementSibling.setAttribute('aria-expanded', 'false'); m.closest('.vl-card').classList.remove('open'); } });
+  document.addEventListener('click', e => { if (!e.target.closest('.vl-more')) shut(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') shut(); });
   grid.addEventListener('click', async e => {
+    const dots = e.target.closest('.vl-dots');
+    if (dots) { const m = dots.nextElementSibling; shut(m); m.hidden = !m.hidden; dots.setAttribute('aria-expanded', String(!m.hidden)); dots.closest('.vl-card').classList.toggle('open', !m.hidden); return; }
     const b = e.target.closest('.vl-del'); if (!b) return;
+    shut();
     const card = b.closest('.vl-card');
     if (!confirm('Delete "' + card.querySelector('.vl-name').textContent + '"? Videos you already downloaded are not affected.')) return;
     const fd = new FormData(); fd.append('csrf_token', CSRF); fd.append('delete', card.dataset.id);
