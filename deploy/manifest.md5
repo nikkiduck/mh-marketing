@@ -105,10 +105,10 @@ a3981c4f73d7aeeb99f132002f3ab4a5  inc/roster_alerts.php
 157f59a418e26a5ed916585164f96050  inc/social_body.php
 228fc28d7df0fc2b057d42bda679974b  inc/social_render.php
 b3e1949ec8c009c7f17380f820e86130  inc/sso.php
-87ea8aa3df46689ce6552698bf9e4332  inc/video.php
+27c3ec7b74ec3cdc9da2256b63cffa96  inc/video.php
 a7ad565f65f7a478dca38e7b1b3739cc  inc/video_body.php
 c6942120ff3d2d94060c6d298734d88c  inc/video_export.php
-49eb5be5e635e0d121381f370f67f103  inc/video_render.php
+d168fd0637032afccc5c8e0767c4d456  inc/video_render.php
 7a36f2831fc80bb7153aae9c63aad9f8  inc/whats_new.php
 ce078dfb290ed3a6723782b0a7647452  index.php
 7252208e5e47725327561af1db631a51  intake.php
@@ -183,7 +183,7 @@ d53b25e5747f89cbffd06b5f062574c8  template_flyer.php
 b5b24996763589a68d2c3f44b975fb73  template_location.php
 a924eed66e26f032bfcc7863ab458146  template_property.php
 7e35297cc14061334541330c3a8808cf  template_social.php
-ad06d535558d14cc8528292c5ec0e314  template_video.php
+a2c9212a760ab6dc0691606cdca5a36a  template_video.php
 8c3d986fdd98faeb7023e6e4591e7fe5  templates.php
 e69e0bcd18d153a3c3458a065876bcb5  unsubscribe.php
 2bc330146401a15cfb7318a7d81e94b1  users.php
@@ -196,7 +196,7 @@ e97d98a2d1250298deb0074605c7731f  video_team_logo.php
 98c4f72c2cb5fb888ddff0dc451ff83f  video_suggest.php
 c49834591e100a83289c777201f61858  inc/video_ai.php
 ac7253d3d26d489738de25cc9a67cfc6  video_saved.php
-741e54d120ad406083524170e2ac6960  inc/video_list.php
+c28aa643ad39bdc7691be917462c208f  inc/video_list.php
 bc08db06075fc5c5c03567f7f408f30f  video_caption.php
 3ca04d175fc715a5fa1b41b61d5f84fd  video_photos.php
 78f4bf02875ee4126d42126288875dd9  portal/video.php
@@ -208,3 +208,6 @@ a4d0be8bb466375177281a826ef2017d  portal/video_export.php
 4bbcd073851b5435f2c2a87f99f31e2c  portal/video_caption.php
 bbe7ff2bcfbc6d99c2cc299f3a0f0818  portal/video_team_logo.php
 7385f35a309d7b4a44f1c35f3e73b25d  portal/video_photos.php
+d82af05afb8a3a57076626e1d3ce7676  inc/video_post.php
+de4660ef0c0b14f0f3eec7c2e539a621  inc/video_post_body.php
+a407374f2a31f983bf54a738b780e551  video_post.php
