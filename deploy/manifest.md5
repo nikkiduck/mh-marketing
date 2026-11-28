@@ -1,5 +1,5 @@
 # marketing.monthaus.com deploy manifest
-# Generated 2026-11-28 16:32 from git HEAD
+# Generated 2026-11-28 16:35 from git HEAD
 5faa48f2712a6d79e0445dde7ecbf66f  ad_compress.php
 89dc743825632527a5d23c030e2b1bfd  ad_export.php
 568c9320faac600845db927aa32d99c9  ad_render.php
@@ -50,11 +50,11 @@ b1fa95c4caeb473dd37442585b7be32b  hot_sheet_preview.php
 8cf7fab783d903989871994744bd76a0  inc/_onboarding.php
 1416650f629297e360a8ec92e459e0a8  inc/accounting_mail.php
 2abf6795b6c6e935c631d9671264f252  inc/admin_tool_shell.php
-6f5fb76f08e480d590ea7d97621fa7f4  inc/ads.php
-fcd7e84a60ae2461b1572553c4c5ac60  inc/ads_body.php
+1b2f1298ae0da83b729a8c6f1ca73c55  inc/ads.php
+b3659330e9f9b3c6644687773dc585ff  inc/ads_body.php
 bf01157aa460391809a7b55f09142c0d  inc/ads_compress_body.php
 6ccaf0504c75d3ebc703dd2958f0ee05  inc/ads_export.php
-fa19d1bedca209717a0ebf5e86c2c02e  inc/ads_render.php
+047ec7343ff2d813be2425a79c99822b  inc/ads_render.php
 06b01774eccac98c2d79fb8f82a7a773  inc/ads_styles.php
 8473657b195294f793ca1a40e97e7fbb  inc/agent_lifecycle.php
 48abe9e2a29376911e0ede45deee6a3b  inc/agent_roster.php
@@ -181,7 +181,7 @@ a6006bb26d9e73578f7b6858d32eea8f  set_password.php
 ca92c2f52d13cda06fafbebe78780a35  social_plan.php
 c9202493f2fb27ab99b920d1d5f9428c  sql/collateral_accounting_v1.sql
 eb3796e665df961466dae47af0e4a032  subscribers.php
-db929a240f2c67146fe0975d7022b6a9  template_ad.php
+9928ff8a684b37b5514a8689f647d81f  template_ad.php
 31f0f091fef8f29c9d4dc5aea10b1ffd  template_branding.php
 fa70ecf2e98157cc6ffccd30f9ae3d60  template_broker.php
 d53b25e5747f89cbffd06b5f062574c8  template_flyer.php
