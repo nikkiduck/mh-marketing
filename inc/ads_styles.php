@@ -193,9 +193,15 @@ function ads_render_style(array $ad, int $i, ?string $base = null, bool $export 
 
     // The scrims: the one behind the words runs right from the left edge (up from the bottom on the rectangle); a small
     // one in the logo's corner where the first has already cleared.
-    $stops = implode(',', array_map(fn($s) => "rgba({$ink},{$s[0]}) {$s[1]}%", $B['scrim']));
+    // Its size and strength are the ad's (Nikki, 2026-11-28: "allow for me to adjust the size and strength of the gradient"):
+    // `scrim_size` moves every stop along the fade (100 = as designed, 50 = it clears in half the distance), `scrim_strength`
+    // multiplies its darkness (100 = as designed, 0 = no gradient at all). The logo's own keeps its reach and takes the strength.
+    $gs = max(40, min(160, (int)($ad['scrim_size'] ?? 100))) / 100;
+    $gk = max(0, min(150, (int)($ad['scrim_strength'] ?? 100))) / 100;
+    $op = fn(float $o) => round(min(1, $o * $gk), 3);
+    $stops = implode(',', array_map(fn($s) => "rgba({$ink}," . $op($s[0]) . ') ' . round($s[1] * $gs, 1) . '%', $B['scrim']));
     $scrim = 'linear-gradient(' . ($B['mode'] === 'bottom' ? 'to top' : 'to right') . ',' . $stops . ')';
-    if ($B['lscrim']) $scrim .= ",linear-gradient({$B['lscrim'][0]},rgba({$ink},{$B['lscrim'][1]}) 0%,rgba({$ink},0) {$B['lscrim'][2]}%)";
+    if ($B['lscrim']) $scrim .= ",linear-gradient({$B['lscrim'][0]},rgba({$ink}," . $op($B['lscrim'][1]) . ") 0%,rgba({$ink},0) {$B['lscrim'][2]}%)";
     [$lpos, $lr, $lv, $lh] = $B['logo'];
     $logoCss = match ($lpos) { 'tr' => "right:{$lr}px;top:{$lv}px", 'mr' => "right:{$lr}px;top:50%;transform:translateY(-50%)", default => "right:{$lr}px;bottom:{$lv}px" };
     $place = $B['mode'] === 'bottom' ? "left:{$B['left']}px;bottom:14px" : "left:{$B['left']}px;top:50%;transform:translateY(-50%)";

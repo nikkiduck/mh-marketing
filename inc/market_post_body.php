@@ -160,8 +160,9 @@ foreach ($defs as $k => $d) if (!empty($d['photo']) && isset($stock[$d['photo']]
         <div class="sp-look"><span class="sp-look-l">Background photo</span></div>
         <div class="mp-photos" id="mpPhotos">
           <label class="mp-photo"><input type="radio" name="backdrop" value=""<?= ($suggest[$market] ?? '') === '' ? ' checked' : '' ?>><span class="mp-none"></span><small>None</small></label>
-          <?php // Each region folds under its header (Nikki, 2026-11-24: too much to scroll through); the one holding the suggested photo starts open.
-          $gi = 0; foreach ($stock_groups as $region => $list): $gi++; $open = isset($list[$suggest[$market] ?? '']); ?>
+          <?php // Each region folds under its header (Nikki, 2026-11-24: too much to scroll through) and every one starts shut, the
+          // one holding the suggested photo too (Nikki, 2026-11-28: the library is "collapsed by default" everywhere).
+          $gi = 0; foreach ($stock_groups as $region => $list): $gi++; $open = false; ?>
           <button type="button" class="mp-group mp-grp" data-grp="<?= $gi ?>" aria-expanded="<?= $open ? 'true' : 'false' ?>"><?= $e($region) ?> <b><?= count($list) ?></b></button>
           <?php foreach ($list as $name => $caption): ?>
           <label class="mp-photo" data-grp="<?= $gi ?>"<?= $open ? '' : ' hidden' ?> title=""<?= $e($caption) ?>"><input type="radio" name="backdrop" value="<?= $e($name) ?>"<?= ($suggest[$market] ?? '') === $name ? ' checked' : '' ?>><img src="<?= $e($stock_thumb($name)) ?>" alt="<?= $e($caption) ?>" loading="lazy"><small><?= $e(market_stock_location($name, $caption)) ?></small></label>
@@ -249,7 +250,7 @@ foreach ($defs as $k => $d) if (!empty($d['photo']) && isset($stock[$d['photo']]
     const m = form.querySelector('#mpMarket option:checked');
     const want = m ? m.dataset.suggest : '';
     const tile = photos.querySelector('input[name="backdrop"][value="' + want.replace(/"/g, '') + '"]');
-    if (tile) { tile.checked = true; const g = tile.closest('.mp-photo').dataset.grp; if (g) fold(g, true); }   // its region opens with it
+    if (tile) tile.checked = true;   // its region stays as the person left it: shut until they open it (2026-11-28)
   }
   // A region's header folds or unfolds its photos (2026-11-24).
   function fold(g, open) {

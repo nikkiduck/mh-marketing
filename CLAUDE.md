@@ -3244,6 +3244,25 @@ no caption text, only a Copy caption button per piece). A Story has no
 caption: the section is hidden and its box disabled (so nothing is saved
 with a story piece) whenever the size is Story.
 
+### The stock library in a picker: by area, every area shut (2026-11-28)
+
+Nikki: "any time we have the stock photo library in any template or anywhere
+on the marketing site, for admin and agents, they are collapsed by default
+and organized by area." The areas are `social_stock_grouped()`'s, in
+`social_stock_region_order()`. A picker draws one folding header an area
+(`.sp-grp`, or `.mp-grp` on the Market Snapshot) and **no area starts open,
+not even the one holding a suggested or preselected photo**; an area is open
+only because the person opened it or picked a photo in it themselves. Stock
+tiles carry `stock: true` (`plan_stock_tiles()`, portal/social_photos.php) so
+a picker can tell the library from the listing's photos and the person's
+own. Where it is drawn today: inc/social_body.php (Listing Post/Story,
+General Social), inc/market_post_body.php (Market Snapshot), inc/video_body.php
+(Video, My Photos), inc/plan_body.php (the admin's Property, Broker,
+Location and Branding tools and the agents' Listing Post + Set), and
+inc/ads_body.php (Digital Ads). A "Suggested for {season}" group on the
+Branding tool is a short list of suggestions, not the library, and stays
+open. A new picker follows this.
+
 ### The Social Media Plan templates (super admin only, 2026-11-02)
 
 Nikki's "Mont Haus Social Media Plan" (a docx; its words are in
@@ -4254,6 +4273,21 @@ sizes, InDesign for one-offs. The prototype, a card on social_media.php
   files. **InDesign quirk:** an IDML whose page is 50 px high reopens with a
   Document Setup height of 15552 pt (its own export does too) while the
   pages stay 320 x 50; the .indd is right.
+- **Editing in the tool (2026-11-28, Nikki: "I'd love to be able to do all my
+  editing in our system").** The photo picker is three kinds under folding
+  headers (`drawTiles()` in inc/ads_body.php): the listing's own (open),
+  Your photos (open once one is on a slide or just added) and the stock
+  library by area (every area shut); `openGroups` remembers what she opened
+  across a redraw. A drop zone under the grid adds her own (the Instagram
+  tools' uploads: `social_upload.php` / `social_delete.php` with
+  `?preview=admin`); a new one goes on the slide in hand, and
+  `loadPhotos(true)` redraws without resetting any slide. **Gradient behind
+  the words** (Full Bleed only): Size and Strength sliders, `scrim_size` 40
+  to 160 and `scrim_strength` 0 to 150 (both 100 = as designed), for the
+  whole ad; in `ads_render_style()` size multiplies every stop's position
+  and strength every stop's opacity (the logo's small scrim takes the
+  strength only). Reset appears once either has moved. The InDesign export
+  does not read them.
 - Not built yet (the plan, if Nikki goes on): the RoS agents ad, the
   corporate single-image JPG ads with saved taglines, saved ad sets,
   attaching an export to the agent's placement on the Advertising tab, the

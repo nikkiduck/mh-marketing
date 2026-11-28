@@ -522,9 +522,9 @@ $vd_label = fn(array $l) => $l['closed'] ? 'Just Sold' : ($l['new'] ? 'New Listi
     } else {
       const groups = [];
       for (const p of tiles) { const g = groups.find(x => x[0] === p.group); if (g) g[1].push(p); else groups.push([p.group || 'Photos', [p]]); }
-      // A group is open when it is the person's own or holds a picked photo; with neither, the first one.
+      // A group is open when it is the person's own or holds a picked photo. With neither, none: the stock library's areas
+      // start shut (Nikki, 2026-11-28: "collapsed by default" everywhere; the first area used to open).
       const open = groups.map(([name, list]) => list[0].own || list.some(p => order.includes(p.id)));
-      if (!open.includes(true)) open[0] = true;
       photosEl.innerHTML = groups.map(([name, list], gi) => '<button type="button" class="sp-group sp-grp" data-grp="' + gi + '" aria-expanded="' + open[gi] + '">' + esc(name) + ' <b>' + list.length + '</b></button>'
         + list.map(p => tile(p, ' data-grp="' + gi + '"' + (open[gi] ? '' : ' hidden'))).join('')).join('');
     }

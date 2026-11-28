@@ -63,7 +63,8 @@ function ads_slug(string $s): string {
  * The form → the normalised ad, or a sentence saying what is missing. Every
  * posted value is checked: the listing is one in the feed, the broker one on
  * the approved roster, each slide's photo one the site listed for that
- * listing (plan_photo()), the texture one of ads_textures().
+ * listing, one of the person's uploads or a stock photo (plan_photo()), the
+ * texture one of ads_textures().
  */
 function ads_from_request(mysqli $conn, array $ctx, array $in): array|string {
     $size = isset(ads_sizes()[(string)($in['size'] ?? '')]) ? (string)$in['size'] : '970x250';
@@ -77,6 +78,9 @@ function ads_from_request(mysqli $conn, array $ctx, array $in): array|string {
     $share = isset(ads_shares()[(string)($in['share'] ?? '')]) ? (string)$in['share'] : ADS_SHARE_DEFAULT;
     $style = isset(ads_styles()[(string)($in['style'] ?? '')]) ? (string)$in['style'] : ADS_STYLE_DEFAULT;   // the layout (2026-11-18): Full Bleed unless Classic is asked for
 
+    // Full Bleed's gradient: its size (40 to 160 % of the designed reach) and strength (0 to 150 % of the designed darkness).
+    $scrimSize = max(40, min(160, (int)($in['scrim_size'] ?? 100)));
+    $scrimStrength = max(0, min(150, (int)($in['scrim_strength'] ?? 100)));
     $texture = (string)($in['texture'] ?? ADS_TEXTURE_DEFAULT);
     if (!isset(ads_textures()[$texture])) $texture = ADS_TEXTURE_DEFAULT;
     $hold = max(2.0, min(8.0, round((float)($in['hold'] ?? 4), 1)));
@@ -123,7 +127,7 @@ function ads_from_request(mysqli $conn, array $ctx, array $in): array|string {
     }
     $preview = max(0, min(count($frames) - 1, (int)($in['frame'] ?? 0)));
     return [
-        'size' => $size, 'style' => $style, 'share' => $share, 'texture' => $texture, 'hold' => $hold, 'prefix' => $prefix,
+        'size' => $size, 'style' => $style, 'share' => $share, 'scrim_size' => $scrimSize, 'scrim_strength' => $scrimStrength, 'texture' => $texture, 'hold' => $hold, 'prefix' => $prefix,
         'listing' => $listing, 'agents' => $ags, 'frames' => $frames, 'preview' => $preview,
         'name_base' => $prefix . '_' . ads_slug((string)$listing['address']) . ($style !== ADS_STYLE_DEFAULT ? '_' . $style : ''),
         'name' => $prefix . '_' . ads_slug((string)$listing['address']) . ($style !== ADS_STYLE_DEFAULT ? '_' . $style : '') . '_' . $size,

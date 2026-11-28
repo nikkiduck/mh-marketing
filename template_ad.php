@@ -19,6 +19,7 @@ $ad_agents   = plan_agents($conn);
 $ad_phones   = ads_agent_phones($conn);
 $csrf = (string)$_SESSION['csrf_token'];
 $render_url = 'ad_render.php'; $export_url = 'ad_export.php'; $photos_url = 'plan_photos.php';
+$upload_url = social_url($ctx, '/portal/social_upload.php'); $delete_url = social_url($ctx, '/portal/social_delete.php');   // her own photos, the Instagram tools' uploads (2026-11-28)
 
 admin_tool_header([
     'title'   => 'Digital Ads',
@@ -54,6 +55,13 @@ admin_tool_header([
     .ad-photos .sp-photo { position:relative; display:block; aspect-ratio:4 / 3; overflow:hidden; border-radius:6px; cursor:pointer; outline:3px solid transparent; outline-offset:-3px; }
     .ad-photos .sp-photo img { display:block; width:100%; height:100%; object-fit:cover; }
     .ad-photos .sp-photo.on { outline-color:#4a5566; }
+    .ad-photos .sp-photo img { aspect-ratio:auto; border:0; border-radius:0; }
+    .ad-photos .sp-grp, .ad-photos .ad-lib { grid-column:1 / -1; }
+    .ad-photos .ad-lib { font-size:12px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:#6b7a8f; margin:12px 0 0; padding-top:12px; border-top:1px solid #dfe3e8; }
+    .ad-photos .ad-none { grid-column:1 / -1; font-size:13px; color:#6b7a8f; margin:0 0 4px; }
+    .ad-grad { margin-top:14px; }
+    .ad-grad .sp-ranges { margin-top:8px; }
+    .ad-grad-reset { background:none; border:0; padding:0; margin-left:8px; font:inherit; font-size:13px; color:#4a5569; text-decoration:underline; cursor:pointer; }
     .ad-badge { position:absolute; left:6px; top:6px; font:600 11px/1 var(--sans); letter-spacing:.1em; color:#fff; background:rgba(43,48,56,.9); border-radius:999px; padding:4px 7px; }
     .ad-badge:empty { display:none; }
     .sp-help.bad { color:#8f2424; }

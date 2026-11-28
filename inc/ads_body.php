@@ -11,7 +11,13 @@
  * Expects: $ctx (the admin's social context), $csrf, $ad_listings
  * (plan_listings()), $ad_agents (plan_agents()), $ad_phones
  * (ads_agent_phones()), the endpoint URLs ($render_url, $export_url,
- * $photos_url).
+ * $photos_url, $upload_url, $delete_url).
+ *
+ * The photo picker (2026-11-28, Nikki: "separate the listing photos from
+ * uploaded photos and stock library photos"): three kinds under folding
+ * headers, the listing's own (open), Your photos (open once one is in use or
+ * just added) and the stock library by area (every area shut until she opens
+ * it); a drop zone adds her own, which are the Instagram tools' uploads.
  */
 $e = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
 $kinds = ads_frame_kinds();
@@ -116,7 +122,7 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
       <div class="ad-col">
         <section class="sp-step">
           <h2 class="sp-step-h">Photos</h2>
-          <p class="sp-note">Pick a slide, then a photo to put it on that slide. Drag and zoom to frame it; the framing carries to every size.</p>
+          <p class="sp-note">Pick a slide, then a photo to put it on that slide: one of the listing's, one of your own, or one from the stock library. Drag and zoom to frame it; the framing carries to every size.</p>
           <div class="sp-look" id="adSide">
             <span class="sp-look-l">Which photo</span>
             <label class="sp-pillopt"><input type="radio" name="_side" value="" checked><span>Left</span></label>
@@ -132,7 +138,19 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
             <div class="sp-framer empty ad-framer" id="adFramer"><img id="adFramerImg" alt="" draggable="false"><span class="sp-framer-hint">Drag to move</span></div>
             <label class="sp-zoom">Zoom <input type="range" id="adZoom" min="1" max="3" step="0.02" value="1"></label>
           </div>
+          <?php // Full Bleed's gradient behind the words (2026-11-28): how far it reaches and how dark it is, for the whole ad. ?>
+          <div class="ad-grad" id="adGrad">
+            <span class="sp-look-l">Gradient behind the words</span><button type="button" class="ad-grad-reset" id="adGradReset" hidden>Reset</button>
+            <div class="sp-ranges">
+              <label class="sp-range">Size <input type="range" name="scrim_size" min="40" max="160" step="5" value="100"><output>100%</output></label>
+              <label class="sp-range">Strength <input type="range" name="scrim_strength" min="0" max="150" step="5" value="100"><output>100%</output></label>
+            </div>
+          </div>
           <div class="sp-photos ad-photos" id="adPhotos"><div class="sp-wait">Loading photos…</div></div>
+          <div class="sp-drop" id="adDrop">
+            <span id="adDropMsg">Drop a photo of your own here, or <label class="sp-link" for="adFile">choose one</label>.</span>
+            <input type="file" id="adFile" accept="image/jpeg,image/png,image/webp,image/*" hidden>
+          </div>
           <label class="sp-field" id="adTexture" style="margin-top:14px">Panel texture (ghosted behind the words)
             <select name="texture">
               <?php foreach (ads_textures() as $k => $t): ?>
@@ -162,6 +180,7 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
   const f = n => form.querySelector('[name="' + n + '"]');
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const RENDER = <?= json_encode($render_url) ?>, EXPORT = <?= json_encode($export_url) ?>, PHOTOS = <?= json_encode($photos_url) ?>;
+  const UPLOAD = <?= json_encode($upload_url) ?>, DELETE_URL = <?= json_encode($delete_url) ?>;
   const KINDS = <?= json_encode(array_keys($kinds)) ?>, KIND_NAMES = <?= json_encode($kinds) ?>;
   const SIZES = <?= json_encode($boxes) ?>;   // key → {name, w, h, layout, pw (0 = from the Photo width choice), ph}
   const STYLES = <?= json_encode($style_list) ?>;   // key → {name, sizes}
@@ -172,6 +191,7 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
   const framer = document.getElementById('adFramer'), fimg = document.getElementById('adFramerImg'), zoomCtl = document.getElementById('adZoom');
   const sizeOut = document.getElementById('adSize');
   let mode = 'all', act = 'headline', tiles = [], agentTouched = false;
+  const openGroups = new Set(['Listing photos']);   // the folding headers that are open; the stock library's areas start shut
   const HELP = {
     all: 'All sizes: one ZIP with a GIF for every size this layout has, each kept under 1 MB, and a list of what each weighs. It takes up to a minute. Pick one size above to download it alone, as a GIF or as 2x JPG slides for Photoshop.',
     one: 'The GIF loops, each slide held the seconds above, and is kept under 1 MB by dropping colors. The slides ZIP holds each slide at twice the size as a JPG, for Photoshop. Each takes about ten seconds.',
@@ -240,6 +260,7 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
     stylePills.querySelectorAll('.ad-pill').forEach(p => p.classList.toggle('on', p.dataset.style === k));
     // The Photo width choice and the panel texture are Classic's: Full Bleed has no panel.
     document.getElementById('adShare').hidden = k !== 'classic'; document.getElementById('adTexture').hidden = k !== 'classic';
+    document.getElementById('adGrad').hidden = k !== 'bleed';   // and the gradient is Full Bleed's
     setMode(mode);
   }
   stylePills.addEventListener('click', e => { const p = e.target.closest('.ad-pill'); if (p) setStyle(p.dataset.style); });
@@ -273,23 +294,90 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
     });
   }
   function setPhoto(k, sfx, id) { f('photo' + sfx + '[' + k + ']').value = id; f('zoom' + sfx + '[' + k + ']').value = 1; f('fx' + sfx + '[' + k + ']').value = 50; f('fy' + sfx + '[' + k + ']').value = 50; }
-  async function loadPhotos() {
-    photos.innerHTML = '<div class="sp-wait">Loading photos…</div>';
+  const listingTiles = () => tiles.filter(p => !p.own && !p.stock);
+  // The tiles under their headers: the listing's own, the person's uploads, then the stock library, one header an area.
+  function drawTiles() {
+    const groups = [];
+    for (const p of tiles) { const name = p.own ? 'Your photos' : (p.stock ? p.group : 'Listing photos'); let g = groups.find(x => x.name === name); if (!g) groups.push(g = { name: name, stock: !!p.stock, list: [] }); g.list.push(p); }
+    let html = listingTiles().length ? '' : '<p class="ad-none">This listing has no photos in the feed. Use one of your own or one from the stock library.</p>', lib = false;
+    groups.forEach((g, gi) => {
+      const open = openGroups.has(g.name);
+      if (g.stock && !lib) { lib = true; html += '<div class="ad-lib">Stock library</div>'; }
+      html += '<button type="button" class="sp-group sp-grp" data-grp="' + gi + '" data-name="' + esc(g.name) + '" aria-expanded="' + open + '">' + esc(g.name) + ' <b>' + g.list.length + '</b></button>'
+            + g.list.map(p => '<label class="sp-photo' + (p.own ? ' own' : '') + '" data-grp="' + gi + '" data-id="' + esc(p.id) + '"' + (open ? '' : ' hidden') + (p.caption ? ' title="' + esc(p.caption) + '"' : '') + '><img src="' + esc(p.thumb) + '" alt="" loading="lazy"><span class="ad-badge"></span>'
+                + (p.own ? '<button type="button" class="sp-del" data-id="' + esc(p.id) + '" title="Remove this photo" aria-label="Remove this photo">×</button>' : '') + '</label>').join('');
+    });
+    photos.innerHTML = html;
+  }
+  // keep = the tiles changed (a photo added or removed), not the listing: every slide keeps its photo and framing.
+  async function loadPhotos(keep) {
+    if (!keep) photos.innerHTML = '<div class="sp-wait">Loading photos…</div>';
     const u = new URL(PHOTOS, location.origin); u.searchParams.set('kind', 'property'); u.searchParams.set('subject', f('listing').value);
     let j = { photos: [] };
     try { j = await (await fetch(u, { credentials: 'same-origin' })).json(); } catch (e) {}
-    tiles = (j.photos || []).filter(p => !p.own);
-    if (!tiles.length) { photos.innerHTML = '<div class="sp-wait">No photos for this listing.</div>'; KINDS.forEach(k => { setPhoto(k, '', ''); setPhoto(k, '2', ''); }); framerLoad(); update(); return; }
-    // A fresh listing: the first three photos on the three slides, in feed order, and the next three on their right-hand sides.
-    KINDS.forEach((k, i) => { setPhoto(k, '', (tiles[i] || tiles[0]).id); setPhoto(k, '2', (tiles[i + KINDS.length] || tiles[(i + 1) % tiles.length]).id); });
-    photos.innerHTML = tiles.map(p => '<label class="sp-photo" data-id="' + esc(p.id) + '"' + (p.caption ? ' title="' + esc(p.caption) + '"' : '') + '><img src="' + esc(p.thumb) + '" alt="" loading="lazy"><span class="ad-badge"></span></label>').join('');
-    framerLoad(); paintBadges(); update();
+    tiles = j.photos || [];
+    const mls = listingTiles(), fallback = i => (mls[i] || mls[0] || { id: '' }).id;
+    if (!keep) {
+      // A fresh listing: its first three photos on the three slides, in feed order, and the next three on their right-hand sides.
+      KINDS.forEach((k, i) => { setPhoto(k, '', fallback(i)); setPhoto(k, '2', (mls[i + KINDS.length] || mls[(i + 1) % (mls.length || 1)] || { id: '' }).id); });
+    } else {
+      // A photo that is gone (removed from her uploads) gives its slide back to the listing's.
+      KINDS.forEach((k, i) => ['', '2'].forEach(sfx => { const id = f('photo' + sfx + '[' + k + ']').value; if (id && !tiles.some(p => p.id === id)) setPhoto(k, sfx, fallback(i)); }));
+    }
+    // A header whose photo is on a slide is open, so what is in use can be seen.
+    KINDS.forEach(k => ['', '2'].forEach(sfx => { const t = tiles.find(p => p.id === f('photo' + sfx + '[' + k + ']').value); if (t && t.own) openGroups.add('Your photos'); }));
+    drawTiles(); framerLoad(); paintBadges(); update();
   }
-  photos.addEventListener('click', e => {
+  photos.addEventListener('click', async e => {
+    const head = e.target.closest('.sp-grp');
+    if (head) {   // a header folds or unfolds its photos
+      const open = head.getAttribute('aria-expanded') !== 'true';
+      head.setAttribute('aria-expanded', String(open));
+      if (open) openGroups.add(head.dataset.name); else openGroups.delete(head.dataset.name);
+      photos.querySelectorAll('.sp-photo[data-grp="' + head.dataset.grp + '"]').forEach(t => t.hidden = !open);
+      return;
+    }
+    const del = e.target.closest('.sp-del');
+    if (del) {   // remove one of her own
+      e.preventDefault(); e.stopPropagation();
+      if (!confirm('Remove this photo from your uploads? Ads you already downloaded are not affected.')) return;
+      const fd = new FormData(); fd.append('csrf_token', f('csrf_token').value); fd.append('id', del.dataset.id);
+      let j = {};
+      try { j = await (await fetch(DELETE_URL, { method: 'POST', body: fd, credentials: 'same-origin' })).json(); } catch (err) { j = { error: 'That did not work. Please try again.' }; }
+      if (j.error) { alert(j.error); return; }
+      loadPhotos(true); return;
+    }
     const tile = e.target.closest('.sp-photo'); if (!tile) return;
     e.preventDefault();
     setPhoto(act, side(), tile.dataset.id); framerLoad(); paintBadges(); update();
   });
+  // Her own photos: the Instagram tools' uploads. A new one lands under Your photos and goes on the slide in hand.
+  const drop = document.getElementById('adDrop'), dropMsg = document.getElementById('adDropMsg'), fileIn = document.getElementById('adFile');
+  async function upload(file) {
+    if (!file) return;
+    drop.classList.add('busy'); dropMsg.textContent = 'Uploading ' + file.name + '…';
+    const fd = new FormData(); fd.append('csrf_token', f('csrf_token').value); fd.append('photo', file);
+    let j = {};
+    try { j = await (await fetch(UPLOAD, { method: 'POST', body: fd, credentials: 'same-origin' })).json(); } catch (e) { j = { error: 'The upload did not go through. Please try again.' }; }
+    drop.classList.remove('busy'); fileIn.value = '';
+    if (j.error) { dropMsg.textContent = j.error; return; }
+    dropMsg.innerHTML = 'Added to this slide. Drop another, or <label class="sp-link" for="adFile">choose one</label>.';
+    openGroups.add('Your photos');
+    setPhoto(act, side(), j.id);
+    loadPhotos(true);
+  }
+  fileIn.addEventListener('change', e => upload(e.target.files[0]));
+  ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+  drop.addEventListener('drop', e => upload(e.dataTransfer.files[0]));
+
+  // ── The gradient: the readouts, and Reset once either has moved ──
+  const gradReset = document.getElementById('adGradReset');
+  function showGrad() {
+    ['scrim_size', 'scrim_strength'].forEach(n => { f(n).parentElement.querySelector('output').textContent = f(n).value + '%'; });
+    gradReset.hidden = f('scrim_size').value === '100' && f('scrim_strength').value === '100';
+  }
+  gradReset.addEventListener('click', () => { f('scrim_size').value = 100; f('scrim_strength').value = 100; showGrad(); update(); });
 
   // ── Framing: the same CSS the slide uses, as a control; drag and zoom write the active slide's fields ──
   function shapeFramer() {
@@ -339,7 +427,10 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
     if (n === 'agent' || n === 'agent2' || n === 'frame_price' || n === 'frame_agent') { syncSlides(); return; }
     update();
   });
-  form.addEventListener('input', e => { if (['headline', 'headline2', 'price', 'prefix', 'hold'].includes(e.target.name)) update(); });
+  form.addEventListener('input', e => {
+    if (e.target.name === 'scrim_size' || e.target.name === 'scrim_strength') showGrad();
+    if (['headline', 'headline2', 'price', 'prefix', 'hold', 'scrim_size', 'scrim_strength'].includes(e.target.name)) update();
+  });
 
   // ── The size readout: the GIF made once on the server, nothing downloaded ──
   document.getElementById('adProbe').addEventListener('click', async () => {

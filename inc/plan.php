@@ -606,7 +606,7 @@ function plan_stock_tiles(?string $first = null): array {
     if ($first !== null && isset($groups[$first])) $groups = [$first => $groups[$first]] + $groups;
     $out = [];
     foreach ($groups as $region => $list) foreach ($list as $name => $caption) {
-        $out[] = plan_tile('stock:' . $name, social_stock_url($name, 400), social_stock_url($name, 2048), $region, $caption);
+        $out[] = plan_tile('stock:' . $name, social_stock_url($name, 400), social_stock_url($name, 2048), $region, $caption) + ['stock' => true];   // so a picker can tell the library from the rest (2026-11-28)
     }
     return $out;
 }

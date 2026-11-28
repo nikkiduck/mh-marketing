@@ -700,10 +700,12 @@ $pk_portal = plan_portal();   // the agents' side (property only)
     const first = (selectId && allTiles.find(p => p.id === selectId)) ? selectId : (j.suggest && allTiles.find(p => p.id === j.suggest) ? j.suggest : allTiles[0].id);
     const groups = [];
     for (const p of allTiles) { const g = groups.find(x => x[0] === p.group); if (g) g[1].push(p); else groups.push([p.group || 'Photos', [p]]); }
-    // Each group folds under its header (Nikki, 2026-11-05); the chosen photo's group starts open, the rest closed.
+    // Each group folds under its header (Nikki, 2026-11-05); the chosen photo's group starts open, the rest closed. An area
+    // of the stock library starts shut even when it holds the suggested photo (Nikki, 2026-11-28: the library is "collapsed
+    // by default" everywhere); it is open only for a photo the person picked themselves.
     let html = '';
     groups.forEach(([name, list], gi) => {
-      const open = list.some(p => p.id === first);
+      const open = list.some(p => p.id === first) && (!list[0].stock || (!!selectId && first === selectId));
       html += '<button type="button" class="sp-group sp-grp" data-grp="' + gi + '" aria-expanded="' + open + '">' + esc(name) + ' <b>' + list.length + '</b></button>'
             + list.map(p => photoTile(p, p.id === first).replace('<label class="sp-photo', '<label data-grp="' + gi + '"' + (open ? '' : ' hidden') + ' class="sp-photo')).join('');
     });
