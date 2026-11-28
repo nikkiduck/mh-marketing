@@ -78,7 +78,7 @@ function ads_from_request(mysqli $conn, array $ctx, array $in): array|string {
     $share = isset(ads_shares()[(string)($in['share'] ?? '')]) ? (string)$in['share'] : ADS_SHARE_DEFAULT;
     // Classic's Photo size, per ad size: a per cent of the designed photo (100 = as designed); ads_photo_pct() keeps it in bounds.
     $psize = [];
-    foreach ((array)($in['psize'] ?? []) as $k => $v) if (isset(ads_sizes()[(string)$k])) $psize[(string)$k] = max(30, min(250, (int)$v));
+    foreach ((array)($in['psize'] ?? []) as $k => $v) if (isset(ads_sizes()[(string)$k])) $psize[(string)$k] = max(30.0, min(250.0, round((float)$v, 2)));   // two decimals, so 1/3 and 1/2 of the ad land on the pixel
     $style = isset(ads_styles()[(string)($in['style'] ?? '')]) ? (string)$in['style'] : ADS_STYLE_DEFAULT;   // the layout (2026-11-18): Full Bleed unless Classic is asked for
 
     // Full Bleed's gradient: its size (40 to 160 % of the designed reach) and strength (0 to 150 % of the designed darkness).

@@ -4303,6 +4303,17 @@ sizes, InDesign for one-offs. The prototype, a card on social_media.php
   slide; widen one only after rendering it. `ads_shares()` and
   `ADS_SHARE_DEFAULT` remain as the marquee's designed 58 %. Full Bleed has
   no panel and no such slider.
+  **The share is shown, with fractions to aim for (same day: "a way to see
+  when I hit 50% or 33% of the width").** On one size the slider is in per
+  cent of the AD (its limits are that size's), and the label reads the
+  photo's share: "37.9% of the width", "1/3 of the width (33.3%)", "of the
+  height" on the rectangle, "each photo" on the two-photo sizes. Marks for
+  1/4, 1/3, 1/2 and 2/3 sit under it, only the ones the size has room for:
+  a click sets the fraction exactly, the slider catches on one within 0.8,
+  and the mark in use is filled. `psize` is posted to two decimals so a
+  fraction lands on the pixel (half of 728 is 364). On All sizes the slider
+  stays a per cent of the design, and a mark goes to every size with room
+  for it.
 - Not built yet (the plan, if Nikki goes on): the RoS agents ad, the
   corporate single-image JPG ads with saved taglines, saved ad sets,
   attaching an export to the agent's placement on the Advertising tab, the

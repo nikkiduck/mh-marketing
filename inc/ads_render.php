@@ -171,8 +171,8 @@ function ads_share_range(string $size, int $share = 0): array {
  * size (100 = as designed, which returns null so the size is drawn to its
  * designed pixels), kept within the size's limits.
  */
-function ads_photo_pct(string $size, int $rel, int $share = 0): ?float {
-    if ($rel === 100) return null;
+function ads_photo_pct(string $size, float $rel, int $share = 0): ?float {
+    if (abs($rel - 100) < .005) return null;
     [$def, $min, $max] = ads_share_range($size, $share);
     return max($min, min($max, $def * $rel / 100));
 }
@@ -255,7 +255,7 @@ function ads_render_frame(array $ad, int $i, ?string $base = null, bool $export 
     $S    = ads_size((string)($ad['size'] ?? '970x250'));
     $W = $S['w']; $H = $S['h']; $pad = $S['pad_l'];
     $share = isset(ads_shares()[(string)($ad['share'] ?? '')]) ? (int)$ad['share'] : (int)ADS_SHARE_DEFAULT;
-    $rel = (int)(((array)($ad['psize'] ?? []))[(string)($ad['size'] ?? '970x250')] ?? 100);   // the Photo size slider's position for this size
+    $rel = (float)(((array)($ad['psize'] ?? []))[(string)($ad['size'] ?? '970x250')] ?? 100);   // the Photo size slider's position for this size
     [$PW, $PH, $panX, $panY, $panW, $panH, $p2x] = ads_geometry($S, $share, ads_photo_pct((string)($ad['size'] ?? '970x250'), $rel, $share));
     $c    = ads_palette($base);
     $f    = $ad['frames'][$i] ?? ($ad['frames'][0] ?? []);

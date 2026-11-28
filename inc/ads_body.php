@@ -132,9 +132,12 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
           <?php // Classic's Photo size (2026-11-28): a slider for the size in view, every size together on All sizes. The three
                 // Half / More photo / Most photo pills it replaces moved the marquee alone. ?>
           <div class="ad-grad" id="adShare">
-            <span class="sp-look-l" id="adPsizeL">Photo size</span><button type="button" class="ad-grad-reset" id="adPsizeReset" hidden>Reset</button>
+            <span class="sp-look-l" id="adPsizeL">Photo size</span><b class="ad-psize-out" id="adPsizeOut"></b><button type="button" class="ad-grad-reset" id="adPsizeReset" hidden>Reset</button>
             <div class="sp-ranges" style="grid-template-columns:1fr">
-              <label class="sp-range">Smaller <input type="range" id="adPsize" min="60" max="150" step="1" value="100"> Larger <output>100%</output></label>
+              <label class="sp-range">Smaller <input type="range" id="adPsize" min="60" max="150" step="1" value="100"> Larger</label>
+              <?php // How much of the ad the photo takes, in plain fractions (Nikki, 2026-11-28: "a way to see when I hit 50% or 33% of the width"):
+                    // a click sets it exactly, and the slider catches on each as it passes. Drawn by psizeSync() for the size in view. ?>
+              <div class="ad-marks" id="adMarks"></div>
             </div>
           </div>
           <div class="sp-framing" style="margin-top:14px">
@@ -383,29 +386,51 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
   gradReset.addEventListener('click', () => { f('scrim_size').value = 100; f('scrim_strength').value = 100; showGrad(); update(); });
 
   // ── Framing: the same CSS the slide uses, as a control; drag and zoom write the active slide's fields ──
-  // Classic's Photo size: each size's own, a per cent of its designed photo, kept within that size's limits (SIZES[..].share =
-  // [designed, least, most] per cent of the ad's width; of its height on the rectangle, whose panel is on top).
-  const psizeCtl = document.getElementById('adPsize'), psizeReset = document.getElementById('adPsizeReset'), psizeL = document.getElementById('adPsizeL');
-  const psizeBounds = z => { const [d, lo, hi] = SIZES[z].share; return [Math.ceil(lo / d * 100), Math.floor(hi / d * 100)]; };
+  // Classic's Photo size: each size's own, kept within that size's limits (SIZES[..].share = [designed, least, most] per cent of
+  // the ad's width; of its height on the rectangle, whose panel is on top; of each photo on the sizes with two). The form
+  // posts it as a per cent of the DESIGNED photo (psize[size], 100 = as designed), to two decimals so a third lands on the pixel.
+  const psizeCtl = document.getElementById('adPsize'), psizeReset = document.getElementById('adPsizeReset'), psizeL = document.getElementById('adPsizeL'),
+        psizeOut = document.getElementById('adPsizeOut'), marksEl = document.getElementById('adMarks');
+  const MARKS = [[25, '1/4'], [100 / 3, '1/3'], [50, '1/2'], [200 / 3, '2/3']];   // the fractions she works to
   const psizeFld = z => f('psize[' + z + ']');
   const psizePct = z => { const [d, lo, hi] = SIZES[z].share; return Math.max(lo, Math.min(hi, d * (+psizeFld(z).value) / 100)); };   // the photo's share now
-  function psizeSync() {   // the slider shows the size in view; on All sizes, the marquee's, and moves every size together
-    const z = cur(), all = mode === 'all', [lo, hi] = all ? [60, 150] : psizeBounds(z);
-    psizeCtl.min = lo; psizeCtl.max = hi; psizeCtl.value = psizeFld(z).value;
+  const psizePut = (z, pct) => { const [d, lo, hi] = SIZES[z].share; pct = Math.max(lo, Math.min(hi, pct)); psizeFld(z).value = Math.abs(pct - d) < .01 ? 100 : Math.round(pct / d * 10000) / 100; };
+  const fitsMark = (z, m) => m >= SIZES[z].share[1] - .01 && m <= SIZES[z].share[2] + .01;
+  const markAt = z => MARKS.find(([m]) => Math.abs(psizePct(z) - m) < .06);
+  const pctText = v => String(Math.round(v * 10) / 10);
+  const ofWhat = z => SIZES[z].layout === 'top' ? 'of the height' : (SIZES[z].layout === 'tri' ? 'of the width, each photo' : 'of the width');
+  function psizeSync() {   // the slider is the size in view, in per cent of the ad; on All sizes it is a per cent of the design and moves every size together
+    const z = cur(), all = mode === 'all';
+    if (all) { psizeCtl.min = 60; psizeCtl.max = 150; psizeCtl.step = 1; psizeCtl.value = Math.round(+psizeFld(z).value); }
+    else { psizeCtl.min = SIZES[z].share[1]; psizeCtl.max = SIZES[z].share[2]; psizeCtl.step = 0.5; psizeCtl.value = psizePct(z); }
     psizeL.textContent = all ? 'Photo size, every size' : 'Photo size, ' + SIZES[z].name;
+    // The fractions this size has room for (on All sizes, the ones at least one size has room for).
+    marksEl.innerHTML = MARKS.filter(([m]) => all ? Object.keys(SIZES).some(k => fitsMark(k, m)) : fitsMark(z, m))
+      .map(([m, t]) => '<button type="button" class="ad-mark" data-m="' + m + '">' + t + '</button>').join('');
     psizeShow();
   }
   function psizeShow() {
-    psizeCtl.parentElement.querySelector('output').textContent = psizeCtl.value + '%';
-    psizeReset.hidden = mode === 'all' ? Object.keys(SIZES).every(z => psizeFld(z).value === '100') : psizeFld(cur()).value === '100';
+    const z = cur(), all = mode === 'all', hit = markAt(z);
+    psizeOut.textContent = all ? (Object.keys(SIZES).every(k => +psizeFld(k).value === 100) ? 'as designed' : 'changed')
+                               : (hit ? hit[1] + ' ' + ofWhat(z) + ' (' + pctText(hit[0]) + '%)' : pctText(psizePct(z)) + '% ' + ofWhat(z));
+    marksEl.querySelectorAll('.ad-mark').forEach(b => b.classList.toggle('on', all ? Object.keys(SIZES).filter(k => fitsMark(k, +b.dataset.m)).every(k => Math.abs(psizePct(k) - b.dataset.m) < .06)
+                                                                                   : Math.abs(psizePct(z) - b.dataset.m) < .06));
+    psizeReset.hidden = all ? Object.keys(SIZES).every(k => +psizeFld(k).value === 100) : +psizeFld(z).value === 100;
   }
-  function psizeSet(v) {
-    const set = z => { const [lo, hi] = psizeBounds(z); psizeFld(z).value = Math.max(lo, Math.min(hi, Math.round(v))); };
-    if (mode === 'all') Object.keys(SIZES).forEach(set); else set(mode);
-    psizeShow(); shapeFramer(); framerApply(); update();
-  }
-  psizeCtl.addEventListener('input', () => psizeSet(+psizeCtl.value));
-  psizeReset.addEventListener('click', () => { psizeCtl.value = 100; psizeSet(100); });
+  const psizeDone = () => { psizeShow(); shapeFramer(); framerApply(); update(); };
+  psizeCtl.addEventListener('input', () => {
+    if (mode === 'all') { Object.keys(SIZES).forEach(k => psizePut(k, SIZES[k].share[0] * (+psizeCtl.value) / 100)); return psizeDone(); }
+    let v = +psizeCtl.value;
+    const near = MARKS.find(([m]) => fitsMark(mode, m) && Math.abs(v - m) <= 0.8);   // the slider catches on a fraction as it passes
+    psizePut(mode, near ? near[0] : v); psizeDone();
+  });
+  marksEl.addEventListener('click', e => {
+    const b = e.target.closest('.ad-mark'); if (!b) return;
+    // On All sizes a fraction goes to every size that has room for it; the others stay as they are.
+    (mode === 'all' ? Object.keys(SIZES).filter(k => fitsMark(k, +b.dataset.m)) : [mode]).forEach(k => psizePut(k, +b.dataset.m));
+    psizeSync(); psizeDone();
+  });
+  psizeReset.addEventListener('click', () => { (mode === 'all' ? Object.keys(SIZES) : [mode]).forEach(k => { psizeFld(k).value = 100; }); psizeSync(); psizeDone(); });
   function shapeFramer() {
     const b = SIZES[cur()];
     // Full Bleed's photo is the whole ad, so it is framed in the whole ad; Classic's in its photo box, at the size it has now.
