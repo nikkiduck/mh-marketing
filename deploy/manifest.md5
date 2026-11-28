@@ -1,5 +1,5 @@
 # marketing.monthaus.com deploy manifest
-# Generated 2026-11-28 16:35 from git HEAD
+# Generated 2026-11-28 16:55 from git HEAD
 5faa48f2712a6d79e0445dde7ecbf66f  ad_compress.php
 89dc743825632527a5d23c030e2b1bfd  ad_export.php
 568c9320faac600845db927aa32d99c9  ad_render.php
@@ -26,7 +26,6 @@ b3ac8e475d87b56a2eb5ca20c147f4af  assets/js/template-save.js
 7605617b1ef8bbae04057924ab75c01d  caption_save.php
 f76d4556e5309670d33806d0b4c71885  change_password.php
 2574ed722be2203d46373fd5d0e209e6  creative.php
-648acd609c57cd3011f1fbc24bd52481  digital_print.php
 18f86e70bdc154a8cace266e54daff72  cron/activate_roster.php
 2dd738a9849855fb67f86b04dcdc4156  cron/check_health.php
 1873db09f7e742eb9209b9f665aa33fe  cron/import_dropbox_creatives.php
@@ -43,6 +42,7 @@ da62007ac84d4e02444e4aa252bb3ca3  cron/send_hot_sheet.php
 60b8d7f4d05cc05a9836eb1ec7880f02  cron/sync_anyprop_roster.php
 9dddab8687cd2f97f513702b9a7f0a7d  cron/sync_hot_sheet_listings.php
 f4402343512986014d4ebfd0d0fd9b73  cron/video_job.php
+648acd609c57cd3011f1fbc24bd52481  digital_print.php
 f32e288def93742e583d55fb02ab9b18  forgot-password.php
 b1fa95c4caeb473dd37442585b7be32b  hot_sheet_preview.php
 4ba218c544f473278a06edf382693d3e  inc/_footer.php
@@ -50,12 +50,12 @@ b1fa95c4caeb473dd37442585b7be32b  hot_sheet_preview.php
 8cf7fab783d903989871994744bd76a0  inc/_onboarding.php
 1416650f629297e360a8ec92e459e0a8  inc/accounting_mail.php
 2abf6795b6c6e935c631d9671264f252  inc/admin_tool_shell.php
-1b2f1298ae0da83b729a8c6f1ca73c55  inc/ads.php
-b3659330e9f9b3c6644687773dc585ff  inc/ads_body.php
+49281348ad751a5a91667dac532472e2  inc/ads.php
+69ab40dd6d2fb23f3f94e340238455cc  inc/ads_body.php
 bf01157aa460391809a7b55f09142c0d  inc/ads_compress_body.php
 6ccaf0504c75d3ebc703dd2958f0ee05  inc/ads_export.php
-047ec7343ff2d813be2425a79c99822b  inc/ads_render.php
-06b01774eccac98c2d79fb8f82a7a773  inc/ads_styles.php
+72bdc692fa9a35d42acbb0c82e8ed292  inc/ads_render.php
+306e2c5ee20d562dc0206927710cdaa2  inc/ads_styles.php
 8473657b195294f793ca1a40e97e7fbb  inc/agent_lifecycle.php
 48abe9e2a29376911e0ede45deee6a3b  inc/agent_roster.php
 18900b404a17903d1b7c5e61088cd704  inc/auth.php
@@ -108,8 +108,10 @@ a4344439c0eca5af174a5edf377f95db  inc/social.php
 33b12d2ba947bebd26ff8d0a114a8853  inc/social_render.php
 b3e1949ec8c009c7f17380f820e86130  inc/sso.php
 7b4ac0f711a478dd23b345d064ef0b9d  inc/video.php
+c49834591e100a83289c777201f61858  inc/video_ai.php
 6d51a52753a35d69ef8baca249c31bc0  inc/video_body.php
 c6942120ff3d2d94060c6d298734d88c  inc/video_export.php
+ccd91626c0d74a121f910a6dddcda324  inc/video_list.php
 49eb5be5e635e0d121381f370f67f103  inc/video_render.php
 7a36f2831fc80bb7153aae9c63aad9f8  inc/whats_new.php
 ce078dfb290ed3a6723782b0a7647452  index.php
@@ -167,6 +169,15 @@ b7158aa8f6c40e6372c5d9cc2f623277  portal/post_render.php
 6639aad2bfc0f75d2efb6d2e6f80285d  portal/social_upload.php
 7da856d11afb908a4a11c8aced958bfc  portal/spend.php
 8deb8356d97749aa9803655de9594474  portal/templates.php
+893446c02981f8e599e7af9cbd0b6b76  portal/video.php
+4bbcd073851b5435f2c2a87f99f31e2c  portal/video_caption.php
+8b4de7a7dc32d4329b7dec9f208f602c  portal/video_clip.php
+a4d0be8bb466375177281a826ef2017d  portal/video_export.php
+7385f35a309d7b4a44f1c35f3e73b25d  portal/video_photos.php
+8a433d3f77721e5c893b9a2c3146824c  portal/video_render.php
+8365c883ab404cb15e288ce925a96af5  portal/video_saved.php
+934fd7898d63c61a9a28a91dbc1f18c7  portal/video_suggest.php
+bbe7ff2bcfbc6d99c2cc299f3a0f0818  portal/video_team_logo.php
 26ebd53c47dbdabfef40a7ee34d1abf1  portal/whats_new_seen.php
 a4c0f0b3bbc4ef07b0d8382636a69652  portal/yard_signs.php
 ede9546aa4b73e5b24454d3d3b45a455  qr.php
@@ -181,7 +192,7 @@ a6006bb26d9e73578f7b6858d32eea8f  set_password.php
 ca92c2f52d13cda06fafbebe78780a35  social_plan.php
 c9202493f2fb27ab99b920d1d5f9428c  sql/collateral_accounting_v1.sql
 eb3796e665df961466dae47af0e4a032  subscribers.php
-9928ff8a684b37b5514a8689f647d81f  template_ad.php
+9e812b98f6443cf6235a976562277f0e  template_ad.php
 31f0f091fef8f29c9d4dc5aea10b1ffd  template_branding.php
 fa70ecf2e98157cc6ffccd30f9ae3d60  template_broker.php
 d53b25e5747f89cbffd06b5f062574c8  template_flyer.php
@@ -193,24 +204,13 @@ ad06d535558d14cc8528292c5ec0e314  template_video.php
 8c3d986fdd98faeb7023e6e4591e7fe5  templates.php
 e69e0bcd18d153a3c3458a065876bcb5  unsubscribe.php
 2bc330146401a15cfb7318a7d81e94b1  users.php
+bc08db06075fc5c5c03567f7f408f30f  video_caption.php
 ab2a380c4a10f461bceed81bbf41dfe8  video_clip.php
 9eaead97df1757d6d225b736e8384e78  video_export.php
+3ca04d175fc715a5fa1b41b61d5f84fd  video_photos.php
 853e849cd45dd9fc7682b9739c2ad00f  video_render.php
+ac7253d3d26d489738de25cc9a67cfc6  video_saved.php
+98c4f72c2cb5fb888ddff0dc451ff83f  video_suggest.php
 e97d98a2d1250298deb0074605c7731f  video_team_logo.php
 8b1d056d73f7802738e3cf050a3008a9  website_order.php
 80e9e2a36252a271dd10bdd36c88b5ae  whats_new.php
-98c4f72c2cb5fb888ddff0dc451ff83f  video_suggest.php
-c49834591e100a83289c777201f61858  inc/video_ai.php
-ac7253d3d26d489738de25cc9a67cfc6  video_saved.php
-ccd91626c0d74a121f910a6dddcda324  inc/video_list.php
-bc08db06075fc5c5c03567f7f408f30f  video_caption.php
-3ca04d175fc715a5fa1b41b61d5f84fd  video_photos.php
-893446c02981f8e599e7af9cbd0b6b76  portal/video.php
-8a433d3f77721e5c893b9a2c3146824c  portal/video_render.php
-a4d0be8bb466375177281a826ef2017d  portal/video_export.php
-8b4de7a7dc32d4329b7dec9f208f602c  portal/video_clip.php
-8365c883ab404cb15e288ce925a96af5  portal/video_saved.php
-934fd7898d63c61a9a28a91dbc1f18c7  portal/video_suggest.php
-4bbcd073851b5435f2c2a87f99f31e2c  portal/video_caption.php
-bbe7ff2bcfbc6d99c2cc299f3a0f0818  portal/video_team_logo.php
-7385f35a309d7b4a44f1c35f3e73b25d  portal/video_photos.php
