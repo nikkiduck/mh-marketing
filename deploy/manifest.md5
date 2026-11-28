@@ -1,5 +1,5 @@
 # marketing.monthaus.com deploy manifest
-# Generated 2026-11-26 from git HEAD
+# Generated 2026-11-28 16:22 from git HEAD
 5faa48f2712a6d79e0445dde7ecbf66f  ad_compress.php
 89dc743825632527a5d23c030e2b1bfd  ad_export.php
 568c9320faac600845db927aa32d99c9  ad_render.php
@@ -50,12 +50,12 @@ b1fa95c4caeb473dd37442585b7be32b  hot_sheet_preview.php
 8cf7fab783d903989871994744bd76a0  inc/_onboarding.php
 1416650f629297e360a8ec92e459e0a8  inc/accounting_mail.php
 2abf6795b6c6e935c631d9671264f252  inc/admin_tool_shell.php
-95167e2a1196cd2b98fba4fa2a1eb950  inc/ads.php
-79a6507a3751d360f06f575394a71a16  inc/ads_body.php
+cf3807c1978d3911bbacf16c4ea13771  inc/ads.php
+c90a7d319727b2015331c81ce3884650  inc/ads_body.php
 bf01157aa460391809a7b55f09142c0d  inc/ads_compress_body.php
 6ccaf0504c75d3ebc703dd2958f0ee05  inc/ads_export.php
 b42067ebe2d8df088bf90b1246763304  inc/ads_render.php
-ef74877a2db0cc7b8ed515dffdecffbe  inc/ads_styles.php
+06b01774eccac98c2d79fb8f82a7a773  inc/ads_styles.php
 8473657b195294f793ca1a40e97e7fbb  inc/agent_lifecycle.php
 48abe9e2a29376911e0ede45deee6a3b  inc/agent_roster.php
 18900b404a17903d1b7c5e61088cd704  inc/auth.php
@@ -87,13 +87,13 @@ cd150c0f63e16e48d683bc55d6779d13  inc/market_data.php
 b83c819a5863ec1048f88c857ed3675e  inc/market_feed.php
 dd828c19260e7fae118a7a8c281f2ec0  inc/market_flyer_render.php
 a0bb1b42388bd0a60acd9eb694130b0a  inc/market_page.php
-76b983691747878438186bfeaf4c3851  inc/market_post_body.php
+e93ace997471006276a2a82a81ca1be0  inc/market_post_body.php
 5d461821bd57dfba63e198c4244d2eed  inc/market_report_body.php
 d5901571211e70f8128ab96893c8bc5e  inc/photos.php
 600643feb5c7758e5152774fa64b5b63  inc/pipeline.php
-41804116db2c99855849c182ab90ab55  inc/plan.php
+648f526766e55184d100c7a7d4068a0a  inc/plan.php
 d741fec25850f0da5208d55ba77b08c5  inc/plan_agent_render.php
-6b62c2b291c3b688f34a81a6a6a1e3f0  inc/plan_body.php
+2cea7ebe7cc7fc8b8b6827b3f660f207  inc/plan_body.php
 a2299b1b7c24795c470eac1d77a03df7  inc/plan_render.php
 6906c7e7906d185e23cc994df8881471  inc/plan_store.php
 df753188606632712feade6c1e1f4ae1  inc/portal.php
@@ -108,7 +108,7 @@ a4344439c0eca5af174a5edf377f95db  inc/social.php
 33b12d2ba947bebd26ff8d0a114a8853  inc/social_render.php
 b3e1949ec8c009c7f17380f820e86130  inc/sso.php
 7b4ac0f711a478dd23b345d064ef0b9d  inc/video.php
-4e4a6649409dc0e3a6b436179e570726  inc/video_body.php
+6d51a52753a35d69ef8baca249c31bc0  inc/video_body.php
 c6942120ff3d2d94060c6d298734d88c  inc/video_export.php
 49eb5be5e635e0d121381f370f67f103  inc/video_render.php
 7a36f2831fc80bb7153aae9c63aad9f8  inc/whats_new.php
@@ -181,7 +181,7 @@ a6006bb26d9e73578f7b6858d32eea8f  set_password.php
 ca92c2f52d13cda06fafbebe78780a35  social_plan.php
 c9202493f2fb27ab99b920d1d5f9428c  sql/collateral_accounting_v1.sql
 eb3796e665df961466dae47af0e4a032  subscribers.php
-867afe4dc319536bf390d5b5b265ed18  template_ad.php
+db929a240f2c67146fe0975d7022b6a9  template_ad.php
 31f0f091fef8f29c9d4dc5aea10b1ffd  template_branding.php
 fa70ecf2e98157cc6ffccd30f9ae3d60  template_broker.php
 d53b25e5747f89cbffd06b5f062574c8  template_flyer.php
