@@ -1,5 +1,5 @@
 # marketing.monthaus.com deploy manifest
-# Generated 2026-11-29 15:50 from git HEAD
+# Generated 2026-11-29 15:57 from git HEAD
 5faa48f2712a6d79e0445dde7ecbf66f  ad_compress.php
 8f0dc228b0143e7ba72380f65bf08cd4  ad_export.php
 4cb9cfc12fc3dbb5d51818e254def86e  ad_listing_info.php
@@ -19,7 +19,7 @@ aecf51ef4648648b5ab6d624b4fc662d  approvals.php
 e21f7ff6086fdea2b3fec475c3bf1a73  assets/css/elevation.css
 53018e7d9820b6f905912f7b852221ee  assets/css/flyer.css
 bc3a09f0c1d9434b199705a14369bc95  assets/css/market.css
-480bf38c8914ca4843d92b88280d01f7  assets/css/mh-theme.css
+8a2a74ec355f843cd6a3cbd028ef31b6  assets/css/mh-theme.css
 d62b59eece05dcaa17b82fe79df7d405  assets/css/portal.css
 6f303530315bf59e233af52cad4b70e5  assets/css/social.css
 95da7276160a3d0c1d095d7c681311a8  assets/images/email/header-aspen-slate.jpg
@@ -50,7 +50,7 @@ f4402343512986014d4ebfd0d0fd9b73  cron/video_job.php
 f32e288def93742e583d55fb02ab9b18  forgot-password.php
 4e248c3304ab97d08b5ec507f8b6b9e0  hot_sheet_preview.php
 4ba218c544f473278a06edf382693d3e  inc/_footer.php
-06b229a9fd714a79871e19e8aa630c3c  inc/_nav.php
+0c6b82b2fc0e3d6fb3bc7fd6f65795f2  inc/_nav.php
 8cf7fab783d903989871994744bd76a0  inc/_onboarding.php
 1416650f629297e360a8ec92e459e0a8  inc/accounting_mail.php
 83c5cd7c442efac1e9ce00c469eee67f  inc/ad_clicks.php
@@ -197,7 +197,7 @@ a6006bb26d9e73578f7b6858d32eea8f  set_password.php
 9f3409ddf90983d0274162d1ad62d639  social_captions.php
 fd8391f8786a2b8d02f58ecd4564a786  social_linkinbio.php
 f1cd0368bc051fc2bbeeb9bc5b415894  social_media.php
-ca92c2f52d13cda06fafbebe78780a35  social_plan.php
+abcda77458c9acaff264d180d0c5638d  social_plan.php
 c9202493f2fb27ab99b920d1d5f9428c  sql/collateral_accounting_v1.sql
 9295cd5c1896217a0b7300cd53cba8b4  subscribers.php
 fb2af5b7013b50a7afc3ae331edb5202  teams.php
