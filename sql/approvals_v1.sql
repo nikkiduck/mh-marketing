@@ -1,4 +1,4 @@
--- STATUS: not yet run
+-- STATUS: run (2026-11-29; the three tables confirmed on the live database)
 --
 -- approvals_v1.sql — creative sent to an agent for approval (Nikki, 2026-11-29).
 --

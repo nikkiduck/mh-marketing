@@ -4676,6 +4676,11 @@ notes on the agent's portal, and the answer emailed back.
   "Email me a test" show the email before it goes.
 - **Approvals is in the portal's My Marketing menu only for a person who has
   been sent something**; Home leads with a row per item waiting for an answer.
+- **The item's name is a label, not a headline** (Nikki: "it doesn't need to
+  be that huge title size"): `.pt-ap-title` on its page, small on the Home
+  row and the list cards, 17px in both emails.
+- Deployed 2026-11-29 with the tables run. Nothing shows on an agent's portal
+  until something is sent to them.
 - No reminders are sent by themselves: "Send again" on a waiting item.
 - Tests: the APPROVALS block of tests/render_portal.php (who sees what, who
   can answer, the files). Five older assertions in that file were already
