@@ -46,6 +46,13 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
     <?php endforeach; endforeach; ?>
     <input type="hidden" name="lines_form" value="3">
 
+    <?php // Saved ads (Nikki, 2026-11-29: "saving an ad for editing later"): the list, drawn by the script; Open fills the form again.
+          // Above the Layout and size pills, which belong to the ad being designed below (her word, the same day). ?>
+    <details class="sp-step ad-saved" id="adSaved" hidden>
+      <summary class="sp-step-h">Saved ads <b id="adSavedN">0</b></summary>
+      <div class="ad-saved-list" id="adSavedList"></div>
+    </details>
+
     <div class="ad-bar">
       <div class="ad-pills" id="adStyles">
         <span class="ad-pills-l">Layout</span>
@@ -60,12 +67,6 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
         <?php endforeach; ?>
       </div>
     </div>
-
-    <?php // Saved ads (Nikki, 2026-11-29: "saving an ad for editing later"): the list, drawn by the script; Open fills the form again. ?>
-    <details class="sp-step ad-saved" id="adSaved" hidden>
-      <summary class="sp-step-h">Saved ads <b id="adSavedN">0</b></summary>
-      <div class="ad-saved-list" id="adSavedList"></div>
-    </details>
 
     <section class="sp-step">
       <?php // Listing Info (Nikki, 2026-11-29): the address, the beds, baths and square feet and the full description, to read and copy from. ?>
