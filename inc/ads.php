@@ -111,6 +111,10 @@ function ads_slug(string $s): string {
     return trim($s, '-') ?: 'ad';
 }
 
+/** The form's slots for content slides, in play order, and the most slides an ad has (Presented by included). */
+const ADS_SLOTS = ['c1', 'c2', 'c3', 'c4', 'c5'];
+const ADS_MAX_SLIDES = 5;
+
 /**
  * The form → the normalised ad, or a sentence saying what is missing. Every
  * posted value is checked: the listing is one in the feed, the broker one on
@@ -164,33 +168,67 @@ function ads_from_request(mysqli $conn, array $ctx, array $in): array|string {
     $prefix = mb_substr(preg_replace('/[^A-Za-z0-9]+/', '', (string)($in['prefix'] ?? 'MH')), 0, 12);
     $pre = $prefix !== '' ? $prefix . '_' : '';
 
-    $h1 = mb_substr(trim(str_replace("\r", '', (string)($in['headline'] ?? ''))), 0, 90);
-    $h2 = mb_substr(trim(str_replace("\r", '', (string)($in['headline2'] ?? ''))), 0, 90);
-    $priceIn = mb_substr(trim((string)($in['price'] ?? '')), 0, 40);
-    $price = $priceIn !== '' ? $priceIn : (string)($listing['price_text'] ?? '');
-    if ($price !== '' && $priceIn === '' && !empty($listing['closed']) && $listing['close_price'] !== null) $price = social_price_text($listing['close_price']);
+    // The slides (Nikki, 2026-11-29: "the option to add more slides, up to 5 total. I should be able to have just image
+    // slides with no text (but logo) and be able to keep the same format as the slides prior"): up to five content slides,
+    // in the form's slots c1 to c5, each a headline, a headline with the price, or an image alone; then Presented by when
+    // it is ticked and a broker is chosen. ADS_MAX_SLIDES in all. Everything a slide has is posted BY SLOT (kind[c2],
+    // headline[c2], photo[c2], zoom[agent], …), so a slide keeps its text and photo while others come and go.
+    if (!is_array($in['kind'] ?? null)) {
+        // A page opened before 2026-11-29 posts the three fixed slides: headline, headline2 + price (frame_price), by kind.
+        $old = $in;
+        $in['kind'] = ['c1' => 'headline', 'c2' => 'price']; $in['use'] = ['c2' => !empty($old['frame_price']) ? '1' : ''];
+        $in['headline'] = ['c1' => (string)($old['headline'] ?? ''), 'c2' => (string)($old['headline2'] ?? '')];
+        $in['price'] = ['c2' => (string)($old['price'] ?? '')];
+        foreach (['photo', 'zoom', 'fx', 'fy', 'photo2', 'zoom2', 'fx2', 'fy2'] as $n) {
+            $v = (array)($old[$n] ?? []);
+            $in[$n] = ['c1' => $v['headline'] ?? null, 'c2' => $v['price'] ?? null, 'agent' => $v['agent'] ?? null];
+        }
+    }
+    $kindsIn = (array)$in['kind']; $use = (array)($in['use'] ?? []);
+    $slots = [];
+    foreach (ADS_SLOTS as $slot) {
+        if ($slot !== 'c1' && empty($use[$slot])) continue;
+        $k = (string)($kindsIn[$slot] ?? 'headline');
+        $slots[$slot] = in_array($k, ['headline', 'price', 'image'], true) ? $k : 'headline';
+    }
+    if (!empty($in['frame_agent']) && $ags) $slots['agent'] = 'agent';
+    $slots = array_slice($slots, 0, ADS_MAX_SLIDES, true);
 
-    // The slides: the headline slide always; the price slide and the Presented by slide when ticked (the latter needs a broker).
-    $kinds = ['headline'];
-    if (!empty($in['frame_price'])) $kinds[] = 'price';
-    if (!empty($in['frame_agent']) && $ags) $kinds[] = 'agent';
-
-    // Each slide's photo and framing are posted BY KIND (photo[headline], zoom[price], …), so a slide keeps its photo
-    // when another slide is switched off.
-    // The sizes with a photo either side of the panel (970 x 90, the Impact) take a second one per slide: photo2[kind] …
+    $heads = (array)($in['headline'] ?? []); $prices = (array)($in['price'] ?? []);
+    // The text under a headline (2026-11-29): each of the two can be left as the listing gives it (blank), typed over, or
+    // left out (its box unticked). The form posts lines_form with them; without it both are as the listing gives them.
+    $linesPosted = !empty($in['lines_form']);
+    $l1on = (array)($in['l1on'] ?? []); $l2on = (array)($in['l2on'] ?? []); $line1s = (array)($in['line1'] ?? []); $line2s = (array)($in['line2'] ?? []);
+    $line = function (array $on, array $text, string $slot) use ($linesPosted): ?string {
+        if (!$linesPosted) return null;
+        if (empty($on[$slot])) return '';
+        $t = mb_substr(trim((string)($text[$slot] ?? '')), 0, 60);
+        return $t !== '' ? $t : null;
+    };
     $photos = (array)($in['photo'] ?? []); $zooms = (array)($in['zoom'] ?? []); $fxs = (array)($in['fx'] ?? []); $fys = (array)($in['fy'] ?? []);
+    // The sizes with a photo either side of the panel (970 x 90, the Impact) take a second one per slide: photo2[slot] …
     $photos2 = (array)($in['photo2'] ?? []); $zooms2 = (array)($in['zoom2'] ?? []); $fxs2 = (array)($in['fx2'] ?? []); $fys2 = (array)($in['fy2'] ?? []);
     $frames = [];
-    foreach ($kinds as $kind) {
-        [$url, $file] = plan_photo($ctx, (string)($photos[$kind] ?? ''), $listing);
-        [$url2, $file2] = (string)($photos2[$kind] ?? '') !== '' ? plan_photo($ctx, (string)$photos2[$kind], $listing) : ['', null];   // blank = the first photo again
+    foreach ($slots as $slot => $kind) {
+        [$url, $file] = plan_photo($ctx, (string)($photos[$slot] ?? ''), $listing);
+        [$url2, $file2] = (string)($photos2[$slot] ?? '') !== '' ? plan_photo($ctx, (string)$photos2[$slot], $listing) : ['', null];   // blank = the first photo again
+        $price = '';
+        if ($kind === 'price') {
+            $priceIn = mb_substr(trim((string)($prices[$slot] ?? '')), 0, 40);
+            $price = $priceIn !== '' ? $priceIn : (string)($listing['price_text'] ?? '');
+            if ($price !== '' && $priceIn === '' && !empty($listing['closed']) && $listing['close_price'] !== null) $price = social_price_text($listing['close_price']);
+        }
+        $text = $kind === 'headline' || $kind === 'price';
         $frames[] = [
-            'kind' => $kind, 'photo_url' => $url, 'photo_file' => $file,
-            'zoom' => max(1.0, min(3.0, (float)($zooms[$kind] ?? 1))), 'fx' => max(0, min(100, (int)($fxs[$kind] ?? 50))), 'fy' => max(0, min(100, (int)($fys[$kind] ?? 50))),
+            'kind' => $kind, 'slot' => $slot, 'photo_url' => $url, 'photo_file' => $file,
+            'zoom' => max(1.0, min(3.0, (float)($zooms[$slot] ?? 1))), 'fx' => max(0, min(100, (int)($fxs[$slot] ?? 50))), 'fy' => max(0, min(100, (int)($fys[$slot] ?? 50))),
             'photo2_url' => $url2, 'photo2_file' => $file2,
-            'zoom2' => max(1.0, min(3.0, (float)($zooms2[$kind] ?? 1))), 'fx2' => max(0, min(100, (int)($fxs2[$kind] ?? 50))), 'fy2' => max(0, min(100, (int)($fys2[$kind] ?? 50))),
-            'headline' => $kind === 'price' ? $h2 : ($kind === 'headline' ? $h1 : ''),
-            'price' => $kind === 'price' ? $price : '',
+            'zoom2' => max(1.0, min(3.0, (float)($zooms2[$slot] ?? 1))), 'fx2' => max(0, min(100, (int)($fxs2[$slot] ?? 50))), 'fy2' => max(0, min(100, (int)($fys2[$slot] ?? 50))),
+            'headline' => $text ? mb_substr(trim(str_replace("\r", '', (string)($heads[$slot] ?? ''))), 0, 90) : '',
+            'price' => $price,
+            'line1' => $text ? $line($l1on, $line1s, $slot) : null,
+            'line2' => $kind === 'headline' ? $line($l2on, $line2s, $slot) : null,   // on a price slide the second text is the price
+            'nophoto' => $kind === 'agent' && !empty($in['pb_nophoto']),   // Presented by on the slate alone, the brokers side by side
         ];
     }
 

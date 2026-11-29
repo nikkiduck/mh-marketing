@@ -178,7 +178,21 @@ function ads_photo_pct(string $size, float $rel, int $share = 0): ?float {
 }
 
 /** The slide kinds. */
-function ads_frame_kinds(): array { return ['headline' => 'Headline', 'price' => 'Headline + price', 'agent' => 'Presented by']; }
+function ads_frame_kinds(): array { return ['headline' => 'Headline', 'price' => 'Headline + price', 'image' => 'Image only', 'agent' => 'Presented by']; }
+
+/**
+ * Where Classic's logo sits, in the ad's own coordinates, for a slide that has
+ * no panel to hold it (an image-only slide, or Presented by with no photo):
+ * [corner, right, top or bottom, height], as ads_bleed_sizes() gives a logo.
+ * So the logo does not move from one slide of the GIF to the next. Null on the
+ * sizes with a photo either side, whose logo sits in the middle of the ad.
+ */
+function ads_classic_logo_spot(array $S, int $panH): ?array {
+    $L = $S['logo'];
+    if ($S['layout'] === 'tri') return null;
+    if ($S['layout'] === 'top') return ['tr', $L['r'], (int)round(($panH - $L['h']) / 2), $L['h']];   // the panel is the top band
+    return $L['pos'] === 'br' ? ['br', $L['r'], $L['b'], $L['h']] : ['mr', $L['r'], 0, $L['h']];
+}
 
 /** The panel textures: stock photos shown grayscale and ghosted behind the words ('' = the plain panel). */
 function ads_textures(): array {
@@ -260,6 +274,12 @@ function ads_render_frame(array $ad, int $i, ?string $base = null, bool $export 
     $c    = ads_palette($base);
     $f    = $ad['frames'][$i] ?? ($ad['frames'][0] ?? []);
     $kind = isset(ads_frame_kinds()[(string)($f['kind'] ?? '')]) ? (string)$f['kind'] : 'headline';
+    // Two slides have no panel (Nikki, 2026-11-29): an image-only slide, the photo across the whole ad with the logo where
+    // it always is, and Presented by with no photo, the brokers side by side. Both are drawn once, for both layouts
+    // (inc/ads_styles.php), and told where this layout keeps its logo.
+    $spot = ads_classic_logo_spot($S, (int)$panH);
+    if ($kind === 'image') return ads_render_style(($spot ? ['_logo' => $spot] : []) + $ad, $i, $base, $export);
+    if ($kind === 'agent' && !empty($f['nophoto'])) return ads_render_presenters(($spot ? ['_logo' => $spot] : []) + $ad, $i, $base, $export);
     $l    = (array)($ad['listing'] ?? []);
     $agents = array_slice(array_values(array_filter((array)($ad['agents'] ?? (isset($ad['agent']) ? [$ad['agent']] : [])))), 0, 2);
     $two  = $kind === 'agent' && count($agents) >= 2;
@@ -310,6 +330,11 @@ function ads_render_frame(array $ad, int $i, ?string $base = null, bool $export 
         if ($kind === 'price' && $price !== '') { $headline = $price; $price = ''; }
         else { $headline = $short; $tok['addr'] = $city !== '' ? mb_strtoupper($city) . ', COLORADO' : ''; $tok['addr0'] = $tok['addr']; }
     }
+    // The text under the headline is hers to change or leave out (Nikki, 2026-11-29: "the ability to edit the lines below
+    // the headline"): `line1` stands in for the address and `line2` for the beds, baths and square feet, on whichever
+    // sizes show them; null = as the listing gives it, '' = none.
+    if (($f['line1'] ?? null) !== null) $tok['addr'] = $tok['addr0'] = trim((string)$f['line1']);
+    if (($f['line2'] ?? null) !== null) { $tok['specs'] = $tok['specs_a'] = $tok['specs_short'] = trim((string)$f['line2']); $tok['specs_b'] = ''; }
     $Hc = $S['hl']; $Cc = $S['caps'];
     $hLines = array_values(array_filter(array_map('trim', preg_split('/\n+/', $headline) ?: []), fn($x) => $x !== ''));
     if ((int)$Hc['lines'] === 1) $hLines = [implode(' ', $hLines)];

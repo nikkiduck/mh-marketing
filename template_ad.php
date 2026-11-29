@@ -64,6 +64,16 @@ admin_tool_header([
     .ad-heads { display:grid; grid-template-columns:auto minmax(0, 1fr); gap:6px 18px; align-items:center; margin:0 0 12px; }
     .ad-heads .sp-check { margin:0; }
     .ad-for { margin:0 0 12px; }
+    .ad-slide-t { font-style:normal; }
+    .ad-kind { display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; margin:0 0 12px; }
+    .ad-remove { margin-left:auto; background:none; border:0; padding:0; font:inherit; font-size:13px; color:#4a5569; text-decoration:underline; cursor:pointer; }
+    .ad-remove:hover { color:#8f2424; }
+    .ad-f-top.solo { grid-template-columns:1fr; }
+    .ad-line { display:grid; grid-template-columns:auto minmax(0, 1fr); gap:0 10px; align-items:end; }
+    .ad-line > input[type=checkbox] { margin:0 0 11px; width:16px; height:16px; accent-color:#4a5566; }
+    .ad-line input:disabled { background:#f3f4f6; color:#9aa3af; }
+    .ad-add { display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; margin:0 0 16px; }
+    .ad-add .sp-note { margin:0; }
     .ad-side .ad-grad .sp-ranges { grid-template-columns:1fr; }
     /* One size in view: each preview stays under the header while its card scrolls, so a change shows as it is made. */
     .ad-col.one .ad-stages { position:sticky; top:64px; z-index:3; background:var(--card, #fff); padding:8px 0 10px; margin:-8px 0 4px; }

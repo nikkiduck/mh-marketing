@@ -4359,7 +4359,7 @@ sizes, InDesign for one-offs. The prototype, a card on social_media.php
   (listing, prefix, seconds), then two columns. Left (`#adSlideCol`): one
   `.ad-slide` card a slide (Headline; Headline + price; Presented by, which
   now holds the two broker dropdowns too), each with its own
-  `.ad-stages[data-kind]` above its fields, then Download. Right
+  `.ad-stages[data-slot]` above its fields, then Download. Right
   (`.ad-side`): the Photos card, which follows the page down (sticky, its
   own scroll); its "Photo for" pills (`#adSlides`) choose the slide the
   photo tools work on, and so does a click on a preview or working in a
@@ -4375,6 +4375,56 @@ sizes, InDesign for one-offs. The prototype, a card on social_media.php
   a card's previews only when the size, the layout or the slide being on
   changes (`data-sig`). A card's chip says "Slide n" by the slides in use,
   or "Off".
+- **Up to five slides, three kinds of content slide (2026-11-29, Nikki: "the
+  option to add more slides, up to 5 total. I should be able to have just
+  image slides with no text (but logo) and be able to keep the same format
+  as the slides prior").** The form has five content SLOTS, c1 to c5
+  (`ADS_SLOTS`), then Presented by, `ADS_MAX_SLIDES` (5) in all. Each
+  content slide is a Headline, a Headline + price or Image only (`kind[slot]`,
+  `use[slot]`); every field a slide has is `name[slot]` (headline, price,
+  line1, line2, l1on, l2on, photo, zoom, fx, fy and the right-hand photo2 …),
+  with `photo[agent]` … for Presented by. This replaces the three fixed
+  slides posted by kind; `ads_from_request()` still reads a page opened
+  before the change (no `kind` array = the old fields). On the page
+  (inc/ads_body.php) the used slots are always c1..cn: "+ Add a slide"
+  fills the next one (it starts as Image only), "Remove this slide" moves
+  the later ones up (`copySlot()`), and c1 cannot be removed. The script
+  speaks of slots (`on(slot)`, `kindOf(slot)`, `visible()`), never kinds.
+  A fresh listing's photos go to c1, c2, Presented by, then c3 to c5, in
+  feed order. A five-slide GIF fits: 649 KB at 970 x 250, 951 KB on the
+  Impact (with compression), measured on the live feed.
+  **Image only** (`kind` image): the photo across the whole ad with the
+  logo, no text and no gradient but the small shade in the logo's corner.
+  One drawing for both layouts (`ads_render_style()`); Classic hands it
+  over with `_logo` = where Classic keeps its logo
+  (`ads_classic_logo_spot()`), so the logo stays put from slide to slide.
+  On Classic's two sizes with a photo either side (970 x 90, the Impact)
+  the logo is in the middle of the ad, so on these slides it sits at the
+  right instead and does move.
+- **The text under a headline is hers (2026-11-29: "the ability to edit the
+  lines below the headline").** Two boxes a slide, each with a tick:
+  `line1` stands in for the address, `line2` for the beds, baths and square
+  feet (on a price slide the second text is the price, which has its own
+  box). Blank = as the listing gives it (shown faintly: the option's
+  `data-addr` / `data-specs`), typed = that text on every size that shows
+  the line, unticked = none. A frame carries `line1` / `line2`: null = the
+  listing's, '' = none (both renderers; the hidden `lines_form` says the
+  boxes were posted). The sizes that show less of this text by design still
+  show less.
+- **Presented by with no photo (2026-11-29: "if there are two brokers, the
+  headshot etc are way too small as-is. Without a photo they can be spaced
+  horizontally not vertically").** A tick on that slide (`pb_nophoto`, a
+  frame's `nophoto`): the slate with the ghosted texture across the whole
+  ad and the brokers side by side, far larger. One drawing for both layouts,
+  `ads_render_presenters()` in inc/ads_styles.php with its own per-size
+  table `ads_presenter_sizes()` (row = headshot beside the name; cols =
+  headshot above it, the rectangle; flush = headshots at full height, the
+  320 x 50); the names are serif in Full Bleed, sans in Classic. Her text,
+  headshot switch and headshot size apply; the headshot is capped by the
+  ad's height and never squeezes a name below four fifths of its size. The
+  texture dropdown shows for Full Bleed too while this is ticked.
+- Also 2026-11-29: the headline boxes have no example text in them, and the
+  prefix box is labeled "File name prefix".
 - **What a listing starts with (2026-11-28).** The brokers
   (`ads_agents_for_listing()` in inc/ads.php, on each listing option as
   `data-agent` / `data-agent2`): a listing in a team's name starts with the

@@ -105,13 +105,18 @@ function ads_content(array $ad, int $i): array {
         if ($kind === 'price' && $price !== '') { $headline = $price; $price = ''; }
         else { $headline = $short; $addr = $city !== '' ? $city . ', COLORADO' : ''; $addr0 = $addr; }
     }
+    // The text under the headline, hers to change or leave out (2026-11-29): `line1` for the address, `line2` for the
+    // beds, baths and square feet; null = as the listing gives it, '' = none.
+    $specsShort = ads_specs_parts($l)['short'];
+    if (($f['line1'] ?? null) !== null) $addr = $addr0 = trim((string)$f['line1']);
+    if (($f['line2'] ?? null) !== null) $specs = $specsShort = trim((string)$f['line2']);
     $last = $kind === 'price' ? ($price !== '' ? ['p', $price] : ['c', $specs]) : ['c', $specs];
     $rows = array_values(array_filter([['c', $addr], $last], fn($r) => $r[1] !== ''));
     $rows0 = array_values(array_filter([['c', $addr0], $last], fn($r) => $r[1] !== ''));
     $head = array_slice(array_values(array_filter(array_map('trim', preg_split('/\n+/', $headline) ?: []), fn($x) => $x !== '')), 0, 2);
     $agents = array_slice(array_values(array_filter((array)($ad['agents'] ?? []))), 0, 2);
     return ['kind' => $kind, 'f' => $f, 'head' => $head, 'rows' => $rows, 'rows0' => $rows0, 'last' => $last[1] !== '' ? [$last] : [],
-            'price' => $price0, 'short' => ads_specs_parts($l)['short'], 'agents' => $agents];
+            'price' => $price0, 'short' => $specsShort, 'agents' => $agents];
 }
 
 /** One slide in Full Bleed, as a complete HTML document. */
@@ -123,6 +128,7 @@ function ads_render_style(array $ad, int $i, ?string $base = null, bool $export 
     $B = ads_bleed_sizes()[$size] ?? ads_bleed_sizes()['970x250'];
     $x = ads_content($ad, $i);
     $kind = $x['kind']; $f = $x['f']; $agents = $x['agents']; $two = $kind === 'agent' && count($agents) >= 2;
+    if ($kind === 'agent' && !empty($f['nophoto'])) return ads_render_presenters($ad, $i, $base, $export);   // no photo: the brokers side by side
     $pal = ads_palette($base);
     $ink = '22,26,33';   // the scrim's near-black slate
     $logoFile = realpath(__DIR__ . '/../assets/images/MH_vert-stack_white.svg');
@@ -221,9 +227,13 @@ function ads_render_style(array $ad, int $i, ?string $base = null, bool $export 
     $gk = max(0, min(150, (int)($ad['scrim_strength'] ?? 100))) / 100;
     $op = fn(float $o) => round(min(1, $o * $gk), 3);
     $stops = implode(',', array_map(fn($s) => "rgba({$ink}," . $op($s[0]) . ') ' . round($s[1] * $gs, 1) . '%', $B['scrim']));
-    $scrim = 'linear-gradient(' . ($B['mode'] === 'bottom' ? 'to top' : 'to right') . ',' . $stops . ')';
-    if ($B['lscrim']) $scrim .= ",linear-gradient({$B['lscrim'][0]},rgba({$ink}," . $op($B['lscrim'][1]) . ") 0%,rgba({$ink},0) {$B['lscrim'][2]}%)";
-    [$lpos, $lr, $lv, $lh] = $B['logo'];
+    // The logo is this layout's own, or where Classic keeps its (`_logo`, from ads_render_frame(), for a slide Classic hands over).
+    [$lpos, $lr, $lv, $lh] = $ad['_logo'] ?? $B['logo'];
+    // An image-only slide (Nikki, 2026-11-29: "just image slides with no text (but logo)"): no text, so no gradient
+    // behind it; the logo keeps the small shade in its corner.
+    $layers = $kind === 'image' ? [] : ['linear-gradient(' . ($B['mode'] === 'bottom' ? 'to top' : 'to right') . ',' . $stops . ')'];
+    if ($B['lscrim']) $layers[] = 'linear-gradient(' . (['tr' => 'to bottom left', 'mr' => 'to left'][$lpos] ?? 'to top left') . ",rgba({$ink}," . $op($B['lscrim'][1]) . ") 0%,rgba({$ink},0) {$B['lscrim'][2]}%)";
+    $scrim = $layers ? implode(',', $layers) : 'none';
     $logoCss = match ($lpos) { 'tr' => "right:{$lr}px;top:{$lv}px", 'mr' => "right:{$lr}px;top:50%;transform:translateY(-50%)", default => "right:{$lr}px;bottom:{$lv}px" };
     $place = $B['mode'] === 'bottom' ? "left:{$B['left']}px;bottom:14px" : "left:{$B['left']}px;top:50%;transform:translateY(-50%)";
     $hdNow = $two ? $hd2 : $hd; $tlNow = $two ? $tl2 : $tl;
@@ -263,6 +273,149 @@ function ads_render_style(array $ad, int $i, ?string $base = null, bool $export 
 
     return "<!DOCTYPE html>\n<html><head><meta charset=\"utf-8\"><title>Ad</title><style>{$css}</style></head><body><div class=\"ad\">"
          . '<div class="ph">' . $photo . '</div><div class="scrim"></div>'
-         . ($kind === 'agent' ? $agHtml : '<div class="w">' . $wordsHtml . '</div>')
+         . ($kind === 'agent' ? $agHtml : ($kind === 'image' ? '' : '<div class="w">' . $wordsHtml . '</div>'))
          . '<img class="logo" src="' . $e($logo) . '" alt=""></div></body></html>';
+}
+
+/**
+ * Presented by with no photo (Nikki, 2026-11-29: "if there are two brokers,
+ * the headshot etc are way too small as-is. Without a photo they can be
+ * spaced horizontally not vertically"): the slate ground across the whole ad
+ * and the brokers side by side, far larger than beside a photo. One design
+ * for both layouts; the type is the layout's own (serif in Full Bleed, sans
+ * in Classic). Per size: `mode` row (headshot, then name and phone beside
+ * it), cols (headshot above them, the rectangle) or flush (the headshots at
+ * the ad's full height, the smallest size); `head`, the gap beside it and
+ * `between` two brokers; `name` [serif, sans]; `tel`; `lbl` and `site` (0 =
+ * this size carries none).
+ */
+function ads_presenter_sizes(): array {
+    return [
+        '970x250'  => ['mode' => 'row',   'left' => 44, 'head' => 128, 'gap' => 20, 'between' => 44, 'name' => [34, 29],   'tel' => 14,   'lbl' => 11,  'site' => 11],
+        '300x250'  => ['mode' => 'cols',  'left' => 14, 'head' => 92,  'gap' => 9,  'between' => 12, 'name' => [19, 16],   'tel' => 9.5,  'lbl' => 8.5, 'site' => 8.5],
+        '728x90'   => ['mode' => 'row',   'left' => 22, 'head' => 68,  'gap' => 12, 'between' => 26, 'name' => [22, 18],   'tel' => 10.5, 'lbl' => 0,   'site' => 0],
+        '970x90'   => ['mode' => 'row',   'left' => 26, 'head' => 68,  'gap' => 14, 'between' => 40, 'name' => [25, 20],   'tel' => 11,   'lbl' => 0,   'site' => 0],
+        '320x100'  => ['mode' => 'row',   'left' => 10, 'head' => 38,  'gap' => 6,  'between' => 10, 'name' => [14, 12],   'tel' => 8.5,  'lbl' => 0,   'site' => 0],
+        '320x50'   => ['mode' => 'flush', 'left' => 9,  'head' => 50,  'gap' => 9,  'between' => 0,  'name' => [15, 13],   'tel' => 12,   'lbl' => 0,   'site' => 0],
+        '1920x400' => ['mode' => 'row',   'left' => 64, 'head' => 212, 'gap' => 34, 'between' => 80, 'name' => [58, 48],   'tel' => 24,   'lbl' => 17,  'site' => 17],
+    ];
+}
+
+/** The Presented by slide with no photo, as a complete HTML document (see ads_presenter_sizes()). */
+function ads_render_presenters(array $ad, int $i, ?string $base = null, bool $export = false): string {
+    $base = rtrim($base ?? (defined('SITE_URL') ? SITE_URL : ''), '/');
+    $e    = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
+    $size = (string)$ad['size'];
+    $S = ads_size($size); $W = $S['w']; $H = $S['h'];
+    $P = ads_presenter_sizes()[$size] ?? ads_presenter_sizes()['970x250'];
+    $B = ads_bleed_sizes()[$size] ?? ads_bleed_sizes()['970x250'];
+    $serif = ads_style_for($ad) !== 'classic';
+    $c = ads_palette($base);
+    $ink = $serif ? '#fff' : $c['text']; $soft = $serif ? '#d6dee8' : $c['accent'];
+    $agents = array_slice(array_values(array_filter((array)($ad['agents'] ?? []))), 0, 2);
+    $pb = (array)($ad['pb'] ?? []) + ['label' => 'Presented by', 'site' => 'monthaus.com', 'heads' => true, 'head_scale' => 1.0];
+    if (empty($pb['heads'])) foreach ($agents as &$ag0) { $ag0['headshot_url'] = ''; $ag0['headshot_file'] = null; } unset($ag0);
+    $hsrc = fn(array $a) => ($export && !empty($a['headshot_file'])) ? 'file://' . $a['headshot_file'] : (string)($a['headshot_url'] ?? '');
+    $tel  = fn(array $a) => trim((string)($a['phone'] ?? '')) !== '' ? ads_phone_text((string)$a['phone']) : '';
+    $n = max(1, count($agents)); $two = $n >= 2;
+    $heads = count(array_filter($agents, fn($a) => $hsrc($a) !== ''));
+    $hk = max(.5, min(1.4, (float)$pb['head_scale']));
+
+    // The ground: the slate, the ghosted texture and the veil, as Classic's panel; the logo where the layout keeps it.
+    $tex = (string)($ad['texture'] ?? ''); $texUrl = '';
+    if ($tex !== '') {
+        $file = __DIR__ . '/../assets/stock/' . $tex . '.jpg';
+        $texUrl = ($export && is_file($file)) ? 'file://' . (realpath($file) ?: $file) : $base . '/assets/stock/' . $tex . '.jpg';
+    }
+    $logoFile = realpath(__DIR__ . '/../assets/images/MH_vert-stack_white.svg');
+    $logo = ($export && $logoFile) ? 'file://' . $logoFile : $base . '/assets/images/MH_vert-stack_white.svg';
+    [$lpos, $lr, $lv, $lh] = $ad['_logo'] ?? $B['logo'];
+    $logoW = $lh * 1.328;
+    $logoCss = match ($lpos) { 'tr' => "right:{$lr}px;top:{$lv}px", 'mr' => "right:{$lr}px;top:50%;transform:translateY(-50%)", default => "right:{$lr}px;bottom:{$lv}px" };
+
+    // The sizes: the headshot as her slider sets it, but never past the ad's height less a little air and what sits
+    // above and below it; the name and the phone fitted to the room each broker has.
+    $lb = $pb['label'] !== '' ? (float)$P['lbl'] : 0; $st = $pb['site'] !== '' ? (float)$P['site'] : 0;
+    $lblH = $lb > 0 ? $lb * 1.4 + round($lb * .9) : 0; $stH = $st > 0 ? $st * 1.4 + round($st * .8) : 0;
+    $nameSize = (float)$P['name'][$serif ? 0 : 1]; $tl = (float)$P['tel'];
+    $per = $serif ? .47 : .46;
+    $weight = $serif ? (int)$B['h'][1] : ($H >= 250 ? 300 : 400);
+    $air = max(4, round($H * .07));
+    $mode = $P['mode']; $top = 0; $colW = 0;
+    if ($mode === 'flush') {
+        $hd = $H;
+        $room = $W - $heads * $H - $P['gap'] - ($lr + $logoW + 8) - ($heads ? 0 : $P['left']);
+        if ($two) { $nameSize = 10.5; $tl = 10.5; }
+    } elseif ($mode === 'cols') {
+        $top = $lpos === 'tr' ? $lv + $lh + 4 : 8;
+        $colW = ($W - 2 * $P['left'] - ($n - 1) * $P['between']) / $n;
+        $room = $colW;
+        $under = $P['gap'] + $nameSize * 1.12 + $tl * 1.75;
+        $hd = $heads ? (int)min(round($P['head'] * $hk), max($P['head'], floor($H - $top - 8 - $lblH - $stH - $under))) : 0;
+    } else {
+        $hd = $heads ? (int)min(round($P['head'] * $hk), max($P['head'], floor($H - 2 * $air - $lblH - $stH))) : 0;
+        $avail = $W - $P['left'] - ($lr + $logoW + 16);
+        $roomFor = fn(int $hd) => ($avail - ($n - 1) * $P['between']) / $n - ($hd > 0 ? $hd + $P['gap'] : 0);
+        // A larger headshot never squeezes the longest name below four fifths of its size.
+        $need = max(array_map(fn($a) => mb_strlen((string)($a['name'] ?? '')), $agents ?: [[]])) * $nameSize * $per * .8;
+        while ($hd > $P['head'] && $roomFor($hd) < $need) $hd -= 2;
+        $room = $roomFor($hd);
+    }
+    $room = max(24, $room);
+    $inline = $mode === 'flush' && $two;   // the smallest size, two brokers: name and phone on one line each
+    $telN = 0;
+    foreach ($agents as $a) {
+        $chars = mb_strlen((string)($a['name'] ?? ''));
+        if ($inline) $chars += 1 + (int)round(mb_strlen($tel($a)) * 1.15);
+        $nameSize = min($nameSize, ads_fit($nameSize, $chars, (float)$room, $inline ? .5 : $per, .66));
+        $telN = max($telN, mb_strlen($tel($a)));
+    }
+    if (!$inline) $tl = ads_fit($tl, $telN, (float)$room, .69, .8);
+
+    $one = function (array $a, bool $img) use ($hsrc, $tel, $e, $inline): string {
+        return (($img && $hsrc($a) !== '') ? '<img class="hd" src="' . $e($hsrc($a)) . '" alt="">' : '') . '<div class="t">'
+             . '<p class="nm">' . $e((string)($a['name'] ?? '')) . ($inline && $tel($a) !== '' ? '<span class="tl">' . $e($tel($a)) . '</span>' : '') . '</p>'
+             . (!$inline && $tel($a) !== '' ? '<p class="tl">' . $e($tel($a)) . '</p>' : '') . '</div>';
+    };
+    $html = '<div class="pb">';
+    if ($mode === 'flush') {
+        foreach ($agents as $a) if ($hsrc($a) !== '') $html .= '<img class="hd" src="' . $e($hsrc($a)) . '" alt="">';
+        $html .= '<div class="rows">';
+        foreach ($agents as $a) $html .= '<div class="b">' . $one($a, false) . '</div>';
+        $html .= '</div>';
+    } else {
+        $html .= ($lb > 0 ? '<p class="lbl">' . $e($pb['label']) . '</p>' : '') . '<div class="row">';
+        foreach ($agents as $a) $html .= '<div class="b">' . $one($a, true) . '</div>';
+        $html .= '</div>' . ($st > 0 ? '<p class="st">' . $e($pb['site']) . '</p>' : '');
+    }
+    $html .= '</div>';
+
+    $nameFont = $serif ? "font-family:'Cormorant Garamond',Georgia,serif;font-variant-numeric:lining-nums;font-feature-settings:'lnum' 1;" : '';
+    $css = "html,body{margin:0;padding:0;width:{$W}px;height:{$H}px;overflow:hidden;background:{$c['panel']}}\n" . social_font_css($base, $export) . "\n"
+         . ".ad{position:relative;width:{$W}px;height:{$H}px;overflow:hidden;background:{$c['panel']};font-family:'Jost','Helvetica Neue',Helvetica,Arial,sans-serif;color:{$ink};-webkit-font-smoothing:antialiased}"
+         . "p{margin:0}"
+         . ".tex{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;object-position:50% 40%;filter:grayscale(1) brightness(.78) contrast(1.05);opacity:.34}"
+         . ".veil{position:absolute;left:0;top:0;right:0;bottom:0;background:linear-gradient(to right,rgba({$c['panel_rgb']},1) 0%,rgba({$c['panel_rgb']},.9) 34%,rgba({$c['panel_rgb']},.5) 72%,rgba({$c['panel_rgb']},.3) 100%)}"
+         . ".logo{position:absolute;{$logoCss};height:{$lh}px}"
+         . ".hd{flex:none;display:block;width:{$hd}px;height:{$hd}px;object-fit:cover;object-position:50% 18%;background:{$c['photo_bg']}}"
+         . ".lbl{font-size:{$lb}px;font-weight:500;letter-spacing:.2em;text-transform:uppercase;color:{$soft};line-height:1.4;margin-bottom:" . round($lb * .9) . "px;white-space:nowrap}"
+         . ".nm{{$nameFont}font-weight:{$weight};font-size:{$nameSize}px;line-height:1.1;white-space:nowrap}"
+         . ".tl{font-size:{$tl}px;font-weight:500;letter-spacing:.14em;line-height:1.35;margin-top:" . round($tl * .4) . "px;white-space:nowrap}"
+         . ".st{font-size:{$st}px;font-weight:500;letter-spacing:.2em;color:{$soft};line-height:1.4;margin-top:" . round($st * .8) . "px}";
+    if ($mode === 'flush') {
+        $css .= ".pb{position:absolute;left:0;top:0;height:{$H}px;display:flex;align-items:center}.rows{margin-left:" . ($heads ? $P['gap'] : $P['left']) . "px}.b+.b{margin-top:3px}"
+              . ($inline ? ".nm{font-family:inherit;font-weight:500}.nm .tl{display:inline;margin:0 0 0 .5em;font-size:{$nameSize}px;font-weight:400;letter-spacing:.02em;color:{$soft}}" : '');
+    } elseif ($mode === 'cols') {
+        $css .= ".pb{position:absolute;left:0;right:0;top:{$top}px;bottom:8px;display:flex;flex-direction:column;align-items:center;justify-content:center}"
+              . ".row{display:flex;justify-content:center;gap:{$P['between']}px}"
+              . ".b{width:{$colW}px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:{$P['gap']}px}";
+    } else {
+        $css .= ".pb{position:absolute;left:{$P['left']}px;top:50%;transform:translateY(-50%)}"
+              . ".row{display:flex;align-items:center;gap:{$P['between']}px}"
+              . ".b{display:flex;align-items:center;gap:{$P['gap']}px}";
+    }
+
+    return "<!DOCTYPE html>\n<html><head><meta charset=\"utf-8\"><title>Ad</title><style>{$css}</style></head><body><div class=\"ad\">"
+         . ($texUrl !== '' ? '<img class="tex" src="' . $e($texUrl) . '" alt="">' : '') . '<div class="veil"></div>'
+         . $html . '<img class="logo" src="' . $e($logo) . '" alt=""></div></body></html>';
 }
