@@ -4786,7 +4786,6 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
               </label>
               <label class="grow" id="listingSelectWrap" style="display:none;">Listing
                 <select id="urlListingSelect" class="form-input"></select>
-                <span class="hint" style="display:block;margin-top:4px;">Links to the listing on the new website. Until it goes live that is the password-protected preview, so for an ad running now paste the listing's current monthaus.com link instead.</span>
               </label>
               <label class="grow" id="customPathWrap" style="display:none;">Path after monthaus.com/
                 <input type="text" id="urlCustomPath" class="form-input" placeholder="e.g. our-agents">
