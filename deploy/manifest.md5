@@ -100,7 +100,7 @@ d741fec25850f0da5208d55ba77b08c5  inc/plan_agent_render.php
 251630d5426c1f19e47c6c62de087108  inc/plan_body.php
 a2299b1b7c24795c470eac1d77a03df7  inc/plan_render.php
 6906c7e7906d185e23cc994df8881471  inc/plan_store.php
-ebc589f1e7b5ee759697c58f1fa34fec  inc/portal.php
+27fd810f620b022b121141d878943003  inc/portal.php
 46c31499e8af5f928e0b9ec282966570  inc/portal_hotsheets.php
 e95a776269b03da9987c013db93112dc  inc/qr.php
 68873098d2d9819e61c4891917b4275d  inc/receipts.php
@@ -183,7 +183,7 @@ a4d0be8bb466375177281a826ef2017d  portal/video_export.php
 8365c883ab404cb15e288ce925a96af5  portal/video_saved.php
 934fd7898d63c61a9a28a91dbc1f18c7  portal/video_suggest.php
 bbe7ff2bcfbc6d99c2cc299f3a0f0818  portal/video_team_logo.php
-26ebd53c47dbdabfef40a7ee34d1abf1  portal/whats_new_seen.php
+24d307299d87a8de14941cb06ea7dac5  portal/whats_new_seen.php
 a4c0f0b3bbc4ef07b0d8382636a69652  portal/yard_signs.php
 ede9546aa4b73e5b24454d3d3b45a455  qr.php
 8520c670fa9dc6529356e8d4617a94c9  qr_codes.php

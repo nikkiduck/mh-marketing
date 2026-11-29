@@ -2,7 +2,7 @@
 /**
  * portal/whats_new_seen.php — records that the signed-in person has seen the What's New notices up to an id
  * (2026-11-14). Called by the header's script (inc/portal.php) when the bell's list is opened or the banner is
- * closed: POST csrf_token + id. The marker only ever moves forward (wn_portal_mark()).
+ * shown: POST csrf_token + id. The marker only ever moves forward (wn_portal_mark()).
  *
  * In an admin's preview of someone's portal nothing is recorded: looking at a portal must not mark the agent's
  * notices as seen. Answers JSON either way; the page never waits on it.

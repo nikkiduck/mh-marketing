@@ -4739,7 +4739,9 @@ twice".
   and an "Open B2Bs / Open Client Emails" link.
 - **Seen** = `users.last_seen_announcement_id` (on the table since the hub;
   nothing else uses it). `portal/whats_new_seen.php` records it when the
-  bell's list is opened or the banner closed. Notices that existed before
+  bell's list is opened or the banner is SHOWN (on screen in a tab being
+  looked at; since 2026-11-29 the banner shows on one page only, closed or
+  not). Notices that existed before
   the portal had its bell never show as new there (`WN_PORTAL_BASELINE`). In
   an admin's preview the marker read is the agent's and nothing is recorded.
   The state is worked out in `portal_context()` (`$ctx['whats_new']`), while

@@ -704,7 +704,7 @@ function portal_header(array $ctx, string $title, string $active, array $jump = 
     }
     $group = portal_nav_group($active);
     // What's New (2026-11-14): the bell is in the bar on every page; every notice the person has not seen is also in
-    // a banner at the top of the page (several at once, one close for all) until they close it. Worked out by portal_context() (wn_portal_state()).
+    // a banner at the top of the page (several at once, one close for all), on the first page they open only: shown once, closed or not (2026-11-29). Worked out by portal_context() (wn_portal_state()).
     $wn = $ctx['whats_new'] ?? ['items' => [], 'new' => [], 'new_more' => 0, 'latest' => 0, 'can_mark' => false];
     $wn_send = portal_send_access($ctx);
     $wn_tag = fn(array $it): string => $it['area'] === 'portal' ? '' : '<span class="pt-wn-tag">' . ph(WN_AREAS[$it['area']][0]) . '</span>';
@@ -799,16 +799,30 @@ document.addEventListener('click', function (e) {
   document.querySelectorAll('.pt-group.open').forEach(function (g) { if (!g.contains(e.target)) { g.classList.remove('open'); g.querySelector('.pt-group-btn').setAttribute('aria-expanded', 'false'); } });
 });
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { document.body.classList.remove('pt-nav-open'); document.querySelectorAll('.pt-group.open').forEach(function (g) { g.classList.remove('open'); }); } });
-// What's New: the bell opens its list; opening it, or closing the banner, records that the person has seen what is there.
+// What's New: the bell opens its list; opening it, or the banner being shown, records that the person has seen what is there.
 (function () {
   var bell = document.getElementById('ptBell'), panel = document.getElementById('ptBellPanel');
   if (!bell || !panel) return;
-  function seen(id) {
-    var dot = document.getElementById('ptBellDot'); if (dot) dot.remove();
+  function record(id) {
     if (panel.dataset.mark !== '1' || !id) return;
     var fd = new FormData(); fd.append('csrf_token', panel.dataset.csrf); fd.append('id', id);
     fetch('/portal/whats_new_seen.php', { method: 'POST', body: fd, credentials: 'same-origin' }).catch(function () {});
   }
+  function seen(id) {
+    var dot = document.getElementById('ptBellDot'); if (dot) dot.remove();
+    record(id);
+  }
+  // The banner is shown once (Nikki, 2026-11-29): being on screen records it as seen, so it stays for this page and
+  // is gone on the next one, closed or not. A page opened in a tab nobody is looking at waits until it is looked at.
+  document.addEventListener('DOMContentLoaded', function () {
+    var b = document.querySelector('.pt-new'); if (!b) return;
+    function shown() {
+      if (document.visibilityState !== 'visible') return;
+      document.removeEventListener('visibilitychange', shown);
+      record(b.dataset.id);
+    }
+    document.addEventListener('visibilitychange', shown); shown();
+  });
   function open(on) { panel.hidden = !on; bell.setAttribute('aria-expanded', on ? 'true' : 'false'); }
   bell.addEventListener('click', function (e) {
     e.stopPropagation();
