@@ -4627,6 +4627,15 @@ sizes, InDesign for one-offs. The prototype, a card on social_media.php
   long for its column at the smallest type (a long address and town on the
   rectangle) breaks into two lines (`$capsWrap`) so it cannot reach the
   logo; the heavy capitals' width estimate was raised to .70 em with it.
+- **The brokers' names are the headline's weight (2026-11-29: "the Names on
+  the final slide look too bold now. Can you have that weight match the
+  headline of the other slides?").** Classic, every size, with a photo or
+  without: `ads_render_frame()` sets the name's weight from that size's
+  `hl.weight` (400 on the strips, the rectangle and 320 x 100; 500 on
+  320 x 50; 300 on the marquee and the Impact), overriding `nweight` in
+  `ads_sizes()`; `ads_render_presenters()` does the same. This takes back
+  the names' share of "Option 3" (they had gone to 500); the phone and the
+  small text stay heavier. Full Bleed's names were already its headline's.
 - **Listing Info (2026-11-29: "a Listing Info button that opens a modal with
   the details I can reference and copy as needed").** A button in the
   Listing card opens a window (`<dialog id="adInfo">`) with the address, the

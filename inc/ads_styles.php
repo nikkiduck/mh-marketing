@@ -368,7 +368,7 @@ function ads_render_presenters(array $ad, int $i, ?string $base = null, bool $ex
         $nameSize = round(max($nameBase, min($nameSize, $capN)), 1);
     }
     $per = $serif ? .445 : .435;   // a name's width in em a character, measured on the marquee (.43 serif, .42 sans) with a little to spare
-    $weight = $serif ? (int)$B['h'][1] : (ads_is_small($S) ? 500 : 300);   // Classic: a step heavier on the small sizes (ads_is_small())
+    $weight = $serif ? (int)$B['h'][1] : (int)$S['hl']['weight'];   // the names are the weight of the layout's headline (Classic: ads_sizes()'s `hl`), 2026-11-29
     $telW = 500;
     if (!$serif && ads_is_small($S)) { $telW = 600; if ($P['mode'] !== 'flush') $tl = $tl <= 10.5 && $tl > 10 ? 11.0 : $tl + 1; }   // and the phone 600, a pixel larger
     $air = max(4, round($H * .07));

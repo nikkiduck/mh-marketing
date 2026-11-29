@@ -357,6 +357,10 @@ function ads_render_frame(array $ad, int $i, ?string $base = null, bool $export 
     $agents = array_slice(array_values(array_filter((array)($ad['agents'] ?? (isset($ad['agent']) ? [$ad['agent']] : [])))), 0, 2);
     $two  = $kind === 'agent' && count($agents) >= 2;
     $A    = $two ? $S['two'] : $S['agent'];          // the Presented by slide's numbers for this many brokers
+    // The brokers' names are the weight of the headline on the other slides, at every size (Nikki, 2026-11-29: "the Names
+    // on the final slide look too bold now. Can you have that weight match the headline of the other slides?"). This
+    // overrides `nweight` in ads_sizes(), which was a step heavier on some small sizes.
+    $A['nweight'] = (int)$S['hl']['weight'];
     // What she set for the Presented by slide (ads_from_request()): the line above the names, the website line, the headshots
     // shown or not and their size. Unset = as designed.
     $pb = (array)($ad['pb'] ?? []) + ['label' => 'Presented by', 'site' => 'monthaus.com', 'heads' => true, 'head_scale' => 1.0];
