@@ -46,7 +46,7 @@ require_once __DIR__ . '/schema.php';
 require_once __DIR__ . '/creatives.php';
 
 /** Status => what the admin side calls it. */
-const AP_STATES = ['draft' => 'Draft', 'sent' => 'Waiting', 'approved' => 'Approved', 'changes' => 'Changes requested'];
+const AP_STATES = ['draft' => 'Draft', 'sent' => 'Waiting', 'approved' => 'Approved', 'changes' => 'Not Approved'];
 /** Files are attached to the email when together they are no bigger than this; over it, the email has the link only. */
 const AP_ATTACH_MAX_BYTES = 7 * 1024 * 1024;
 const AP_HEADER_IMAGE = SITE_URL . '/assets/images/email/header-aspen-slate.jpg';

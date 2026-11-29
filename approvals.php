@@ -247,9 +247,11 @@ admin_tool_header([
     .ap-btn.soft:hover { border-color:#4a5566; background:#fff; color:#4a5569; }
     .ap-btn.danger { background:#fff; color:#8f2424; border:1px solid #f0c9c9; padding:8px 14px; margin-left:auto; }
     .ap-pill { display:inline-block; font-size:11px; font-weight:600; letter-spacing:.05em; text-transform:uppercase; border-radius:999px; padding:3px 10px; background:#eceff3; color:#434b57; white-space:nowrap; }
-    .ap-pill.sent { background:#fff4e5; color:#8a5300; }
+    .ap-pill.sent { background:#fdf0bf; color:#735400; }
     .ap-pill.approved { background:#e9f3ec; color:#1f5a35; }
     .ap-pill.changes { background:#fbeaea; color:#8f2424; }
+    .ap-box h2.ap-head { margin:0 0 10px; font:inherit; line-height:1; }
+    .ap-head .ap-pill { font-size:12px; padding:5px 12px; }
     .ap-meta { font-size:13.5px; color:#6b7a8f; margin:0 0 16px; display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
     .ap-answer { border-left:3px solid #4a5566; background:#f6f7f9; padding:12px 16px; margin:0 0 4px; font-size:14.5px; color:#1f242c; line-height:1.55; white-space:pre-line; }
     .ap-answer.changes { border-color:#b4442f; }
@@ -434,7 +436,7 @@ admin_tool_header([
                         ORDER BY COALESCE(a.decided_at, a.sent_at, a.created_at) DESC, a.id DESC LIMIT 500");
     $by = ['changes' => [], 'sent' => [], 'draft' => [], 'approved' => []];
     foreach ($r ? $r->fetch_all(MYSQLI_ASSOC) : [] as $a) $by[$a['status']][] = $a;
-    $heads = ['changes' => 'Changes requested', 'sent' => 'Waiting for an answer', 'draft' => 'Drafts', 'approved' => 'Approved'];
+    $heads = ['changes' => 'Not Approved', 'sent' => 'Waiting', 'draft' => 'Drafts', 'approved' => 'Approved'];   // badges: red, yellow, grey, green
 ?>
     <form class="tl-agent" method="get" action="approvals.php">
       <label for="apPick">Agent</label>
@@ -448,7 +450,7 @@ admin_tool_header([
     <?php endif; ?>
     <?php foreach ($by as $status => $rows): if (!$rows) continue; ?>
     <div class="ap-box">
-      <h2><?= $e($heads[$status]) ?></h2>
+      <h2 class="ap-head"><span class="ap-pill <?= $e($status) ?>"><?= $e($heads[$status]) ?></span></h2>
       <table class="ap-table">
         <?php foreach ($rows as $a): ?>
         <tr>
