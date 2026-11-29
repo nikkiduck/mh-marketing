@@ -1,5 +1,5 @@
 # marketing.monthaus.com deploy manifest
-# Generated 2026-11-28 20:05 from git HEAD
+# Generated 2026-11-28 20:13 from git HEAD
 5faa48f2712a6d79e0445dde7ecbf66f  ad_compress.php
 89dc743825632527a5d23c030e2b1bfd  ad_export.php
 568c9320faac600845db927aa32d99c9  ad_render.php
@@ -51,7 +51,7 @@ b1fa95c4caeb473dd37442585b7be32b  hot_sheet_preview.php
 1416650f629297e360a8ec92e459e0a8  inc/accounting_mail.php
 2abf6795b6c6e935c631d9671264f252  inc/admin_tool_shell.php
 efb418099bf9bb891adfef0a8226dd7a  inc/ads.php
-d7467fe99e58aaef31b1bda12da6639d  inc/ads_body.php
+ea8b04d330033db6635dacfd6a4ad96a  inc/ads_body.php
 bf01157aa460391809a7b55f09142c0d  inc/ads_compress_body.php
 6ccaf0504c75d3ebc703dd2958f0ee05  inc/ads_export.php
 72bdc692fa9a35d42acbb0c82e8ed292  inc/ads_render.php
@@ -70,7 +70,7 @@ ed63e93008d91724efd27d9a7df2b035  inc/captions.php
 5f5893a7287969d02e3f8217ace72853  inc/elevation.php
 477e7b2d847a03f22170de37548dfcdc  inc/financials.php
 2b0dfe67df8ea8ebe708e1cc8a8d8551  inc/flyer.php
-a7b258b4d71fc95388a7d804fef9df40  inc/flyer_body.php
+26d714722c32aa3a8b97fc44a55096c5  inc/flyer_body.php
 2b7eef25408ec9db923907dfa0770f45  inc/flyer_render.php
 fa61dffd5307596dc49fca1ae494e32c  inc/former_slugs.php
 1281b60e50fecc8f6aa04f7f56ab4fbe  inc/fub.php
@@ -93,7 +93,7 @@ d5901571211e70f8128ab96893c8bc5e  inc/photos.php
 600643feb5c7758e5152774fa64b5b63  inc/pipeline.php
 648f526766e55184d100c7a7d4068a0a  inc/plan.php
 d741fec25850f0da5208d55ba77b08c5  inc/plan_agent_render.php
-2cea7ebe7cc7fc8b8b6827b3f660f207  inc/plan_body.php
+251630d5426c1f19e47c6c62de087108  inc/plan_body.php
 a2299b1b7c24795c470eac1d77a03df7  inc/plan_render.php
 6906c7e7906d185e23cc994df8881471  inc/plan_store.php
 df753188606632712feade6c1e1f4ae1  inc/portal.php
@@ -135,7 +135,7 @@ f69e92a4cc1632404c42761619aee4b4  portal/asset.php
 599716edc3a58f6759dc93e0e12fb5cb  portal/brand.php
 75944e2d3fcdebd213ccfd29d150b974  portal/brand_guidelines.php
 c30ccf40a1411cf123044bdef01339b0  portal/business_cards.php
-05a34c31faeb500804830730a14163ac  portal/contact.php
+cb04b8cf47f037cbd2b55793d85d7c73  portal/contact.php
 ad3c5476adbdec87297e3849dc78af99  portal/elevation.php
 0cc643a0ff7ba33a7b3ab0c0c295a197  portal/elevation_pdf.php
 c614ea647e70258e2cbd7caf156ca0b4  portal/elevation_print.php
@@ -143,7 +143,7 @@ c631051215ccc3c7f229af2015586264  portal/elevation_save.php
 60b93797557024ed2ad0440a121cfcdb  portal/flyer.php
 db23d66a8116c2f179a76d4ceb1c9ed0  portal/flyer_export.php
 aff8fb917f9a92e9cd1a9db8c2d37652  portal/flyer_render.php
-03b2a77e2a597f13fc056728330747f0  portal/general.php
+4cc7d83d792fd82f8a04a232a47015aa  portal/general.php
 1a848496d229059a6f0a0990bd565175  portal/hotsheets.php
 c519799307c00a06f58c935d8a527616  portal/index.php
 7eb83c3fc68c3e762f9578680ff9f245  portal/market.php
@@ -168,7 +168,7 @@ b7158aa8f6c40e6372c5d9cc2f623277  portal/post_render.php
 9bacb7970835708f8daf70c93192c5d0  portal/social_render.php
 6639aad2bfc0f75d2efb6d2e6f80285d  portal/social_upload.php
 7da856d11afb908a4a11c8aced958bfc  portal/spend.php
-8deb8356d97749aa9803655de9594474  portal/templates.php
+77fee96128136d8c207fbd29bf93a135  portal/templates.php
 893446c02981f8e599e7af9cbd0b6b76  portal/video.php
 4bbcd073851b5435f2c2a87f99f31e2c  portal/video_caption.php
 8b4de7a7dc32d4329b7dec9f208f602c  portal/video_clip.php
@@ -187,16 +187,16 @@ e154338096723d27e76e2b7dc979fe70  receipt.php
 382c5ad1f9c7bec7d8685cc5dbfc3cff  roster.php
 a6006bb26d9e73578f7b6858d32eea8f  set_password.php
 9f3409ddf90983d0274162d1ad62d639  social_captions.php
-211745ae77cce6a3e467f4215dda1df2  social_linkinbio.php
-7bba5c5a5040e352c98c6743cd2b4f78  social_media.php
+fd8391f8786a2b8d02f58ecd4564a786  social_linkinbio.php
+f1cd0368bc051fc2bbeeb9bc5b415894  social_media.php
 ca92c2f52d13cda06fafbebe78780a35  social_plan.php
 c9202493f2fb27ab99b920d1d5f9428c  sql/collateral_accounting_v1.sql
 eb3796e665df961466dae47af0e4a032  subscribers.php
-9e812b98f6443cf6235a976562277f0e  template_ad.php
+16b90bb27a045f0adb5ba41b136d9da7  template_ad.php
 31f0f091fef8f29c9d4dc5aea10b1ffd  template_branding.php
 fa70ecf2e98157cc6ffccd30f9ae3d60  template_broker.php
 d53b25e5747f89cbffd06b5f062574c8  template_flyer.php
-0b291daa90a1a638bc832666124d296f  template_general.php
+50ee6f82105dd263accb3d557099399d  template_general.php
 b5b24996763589a68d2c3f44b975fb73  template_location.php
 d9ac304112355a07b15482c5a5acba7a  template_property.php
 7e35297cc14061334541330c3a8808cf  template_social.php
