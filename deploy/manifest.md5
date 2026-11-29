@@ -1,12 +1,12 @@
 # marketing.monthaus.com deploy manifest
-# Generated 2026-11-29 16:07 from git HEAD
+# Generated 2026-11-29 16:10 from git HEAD
 5faa48f2712a6d79e0445dde7ecbf66f  ad_compress.php
 8f0dc228b0143e7ba72380f65bf08cd4  ad_export.php
 4cb9cfc12fc3dbb5d51818e254def86e  ad_listing_info.php
 2e6249b56be06a53afc70196d8237e19  ad_place.php
 568c9320faac600845db927aa32d99c9  ad_render.php
 8738cfc0a2395dbb5262945d7087cd65  ad_saved.php
-2f3895eb20015250820718cefa90ac4f  agent.php
+402ae6a803ecddfa6e2e6709331c8cb8  agent.php
 7fb8e4d25ce3c45b18c1b8dce60921ef  agents.php
 cb8922862f6e9f15fa755bffd4807a61  anyprop_debug.php
 94b5609c7ce17d8b602b6ae9f8c6d2fd  api/linkinbio_cover.php
