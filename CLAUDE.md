@@ -4325,9 +4325,11 @@ sizes, InDesign for one-offs. The prototype, a card on social_media.php
   headshot). `ads_from_request()` builds the agents from the two slots and
   hands both renderers `$ad['pb']` = { label, site, heads, head_scale };
   with no `pb` an ad renders as designed (harnesses, the IDML export).
-  **A name typed with no broker chosen makes the slide by itself**, without
-  a headshot (a team such as Weber Boxer Group, whose listings pick None):
-  the headshot's room goes to the name, and on 320 x 50 the photo stays.
+  A name or phone only changes how a CHOSEN broker reads; with None its
+  boxes are off. (A name with no broker made a slide of its own for a few
+  hours; she dropped it the same day: "that really isn't going to be a
+  thing".) With the headshots off their room goes to the name, and on
+  320 x 50 the photo stays.
   **The headshot stops growing where it would collide.** Classic:
   `$presRoom()` in `ads_render_frame()` works out the room the name, phone
   and website text have beside a headshot of a given size (less for a line
@@ -4341,6 +4343,22 @@ sizes, InDesign for one-offs. The prototype, a card on social_media.php
   seven sizes in both layouts (own text + largest headshot, none + smallest,
   headshots off, team alone, team + broker, two at the largest, both as
   designed).
+- **What a listing starts with (2026-11-28).** The brokers
+  (`ads_agents_for_listing()` in inc/ads.php, on each listing option as
+  `data-agent` / `data-agent2`): a listing in a team's name starts with the
+  team's first two members in the team's own order (Nikki: "for Weber Boxer
+  Group the default should be Jonathan Boxer and Scott Weber"; the teams
+  are the site's `MH_TEAMS`, read through `mk_site_teams()`, so a team's
+  member order on the site decides who leads its ads). Any other listing:
+  its list agent, then its co-list agent, each found by the board id on the
+  listing (`ads_board_brokers()` reads agent_mls_ids, so "Emma K Casson" is
+  Emma Casson), then any roster broker its agent text names. The file name
+  prefix (`ads_prefix_for_listing()`, `data-prefix`): an Aspen MLS listing
+  = ADN, a Vail MLS listing = VD, any other board = blank, and a blank
+  prefix leaves the file name without one (Nikki: "any Aspen MLS listing =
+  ADN; any Vail MLS listing = VD; other = blank"). By the listing's board,
+  never its town. A broker or a prefix she set by hand stays when the
+  listing changes (`agentTouched`, `prefixTouched`).
 - Not built yet (the plan, if Nikki goes on): the RoS agents ad, the
   corporate single-image JPG ads with saved taglines, saved ad sets,
   attaching an export to the agent's placement on the Advertising tab, the

@@ -67,7 +67,7 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
               <?php $first = true; foreach (plan_listing_groups($ad_listings) as $gname => $group): ?>
               <optgroup label="<?= $e($gname) ?>">
                 <?php foreach ($group as $l): ?>
-                <option value="<?= $e($l['id']) ?>" data-agent="<?= (int)ads_agent_for_listing($l, $ad_agents) ?>"<?= $first ? ' selected' : '' ?>><?= $e(implode('  ·  ', array_filter([($l['address'] !== '' ? $l['address'] : 'Address withheld') . ', ' . $l['city'], $l['price_text'], social_status_words((string)$l['status']), $l['agent']]))) ?></option>
+                <option value="<?= $e($l['id']) ?>" <?php [$ag1, $ag2] = ads_agents_for_listing($conn, $l, $ad_agents); ?>data-agent="<?= (int)$ag1 ?>" data-agent2="<?= (int)$ag2 ?>" data-prefix="<?= $e(ads_prefix_for_listing($l)) ?>"<?= $first ? ' selected' : '' ?>><?= $e(implode('  ·  ', array_filter([($l['address'] !== '' ? $l['address'] : 'Address withheld') . ', ' . $l['city'], $l['price_text'], social_status_words((string)$l['status']), $l['agent']]))) ?></option>
                 <?php $first = false; endforeach; ?>
               </optgroup>
               <?php endforeach; ?>
@@ -92,8 +92,8 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
             </label>
           </div>
           <div class="sp-two">
-            <label class="sp-field">File name prefix (the outlet)
-              <input name="prefix" value="VD" maxlength="12" placeholder="VD, ADN">
+            <label class="sp-field">File name prefix (the outlet; blank = none)
+              <input name="prefix" value="" maxlength="12" placeholder="ADN, VD">
             </label>
             <label class="sp-field">Seconds per slide
               <input type="number" name="hold" value="4" min="2" max="8" step="0.5">
@@ -148,7 +148,7 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
             <div class="sp-ranges" style="grid-template-columns:1fr">
               <label class="sp-range">Headshot size <input type="range" name="pb_head_size" min="50" max="140" step="5" value="100"><output>100%</output></label>
             </div>
-            <p class="sp-note" style="margin-top:10px">With no broker chosen, a name typed here makes the slide by itself, without a headshot (a team, for one). The smallest sizes leave out the text above the name and the website text.</p>
+            <p class="sp-note" style="margin-top:10px">A team's listing starts with the team's first two brokers; change either above. The smallest sizes leave out the text above the name and the website text.</p>
           </div>
           <p class="sp-note" style="margin-top:12px">The strips set the headline on one line. The 320 × 50 has room for two lines only: its second slide always leads with the price.</p>
         </section>
@@ -230,7 +230,9 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
   const photos = document.getElementById('adPhotos'), sideRow = document.getElementById('adSide');
   const framer = document.getElementById('adFramer'), fimg = document.getElementById('adFramerImg'), zoomCtl = document.getElementById('adZoom');
   const sizeOut = document.getElementById('adSize');
-  let mode = 'all', act = 'headline', tiles = [], agentTouched = false;
+  let mode = 'all', act = 'headline', tiles = [];
+  const agentTouched = { agent: false, agent2: false };   // a broker chosen by hand stays when the listing changes
+  let prefixTouched = false;                               // and so does a prefix typed by hand
   const openGroups = new Set(['Listing photos']);   // the folding headers that are open; the stock library's areas start shut
   const HELP = {
     all: 'All sizes: one ZIP with a GIF for every size this layout has, each kept under 1 MB, and a list of what each weighs. It takes up to a minute. Pick one size above to download it alone, as a GIF or as 2x JPG slides for Photoshop.',
@@ -238,8 +240,8 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
   };
 
   // ── Which slides are on; which photo (left or right) the tiles and the framer work on ──
-  // Slide 3 is on when it is ticked and there is someone to present: a broker chosen, or a name typed for one.
-  const anyone = () => f('agent').value !== '0' || f('agent2').value !== '0' || f('pb_name[1]').value.trim() !== '' || f('pb_name[2]').value.trim() !== '';
+  // Slide 3 is on when it is ticked and a broker is chosen.
+  const anyone = () => f('agent').value !== '0' || f('agent2').value !== '0';
   const on = k => k === 'headline' || (k === 'price' ? f('frame_price').checked : (f('frame_agent').checked && anyone()));
   const visible = () => KINDS.filter(on);
   const cur = () => mode === 'all' ? '970x250' : mode;                      // the size the framer is shaped for
@@ -500,16 +502,25 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
   ['pointerup', 'pointercancel'].forEach(ev => framer.addEventListener(ev, () => { drag = null; framer.classList.remove('dragging'); }));
 
   // ── The listing drives the broker (until the broker is chosen by hand) and the photos ──
+  // A team's listing starts with the team's first two brokers, any other with its list and co-list brokers (ads_agents_for_listing()).
   function syncAgent() {
-    if (agentTouched) return;
-    const want = (f('listing').selectedOptions[0] || {}).dataset.agent || '0';
-    f('agent').value = f('agent').querySelector('option[value="' + want + '"]') ? want : '0';
+    const d = (f('listing').selectedOptions[0] || {}).dataset || {};
+    [['agent', d.agent], ['agent2', d.agent2]].forEach(([sel, want]) => {
+      if (agentTouched[sel]) return;
+      want = want || '0';
+      f(sel).value = f(sel).querySelector('option[value="' + want + '"]') ? want : '0';
+    });
+    if (!prefixTouched) f('prefix').value = d.prefix || '';   // ADN for an Aspen MLS listing, VD for a Vail MLS one, else none
   }
   // The names and phones the brokers' profiles give, shown faintly in the boxes they would fill.
   function syncPb() {
     [['agent', 1], ['agent2', 2]].forEach(([sel, n]) => {
       const o = f(sel).selectedOptions[0] || {}, d = o.dataset || {};
-      f('pb_name[' + n + ']').placeholder = d.name || 'Name'; f('pb_phone[' + n + ']').placeholder = d.phone || 'Phone';
+      const none = f(sel).value === '0';   // nobody chosen: nothing for a name or phone to change
+      [['pb_name', d.name, 'Name'], ['pb_phone', d.phone, 'Phone']].forEach(([fn, v, word]) => {
+        const box = f(fn + '[' + n + ']');
+        box.disabled = none; box.placeholder = none ? (n === 1 ? 'Choose a broker' : 'Choose a second broker') : (v || word);
+      });
     });
     form.querySelectorAll('.ad-only-agent').forEach(el => el.hidden = !f('frame_agent').checked);
     f('pb_head_size').parentElement.querySelector('output').textContent = f('pb_head_size').value + '%';
@@ -518,18 +529,17 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
   form.addEventListener('change', e => {
     const n = e.target.name;
     if (n === 'listing') { syncAgent(); syncSlides(); loadPhotos(); return; }
-    if (n === 'agent') agentTouched = true;
+    if (n === 'agent' || n === 'agent2') agentTouched[n] = true;
     if (n === '_side') { framerLoad(); paintBadges(); return; }
     if (n === 'agent' || n === 'agent2' || n === 'frame_price' || n === 'frame_agent') { syncSlides(); return; }
     update();
   });
-  let hadAnyone = null;
   form.addEventListener('input', e => {
     if (e.target.name === 'scrim_size' || e.target.name === 'scrim_strength') showGrad();
-    if (/^pb_/.test(e.target.name)) {   // slide 3's own fields; a first name typed with no broker chosen brings the slide in
+    if (e.target.name === 'prefix') prefixTouched = true;
+    if (/^pb_/.test(e.target.name)) {   // slide 3's own fields
       if (e.target.name === 'pb_head_size') syncPb();
-      const now = anyone();
-      if (now !== hadAnyone) { hadAnyone = now; syncSlides(); } else update();
+      update();
       return;
     }
     if (['headline', 'headline2', 'price', 'prefix', 'hold', 'scrim_size', 'scrim_strength'].includes(e.target.name)) update();
@@ -553,7 +563,7 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
                         : (b.value === 'gif' ? 'Making the GIF' : 'Making the slides') + ' (about ten seconds)… the download starts when it is ready.';
   });
 
-  syncAgent(); syncPb(); hadAnyone = anyone();
+  syncAgent(); syncPb();
   form.querySelectorAll('.ad-only-price').forEach(el => el.hidden = !f('frame_price').checked);
   setStyle(style); loadPhotos();
 })();

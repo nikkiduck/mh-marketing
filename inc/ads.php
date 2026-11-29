@@ -44,12 +44,64 @@ function ads_agent_phones(mysqli $conn): array {
     return $cache;
 }
 
-/** The roster broker a listing's agent words name (the first side), by name, or 0. */
-function ads_agent_for_listing(array $l, array $agents): int {
+/** Every board id on the roster: [ "market|mls agent id" => [profile ids] ] (a team's id belongs to several brokers). */
+function ads_board_brokers(mysqli $conn): array {
+    static $map = null;
+    if ($map !== null) return $map;
+    $map = [];
+    if (!mk_table_exists($conn, 'agent_mls_ids')) return $map;
+    $r = $conn->query("SELECT market, mls_agent_id, intake_id FROM agent_mls_ids WHERE mls_agent_id <> '' ORDER BY id");
+    foreach ($r ? $r->fetch_all(MYSQLI_ASSOC) : [] as $i) $map[$i['market'] . '|' . $i['mls_agent_id']][] = (int)$i['intake_id'];
+    return $map;
+}
+
+/**
+ * The brokers a listing's Presented by slide starts with: [first, second]
+ * roster ids, 0 = none. A listing in a team's name starts with the team's
+ * first two members, in the team's own order (Nikki, 2026-11-28: "for Weber
+ * Boxer Group the default should be Jonathan Boxer and Scott Weber"; the
+ * teams are the site's, webroot/_teams.php, through mk_site_teams()). Any
+ * other listing: its list agent, then its co-list agent, each found by the
+ * board id on the listing (so "Emma K Casson" is Emma Casson and "Kimberlee
+ * Coates" is Kim Coates), then any roster broker the agent text names. Two
+ * at most.
+ */
+function ads_agents_for_listing(mysqli $conn, array $l, array $agents): array {
     $words = strtolower((string)($l['agent'] ?? ''));
-    if ($words === '') return 0;
-    foreach ($agents as $a) if (str_contains($words, strtolower($a['name']))) return (int)$a['id'];
-    return 0;
+    if ($words === '') return [0, 0];
+    foreach (mk_site_teams() as $t) {
+        if (!str_contains($words, strtolower($t['name']))) continue;
+        $bySlug = [];
+        foreach ($agents as $a) $bySlug[(string)$a['slug']] = (int)$a['id'];
+        $ids = [];
+        foreach ($t['members'] as $m) if (isset($bySlug[$m])) $ids[] = $bySlug[$m];
+        if ($ids) return [$ids[0], $ids[1] ?? 0];
+    }
+    $ids = [];
+    $byPlace = function (string $text) use ($agents): callable {   // several brokers on one id: in the order the text names them
+        return fn(int $a, int $b) => (($pa = strpos($text, strtolower($agents[$a]['name']))) === false ? PHP_INT_MAX : $pa)
+                                 <=> (($pb = strpos($text, strtolower($agents[$b]['name']))) === false ? PHP_INT_MAX : $pb);
+    };
+    $map = ads_board_brokers($conn);
+    foreach (['list', 'colist'] as $side) {
+        $mine = array_values(array_filter($map[(string)($l['market'] ?? '') . '|' . (string)($l[$side . '_agent_mls_id'] ?? '')] ?? [], fn($id) => isset($agents[$id])));
+        usort($mine, $byPlace(strtolower((string)($l[$side . '_agent_name'] ?? ''))));
+        foreach ($mine as $id) if (!in_array($id, $ids, true)) $ids[] = $id;
+    }
+    $named = array_values(array_filter(array_keys($agents), fn($id) => str_contains($words, strtolower($agents[$id]['name']))));
+    usort($named, $byPlace($words));
+    foreach ($named as $id) if (!in_array($id, $ids, true)) $ids[] = (int)$id;
+    return [$ids[0] ?? 0, $ids[1] ?? 0];
+}
+
+/**
+ * The file name prefix a listing starts with, the newspaper its board's town
+ * reads: an Aspen MLS listing = ADN (Aspen Daily News), a Vail MLS listing =
+ * VD (Vail Daily), any other board = none (Nikki, 2026-11-28). By the
+ * listing's board, never its town.
+ */
+function ads_prefix_for_listing(array $l): string {
+    return ['aspen' => 'ADN', 'vail' => 'VD'][(string)($l['market'] ?? '')] ?? '';
 }
 
 /** A short file-name slug from the listing's address: "1100-N-Frontage-Rd-W-1513". */
@@ -76,17 +128,17 @@ function ads_from_request(mysqli $conn, array $ctx, array $in): array|string {
     if ($agent2 && $agent && $agent2['id'] === $agent['id']) $agent2 = null;
     // The Presented by slide is hers to edit (Nikki, 2026-11-28: "the option to edit the 3rd slide with the headshots"): the
     // line above the names, each broker's name and phone as they read on the ad (blank = the profile's), the website line, and
-    // the headshots (shown or not, and how large). A name typed with no broker chosen is a broker of its own, with no
-    // headshot: a team such as Weber Boxer Group, which the roster's dropdown does not list.
+    // the headshots (shown or not, and how large). A name or phone only changes how a CHOSEN broker reads: a name with no
+    // broker made a slide of its own for a day, and she dropped it ("that really isn't going to be a thing").
     $pbNames = (array)($in['pb_name'] ?? []); $pbPhones = (array)($in['pb_phone'] ?? []);
     $phones = ads_agent_phones($conn);
     $ags = [];
     foreach ([1 => $agent, 2 => $agent2] as $slot => $x) {
         $name = mb_substr(trim((string)($pbNames[$slot] ?? '')), 0, 60); $phone = mb_substr(trim((string)($pbPhones[$slot] ?? '')), 0, 40);
-        if (!$x && $name === '') continue;
-        $u = $x ? ($x['face_url'] !== '' ? $x['face_url'] : $x['headshot_url']) : '';
+        if (!$x) continue;
+        $u = $x['face_url'] !== '' ? $x['face_url'] : $x['headshot_url'];
         $f = $u !== '' ? mk_photo_file($u) : '';
-        $ags[] = ['id' => $x ? $x['id'] : 0, 'name' => $name !== '' ? $name : $x['name'], 'phone' => $phone !== '' ? $phone : ($x ? ($phones[$x['id']] ?? '') : ''),
+        $ags[] = ['id' => $x['id'], 'name' => $name !== '' ? $name : $x['name'], 'phone' => $phone !== '' ? $phone : ($phones[$x['id']] ?? ''),
                   'headshot_url' => $u, 'headshot_file' => ($f !== '' && is_file($f)) ? (realpath($f) ?: $f) : null];
     }
     // The form posts pb_form with these; without it (the harness, an older page) the slide reads as it always has.
@@ -107,8 +159,10 @@ function ads_from_request(mysqli $conn, array $ctx, array $in): array|string {
     $texture = (string)($in['texture'] ?? ADS_TEXTURE_DEFAULT);
     if (!isset(ads_textures()[$texture])) $texture = ADS_TEXTURE_DEFAULT;
     $hold = max(2.0, min(8.0, round((float)($in['hold'] ?? 4), 1)));
-    $prefix = preg_replace('/[^A-Za-z0-9]+/', '', (string)($in['prefix'] ?? 'MH'));
-    $prefix = $prefix !== '' ? mb_substr($prefix, 0, 12) : 'MH';
+    // The file name's prefix is the outlet (ADN, VD); the page starts it from the listing's board, and left blank the
+    // name has none (Nikki, 2026-11-28: "any Aspen MLS listing = ADN; any Vail MLS listing = VD; other = blank").
+    $prefix = mb_substr(preg_replace('/[^A-Za-z0-9]+/', '', (string)($in['prefix'] ?? 'MH')), 0, 12);
+    $pre = $prefix !== '' ? $prefix . '_' : '';
 
     $h1 = mb_substr(trim(str_replace("\r", '', (string)($in['headline'] ?? ''))), 0, 90);
     $h2 = mb_substr(trim(str_replace("\r", '', (string)($in['headline2'] ?? ''))), 0, 90);
@@ -144,8 +198,8 @@ function ads_from_request(mysqli $conn, array $ctx, array $in): array|string {
     return [
         'size' => $size, 'style' => $style, 'share' => $share, 'psize' => $psize, 'scrim_size' => $scrimSize, 'scrim_strength' => $scrimStrength, 'texture' => $texture, 'hold' => $hold, 'prefix' => $prefix,
         'listing' => $listing, 'agents' => $ags, 'pb' => $pb, 'frames' => $frames, 'preview' => $preview,
-        'name_base' => $prefix . '_' . ads_slug((string)$listing['address']) . ($style !== ADS_STYLE_DEFAULT ? '_' . $style : ''),
-        'name' => $prefix . '_' . ads_slug((string)$listing['address']) . ($style !== ADS_STYLE_DEFAULT ? '_' . $style : '') . '_' . $size,
+        'name_base' => $pre . ads_slug((string)$listing['address']) . ($style !== ADS_STYLE_DEFAULT ? '_' . $style : ''),
+        'name' => $pre . ads_slug((string)$listing['address']) . ($style !== ADS_STYLE_DEFAULT ? '_' . $style : '') . '_' . $size,
     ];
 }
 
