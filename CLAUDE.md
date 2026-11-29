@@ -539,10 +539,12 @@ Share read them as before. On the card the art is a thumbnail at the head and
 one Art row; there is one Target URL row, which is the art's own link when it
 has one (the Digital Ads tool's tagged link) and the ad's otherwise. The Add
 and Edit forms carry the art (`mk_art_fields()`, saved by `mk_save_ad_art()`);
-`target_on_art` tells the save the link box held the art's. An ad from before
-that holds several pieces of art (`$_many`) lists each as a row with the old
-per-art Edit, and nothing on the page adds a second piece; ad_place.php still
-can ("all sizes"). The rules below were written for the old layout and still
+`target_on_art` tells the save the link box held the art's. One piece is the
+normal case. The exception is a Run of Site buy, one ad in several sizes
+(Nikki, 2026-11-29: "The Vail Run of Site ads are the exception"): "Add
+another size" on the Art row adds a piece, and ad_place.php's "all sizes"
+does too. An ad with several (`$_many`) lists each as a row (Art 1, Art 2)
+with its own link, counts and Edit, and no box or second tier. The rules below were written for the old layout and still
 hold where they apply. Rollback: tag `before-ads-overhaul-2026-11-29`.
 
 Three rules that came from the page getting unusable rather than from taste:

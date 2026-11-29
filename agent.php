@@ -5130,6 +5130,8 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
                 <?php elseif ($has_creatives): ?>
                   <span class="asset-none">no image for the portal</span>
                 <?php endif; ?>
+                <?php // The exception (Nikki, 2026-11-29): a Run of Site buy is one ad in several sizes. ?>
+                <button type="button" class="btn btn-outline btn-xs" onclick="toggleInline('add-art-<?= $c['id'] ?>')"><i class="ti ti-plus"></i> Add another size</button>
                 <form method="POST" style="margin:0;" onsubmit="return confirm('Remove the art from this ad?')">
                   <input type="hidden" name="_action" value="delete_campaign_asset">
                   <input type="hidden" name="asset_id" value="<?= (int)$art['id'] ?>">
@@ -5254,6 +5256,34 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
                   <?php endif; ?>
                 </div>
               <?php endforeach; ?>
+            <div style="margin-top:8px;"><button type="button" class="btn btn-outline btn-xs" onclick="toggleInline('add-art-<?= $c['id'] ?>')"><i class="ti ti-plus"></i> Add another size</button></div>
+          </div>
+          <?php endif; ?>
+
+          <?php if (!$_is_mem && ($art || $_many)): // another size of the same ad: its own art and, when it has one, its own link ?>
+          <div id="add-art-<?= $c['id'] ?>" style="display:none;" class="inline-edit-form">
+            <form method="POST" enctype="multipart/form-data">
+              <input type="hidden" name="_action" value="add_campaign_asset">
+              <input type="hidden" name="campaign_id" value="<?= $c['id'] ?>">
+              <div class="form-row">
+                <?php if ($has_creatives) mk_file_field('Art', 'JPG, PNG, GIF or PDF', 'image', 'image/jpeg,image/png,image/gif,application/pdf'); ?>
+                <label class="grow">Art file link
+                  <input type="text" name="file_url" class="form-input" placeholder="https://…">
+                </label>
+                <label style="max-width:190px;">Art label
+                  <input type="text" name="label" class="form-input" placeholder="e.g. 300x250">
+                </label>
+              </div>
+              <div class="form-row">
+                <label class="grow">Target URL
+                  <input type="text" name="target_url" class="form-input" placeholder="https://monthaus.com/…">
+                </label>
+              </div>
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary btn-sm"><i class="ti ti-check"></i> Add</button>
+                <button type="button" class="btn btn-outline btn-sm" onclick="toggleInline('add-art-<?= $c['id'] ?>')">Cancel</button>
+              </div>
+            </form>
           </div>
           <?php endif; ?>
 
