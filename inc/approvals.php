@@ -371,6 +371,20 @@ function ap_email_frame(string $subject, string $rows, string $footer): string {
          . '</table></td></tr></table></body></html>';
 }
 
+/** True when the file is a GIF with more than one frame (an email program often shows an attached one standing still). */
+function ap_is_animated_gif(string $path): bool {
+    if (!is_file($path) || strtolower(pathinfo($path, PATHINFO_EXTENSION)) !== 'gif') return false;
+    $fh = @fopen($path, 'rb'); if (!$fh) return false;
+    $frames = 0; $tail = '';
+    while (!feof($fh) && $frames < 2) {
+        $chunk = $tail . fread($fh, 262144);
+        $frames += preg_match_all('/\x21\xF9\x04.{4}\x00[\x2C\x21]/s', $chunk);
+        $tail = substr($chunk, -9);
+    }
+    fclose($fh);
+    return $frames > 1;
+}
+
 /**
  * The email that asks for an approval, to one person. Returns subject, html,
  * text, attachments and embeds for ap_mail(). $picture_url, when given,
@@ -400,6 +414,16 @@ function ap_request_email(array $ap, array $files, array $sender, array $person,
     $n = count($files);
     $attach_line = $attach ? ($n === 1 ? 'The file is attached to this email.' : "The {$n} files are attached to this email.")
                            : ($n === 1 ? 'The file is too large to attach. The button below opens it.' : 'The files are too large to attach. The button below opens them.');
+
+    // An attached animated GIF often stands still in an email program: a link opens it in the browser, where it plays
+    // (Nikki, 2026-11-29). One such file: the link is the file itself; several: the Approvals page, which shows them all.
+    $browser = '';
+    if ($attach) {
+        $gifs = [];
+        foreach ($files as $f) if (ap_is_animated_gif(CREATIVES_DIR . basename((string)$f['file']))) $gifs[] = (int)$f['id'];
+        if (count($gifs) === 1) $browser = rtrim(SITE_URL, '/') . '/portal/asset.php?approval_file=' . $gifs[0];
+        elseif ($gifs)          $browser = $link;
+    }
 
     // The picture: the first file that has a thumbnail, embedded in the email itself (the portal's copy needs a sign-in).
     $embeds = []; $pic = '';
@@ -432,7 +456,9 @@ function ap_request_email(array $ap, array $files, array $sender, array $person,
     }
     $h .= $pic;
     $h .= '<tr><td class="px" style="padding:14px 40px 0;">' . $names
-        . '<div style="' . $font . 'font-size:13px;line-height:1.6;color:' . $dim . ';margin-top:4px;">' . ap_e($attach_line) . '</div></td></tr>';
+        . '<div style="' . $font . 'font-size:13px;line-height:1.6;color:' . $dim . ';margin-top:4px;">' . ap_e($attach_line)
+        . ($browser !== '' ? ' <a href="' . ap_e($browser) . '" style="color:' . $slate . ';text-decoration:underline;white-space:nowrap;">For best viewing, open in browser &gt;</a>' : '')
+        . '</div></td></tr>';
     $h .= '<tr><td class="px" align="left" style="padding:24px 40px 0;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td style="background:' . $slate . ';">'
         . '<a href="' . ap_e($link) . '" style="display:inline-block;padding:14px 28px;' . $font . 'font-size:14px;font-weight:bold;letter-spacing:.5px;color:#ffffff;text-decoration:none;">Review and respond</a>'
         . '</td></tr></table><div style="' . $font . 'font-size:12px;line-height:1.5;color:' . $dim . ';margin-top:10px;">Opens your Approvals page on the agent portal, where you can choose Approved or Not Approved and add notes.</div></td></tr>';
@@ -445,7 +471,7 @@ function ap_request_email(array $ap, array $files, array $sender, array $person,
 
     $t  = $hi . "\n\n" . $lead . ': ' . $title . ".\n";
     if ($notes !== '') $t .= "\nNotes from {$sender['first']}:\n{$notes}\n";
-    $t .= "\n" . $attach_line . "\n\nReview and respond: " . $link . "\n";
+    $t .= "\n" . $attach_line . "\n" . ($browser !== '' ? 'For best viewing, open in browser: ' . $browser . "\n" : '') . "\nReview and respond: " . $link . "\n";
     $t .= "\nQuestions, concerns, or would you rather talk it through? Call or email me any time.\n\n" . $sender['name'] . "\n"
         . ($sender['phone'] !== '' ? $sender['phone'] . "\n" : '') . $sender['email'] . "\n";
 

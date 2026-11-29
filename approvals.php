@@ -160,6 +160,7 @@ if ($ready && isset($_GET['email']) && ($ap = ap_get($conn, (int)($_GET['id'] ??
     // On screen the button opens the agent's page as a preview (the real link is for the agent's own sign-in, and stops an admin with a 403).
     $as   = (int)($to[0]['id'] ?? $ap['intake_id']);
     $html = str_replace(ap_e(rtrim(SITE_URL, '/') . '/portal/approvals.php?id=' . (int)$ap['id']), ap_e('/portal/approvals.php?preview=' . $as . '&id=' . (int)$ap['id']), $m['html']);
+    $html = str_replace(ap_e(rtrim(SITE_URL, '/') . '/portal/asset.php?approval_file='), ap_e('creative.php?approval_file='), $html);   // the admin's copy of the file
     echo preg_replace('/<body[^>]*>/', '$0' . $bar, $html, 1);
     exit;
 }

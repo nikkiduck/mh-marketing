@@ -4715,6 +4715,11 @@ notes on the agent's portal, and the answer emailed back.
   (`ap_sender()`). The email and the page both say to call or email them any
   time. The answer is emailed to whoever sent it, from portal@monthaus.com
   with Reply-To the agent.
+- **An attached animated GIF gets "For best viewing, open in browser >"**
+  after the attached text (`ap_is_animated_gif()`, Nikki 2026-11-29: an
+  email program often shows it standing still). One such file: the link is
+  the file on the portal (portal/asset.php?approval_file=); several: the
+  Approvals page. The admin's email preview points it at creative.php.
 - **Files are attached when together they are 7 MB or less**
   (`AP_ATTACH_MAX_BYTES`), else the email has the link only. The picture in
   the email is the thumbnail embedded in the message (the portal's copy needs
