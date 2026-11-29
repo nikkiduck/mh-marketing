@@ -281,8 +281,8 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
   let prefixTouched = false;                               // and so does a prefix typed by hand
   const openGroups = new Set(['Listing photos']);   // the folding headers that are open; the stock library's areas start shut
   const HELP = {
-    all: 'All sizes: one ZIP with a GIF for every size this layout has, each kept under 1 MB, and a list of what each weighs. It takes up to a minute, longer with five slides. Pick one size above to download it alone, as a GIF or as 2x JPG slides for Photoshop.',
-    one: 'The GIF loops, each slide held the seconds above, and is kept under 1 MB by dropping colors: the more slides, the more it has to drop. The slides ZIP holds each slide at twice the size as a JPG, for Photoshop. Each takes about ten seconds.',
+    all: 'One ZIP with a GIF for every size, each under 1 MB at the best quality that fits. About a minute.',
+    one: 'The GIF is kept under 1 MB at the best quality that fits. Check GIF size shows what it took.',
   };
 
   // ── Which slides are on, and what each is ──
