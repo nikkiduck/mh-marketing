@@ -4627,6 +4627,13 @@ sizes, InDesign for one-offs. The prototype, a card on social_media.php
   but cannot be opened. A new field on the form is saved by itself as long
   as it has a name; one that needs a default refreshed on opening goes into
   `ownDefaults()` and `restore()`. Nothing is saved automatically.
+  **On the Digital + Print page too (the same day: "Show me my saved ads
+  here on the landing page"):** the Digital Ads card on digital_print.php
+  lists them under "Saved ads" (her own, newest first, `ads_saved_list()`),
+  each a link to `template_ad.php?open={id}`, which opens the tool with that
+  ad in it (`openSaved()` in inc/ads_body.php; the id then leaves the
+  address, so a reload is a new ad). With a saved ad the card is a box of
+  links, not one link. Deleting stays in the tool.
 - **Text 2 reads the same on every slide (2026-11-29: "make the 3rd lines
   match across the slides. I like the white of the price on the second slide
   but it doesn't carry over to my newly created 3rd slide").** Text 2 is

@@ -336,6 +336,7 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
   // The slides: up to five content slides in the slots c1 to c5 (always filled from c1 up), then Presented by. MAX in all.
   const CONTENT = <?= json_encode(ADS_SLOTS) ?>, SLOTS = CONTENT.concat(['agent']), MAX = <?= (int)ADS_MAX_SLIDES ?>;
   const INFO = <?= json_encode($info_url) ?>, SAVED = <?= json_encode($saved_url) ?>;
+  const OPEN = <?= json_encode($ad_open ?? '') ?>;   // a saved ad to open as the page loads (the Digital + Print page's links)
   let savedList = <?= json_encode($ad_saved) ?>, savedId = '';   // the saved ads, and the one in hand ('' = not yet saved)
   const SIZES = <?= json_encode($boxes) ?>;   // key → {name, w, h, layout, pw (0 = from the Photo width choice), ph}
   const STYLES = <?= json_encode($style_list) ?>;   // key → {name, sizes}
@@ -976,16 +977,19 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
   }
   document.getElementById('adSave').addEventListener('click', () => save(false));
   saveNew.addEventListener('click', () => save(true));
+  async function openSaved(id) {
+    let j = {};
+    try { j = await (await fetch(SAVED + '?id=' + id, { credentials: 'same-origin' })).json(); } catch (err) { j = { error: 'That did not open. Please try again.' }; }
+    if (j.error) { alert(j.error); return false; }
+    if (!(await restore(j.data || {}))) { alert('That listing is no longer in the feed, so this ad cannot be opened.'); return false; }
+    savedId = j.id; saveName.value = j.name; nameTouched = true; saveMsg.textContent = 'Opened "' + j.name + '".';
+    savedBox.open = false; drawSaved();
+    return true;
+  }
   savedRows.addEventListener('click', async e => {
     const open = e.target.closest('[data-open]'), del = e.target.closest('[data-del]');
     if (open) {
-      let j = {};
-      try { j = await (await fetch(SAVED + '?id=' + open.dataset.open, { credentials: 'same-origin' })).json(); } catch (err) { j = { error: 'That did not open. Please try again.' }; }
-      if (j.error) { alert(j.error); return; }
-      if (!(await restore(j.data || {}))) { alert('That listing is no longer in the feed, so this ad cannot be opened.'); return; }
-      savedId = j.id; saveName.value = j.name; nameTouched = true; saveMsg.textContent = 'Opened "' + j.name + '".';
-      savedBox.open = false; drawSaved();
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (await openSaved(open.dataset.open)) window.scrollTo({ top: 0, behavior: 'smooth' });
     } else if (del) {
       const s = savedList.find(x => x.id === del.dataset.del);
       if (!confirm('Delete the saved ad "' + (s ? s.name : '') + '"? GIFs you already downloaded are not affected.')) return;
@@ -1000,6 +1004,9 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
   f('listing').addEventListener('change', syncSaveName);
 
   syncAgent(); syncCards(); syncPb(); syncSaveName(); drawSaved();
-  setStyle(style); loadPhotos();
+  setStyle(style);
+  // Come from a saved ad's link on the Digital + Print page: that ad, as it was saved. The address then loses the id, so a reload is a new ad as before.
+  if (OPEN) openSaved(OPEN).then(ok => { history.replaceState(null, '', location.pathname); if (!ok) loadPhotos(); });
+  else loadPhotos();
 })();
 </script>

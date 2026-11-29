@@ -18,6 +18,12 @@
  * itself, a card beside Digital Ads in the Digital group, the super admin's
  * (inc/ads_compress_body.php, ad_compress.php).
  *
+ * Saved ads (2026-11-29, "Show me my saved ads here on the landing page"):
+ * the Digital Ads card lists the ads she saved in the tool (ads_saved_list()
+ * in inc/ads.php, her own, newest first), each a link that opens the tool
+ * with that ad in it (template_ad.php?open=<id>). With one or more the card
+ * is a box holding links, not one link. Deleting stays in the tool.
+ *
  * To add a tool: one row in $groups.
  */
 require_once __DIR__ . '/inc/social.php';
@@ -33,12 +39,17 @@ $q = $agent_id ? '?agent=' . $agent_id : '';
 $e = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
 if (empty($_SESSION['csrf_token'])) $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 $csrf = (string)$_SESSION['csrf_token']; $compress_url = 'ad_compress.php';
+$ad_saved = [];
+if ($super) { require_once __DIR__ . '/inc/ads.php'; $ad_saved = ads_saved_list($conn, ['user' => ['id' => (int)($_SESSION['user_id'] ?? 0)]]); }
+$dp_when = function (int $t): string {
+    try { return (new DateTime('@' . $t))->setTimezone(new DateTimeZone('America/Denver'))->format('M j, g:i A'); } catch (Throwable $x) { return ''; }
+};
 
 // heading => [ note under the heading, the agent picker above the cards?, cards ]
 // a card: title, href, what it is, the link's words, shown, needs an agent
 $groups = [
     'Digital' => ['', false, [
-        ['Digital Ads', 'template_ad.php', 'A property ad for the Vail Daily and Aspen Daily News sites in seven sizes: two or three slides as a looping GIF under 1 MB, or the slides as 2x JPGs for Photoshop.', 'Make an ad ›', $super, false],
+        ['Digital Ads', 'template_ad.php', 'A property ad for the Vail Daily and Aspen Daily News sites in seven sizes: up to five slides as a looping GIF under 1 MB, or the slides as hi-res JPGs.', 'Make an ad ›', $super, false],
     ]],
     'Print' => ['Made from one agent\'s listings, with their contact info. Choose the agent, then the piece.', true, [
         ['Listing Flyer', 'template_flyer.php' . $q, 'A printed letter-sized flyer of one of the agent\'s listings, for a window or a sign: up to six photos, the details, their contact info and a QR code.', 'Make a flyer ›', true, true],
@@ -51,7 +62,22 @@ admin_tool_header([
     'hint'    => 'Ads for the newspapers\' sites, and the printed pieces: the listing flyer and the one-page brochure.',
     'actions' => '<a class="btn btn-outline btn-sm" href="social_media.php"><i class="ti ti-brand-instagram"></i> Social Media</a>'
                . '<a class="btn btn-outline btn-sm" href="agents.php"><i class="ti ti-users"></i> Agent Roster</a>',
-    'css'     => '.tl-sub { font-size:13px; color:#6b7280; margin:-4px 0 12px; }',
+    'css'     => '.tl-sub { font-size:13px; color:#6b7280; margin:-4px 0 12px; }
+    .dp-ads.tl-card:hover { border-color:#dfe3e8; box-shadow:none; }
+    .dp-ads h3 a { color:inherit; text-decoration:none; }
+    .dp-go { font-size:13px; font-weight:600; color:#4a5569; text-decoration:none; }
+    .dp-go:hover { color:#1f242c; text-decoration:underline; }
+    .dp-saved-h { font-size:12px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:#6b7a8f; margin:18px 0 4px; padding-top:16px; border-top:1px solid #eef0f3; }
+    .dp-saved { max-height:300px; overflow-y:auto; }
+    .dp-saved-row { display:grid; grid-template-columns:72px minmax(0, 1fr) auto; gap:12px; align-items:center; padding:8px 0; border-top:1px solid #eef0f3; color:inherit; text-decoration:none; }
+    .dp-saved-row:first-child { border-top:0; }
+    .dp-saved-row img, .dp-saved-ph { width:72px; height:48px; object-fit:cover; border-radius:5px; background:#dfe3e8; display:block; }
+    .dp-saved-n { font-size:15px; color:#1f242c; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .dp-saved-m { font-size:13px; color:#6b7a8f; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .dp-saved-o { font-size:13px; font-weight:600; color:#4a5569; }
+    a.dp-saved-row:hover { text-decoration:none; color:inherit; }
+    a.dp-saved-row:hover .dp-saved-n { text-decoration:underline; }
+    .dp-saved-row.off .dp-saved-n { color:#6b7a8f; }',
 ]);
 
 $first = true;
@@ -64,6 +90,26 @@ foreach ($groups as $heading => [$sub, $picker, $cards]):
     <?php if ($picker) admin_agent_picker($agents, $agent_id, 'digital_print.php'); ?>
     <div class="tl-cards">
       <?php foreach ($cards as [$title, $href, $text, $go, , $needsAgent]): $off = $needsAgent && !$agent_id; ?>
+      <?php if ($href === 'template_ad.php' && $ad_saved): ?>
+      <div class="tl-card dp-ads">
+        <h3><a href="<?= $e($href) ?>"><?= $e($title) ?></a></h3>
+        <p><?= $e($text) ?></p>
+        <a class="dp-go" href="<?= $e($href) ?>"><?= $e($go) ?></a>
+        <div class="dp-saved-h">Saved ads</div>
+        <div class="dp-saved">
+          <?php foreach ($ad_saved as $s):
+              $meta = implode('  ·  ', array_filter([$s['label'] !== $s['name'] ? $s['label'] : '', $s['slides'] ? $s['slides'] . ' slides' : '', $dp_when($s['saved']), $s['here'] ? '' : 'listing no longer in the feed']));
+              $pic  = $s['thumb'] !== '' ? '<img src="' . $e($s['thumb']) . '" alt="" loading="lazy">' : '<div class="dp-saved-ph"></div>';
+              $body = $pic . '<div><div class="dp-saved-n">' . $e($s['name']) . '</div><div class="dp-saved-m">' . $e($meta) . '</div></div>'; ?>
+          <?php if ($s['here']): ?>
+          <a class="dp-saved-row" href="<?= $e($href . '?open=' . $s['id']) ?>"><?= $body ?><div class="dp-saved-o">Open ›</div></a>
+          <?php else: ?>
+          <div class="dp-saved-row off"><?= $body ?></div>
+          <?php endif; ?>
+          <?php endforeach; ?>
+        </div>
+      </div>
+      <?php continue; endif; ?>
       <a class="tl-card<?= $off ? ' off' : '' ?>" href="<?= $e($href) ?>"<?= $off ? ' aria-disabled="true" tabindex="-1"' : '' ?>>
         <h3><?= $e($title) ?></h3>
         <p><?= $e($text) ?></p>
