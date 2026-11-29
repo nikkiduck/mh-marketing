@@ -4468,6 +4468,39 @@ sizes, InDesign for one-offs. The prototype, a card on social_media.php
   (two brokers on the marquee: free to about 110 per cent, then the
   headshots shrink, and nothing more past about 125). Only the names: she
   asked for no other text size.
+- **The exports start from masters (2026-11-29, Nikki: "the current export
+  looks terrible ... max out the quality of the GIF with finer steps. Give me
+  hi-res JPGs to download (no file size limit). The current 2X are still
+  pixelated", then "build these at really high (almost print) resolution and
+  then we can reduce from there when compressing and saving as GIF").**
+  inc/ads_export.php. An export draws each slide LARGER than the ad, with
+  the listing photos at the board's full 2048 px (`ads_for_export()`; the
+  preview asks img.php for 1600): `ads_masters()`.
+  **JPGs**: the masters at `ADS_SLIDE_SCALE` = 4 (3880 x 1000 for the
+  marquee, 7680 x 1600 for the Impact), quality 95, no color subsampling,
+  tagged 300 px an inch, in `{name}_slides-4x.zip`; about half a minute.
+  A listing photo is 2048 px wide at most, so type, logo and headshots are
+  sharp at 4x and the photo is as sharp as the board's file allows.
+  **GIF**: masters at `ADS_GIF_SCALE` = 2 scaled down to the ad (4x gave
+  the same GIF, measured, for four times the drawing), then each frame gets
+  its OWN 256-color palette with error-diffusion dither from ffmpeg
+  (`ads_quantize()`: palettegen stats_mode=single + paletteuse sierra2_4a),
+  the frames are joined and packed without loss by gifsicle
+  (`ads_join_gif()`), and only a file over the cap is put through
+  gifsicle's lossy mode at the LIGHTEST level that fits, found to the single
+  step by halving (`ads_gif_fit()`, 1 to 200); fewer colors only when no
+  level fits. What was wrong before: Imagick reduced the colors in LINEAR
+  RGB (`COLORSPACE_RGB`), which crushed the dark tones and left grain, and a
+  marquee used 379 KB of its 1 MB. Measured against the true-color slide
+  (PSNR, lightly blurred): 36 dB before, 44 dB now. With five slides every
+  size but the Impact fits with NO compression (marquee 945 KB). The Impact
+  needs compression 17 with three slides and 132 with five, which shows; she
+  said to leave it ("I can always manually create the impact or just do a
+  single slide"), and choosing fewer colors or another dither there measured
+  no better. Imagick's old ladder (`ads_gif_steps()`, now in sRGB) is only
+  the fallback for a box without ffmpeg or gifsicle. Her own GIFs on
+  ad_compress.php use the same finest-step fit. Samples:
+  `Mont Haus Master/Advertising/Export quality 2026-11-29/`.
 - **Listing Info (2026-11-29: "a Listing Info button that opens a modal with
   the details I can reference and copy as needed").** A button in the
   Listing card opens a window (`<dialog id="adInfo">`) with the address, the

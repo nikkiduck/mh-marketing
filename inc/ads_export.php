@@ -2,21 +2,35 @@
 /**
  * inc/ads_export.php — the digital ads' exports (prototype, 2026-11-09),
  * standalone (no portal.php, no database) so tests/render_ads_sample.php
- * can make a real GIF on the server: headless Chromium screenshots each
- * slide (the Instagram export's command with the ad's window size and a
- * device scale factor), Imagick quantises the frames, sets the hold, loops
- * for ever and trims each frame to what changed, and gifsicle's lossy mode
- * packs a file that is over the cap; or writes the slides as 2x
- * JPGs into a ZIP for Photoshop. Needs inc/ads_render.php.
+ * can make a real GIF on the server.
+ *
+ * Since 2026-11-29 everything starts from MASTERS (Nikki: "build these at
+ * really high (almost print) resolution and then we can reduce from there
+ * when compressing and saving as GIF"): headless Chromium screenshots each
+ * slide larger than life, with the listing's photos at the board's full
+ * ADS_PHOTO_W: at ADS_SLIDE_SCALE (4x) for the JPG download, which is the
+ * masters themselves, and at ADS_GIF_SCALE (2x) for the GIF. The GIF is its
+ * masters scaled down to the ad's own size, each
+ * frame given its own 256-color palette by ffmpeg (palettegen + paletteuse,
+ * sierra dither), joined and packed by gifsicle, and, only when that is over
+ * the cap, gifsicle's lossy mode at the LIGHTEST level that fits, found to
+ * the single step. (Until then Imagick reduced the colors, in linear RGB:
+ * it crushed the dark tones and left grain, and used 379 KB of the 1 MB.)
+ * Needs inc/ads_render.php.
  */
 require_once __DIR__ . '/ads_render.php';
 
 if (!defined('SOCIAL_CHROMIUM')) define('SOCIAL_CHROMIUM', '/usr/bin/chromium');
-const ADS_SLIDE_SCALE = 2;   // the Photoshop slides: 2x (1940 x 500 for the marquee)
+const ADS_SLIDE_SCALE = 4;    // the JPG masters: 4x (3880 x 1000 for the marquee, 7680 x 1600 for the Impact); print is about 3x
+const ADS_GIF_SCALE = 2;      // the GIF's masters: 2x, then scaled down. 4x gave the same GIF to the eye and to the measure, and
+                              // took four times as long to draw (all seven sizes: over four minutes for five slides)
+const ADS_PHOTO_W = 2048;     // a listing photo for an export: the board's own file, the largest there is (the preview asks for 1600)
 
 if (!defined('ADS_GIFSICLE')) define('ADS_GIFSICLE', '/usr/bin/gifsicle');   // Debian's package (1.93), installed 2026-11-28
+if (!defined('ADS_FFMPEG')) define('ADS_FFMPEG', '/usr/bin/ffmpeg');         // Debian's package (5.1), the video tool's
 
 /**
+ * THE FALLBACK ONLY (a box without ffmpeg or gifsicle; see ads_export_gif()).
  * The GIF settings tried, in order, until the file fits ADS_GIF_MAX: [colours,
  * dither, lossy]. A file that fits as Imagick made it is left alone. One that
  * does not is first packed by gifsicle's lossy mode at all 256 colours (20 to
@@ -55,6 +69,21 @@ function ads_gif_lossy(string $gif, int $lossy, int $colors = 0): ?string {
 
 const ADS_UPLOAD_MAX = 20000000;   // a GIF brought from her own computer (ad_compress.php): 20 MB
 
+/**
+ * The lightest of gifsicle's lossy levels, 1 to 200, that brings a GIF under
+ * ADS_GIF_MAX: [bytes, level], found by halving (eight tries at most), or
+ * null when even 200 does not.
+ */
+function ads_gif_fit(string $gif): ?array {
+    $lo = 1; $hi = 200; $fit = null;
+    while ($lo <= $hi) {
+        $mid = intdiv($lo + $hi, 2);
+        $g = ads_gif_lossy($gif, $mid);
+        if ($g !== null && strlen($g) <= ADS_GIF_MAX) { $fit = [$g, $mid]; $hi = $mid - 1; } else $lo = $mid + 1;
+    }
+    return $fit;
+}
+
 /** How much to take off a GIF of her own: the choice on the page → what it does. */
 function ads_shrink_levels(): array {
     return ['fit' => 'Enough to fit under 1 MB', 'light' => 'Light', 'medium' => 'Medium', 'strong' => 'Strong'];
@@ -92,13 +121,21 @@ function ads_gif_shrink(string $gif, string $level): ?array {
         return strlen($g) < $before ? $res($g, 'compression ' . $fixed[$level]) : $res($gif, 'as it was');
     }
     if ($before <= ADS_GIF_MAX) return $res($gif, 'as it was');
-    $best = null;
-    foreach ([[0, 0], [20, 0], [40, 0], [60, 0], [80, 0], [120, 0], [160, 0], [200, 0], [200, 128], [200, 64]] as [$lossy, $colors]) {
-        $g = ads_gif_lossy($gif, $lossy, $colors);
-        if ($g === null) return null;
-        if ($best !== null && strlen($g) >= $best['bytes']) continue;
-        $best = $res($g, $lossy === 0 ? 'repacked, nothing lost' : 'compression ' . $lossy . ($colors > 0 ? ', ' . $colors . ' colors' : ''));
-        if ($best['fits']) break;
+    // What costs nothing first; then the lightest lossy level that fits, found to the single step (2026-11-29: "max out
+    // the quality of the GIF with finer steps"); then, at the heaviest level, fewer colors as well.
+    $g = ads_gif_lossy($gif, 0);
+    if ($g === null) return null;
+    $best = strlen($g) < $before ? $res($g, 'repacked, nothing lost') : null;
+    if ($best === null || !$best['fits']) {
+        $fit = ads_gif_fit($gif);
+        if ($fit !== null) $best = $res($fit[0], 'compression ' . $fit[1]);
+        else foreach ([[200, 0], [200, 128], [200, 64]] as [$lossy, $colors]) {
+            $g = ads_gif_lossy($gif, $lossy, $colors);
+            if ($g === null) return null;
+            if ($best !== null && strlen($g) >= $best['bytes']) continue;
+            $best = $res($g, 'compression ' . $lossy . ($colors > 0 ? ', ' . $colors . ' colors' : ''));
+            if ($best['fits']) break;
+        }
     }
     return $best !== null && $best['bytes'] < $before ? $best : $res($gif, 'as it was');
 }
@@ -158,6 +195,67 @@ function ads_export_png(string $html, int $w, int $h, int $scale = 1): ?string {
     return $png;
 }
 
+/** The ad as an export draws it: each listing photo at the board's full width (img.php's w=2048 is the board's own file). */
+function ads_for_export(array $ad): array {
+    foreach ($ad['frames'] as &$f) foreach (['photo_url', 'photo2_url'] as $k) {
+        if (!empty($f[$k])) $f[$k] = preg_replace('/([?&]w=)1600\b/', '${1}' . ADS_PHOTO_W, (string)$f[$k]);
+    }
+    unset($f);
+    return $ad;
+}
+
+/** The masters: every slide as a PNG at $scale (the JPGs' 4x unless told the GIF's 2x), in play order; null when any failed. */
+function ads_masters(array $ad, int $scale = ADS_SLIDE_SCALE): ?array { return ads_frame_pngs(ads_for_export($ad), $scale); }
+
+/** A master scaled down to $w x $h (Lanczos), as a PNG; null on failure. */
+function ads_scale_down(string $png, int $w, int $h): ?string {
+    if (!class_exists('Imagick')) return null;
+    try {
+        $im = new Imagick();
+        $im->readImageBlob($png);
+        if ($im->getImageWidth() !== $w || $im->getImageHeight() !== $h) $im->resizeImage($w, $h, Imagick::FILTER_LANCZOS, 1);
+        $im->setImageFormat('png');
+        $out = $im->getImageBlob();
+        $im->clear();
+        return $out !== '' ? $out : null;
+    } catch (Throwable $e) { error_log('ads_export: scale down ' . $e->getMessage()); return null; }
+}
+
+/**
+ * One true-color frame as a one-image GIF of $colors colors: a palette made
+ * for that frame alone, error-diffusion dither (ffmpeg's palettegen and
+ * paletteuse; sierra2_4a and Floyd-Steinberg measured alike, and both far
+ * nearer the slide than Imagick's reduction). Null when ffmpeg is missing or fails.
+ */
+function ads_quantize(string $png, int $colors = 256, string $dither = 'sierra2_4a'): ?string {
+    if (!in_array($dither, ['sierra2_4a', 'bayer:bayer_scale=5', 'none'], true)) $dither = 'sierra2_4a';
+    if (!is_executable(ADS_FFMPEG)) return null;
+    $in = tempnam(sys_get_temp_dir(), 'mh-fr-');
+    if ($in === false || file_put_contents($in, $png) === false) return null;
+    $out = $in . '.gif';
+    exec('/usr/bin/timeout 60 /usr/bin/nice -n 10 ' . escapeshellarg(ADS_FFMPEG) . ' -v error -y -f png_pipe -i ' . escapeshellarg($in)
+       . ' -filter_complex ' . escapeshellarg('split[a][b];[a]palettegen=max_colors=' . max(8, min(256, $colors)) . ':reserve_transparent=0:stats_mode=single[p];[b][p]paletteuse=dither=' . $dither)
+       . ' -f gif ' . escapeshellarg($out) . ' 2>&1', $lines, $rc);
+    $bytes = ($rc === 0 && is_file($out)) ? file_get_contents($out) : false;
+    @unlink($in); @unlink($out);
+    if ($bytes === false || $bytes === '') { error_log('ads_export: ffmpeg rc=' . $rc . ' ' . implode(' | ', array_slice($lines, -2))); return null; }
+    return $bytes;
+}
+
+/** One-image GIFs joined into the animation: each held $hold seconds, looping for ever, packed without loss (gifsicle -O3). */
+function ads_join_gif(array $gifs, float $hold): ?string {
+    if (!is_executable(ADS_GIFSICLE) || !$gifs) return null;
+    $files = [];
+    foreach ($gifs as $g) { $f = tempnam(sys_get_temp_dir(), 'mh-gf-'); if ($f === false || file_put_contents($f, $g) === false) { array_map('unlink', $files); return null; } $files[] = $f; }
+    $out = $files[0] . '.out';
+    exec('/usr/bin/timeout 90 /usr/bin/nice -n 10 ' . escapeshellarg(ADS_GIFSICLE) . ' --no-warnings -O3 --delay=' . max(10, (int)round($hold * 100)) . ' --loopcount=forever '
+       . implode(' ', array_map('escapeshellarg', $files)) . ' -o ' . escapeshellarg($out) . ' 2>&1', $lines, $rc);
+    $bytes = ($rc === 0 && is_file($out)) ? file_get_contents($out) : false;
+    array_map('unlink', $files); @unlink($out);
+    if ($bytes === false || $bytes === '') { error_log('ads_export: gifsicle join rc=' . $rc . ' ' . implode(' | ', array_slice($lines, -2))); return null; }
+    return $bytes;
+}
+
 /** Every slide as a PNG at $scale, in play order; null when any failed. */
 function ads_frame_pngs(array $ad, int $scale = 1): ?array {
     $S = ads_size($ad['size']);
@@ -185,7 +283,7 @@ function ads_build_gif(array $pngs, float $hold, int $colors, bool $dither = tru
             $f = new Imagick();
             $f->readImageBlob($png);
             $f->setImageFormat('gif');
-            $f->quantizeImage(max(8, min(256, $colors)), Imagick::COLORSPACE_RGB, 0, $dither, false);
+            $f->quantizeImage(max(8, min(256, $colors)), Imagick::COLORSPACE_SRGB, 0, $dither, false);   // sRGB: in linear RGB (before 2026-11-29) the dark tones were crushed
             $f->setImageDelay($delay);
             $f->setImageIterations(0);
             $gif->addImage($f);
@@ -206,16 +304,41 @@ function ads_build_gif(array $pngs, float $hold, int $colors, bool $dither = tru
 }
 
 /**
- * The ad as a GIF under ADS_GIF_MAX where possible: the frames once, then
- * each step of ads_gif_steps() until it fits. ['gif' => bytes, 'bytes' => n,
- * 'colors' => n, 'dither' => bool, 'lossy' => 0 | gifsicle's level, 'how' =>
- * "256 colors" | "256 colors, compression 40" | "64 colors, no dither,
- * compression 80", 'fits' => bool, 'frames' => n], or null when the frames
- * could not be made.
+ * The ad as a GIF, the best that fits ADS_GIF_MAX: the masters scaled down to
+ * the ad's size, each frame at its own 256 colors, joined; if that is over
+ * the cap, the lightest lossy level that fits (ads_gif_fit()); only if no
+ * level does, fewer colors. ['gif' => bytes, 'bytes' => n, 'colors' => n,
+ * 'dither' => bool, 'lossy' => 0 | gifsicle's level, 'how' => "256 colors" |
+ * "256 colors, compression 13", 'fits' => bool, 'frames' => n], or null when
+ * the frames could not be made. $masters = the slides already rendered
+ * larger than the ad (ads_masters()), to save rendering them twice.
  */
-function ads_export_gif(array $ad): ?array {
-    $pngs = ads_frame_pngs($ad, 1);
-    if ($pngs === null) return null;
+function ads_export_gif(array $ad, ?array $masters = null): ?array {
+    $S = ads_size($ad['size']);
+    $masters ??= ads_masters($ad, ADS_GIF_SCALE);
+    if ($masters === null) return null;
+    $pngs = [];
+    foreach ($masters as $m) { $p = ads_scale_down($m, (int)$S['w'], (int)$S['h']); if ($p === null) return null; $pngs[] = $p; }
+    $res = fn(string $gif, int $colors, int $lossy, bool $dither = true) => ['gif' => $gif, 'bytes' => strlen($gif), 'colors' => $colors, 'dither' => $dither, 'lossy' => $lossy,
+        'how' => $colors . ' colors' . ($dither ? '' : ', no dither') . ($lossy > 0 ? ', compression ' . $lossy : ''), 'fits' => strlen($gif) <= ADS_GIF_MAX, 'frames' => count($pngs)];
+
+    if (is_executable(ADS_FFMPEG) && is_executable(ADS_GIFSICLE)) {
+        $last = null;
+        foreach ([256, 128, 64] as $colors) {
+            $parts = [];
+            foreach ($pngs as $p) { $q = ads_quantize($p, $colors); if ($q === null) { $parts = null; break; } $parts[] = $q; }
+            $gif = $parts ? ads_join_gif($parts, (float)$ad['hold']) : null;
+            if ($gif === null) { $last = null; break; }   // a tool failed: the fallback below
+            if (strlen($gif) <= ADS_GIF_MAX) return $res($gif, $colors, 0);
+            $fit = ads_gif_fit($gif);
+            if ($fit !== null) return $res($fit[0], $colors, $fit[1]);
+            $heavy = ads_gif_lossy($gif, 200);
+            $last = $res($heavy ?? $gif, $colors, $heavy !== null ? 200 : 0);
+        }
+        if ($last !== null) return $last;   // over the cap even at 64 colors and the heaviest level: said so on the page
+    }
+
+    // Without ffmpeg or gifsicle: Imagick reduces the colors, step by step (ads_gif_steps()).
     $best = null;
     $made = [];   // Imagick's GIF per colours + dither, made once however many lossy levels are tried on it
     foreach (ads_gif_steps() as [$colors, $dither, $lossy]) {
@@ -228,9 +351,7 @@ function ads_export_gif(array $ad): ?array {
             if ($packed === null || strlen($packed) >= strlen($gif)) continue;   // gifsicle failed or did not help: the next step
             $gif = $packed;
         }
-        $best = ['gif' => $gif, 'bytes' => strlen($gif), 'colors' => $colors, 'dither' => $dither, 'lossy' => $lossy,
-                 'how' => $colors . ' colors' . ($dither ? '' : ', no dither') . ($lossy > 0 ? ', compression ' . $lossy : ''),
-                 'fits' => strlen($gif) <= ADS_GIF_MAX, 'frames' => count($pngs)];
+        $best = $res($gif, $colors, $lossy, $dither);
         if ($best['fits']) break;
     }
     return $best;
@@ -263,14 +384,16 @@ function ads_export_all_zip(array $ad): ?string {
 }
 
 /**
- * The slides as a ZIP of JPGs at ADS_SLIDE_SCALE (quality 92, no metadata),
- * named {name}_01.jpg …, for Photoshop. Null when a frame failed or Imagick
- * or ZipArchive is missing.
+ * The slides as a ZIP of hi-res JPGs (Nikki, 2026-11-29: "give me hi-res JPGs
+ * to download (no file size limit). The current 2X are still pixelated"): the
+ * masters themselves, ADS_SLIDE_SCALE times the ad, quality 95 with no color
+ * subsampling (so type keeps clean edges), tagged 300 px an inch, named
+ * {name}_01.jpg …. Null when a frame failed or Imagick or ZipArchive is missing.
  */
 function ads_export_slides_zip(array $ad): ?string {
     if (!class_exists('ZipArchive')) { error_log('ads_export: ZipArchive is not available'); return null; }
     if (!class_exists('Imagick')) { error_log('ads_export: Imagick is not available'); return null; }
-    $pngs = ads_frame_pngs($ad, ADS_SLIDE_SCALE);
+    $pngs = ads_masters($ad);
     if ($pngs === null) return null;
     $tmp = tempnam(sys_get_temp_dir(), 'mh-ad-');
     $zip = new ZipArchive();
@@ -279,9 +402,13 @@ function ads_export_slides_zip(array $ad): ?string {
         foreach ($pngs as $i => $png) {
             $im = new Imagick();
             $im->readImageBlob($png);
-            $im->setImageFormat('jpeg');
-            $im->setImageCompressionQuality(92);
+            $im->setImageAlphaChannel(Imagick::ALPHACHANNEL_REMOVE);
             $im->stripImage();
+            $im->setImageFormat('jpeg');
+            $im->setSamplingFactors(['1x1', '1x1', '1x1']);
+            $im->setImageCompressionQuality(95);
+            $im->setImageUnits(Imagick::RESOLUTION_PIXELSPERINCH);
+            $im->setImageResolution(300, 300);
             $zip->addFromString($ad['name'] . '_' . sprintf('%02d', $i + 1) . '.jpg', $im->getImageBlob());
             $im->clear();
         }
@@ -295,7 +422,7 @@ function ads_export_slides_zip(array $ad): ?string {
     return $bytes !== '' ? $bytes : null;
 }
 
-/** "VD_1100-N-Frontage-Rd-W-1513_970x250.gif", or "…_slides-2x.zip". */
+/** "VD_1100-N-Frontage-Rd-W-1513_970x250.gif", or "…_slides-4x.zip". */
 function ads_filename(array $ad, string $ext, string $suffix = ''): string {
     return $ad['name'] . ($suffix !== '' ? '_' . $suffix : '') . '.' . $ext;
 }

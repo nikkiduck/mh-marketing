@@ -86,7 +86,7 @@ foreach (ads_sizes() as $size => $S) {
 if ($gif && ($only === '' || $only === '970x250')) {
     $a = ['name' => 'ADN_970-Powder-Ln_970x250'] + $ad;
     $zip = ads_export_slides_zip($a);
-    if ($zip !== null) { file_put_contents("$out/" . ads_filename($a, 'zip', 'slides-2x'), $zip); echo '  ' . ads_filename($a, 'zip', 'slides-2x') . ': ' . ads_bytes_text(strlen($zip)) . "\n"; }
+    if ($zip !== null) { file_put_contents("$out/" . ads_filename($a, 'zip', 'slides-' . ADS_SLIDE_SCALE . 'x'), $zip); echo '  ' . ads_filename($a, 'zip', 'slides-' . ADS_SLIDE_SCALE . 'x') . ': ' . ads_bytes_text(strlen($zip)) . "\n"; }
 }
 if (in_array('--all', $flags, true)) {
     $t = microtime(true);

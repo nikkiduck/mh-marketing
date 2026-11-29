@@ -191,7 +191,7 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
           <div class="sp-actions">
             <button type="submit" class="sp-btn" name="export" value="all">Download all sizes (ZIP)</button>
             <button type="submit" class="sp-btn sp-btn-soft ad-one" name="export" value="gif">Download GIF</button>
-            <button type="submit" class="sp-btn sp-btn-soft ad-one" name="export" value="slides">Download slides (JPG, 2x)</button>
+            <button type="submit" class="sp-btn sp-btn-soft ad-one" name="export" value="slides">Download slides (JPG, hi-res)</button>
             <button type="button" class="sp-btn sp-btn-soft ad-one" id="adProbe">Check GIF size</button>
           </div>
           <p class="sp-help" id="adSize"></p>
@@ -281,8 +281,8 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
   let prefixTouched = false;                               // and so does a prefix typed by hand
   const openGroups = new Set(['Listing photos']);   // the folding headers that are open; the stock library's areas start shut
   const HELP = {
-    all: 'One ZIP with a GIF for every size, each under 1 MB at the best quality that fits. About a minute.',
-    one: 'The GIF is kept under 1 MB at the best quality that fits. Check GIF size shows what it took.',
+    all: 'One ZIP with a GIF for every size, each under 1 MB at the best quality that fits. A minute or two.',
+    one: 'The GIF is kept under 1 MB at the best quality that fits. Check GIF size shows what it took. The JPGs are the slides at four times the size.',
   };
 
   // ── Which slides are on, and what each is ──
@@ -702,7 +702,7 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
   // ── The size readout: the GIF made once on the server, nothing downloaded ──
   document.getElementById('adProbe').addEventListener('click', async () => {
     sizeOut.classList.remove('bad');
-    sizeOut.textContent = 'Making the GIF to weigh it (about ten seconds, longer for the Impact)…';
+    sizeOut.textContent = 'Making the GIF to weigh it (about fifteen seconds, longer for the Impact)…';
     try {
       const fd = new FormData(form); fd.set('probe', '1');
       const j = await (await fetch(EXPORT, { method: 'POST', body: fd, credentials: 'same-origin' })).json();
@@ -713,8 +713,8 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
   form.addEventListener('submit', e => {
     const b = e.submitter; if (!b || b.name !== 'export') return;
     sizeOut.classList.remove('bad');
-    sizeOut.textContent = b.value === 'all' ? 'Making all seven GIFs (about a minute)… the download starts when they are ready.'
-                        : (b.value === 'gif' ? 'Making the GIF' : 'Making the slides') + ' (about ten seconds)… the download starts when it is ready.';
+    sizeOut.textContent = b.value === 'all' ? 'Making all seven GIFs (a minute or two)… the download starts when they are ready.'
+                        : (b.value === 'gif' ? 'Making the GIF (about fifteen seconds)' : 'Making the hi-res JPGs (about half a minute)') + '… the download starts when it is ready.';
   });
 
   // ── Listing Info: the listing's details in a window, each with a Copy button ──
