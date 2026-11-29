@@ -528,6 +528,23 @@ count, which is no longer even expressible.
 
 ### Advertising tab layout
 
+**One ad, one piece of art (2026-11-29).** Nikki: "remove the overarching
+Placement idea and just have the Ads ... The creative is the actual art and
+there is only one per ad slot." The tab says "ad", never "placement" or
+"creative", and lists Active, then Planned, then Ended under headings
+(`.camp-group`; the medium filter keeps their counts). The tables did not
+change: an ad is a `marketing_campaigns` row and its art its one
+`marketing_campaign_assets` row, so the portal, click counts, Duplicate and
+Share read them as before. On the card the art is a thumbnail at the head and
+one Art row; there is one Target URL row, which is the art's own link when it
+has one (the Digital Ads tool's tagged link) and the ad's otherwise. The Add
+and Edit forms carry the art (`mk_art_fields()`, saved by `mk_save_ad_art()`);
+`target_on_art` tells the save the link box held the art's. An ad from before
+that holds several pieces of art (`$_many`) lists each as a row with the old
+per-art Edit, and nothing on the page adds a second piece; ad_place.php still
+can ("all sizes"). The rules below were written for the old layout and still
+hold where they apply. Rollback: tag `before-ads-overhaul-2026-11-29`.
+
 Three rules that came from the page getting unusable rather than from taste:
 
 - **No URL is ever printed as text, and none goes in a `title` attribute.**

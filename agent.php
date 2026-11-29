@@ -31,6 +31,72 @@ function mk_medium_value(mysqli $conn, string $v): string {
     if ($v === 'membership' && mk_enum_has($conn, 'marketing_campaigns', 'medium', 'membership')) return 'membership';
     return 'digital';
 }
+
+/**
+ * An ad's art, saved with the ad itself (Nikki, 2026-11-29: "The creative is
+ * the actual art and there is only one per ad slot"). The Add and Edit forms
+ * post it beside the ad's own fields: `image` (the uploaded JPG, PNG, GIF or
+ * PDF the agent's portal shows), `art_file_url` (a Dropbox or Drive link) and
+ * `art_label`. It is still a row of marketing_campaign_assets, so the portal,
+ * the click counts, Duplicate and Share read it as before.
+ *
+ * $aid is the art's row, 0 when the ad has none yet (one is made once a file
+ * or a link is given). $target: null leaves the art's own link alone; a
+ * string sets it ('' clears it, and the ad's Target URL is used). Returns the
+ * text of what went wrong, or ''.
+ */
+function mk_save_ad_art(mysqli $conn, int $id, int $cid, int $aid, ?string $target): string {
+    $has_img = mk_column_exists($conn, 'marketing_campaign_assets', 'image_file');
+    $img = $has_img ? mk_store_creative('image') : null;
+    if ($img && isset($img['error'])) return (string)$img['error'];
+    $drop = function () use ($img) { if ($img) mk_delete_creative_files($img['file'], $img['thumb']); };
+    if ($target !== null && strlen($target) > 500) { $drop(); return 'That link is too long (500 characters at most).'; }
+
+    $label = mb_substr(trim((string)($_POST['art_label'] ?? '')), 0, 255) ?: null;
+    $furl  = trim((string)($_POST['art_file_url'] ?? ''));
+    $own = $conn->prepare("SELECT id FROM marketing_campaigns WHERE id = ? AND intake_id = ? LIMIT 1");
+    $own->bind_param('ii', $cid, $id); $own->execute();
+    $ok = (bool)$own->get_result()->fetch_row(); $own->close();
+    if (!$ok) { $drop(); return ''; }
+
+    $now = date('Y-m-d H:i:s');
+    if ($aid <= 0) {
+        if ($furl === '' && !$img) return '';
+        if ($img) {
+            $s = $conn->prepare("INSERT INTO marketing_campaign_assets (campaign_id,label,file_url,file_type,image_file,image_orig_name,image_thumb,image_uploaded_at)
+                                 VALUES (?,?,?,'file',?,?,?,?)");
+            $s->bind_param('issssss', $cid, $label, $furl, $img['file'], $img['orig'], $img['thumb'], $now);   // 7: i + 6 s
+        } else {
+            $s = $conn->prepare("INSERT INTO marketing_campaign_assets (campaign_id,label,file_url,file_type) VALUES (?,?,?,'file')");
+            $s->bind_param('iss', $cid, $label, $furl);
+        }
+        $s->execute(); $new_id = (int)$conn->insert_id; $s->close();
+        if ($new_id > 0) mk_mirror_asset_add($conn, $cid, $new_id);   // a shared ad: the other agents' copies get it too
+        elseif ($img) $drop();
+        return '';
+    }
+
+    $g = $conn->prepare("SELECT * FROM marketing_campaign_assets WHERE id = ? AND campaign_id = ? LIMIT 1");
+    $g->bind_param('ii', $aid, $cid); $g->execute();
+    $old = $g->get_result()->fetch_assoc(); $g->close();
+    if (!$old) { $drop(); return ''; }
+    $turl = $target === null ? ($old['target_url'] ?? null) : ($target === '' ? null : $target);
+    $new  = ['label' => $label, 'file_url' => $furl, 'target_url' => $turl];
+    if ($img) {
+        $s = $conn->prepare("UPDATE marketing_campaign_assets SET label = ?, file_url = ?, target_url = ?,
+                                    image_file = ?, image_orig_name = ?, image_thumb = ?, image_uploaded_at = ? WHERE id = ? AND campaign_id = ?");
+        $s->bind_param('sssssssii', $label, $furl, $turl, $img['file'], $img['orig'], $img['thumb'], $now, $aid, $cid);   // 9: 7 s + 2 i
+        $s->execute(); $s->close();
+        mk_delete_creative_files($old['image_file'] ?? null, $old['image_thumb'] ?? null);
+        $new += ['image_file' => $img['file'], 'image_orig_name' => $img['orig'], 'image_thumb' => $img['thumb'], 'image_uploaded_at' => $now];
+    } else {
+        $s = $conn->prepare("UPDATE marketing_campaign_assets SET label = ?, file_url = ?, target_url = ? WHERE id = ? AND campaign_id = ?");
+        $s->bind_param('sssii', $label, $furl, $turl, $aid, $cid);
+        $s->execute(); $s->close();
+    }
+    mk_mirror_asset_update($conn, $cid, $old, $new);   // a shared ad's other copies
+    return '';
+}
 require_login();
 require_role('admin');
 
@@ -297,6 +363,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $a->close();
                 }
             }
+            // The ad's one piece of art, from the same form (2026-11-29).
+            if ($new_cid && $medium_in !== 'membership' && ($art_err = mk_save_ad_art($conn, $id, $new_cid, 0, null)) !== '') {
+                header("Location: agent.php?id={$id}&tab=advertising&edit_camp={$new_cid}&err=" . rawurlencode($art_err) . "#camp-{$new_cid}"); exit;
+            }
         }
         header("Location: agent.php?id={$id}&tab=advertising&saved=1"); exit;
     }
@@ -311,6 +381,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         // 'annual' before its migration would fail the UPDATE silently in strict mode.
         if (($_POST['billing_mode'] ?? '') === 'annual' && !mk_enum_has($conn, 'marketing_campaigns', 'billing_mode', 'annual')) $_POST['billing_mode'] = 'one_time';
+        // One ad, one piece of art, one Target URL (2026-11-29). The form shows a single link: the art's own
+        // when it has one (the Digital Ads tool writes its tagged link there), else the ad's. `target_on_art`
+        // says the box held the art's, so that is the one changed and the ad's own column is left as it was.
+        $art_form   = isset($_POST['art_form']);
+        $art_id     = (int)($_POST['art_id'] ?? 0);
+        $art_target = null;
+        if ($art_form && $art_id > 0 && !empty($_POST['target_on_art'])) {
+            $art_target = trim((string)($_POST['target_url'] ?? ''));
+            unset($_POST['target_url']);
+        }
         $fields = ['platform','name','budget','billing_mode','unit_rate','unit_weekday','unit_label',
                    'start_date','end_date','notes','target_url',
                    'utm_source','utm_medium','utm_campaign','utm_content',
@@ -341,6 +421,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $s = $conn->prepare("UPDATE marketing_campaigns SET " . implode(', ', $sets) . " WHERE id=? AND intake_id=?");
             if ($s) { $s->bind_param($types, ...$vals); $s->execute(); $s->close(); }
         }
+        // The art, before the tags below are written onto its link.
+        $art_err = '';
+        if ($cid && $art_form && ($_POST['medium'] ?? '') !== 'membership') $art_err = mk_save_ad_art($conn, $id, $cid, $art_id, $art_target);
         // The placement's UTM boxes are the tags on its ads (Nikki, 2026-11-29: "The UTMs didn't save my Leaderboard
         // which I had put instead of 728x90"): a box with something in it is written onto every link the Digital Ads
         // tool made on this placement (a link with `mh_ad`; inc/ad_clicks.php), on every save. An empty box leaves
@@ -364,7 +447,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 mk_mirror_asset_update($conn, $cid, $as, ['label' => $as['label'], 'file_url' => $as['file_url'], 'target_url' => $link]);   // a shared placement's other copies
             }
         }
-        header("Location: agent.php?id={$id}&tab=advertising&saved=1"); exit;
+        if ($art_err !== '') { header("Location: agent.php?id={$id}&tab=advertising&edit_camp={$cid}&err=" . rawurlencode($art_err) . "#camp-{$cid}"); exit; }
+        header("Location: agent.php?id={$id}&tab=advertising&saved=1#camp-{$cid}"); exit;
     }
 
     /* --- The month grid: every month of one placement, saved at once --- */
@@ -1661,7 +1745,9 @@ $has_medium = mk_column_exists($conn, 'marketing_campaigns', 'medium');   // pri
 $has_membership = $has_medium && mk_enum_has($conn, 'marketing_campaigns', 'medium', 'membership');   // campaign_membership_v1.sql (2026-10-14)
 $has_annual = mk_enum_has($conn, 'marketing_campaigns', 'billing_mode', 'annual');   // alter_campaign_billing_v4_annual.sql: yearly dues
 $campaigns = [];
-$r = $conn->query("SELECT * FROM marketing_campaigns WHERE intake_id={$id} ORDER BY created_at DESC");
+// Active first, then Planned, then Ended (Nikki, 2026-11-29); the newest first within each.
+$r = $conn->query("SELECT * FROM marketing_campaigns WHERE intake_id={$id}
+                    ORDER BY FIELD(status, 'active', 'planned', 'ended') = 0, FIELD(status, 'active', 'planned', 'ended'), created_at DESC, id DESC");
 if ($r) {
     while ($row = $r->fetch_assoc()) {
         $cid = $row['id'];
@@ -2626,6 +2712,13 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
     .ad-thumb { flex:none; width:56px; height:56px; border:1px solid #e5e7eb; border-radius:4px; background:#fff;
                 display:flex; align-items:center; justify-content:center; overflow:hidden; color:#6b7280; font-size:22px; }
     .ad-thumb img { width:100%; height:100%; object-fit:cover; display:block; }
+    /* The ad's art at the head of its card (one per ad, 2026-11-29) */
+    .ad-thumb-lg { width:84px; height:84px; }
+    .ad-many { margin:6px 0; }
+    /* Active / Planned / Ended above the ads */
+    .camp-group { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.08em; color:#6b7280; margin:22px 0 10px; }
+    .camp-group:first-of-type { margin-top:4px; }
+    .camp-group span { color:#9ca3af; font-weight:600; margin-left:4px; }
     .order-proof { display:block; margin:0 0 10px; }
     .order-proof img { max-width:180px; max-height:130px; border:1px solid #e5e7eb; border-radius:4px; display:block; }
     .order-proof-pdf { display:inline-flex; align-items:center; gap:6px; font-size:12px; color:#6b7280; }
@@ -4091,7 +4184,7 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
 
                 <td>
                   <select name="months[<?= $ym ?>][paid_by]" class="form-input mo-in mo-in-w">
-                    <option value="">same as placement</option>
+                    <option value="">same as the ad</option>
                     <?php foreach (['broker'=>'Broker','mont_haus'=>'Mont Haus','split'=>'Split'] as $v=>$l): ?>
                       <option value="<?= $v ?>" <?= ($row['paid_by'] ?? '') === $v ? 'selected' : '' ?>><?= $l ?></option>
                     <?php endforeach; ?>
@@ -4129,7 +4222,7 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
           <span class="mo-hint">
             <?php if ($per): ?>
               Day counts come from the calendar — change one when the outlet ran short.
-              Blank the rate to use the placement's.
+              Blank the rate to use the ad's.
             <?php elseif ($flat): ?>
               Blank uses the standing amount. Fill one in to change that month only,
               or <strong>0</strong> for a month that is deliberately not charged.
@@ -4156,6 +4249,29 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
       $show = $want === 'ad' ? $medium !== 'membership' : $medium === $want;
       return $show ? '' : ' style="display:none;"';
   }
+
+  /**
+   * The ad's art in the Add and Edit forms: the file the agent's portal
+   * shows, a link to the file and a label (mk_save_ad_art() saves them).
+   * $art is the row as the card built it, or null when the ad has none.
+   */
+  function mk_art_fields(?array $art, string $medium): void {
+      global $has_creatives;
+      $h = fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
+      $label = $art && $art['label'] !== 'Ad file' ? (string)$art['label'] : ''; ?>
+      <div class="form-row js-ad-only"<?= mk_show_for($medium, 'ad') ?>>
+        <input type="hidden" name="art_form" value="1">
+        <input type="hidden" name="art_id" value="<?= (int)($art['id'] ?? 0) ?>">
+        <?php if ($has_creatives) mk_file_field('Art', 'JPG, PNG, GIF or PDF', 'image', 'image/jpeg,image/png,image/gif,application/pdf',
+                  $art && $art['image'] !== '' ? (string)($art['iname'] ?: 'View') : '', $art && $art['image'] !== '' ? 'creative.php?asset=' . (int)$art['id'] : '', 'photo'); ?>
+        <label class="grow">Art file link
+          <input type="text" name="art_file_url" class="form-input" value="<?= $h($art['url'] ?? '') ?>" placeholder="https://…">
+        </label>
+        <label style="max-width:190px;">Art label
+          <input type="text" name="art_label" class="form-input" value="<?= $h($label) ?>" placeholder="e.g. 970x250">
+        </label>
+      </div>
+  <?php }
 
   /**
    * A membership's renewal, for the chip on its card (2026-10-14): "Renews in
@@ -4705,16 +4821,16 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
             // align-items beats any rule in a media query, so the mobile block
             // could not have stacked this row while it stayed on the element. ?>
       <div class="adv-head">
-        <div class="card-title" style="margin:0;">Advertising Placements</div>
+        <div class="card-title" style="margin:0;">Advertising</div>
         <button type="button" class="btn btn-primary btn-sm" onclick="toggleInline('add-campaign-panel')">
-          <i class="ti ti-plus"></i> Add Placement
+          <i class="ti ti-plus"></i> Add Ad
         </button>
       </div>
 
-      <!-- ── Add Placement (collapsed until the button above is clicked) ── -->
+      <!-- ── Add Ad (collapsed until the button above is clicked) ── -->
       <div class="add-form" id="add-campaign-panel" style="display:none;margin-bottom:18px;">
-        <h4>Add Advertising Placement<?= $has_membership ? ' or Membership' : '' ?></h4>
-        <form method="POST" id="adForm">
+        <h4>Add Ad<?= $has_membership ? ' or Membership' : '' ?></h4>
+        <form method="POST" id="adForm" enctype="multipart/form-data">
           <input type="hidden" name="_action" value="add_campaign">
           <?php if ($has_medium): /* Print or digital (2026-10-05), or a membership (2026-10-14). The choice swaps the fields below, so it comes first. */ ?>
           <div class="form-row js-medium-row" style="align-items:flex-end;">
@@ -4756,7 +4872,7 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
           <div class="form-row">
             <label><span class="js-ad-only">Run Start</span><span class="js-membership-only" style="display:none;">Member since</span> <input type="date" name="start_date" class="form-input"></label>
             <label><span class="js-ad-only">Run End</span><span class="js-membership-only" style="display:none;">Renews</span> <input type="date" name="end_date"   class="form-input"></label>
-            <label class="grow">Notes <textarea name="notes" class="form-input" rows="2" placeholder="Any notes about this placement…"></textarea></label>
+            <label class="grow">Notes <textarea name="notes" class="form-input" rows="2" placeholder="Any notes about this ad…"></textarea></label>
           </div>
 
           <?php // Paste-first. Most placements reuse a URL from an email or a
@@ -4809,19 +4925,7 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
             </div>
           </div>
 
-          <!-- Ads / creatives — add as many as needed, each with its own target URL -->
-          <div class="ads-builder js-ad-only">
-            <div class="url-builder-title" style="margin-bottom:8px;">
-              <i class="ti ti-photo"></i> Ads / Creatives
-              <small style="font-weight:400;color:#9ca3af;text-transform:none;letter-spacing:0;">
-                — leave a target blank to use the placement landing page above
-              </small>
-            </div>
-            <div id="adRows"></div>
-            <button type="button" class="btn btn-outline btn-xs" id="addAdRowBtn" style="margin-top:6px;">
-              <i class="ti ti-plus"></i> Add another ad
-            </button>
-          </div>
+          <?php mk_art_fields(null, 'digital'); ?>
 
           <?php mk_who_pays_fields([], 'campnew', 'budget'); ?>
 
@@ -4829,7 +4933,7 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
                 // label with its own uppercase heading, which gave a single
                 // checkbox three lines and its own section. ?>
           <div class="btn-row" style="margin-top:14px;align-items:center;">
-            <button type="submit" class="btn btn-primary btn-sm"><i class="ti ti-check"></i> Save Placement</button>
+            <button type="submit" class="btn btn-primary btn-sm"><i class="ti ti-check"></i> Save Ad</button>
             <button type="button" class="btn btn-outline btn-sm" onclick="toggleInline('add-campaign-panel')">Cancel</button>
             <label class="chk-inline js-ad-only">
               <input type="checkbox" name="sent" value="1"> Already sent to media
@@ -4849,7 +4953,7 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
       </div>
       <?php endif; ?>
       <?php if (empty($campaigns)): ?>
-        <div class="no-campaigns"><i class="ti ti-speakerphone" style="font-size:28px;display:block;margin-bottom:8px;color:#d1d5db;"></i>No advertising placements<?= $has_membership ? ' or memberships' : '' ?> yet. Click “Add Placement” to create one.</div>
+        <div class="no-campaigns"><i class="ti ti-speakerphone" style="font-size:28px;display:block;margin-bottom:8px;color:#d1d5db;"></i>No ads<?= $has_membership ? ' or memberships' : '' ?> yet. Click “Add Ad” to create one.</div>
       <?php else: ?>
         <?php foreach ($campaigns as $c):
           $csc     = $campaign_status_colors[$c['status']] ?? '#9ca3af';
@@ -4880,11 +4984,27 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
           // null = no tagged link here, or no counts to read yet: nothing is shown.
           $_ad_urls = array_merge([(string)($c['target_url'] ?? '')], array_column($ad_files, 'target'));
           $_ad_all  = mk_ad_stats($_ad_urls, $c['start_date'] ?: null, $c['end_date'] ?: null);
+          // One ad, one piece of art (Nikki, 2026-11-29: "The creative is the actual art and there is only one per
+          // ad slot"). $art is that art. An ad that still holds several from before ($_many) lists each as a row.
+          $art   = count($ad_files) === 1 && !$ad_files[0]['legacy'] ? $ad_files[0] : null;
+          $_many = !$art && $ad_files;
+          // The one link on the card: the art's own when it has one (the Digital Ads tool's tagged link), else the ad's.
+          $_link = $art && $art['target'] !== '' ? (string)$art['target'] : (string)($c['target_url'] ?? '');
+          $_grp  = isset($campaign_status_labels[$c['status']]) ? (string)$c['status'] : 'other';
         ?>
+        <?php if ($_grp !== ($_last_grp ?? null)): $_last_grp = $_grp; // Active, then Planned, then Ended ?>
+        <h5 class="camp-group" data-group="<?= $_grp ?>"><?= htmlspecialchars($campaign_status_labels[$_grp] ?? 'Other') ?> <span><?= count(array_filter($campaigns, fn($x) => (isset($campaign_status_labels[$x['status']]) ? (string)$x['status'] : 'other') === $_grp)) ?></span></h5>
+        <?php endif; ?>
         <?php $_medium = in_array($c['medium'] ?? 'digital', ['print', 'membership'], true) ? $c['medium'] : 'digital';
               $_is_mem = $_medium === 'membership';   // a membership (2026-10-14): no outlet, creatives or Sent; renewal chip ?>
-        <div class="campaign-card" id="camp-<?= (int)$c['id'] ?>" data-medium="<?= $_medium ?>">
+        <div class="campaign-card" id="camp-<?= (int)$c['id'] ?>" data-medium="<?= $_medium ?>" data-group="<?= $_grp ?>">
           <div class="campaign-header">
+            <?php if ($art && $art['image'] !== ''): // the art itself, opening the file ?>
+            <a class="ad-thumb ad-thumb-lg" href="creative.php?asset=<?= (int)$art['id'] ?>" target="_blank" title="Open the art">
+              <?php if ($art['thumb'] !== ''): ?><img src="creative.php?asset=<?= (int)$art['id'] ?>&amp;thumb=1" alt="">
+              <?php else: ?><i class="ti ti-file-type-pdf"></i><?php endif; ?>
+            </a>
+            <?php endif; ?>
             <div style="flex:1;min-width:0;">
               <?php // A membership leads with the organization (its name); an ad with the outlet, the name under it. ?>
               <div class="campaign-platform"><?= htmlspecialchars($_is_mem ? ($c['name'] ?: 'Membership') : ($platform_labels[$c['platform']] ?? $c['platform'])) ?><?php if ($has_medium): ?> <span class="camp-medium-chip <?= $_medium ?>"><?= ['print' => 'Print', 'membership' => 'Membership'][$_medium] ?? 'Digital' ?></span><?php endif; ?><?php if ($_medium === 'print' && !empty($c['ad_size'])): ?> <span class="camp-adsize"><?= htmlspecialchars($c['ad_size']) ?></span><?php endif; ?><?php if ($_is_mem && ($_rn = mk_membership_renewal($c))): ?> <span class="camp-renew <?= $_rn['cls'] ?>"><i class="ti ti-calendar-event"></i> <?= htmlspecialchars($_rn['text']) ?></span><?php endif; ?></div>
@@ -4898,7 +5018,7 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
                     $_sh_what    = ['one_time' => 'in total', 'monthly_flat' => 'a month', 'monthly' => 'a month', 'annual' => 'a year',
                                     'per_unit' => 'a ' . ($c['unit_label'] ?: 'day')][$_sh_mode] ?? 'in total';
                     if ($_sh_on): ?>
-              <div class="camp-shared"><i class="ti ti-users"></i> Shared placement:
+              <div class="camp-shared"><i class="ti ti-users"></i> Shared <?= $_is_mem ? 'membership' : 'ad' ?>:
                 <strong><?= money2($_sh_total) ?></strong> <?= htmlspecialchars($_sh_what) ?>
                 <span class="camp-shared-who">
                 <?php $_i = 0; foreach ($_sh_members as $_iid => $_g): $_b = mk_share_base($_g); ?>
@@ -4979,16 +5099,43 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
           <?php if ($c['notes']): ?><p style="font-size:12px;color:#6b7280;margin:0 0 8px;white-space:pre-wrap;"><?= htmlspecialchars($c['notes']) ?></p><?php endif; ?>
           <?php mk_who_pays_summary($c, 'budget'); ?>
 
-          <!-- Placement target URL -->
-          <?php if (!empty($c['target_url'])): ?>
-            <?php // No title attribute: hovering anywhere near this row used to
-                  // pop a 150-character tracking URL over the rest of the card. ?>
+          <?php // One link per ad. Never printed, and never in a title: Open and Copy do everything the text did. ?>
+          <?php if (($_row_link = $_many ? (string)($c['target_url'] ?? '') : $_link) !== ''): ?>
             <div class="link-row">
               <span class="link-row-label"><i class="ti ti-link"></i> <?= $_is_mem ? 'Website' : 'Target URL' ?><?php
-                if (!$_is_mem && ($_n = mk_ad_stats([(string)$c['target_url']], $c['start_date'] ?: null, $c['end_date'] ?: null))): ?> <span class="ad-clicks"><?= mk_ad_stats_text($_n) ?></span><?php endif; ?></span>
-              <a class="btn btn-outline btn-xs" href="<?= htmlspecialchars($c['target_url']) ?>" target="_blank"><i class="ti ti-external-link"></i> Open</a>
+                if (!$_is_mem && ($_n = $_many ? mk_ad_stats([$_row_link], $c['start_date'] ?: null, $c['end_date'] ?: null) : $_ad_all)): ?> <span class="ad-clicks"><?= mk_ad_stats_text($_n) ?></span><?php endif; ?></span>
+              <a class="btn btn-outline btn-xs" href="<?= htmlspecialchars($_row_link) ?>" target="_blank"><i class="ti ti-external-link"></i> Open</a>
               <button type="button" class="btn btn-outline btn-xs copy-btn"
-                      data-copy="<?= htmlspecialchars($c['target_url']) ?>"><i class="ti ti-copy"></i> Copy</button>
+                      data-copy="<?= htmlspecialchars($_row_link) ?>"><i class="ti ti-copy"></i> Copy</button>
+            </div>
+          <?php endif; ?>
+
+          <?php if (!$_is_mem && !$_many): // the ad's art: one row, beside the link and the receipt ?>
+            <div class="link-row">
+              <span class="link-row-label"><i class="ti ti-photo"></i> Art<?php
+                $lbl = $art ? trim((string)$art['label']) : '';
+                if ($lbl !== '' && $lbl !== 'Ad file'): ?> <span class="ad-sublabel"><?= htmlspecialchars($lbl) ?></span><?php endif; ?></span>
+              <?php if (!$art): ?>
+                <span class="asset-none">none yet</span>
+                <button type="button" class="btn btn-outline btn-xs" onclick="toggleInline('edit-camp-<?= $c['id'] ?>')"><i class="ti ti-plus"></i> Add Art</button>
+              <?php else: ?>
+                <?php if ($art['url'] !== ''): ?>
+                  <a class="btn btn-outline btn-xs" href="<?= htmlspecialchars($art['url']) ?>" target="_blank"><i class="ti ti-external-link"></i> Open</a>
+                  <button type="button" class="btn btn-outline btn-xs copy-btn" data-copy="<?= htmlspecialchars($art['url']) ?>"><i class="ti ti-copy"></i> Copy</button>
+                <?php elseif ($art['image'] !== ''): ?>
+                  <a class="btn btn-outline btn-xs" href="creative.php?asset=<?= (int)$art['id'] ?>" target="_blank"><i class="ti ti-external-link"></i> Open</a>
+                <?php endif; ?>
+                <?php if ($art['image'] !== ''): ?>
+                  <a class="btn btn-outline btn-xs" href="creative.php?asset=<?= (int)$art['id'] ?>&amp;dl=1"><i class="ti ti-download"></i> Download</a>
+                <?php elseif ($has_creatives): ?>
+                  <span class="asset-none">no image for the portal</span>
+                <?php endif; ?>
+                <form method="POST" style="margin:0;" onsubmit="return confirm('Remove the art from this ad?')">
+                  <input type="hidden" name="_action" value="delete_campaign_asset">
+                  <input type="hidden" name="asset_id" value="<?= (int)$art['id'] ?>">
+                  <button type="submit" class="btn-ghost" title="Remove the art"><i class="ti ti-x"></i></button>
+                </form>
+              <?php endif; ?>
             </div>
           <?php endif; ?>
 
@@ -4999,7 +5146,7 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
                 <span class="rcpt-name"><?= htmlspecialchars($c['receipt_orig_name'] ?: 'on file') ?></span></span>
               <a class="btn btn-outline btn-xs" href="receipt.php?campaign_id=<?= (int)$c['id'] ?>" target="_blank"><i class="ti ti-external-link"></i> Open</a>
               <a class="btn btn-outline btn-xs" href="receipt.php?campaign_id=<?= (int)$c['id'] ?>&amp;dl=1"><i class="ti ti-download"></i> Download</a>
-              <form method="POST" style="margin:0;" onsubmit="return confirm('Remove the receipt from this placement?')">
+              <form method="POST" style="margin:0;" onsubmit="return confirm('Remove the receipt?')">
                 <input type="hidden" name="_action" value="delete_campaign_receipt">
                 <input type="hidden" name="campaign_id" value="<?= $c['id'] ?>">
                 <button type="submit" class="btn btn-outline btn-xs" title="Remove receipt"><i class="ti ti-receipt-off"></i> Remove</button>
@@ -5007,29 +5154,19 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
             </div>
           <?php endif; ?>
 
-          <?php if (!$_is_mem): // a membership has no creative ?>
-          <!-- Creatives: any number per placement, each with its own target URL -->
-          <div class="ad-files">
-            <div class="ad-files-title">Creatives <span class="ad-count"><?= count($ad_files) ?></span><?php if ($_ad_all): ?> <span class="ad-clicks"><?= mk_ad_stats_text($_ad_all) ?></span><?php endif; ?></div>
-            <?php if (!$ad_files): ?>
-              <p class="asset-empty" style="margin:0 0 6px;">None yet.</p>
-            <?php else: ?>
-              <?php // No URLs printed anywhere here, and no URL in a title
-                    // attribute either. Six creatives each showed a wrapped
-                    // 150-character tracking URL twice over, which buried the
-                    // one thing the row is for: the buttons. Open and Copy do
-                    // everything the text did. ?>
+          <?php if ($_many): // an ad from before 2026-11-29 that holds several pieces of art: each as its own row ?>
+          <div class="ad-many">
               <?php foreach ($ad_files as $ci => $af): ?>
                 <div class="ad-item">
                   <div class="link-row">
                     <?php if ($af['image'] !== ''): // the uploaded creative: thumbnail (or a PDF tile), opening the file ?>
-                      <a class="ad-thumb" href="creative.php?asset=<?= (int)$af['id'] ?>" target="_blank" title="Open the uploaded creative">
+                      <a class="ad-thumb" href="creative.php?asset=<?= (int)$af['id'] ?>" target="_blank" title="Open the art">
                         <?php if ($af['thumb'] !== ''): ?><img src="creative.php?asset=<?= (int)$af['id'] ?>&amp;thumb=1" alt="">
                         <?php else: ?><i class="ti ti-file-type-pdf"></i><?php endif; ?>
                       </a>
                     <?php endif; ?>
                     <span class="link-row-label">
-                      <i class="ti ti-photo"></i> Creative <?= $ci + 1 ?>
+                      <i class="ti ti-photo"></i> Art <?= $ci + 1 ?>
                       <?php
                         // Keep any custom label the user typed, but the number leads
                         $lbl = trim((string)$af['label']);
@@ -5051,7 +5188,7 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
                       <span class="asset-none">no file</span>
                     <?php endif; ?>
                     <?php if ($af['image'] !== ''): ?>
-                      <a class="btn btn-outline btn-xs" href="creative.php?asset=<?= (int)$af['id'] ?>&amp;dl=1" title="Download the uploaded creative"><i class="ti ti-download"></i></a>
+                      <a class="btn btn-outline btn-xs" href="creative.php?asset=<?= (int)$af['id'] ?>&amp;dl=1" title="Download the art"><i class="ti ti-download"></i></a>
                     <?php elseif ($has_creatives && !$af['legacy']): ?>
                       <span class="asset-none" title="Upload an image under Edit so the agent sees it on the portal">no image for the portal</span>
                     <?php endif; ?>
@@ -5063,16 +5200,16 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
                     <?php if (!empty($af['target'])): ?>
                       <span class="ad-target-sep">Target</span>
                       <a class="btn btn-outline btn-xs" href="<?= htmlspecialchars($af['target']) ?>" target="_blank"
-                         title="Open this creative's landing page"><i class="ti ti-external-link"></i></a>
-                      <button type="button" class="btn btn-outline btn-xs copy-btn" title="Copy this creative's landing page"
+                         title="Open the page this art links to"><i class="ti ti-external-link"></i></a>
+                      <button type="button" class="btn btn-outline btn-xs copy-btn" title="Copy the link this art carries"
                               data-copy="<?= htmlspecialchars($af['target']) ?>"><i class="ti ti-copy"></i></button>
                     <?php endif; ?>
 
                     <?php if (!$af['legacy']): ?>
-                      <button type="button" class="btn btn-outline btn-xs" title="Edit this creative"
+                      <button type="button" class="btn btn-outline btn-xs" title="Edit this art"
                               onclick="toggleInline('edit-asset-<?= $af['id'] ?>')"><i class="ti ti-pencil"></i> Edit</button>
                     <?php endif; ?>
-                    <form method="POST" style="margin:0;" onsubmit="return confirm('Remove this creative?')">
+                    <form method="POST" style="margin:0;" onsubmit="return confirm('Remove this art?')">
                       <?php if ($af['legacy']): ?>
                         <input type="hidden" name="_action" value="clear_campaign_ad_file">
                         <input type="hidden" name="campaign_id" value="<?= $c['id'] ?>">
@@ -5104,7 +5241,7 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
                         </label>
                       </div>
                       <div class="form-row">
-                        <label class="grow">Target URL <small style="font-weight:400;color:#9ca3af;">(leave blank to use the placement target URL)</small>
+                        <label class="grow">Target URL <small style="font-weight:400;color:#9ca3af;">(blank = the Target URL above)</small>
                           <input type="text" name="target_url" class="form-input" value="<?= htmlspecialchars($af['target']) ?>" placeholder="https://monthaus.com/…">
                         </label>
                       </div>
@@ -5117,43 +5254,6 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
                   <?php endif; ?>
                 </div>
               <?php endforeach; ?>
-            <?php endif; ?>
-
-            <!-- Add Creative — collapsed until asked for, so the card stays readable -->
-            <button type="button" class="btn btn-outline btn-sm" style="margin-top:10px;"
-                    onclick="toggleInline('add-creative-<?= $c['id'] ?>')">
-              <i class="ti ti-plus"></i> Add Creative
-            </button>
-            <div id="add-creative-<?= $c['id'] ?>" style="display:none;" class="inline-edit-form">
-              <form method="POST" enctype="multipart/form-data">
-                <input type="hidden" name="_action" value="add_campaign_asset">
-                <input type="hidden" name="campaign_id" value="<?= $c['id'] ?>">
-                <?php if ($has_creatives): ?>
-                <div class="form-row">
-                  <label class="grow">Image or PDF <small style="font-weight:400;color:#9ca3af;">(what the agent sees on the portal; JPG, PNG, GIF or PDF, 16 MB max)</small>
-                    <input type="file" name="image" class="form-input" accept="image/jpeg,image/png,image/gif,application/pdf">
-                  </label>
-                </div>
-                <?php endif; ?>
-                <div class="form-row">
-                  <label style="max-width:190px;">Label <small style="font-weight:400;color:#9ca3af;">(optional)</small>
-                    <input type="text" name="label" class="form-input" placeholder="e.g. Half page">
-                  </label>
-                  <label class="grow">Ad File URL
-                    <input type="url" name="file_url" class="form-input" placeholder="https://…">
-                  </label>
-                </div>
-                <div class="form-row">
-                  <label class="grow">Target URL <small style="font-weight:400;color:#9ca3af;">(leave blank to use the placement target URL)</small>
-                    <input type="url" name="target_url" class="form-input" placeholder="https://monthaus.com/…">
-                  </label>
-                </div>
-                <div class="btn-row">
-                  <button type="submit" class="btn btn-primary btn-sm"><i class="ti ti-check"></i> Add Creative</button>
-                  <button type="button" class="btn btn-outline btn-sm" onclick="toggleInline('add-creative-<?= $c['id'] ?>')">Cancel</button>
-                </div>
-              </form>
-            </div>
           </div>
           <?php endif; ?>
 
@@ -5186,12 +5286,12 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
             <form method="POST" style="margin:0;">
               <input type="hidden" name="_action" value="duplicate_campaign">
               <input type="hidden" name="campaign_id" value="<?= $c['id'] ?>">
-              <button type="submit" class="btn btn-outline btn-xs" title="<?= $_is_mem ? 'Copy this membership for its next term; the dates are left blank' : 'Copy this placement and its creatives into a new placement' ?>">
+              <button type="submit" class="btn btn-outline btn-xs" title="<?= $_is_mem ? 'Copy this membership for its next term; the dates are left blank' : 'Copy this ad and its art into a new ad; the dates are left blank' ?>">
                 <i class="ti ti-copy"></i> Duplicate
               </button>
             </form>
             <?php if ($has_share && ($share_agents || $_sh_on)): ?>
-            <button type="button" class="btn btn-outline btn-xs" onclick="toggleInline('share-camp-<?= $c['id'] ?>')" title="<?= $_sh_on ? 'See or change how this placement is divided among agents' : 'Divide this placement\'s cost among several agents' ?>">
+            <button type="button" class="btn btn-outline btn-xs" onclick="toggleInline('share-camp-<?= $c['id'] ?>')" title="<?= $_sh_on ? 'See or change how this is divided among agents' : 'Divide the cost among several agents' ?>">
               <i class="ti ti-users"></i> Share
             </button>
             <?php endif; ?>
@@ -5200,20 +5300,20 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
               <i class="ti ti-receipt"></i> <?= empty($c['receipt_file']) ? 'Add Receipt' : 'Replace Receipt' ?>
             </button>
             <?php endif; ?>
-            <form method="POST" style="margin:0;" onsubmit="return confirm('<?= $_is_mem ? 'Delete this membership?' : 'Delete this placement and all its ad files?' ?>')">
+            <form method="POST" style="margin:0;" onsubmit="return confirm('<?= $_is_mem ? 'Delete this membership?' : 'Delete this ad and its art?' ?>')">
               <input type="hidden" name="_action" value="delete_campaign">
               <input type="hidden" name="campaign_id" value="<?= $c['id'] ?>">
               <button type="submit" class="btn btn-danger btn-xs"><i class="ti ti-trash"></i> Delete</button>
             </form>
           </div>
 
-          <!-- Edit placement -->
+          <!-- Edit ad -->
           <?php // ?edit_camp=N (set by the Duplicate redirect) opens this one form.
                 // Done server-side rather than in JS so the fields are already
                 // there when the hash handler scrolls to them. ?>
           <?php $_open_edit = (int)($_GET['edit_camp'] ?? 0) === (int)$c['id']; ?>
           <div id="edit-camp-<?= $c['id'] ?>"<?= $_open_edit ? '' : ' style="display:none;"' ?> class="inline-edit-form">
-            <form method="POST">
+            <form method="POST" enctype="multipart/form-data">
               <input type="hidden" name="_action" value="update_campaign">
               <input type="hidden" name="campaign_id" value="<?= $c['id'] ?>">
               <?php if ($has_medium): // the type first, since it decides which fields follow (2026-10-14) ?>
@@ -5259,11 +5359,13 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
               <div class="form-row">
                 <label><span class="js-ad-only"<?= mk_show_for($_medium, 'ad') ?>>Run Start</span><span class="js-membership-only"<?= mk_show_for($_medium, 'membership') ?>>Member since</span> <input type="date" name="start_date" class="form-input" value="<?= htmlspecialchars($c['start_date'] ?? '') ?>"></label>
                 <label><span class="js-ad-only"<?= mk_show_for($_medium, 'ad') ?>>Run End</span><span class="js-membership-only"<?= mk_show_for($_medium, 'membership') ?>>Renews</span> <input type="date" name="end_date"   class="form-input" value="<?= htmlspecialchars($c['end_date'] ?? '') ?>"></label>
-                <label class="grow">Notes <textarea name="notes" class="form-input" rows="2" placeholder="Any notes about this placement…"><?= htmlspecialchars($c['notes'] ?? '') ?></textarea></label>
+                <label class="grow">Notes <textarea name="notes" class="form-input" rows="2" placeholder="Any notes about this ad…"><?= htmlspecialchars($c['notes'] ?? '') ?></textarea></label>
               </div>
               <div class="form-row">
                 <label class="grow"><span class="js-digital-only"<?= mk_show_for($_medium, 'digital') ?>>Target URL</span><span class="js-print-only"<?= mk_show_for($_medium, 'print') ?>>QR / landing URL (optional)</span><span class="js-membership-only"<?= mk_show_for($_medium, 'membership') ?>>Organization website (optional)</span>
-                  <input type="text" name="target_url" class="form-input" value="<?= htmlspecialchars($c['target_url'] ?? '') ?>" placeholder="https://monthaus.com/…">
+                  <?php // The link the card shows. When it is the art's own, target_on_art tells the save to change that one. ?>
+                  <?php if (!$_many && $art && $art['target'] !== ''): ?><input type="hidden" name="target_on_art" value="1"><?php endif; ?>
+                  <input type="text" name="target_url" class="form-input" value="<?= htmlspecialchars($_many ? (string)($c['target_url'] ?? '') : $_link) ?>" placeholder="https://monthaus.com/…">
                 </label>
               </div>
               <div class="form-row js-digital-only"<?= mk_show_for($_medium, 'digital') ?>>
@@ -5272,6 +5374,7 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
                 <label>UTM Campaign <input type="text" name="utm_campaign" class="form-input" value="<?= htmlspecialchars($c['utm_campaign'] ?? '') ?>"></label>
                 <label>UTM Content  <input type="text" name="utm_content"  class="form-input" value="<?= htmlspecialchars($c['utm_content']  ?? '') ?>"></label>
               </div>
+              <?php if (!$_many) mk_art_fields($art, $_medium); ?>
               <?php mk_who_pays_fields($c, 'camp' . (int)$c['id'], 'budget'); ?>
               <div class="btn-row">
                 <button type="submit" class="btn btn-primary btn-sm"><i class="ti ti-check"></i> Save</button>
@@ -5288,9 +5391,9 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
               <input type="hidden" name="_action" value="upload_campaign_receipt">
               <input type="hidden" name="campaign_id" value="<?= $c['id'] ?>">
               <div class="share-title"><i class="ti ti-receipt"></i> Receipt</div>
-              <p class="share-help">The vendor's invoice or receipt for this placement: PDF, JPG or PNG, up to 10 MB.
+              <p class="share-help">The vendor's invoice or receipt: PDF, JPG or PNG, up to 10 MB.
                 <?php if (!empty($c['receipt_file'])): ?>Uploading replaces the one on file.<?php endif; ?>
-                <?php if ($_sh_on): ?>This placement is shared, so the receipt goes on every agent's copy.<?php endif; ?></p>
+                <?php if ($_sh_on): ?>This is shared, so the receipt goes on every agent's copy.<?php endif; ?></p>
               <input type="file" name="receipt" class="form-input" accept="application/pdf,image/jpeg,image/png" required style="max-width:420px;margin-bottom:12px;">
               <div class="btn-row">
                 <button type="submit" class="btn btn-primary btn-sm"><i class="ti ti-upload"></i> Upload</button>
@@ -5320,9 +5423,9 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
                 <?php if ($_sh_on): ?>
                 Everyone sharing this ad and what each pays. Change an amount, add an agent or remove one, and every agent's copy is updated to match. Removing an agent deletes their copy.
                 <?php else: ?>
-                Add each agent sharing this ad and what they pay. <?= htmlspecialchars($_sh_name) ?> keeps this placement at their own amount, and each other agent gets an identical one on their Advertising tab (same outlet, run and creatives) at theirs.
+                Add each agent sharing this ad and what they pay. <?= htmlspecialchars($_sh_name) ?> keeps this ad at their own amount, and each other agent gets an identical one on their Advertising tab (same outlet, run and art) at theirs.
                 <?php endif; ?>
-                <?php if ($_sh_rec): ?>This divides the whole run, months already entered included. For a change partway through, end this placement and start a new one from that date (Duplicate).<?php endif; ?>
+                <?php if ($_sh_rec): ?>This divides the whole run, months already entered included. For a change partway through, end this ad and start a new one from that date (Duplicate).<?php endif; ?>
               </p>
               <div class="share-totalrow">
                 <label>Full amount</label>
@@ -5335,7 +5438,7 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
                   <input type="hidden" name="share_agent[]" value="<?= (int)$_iid ?>">
                   <span class="share-name"><?= htmlspecialchars($_mine ? $_sh_name : $_g['agent_name']) ?><?= $_mine ? ' <em>(this page)</em>' : '' ?></span>
                   <span class="share-usd">$</span><input type="number" name="share_amount[]" class="form-input js-share-amt" min="0" step="0.01" value="<?= $_b === null ? '' : number_format($_b, 2, '.', '') ?>" placeholder="0.00">
-                  <?php if ($_mine): ?><span class="share-x-space"></span><?php else: ?><button type="button" class="share-x js-share-remove" title="Remove from this placement"><i class="ti ti-x"></i></button><?php endif; ?>
+                  <?php if ($_mine): ?><span class="share-x-space"></span><?php else: ?><button type="button" class="share-x js-share-remove" title="Remove"><i class="ti ti-x"></i></button><?php endif; ?>
                 </div>
                 <?php endforeach; ?>
               </div>
@@ -6337,7 +6440,7 @@ document.addEventListener('DOMContentLoaded', function () {
     form.addEventListener('submit', function (e) {
       var still = rows().map(function (r) { return r.dataset.existing; }).filter(Boolean);
       var gone = existing.filter(function (name) { return still.indexOf(name) < 0; });
-      if (gone.length && !confirm('Remove ' + gone.join(' and ') + ' from this placement?\n\nTheir copy is deleted, including any months entered on it.')) e.preventDefault();
+      if (gone.length && !confirm('Remove ' + gone.join(' and ') + ' from this?\n\nTheir copy is deleted, including any months entered on it.')) e.preventDefault();
     });
     if (first) addLine();
     check();
@@ -6347,8 +6450,17 @@ document.addEventListener('DOMContentLoaded', function () {
   if (campFilter) campFilter.addEventListener('click', function (e) {
     var b = e.target.closest('.camp-filter-btn'); if (!b) return;
     campFilter.querySelectorAll('.camp-filter-btn').forEach(function (x) { x.classList.toggle('on', x === b); });
+    var shown = {};
     document.querySelectorAll('#tab-advertising .campaign-card').forEach(function (card) {
-      card.style.display = (!b.dataset.medium || card.dataset.medium === b.dataset.medium) ? '' : 'none';
+      var on = !b.dataset.medium || card.dataset.medium === b.dataset.medium;
+      card.style.display = on ? '' : 'none';
+      if (on) shown[card.dataset.group] = (shown[card.dataset.group] || 0) + 1;
+    });
+    // Active / Planned / Ended: a heading with nothing under it goes, and its number is what is showing.
+    document.querySelectorAll('#tab-advertising .camp-group').forEach(function (h) {
+      var k = shown[h.dataset.group] || 0;
+      h.style.display = k ? '' : 'none';
+      var sp = h.querySelector('span'); if (sp) sp.textContent = k;
     });
   });
 });
@@ -6382,53 +6494,6 @@ document.querySelectorAll('.bio-tab-btn').forEach(btn => {
     card.querySelectorAll('.bio-panel').forEach(p => p.classList.toggle('active', p.id === target));
   });
 });
-
-// ── Repeatable ad rows in the Add Placement form ─────────────────────────────
-(function () {
-  const wrap = document.getElementById('adRows');
-  const btn  = document.getElementById('addAdRowBtn');
-  if (!wrap || !btn) return;
-  let n = 0;
-
-  function addRow() {
-    const i   = n++;
-    const row = document.createElement('div');
-    row.className = 'ad-row';
-    row.innerHTML =
-      '<input type="text" name="ads[' + i + '][label]"      class="form-input" placeholder="Label (e.g. Full page)" style="max-width:150px;">' +
-      '<input type="text" name="ads[' + i + '][file_url]"   class="form-input" placeholder="Ad file URL (Dropbox / Drive)">' +
-      '<input type="text" name="ads[' + i + '][target_url]" class="form-input" placeholder="Target URL (optional)">' +
-      '<button type="button" class="btn-ghost ad-row-del" title="Remove"><i class="ti ti-x"></i></button>' +
-      '<button type="button" class="btn btn-outline btn-xs ad-row-use" title="Use the URL built above">Use built URL</button>';
-    wrap.appendChild(row);
-    syncDeleteButtons();
-  }
-
-  // Keep at least one row present, and hide its delete button
-  function syncDeleteButtons() {
-    const rows = wrap.querySelectorAll('.ad-row');
-    rows.forEach(r => {
-      const d = r.querySelector('.ad-row-del');
-      if (d) d.style.visibility = rows.length > 1 ? '' : 'hidden';
-    });
-  }
-
-  wrap.addEventListener('click', function (e) {
-    const del = e.target.closest('.ad-row-del');
-    if (del) { del.closest('.ad-row').remove(); syncDeleteButtons(); return; }
-
-    // Copy the Target URL Builder's current output into this row's target field
-    const use = e.target.closest('.ad-row-use');
-    if (use) {
-      const built = document.getElementById('urlPreview');
-      const field = use.closest('.ad-row').querySelector('input[name$="[target_url]"]');
-      if (built && field) field.value = built.textContent.trim();
-    }
-  });
-
-  btn.addEventListener('click', addRow);
-  addRow();   // start with one empty row
-})();
 
 // ── Click-to-copy (advertising URLs and ad file links) ───────────────────────
 (function () {
