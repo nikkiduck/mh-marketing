@@ -1,5 +1,5 @@
 # marketing.monthaus.com deploy manifest
-# Generated 2026-11-29 16:02 from git HEAD
+# Generated 2026-11-29 16:07 from git HEAD
 5faa48f2712a6d79e0445dde7ecbf66f  ad_compress.php
 8f0dc228b0143e7ba72380f65bf08cd4  ad_export.php
 4cb9cfc12fc3dbb5d51818e254def86e  ad_listing_info.php
@@ -46,7 +46,7 @@ da62007ac84d4e02444e4aa252bb3ca3  cron/send_hot_sheet.php
 60b8d7f4d05cc05a9836eb1ec7880f02  cron/sync_anyprop_roster.php
 9dddab8687cd2f97f513702b9a7f0a7d  cron/sync_hot_sheet_listings.php
 f4402343512986014d4ebfd0d0fd9b73  cron/video_job.php
-648acd609c57cd3011f1fbc24bd52481  digital_print.php
+991b45d026b4d15c998eda9117c8da04  digital_print.php
 f32e288def93742e583d55fb02ab9b18  forgot-password.php
 4e248c3304ab97d08b5ec507f8b6b9e0  hot_sheet_preview.php
 4ba218c544f473278a06edf382693d3e  inc/_footer.php
@@ -56,7 +56,7 @@ f32e288def93742e583d55fb02ab9b18  forgot-password.php
 bad6ced8f991c5f440d5da38b6b109d6  inc/ad_clicks.php
 483abf8b5c660ab454647aa9426feb5f  inc/admin_tool_shell.php
 7f0f55c39362ea43f1c4141b6a192dd2  inc/ads.php
-98b2ab660e37174413a0767949225ec4  inc/ads_body.php
+8de732543da52387d1c8540998be3ebc  inc/ads_body.php
 bf01157aa460391809a7b55f09142c0d  inc/ads_compress_body.php
 4b8596647a48b55b094276c8c4d31199  inc/ads_export.php
 28eee74e6c5090585b9d3e467c510297  inc/ads_render.php
@@ -201,7 +201,7 @@ abcda77458c9acaff264d180d0c5638d  social_plan.php
 c9202493f2fb27ab99b920d1d5f9428c  sql/collateral_accounting_v1.sql
 9295cd5c1896217a0b7300cd53cba8b4  subscribers.php
 fb2af5b7013b50a7afc3ae331edb5202  teams.php
-18b37f253543a3ddb8a09b60ec4757a8  template_ad.php
+d83d0d57581a3d5b1966db1c5b727fe6  template_ad.php
 31f0f091fef8f29c9d4dc5aea10b1ffd  template_branding.php
 fa70ecf2e98157cc6ffccd30f9ae3d60  template_broker.php
 d53b25e5747f89cbffd06b5f062574c8  template_flyer.php
