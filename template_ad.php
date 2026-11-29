@@ -12,6 +12,7 @@
  */
 require_once __DIR__ . '/inc/ads.php';
 require_once __DIR__ . '/inc/admin_tool_shell.php';
+require_once __DIR__ . '/inc/ad_clicks.php';   // mk_ad_outlets(): Add to placement (2026-11-29)
 $ctx = plan_gate($conn);
 
 $ad_listings = plan_listings($conn);
@@ -20,6 +21,7 @@ $ad_phones   = ads_agent_phones($conn);
 $csrf = (string)$_SESSION['csrf_token'];
 $render_url = 'ad_render.php'; $export_url = 'ad_export.php'; $photos_url = 'plan_photos.php';
 $info_url = 'ad_listing_info.php';   // Listing Info (2026-11-29)
+$place_url = 'ad_place.php';   // Add to placement (2026-11-29)
 $saved_url = 'ad_saved.php'; $ad_saved = ads_saved_list($conn, $ctx);   // saved ads (2026-11-29)
 $upload_url = social_url($ctx, '/portal/social_upload.php'); $delete_url = social_url($ctx, '/portal/social_delete.php');   // her own photos, the Instagram tools' uploads (2026-11-28)
 
@@ -107,6 +109,11 @@ admin_tool_header([
     .ad-save .sp-btn { white-space:nowrap; font-size:14px; padding:9px 18px; min-height:0; line-height:1.3; margin:0 0 1px; }
     .ad-save-msg { margin:0 0 14px; font-size:13px; color:#6b7a8f; min-height:1.2em; }
     .ad-add .sp-note { margin:0; }
+    .ad-place { margin:18px 0 0; padding:16px 0 0; border-top:1px solid #dfe3e8; }
+    .ad-place-h { margin:0 0 12px; font:600 12px/1 var(--sans); letter-spacing:.08em; text-transform:uppercase; color:#6b7a8f; }
+    .ad-place .sp-two { margin-bottom:10px; }
+    .ad-place .sp-two[hidden] { display:none; }
+    .ad-place .sp-help a { color:#1f242c; }
     .ad-side .ad-grad .sp-ranges { grid-template-columns:1fr; }
     /* One size in view: each preview stays under the header while its card scrolls, so a change shows as it is made. */
     .ad-col.one .ad-stages { position:sticky; top:64px; z-index:3; background:var(--card, #fff); padding:8px 0 10px; margin:-8px 0 4px; }

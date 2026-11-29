@@ -17,6 +17,7 @@ require_once __DIR__ . '/inc/qr.php';               // QR codes card on the Prof
 require_once __DIR__ . '/inc/receipts.php';         // receipt files: collateral orders and advertising placements
 require_once __DIR__ . '/inc/accounting_mail.php';  // Send to Accounting on a collateral order (sql/collateral_accounting_v1.sql)
 require_once __DIR__ . '/inc/creatives.php';        // creative files shown on the agent portal (sql/creatives_v1.sql)
+require_once __DIR__ . '/inc/ad_clicks.php';        // a tagged link's clicks and leads, counted by the website (2026-11-29)
 require_once __DIR__ . '/inc/collateral_shipping.php';   // linked orders share one shipment; the tracking link from a picked carrier (2026-11-16)
 
 /**
@@ -2471,6 +2472,7 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
     .ad-files-title { font-size:10px; font-weight:700; text-transform:uppercase;
                       letter-spacing:.5px; color:#9ca3af; margin-bottom:4px; }
     .ad-sublabel { font-weight:400; color:#6b7280; margin-left:6px; }
+    .ad-clicks { display:inline-block; margin-left:6px; padding:2px 8px; border-radius:999px; background:#e8eef5; color:#33475b; font-size:11px; font-weight:600; letter-spacing:0; text-transform:none; white-space:nowrap; }
 
     /* ── Financials tab ── */
     .broker     { color:#7c3aed; }
@@ -4852,6 +4854,10 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
                              'iname'  => $as['image_orig_name'] ?? '',
                              'legacy' => false];
           }
+          // Clicks and leads the website counted for this placement's tagged links, inside its run (inc/ad_clicks.php).
+          // null = no tagged link here, or no counts to read yet: nothing is shown.
+          $_ad_urls = array_merge([(string)($c['target_url'] ?? '')], array_column($ad_files, 'target'));
+          $_ad_all  = mk_ad_stats($_ad_urls, $c['start_date'] ?: null, $c['end_date'] ?: null);
         ?>
         <?php $_medium = in_array($c['medium'] ?? 'digital', ['print', 'membership'], true) ? $c['medium'] : 'digital';
               $_is_mem = $_medium === 'membership';   // a membership (2026-10-14): no outlet, creatives or Sent; renewal chip ?>
@@ -4956,7 +4962,8 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
             <?php // No title attribute: hovering anywhere near this row used to
                   // pop a 150-character tracking URL over the rest of the card. ?>
             <div class="link-row">
-              <span class="link-row-label"><i class="ti ti-link"></i> <?= $_is_mem ? 'Website' : 'Target URL' ?></span>
+              <span class="link-row-label"><i class="ti ti-link"></i> <?= $_is_mem ? 'Website' : 'Target URL' ?><?php
+                if (!$_is_mem && ($_n = mk_ad_stats([(string)$c['target_url']], $c['start_date'] ?: null, $c['end_date'] ?: null))): ?> <span class="ad-clicks"><?= mk_ad_stats_text($_n) ?></span><?php endif; ?></span>
               <a class="btn btn-outline btn-xs" href="<?= htmlspecialchars($c['target_url']) ?>" target="_blank"><i class="ti ti-external-link"></i> Open</a>
               <button type="button" class="btn btn-outline btn-xs copy-btn"
                       data-copy="<?= htmlspecialchars($c['target_url']) ?>"><i class="ti ti-copy"></i> Copy</button>
@@ -4981,7 +4988,7 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
           <?php if (!$_is_mem): // a membership has no creative ?>
           <!-- Creatives: any number per placement, each with its own target URL -->
           <div class="ad-files">
-            <div class="ad-files-title">Creatives <span class="ad-count"><?= count($ad_files) ?></span></div>
+            <div class="ad-files-title">Creatives <span class="ad-count"><?= count($ad_files) ?></span><?php if ($_ad_all): ?> <span class="ad-clicks"><?= mk_ad_stats_text($_ad_all) ?></span><?php endif; ?></div>
             <?php if (!$ad_files): ?>
               <p class="asset-empty" style="margin:0 0 6px;">None yet.</p>
             <?php else: ?>
@@ -5007,6 +5014,9 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
                         if ($lbl !== '' && $lbl !== 'Ad file'):
                       ?>
                         <span class="ad-sublabel"><?= htmlspecialchars($lbl) ?></span>
+                      <?php endif; ?>
+                      <?php if ($af['target'] !== '' && ($_n = mk_ad_stats([(string)$af['target']], $c['start_date'] ?: null, $c['end_date'] ?: null))): ?>
+                        <span class="ad-clicks"><?= mk_ad_stats_text($_n) ?></span>
                       <?php endif; ?>
                     </span>
 

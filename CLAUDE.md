@@ -5009,6 +5009,52 @@ its sync, its lead push). This portal holds no FUB key and no FUB ids. The
   pages and office address; it no longer routes leads. Edit the town list on
   the site (its `_communities.php`), never here.
 
+### Add to placement, tagged links and ad clicks (2026-11-29)
+
+Nikki: "I'd love to see how these ads are really performing", then: make the
+ad, pick the agent and "Add to existing" or "Add to new" placement, and have
+the Advertising editor open with the ad and its link in place.
+
+- **Add to placement** (the block under the downloads on template_ad.php,
+  `inc/ads_body.php`; endpoint `ad_place.php`, super admin): Agent (follows
+  the ad's Broker until she picks), Placement (that agent's digital
+  placements, or New placement with Outlet and Name), then Add all sizes or
+  Add this size. The server makes each GIF as a download does, stores it as
+  a creative on the placement (`mk_store_creative_from_path()`, so the
+  agent's portal shows it), labels it with its size, writes its tagged link
+  and mirrors it to a shared placement's other copies. The page opens the
+  placement in a new tab (`agent.php?…&edit_camp=N#camp-N`), opened on the
+  click and pointed there when the work is done: a tab opened later is
+  blocked. The boxes carry NO name attribute, so a saved ad does not keep
+  them and the downloads do not post them.
+- **A new placement is saved with outlet and name only**: Planned, no
+  dates, no budget, so nothing reaches Financials until she types the buy.
+  It shows on the agent's portal from that moment, as a Duplicate does.
+- **The link** (`inc/ad_clicks.php`, `mk_ad_tagged_url()`): the listing's
+  page on monthaus.com (`hs_listing_state.url`) with her tags as they
+  already ran in the papers: `utm_source` = the outlet (`mk_ad_source()`:
+  vaildaily, adn), `utm_medium` = web, `utm_campaign` = the size,
+  `utm_content` = the address (`mk_ad_content()`), plus `mh_ad` = the
+  creative's own id (written after the row exists). Target URL stays where
+  it always was, on the creative; she can still paste or build one by hand.
+- **The counts.** The website records every tagged landing and ties a lead
+  to its click (site `webroot/_ads.php`); `mk_ad_clicks()` reads the site's
+  `api/ad_clicks.php` (Bearer AGENT_SYNC_TOKEN, beside boards.php), one row
+  per link per day, cached fifteen minutes in CREATIVES_DIR/ads/ad_clicks.json
+  (a page writes it; Apache cannot write /var/log/mh-marketing). agent.php
+  shows "N clicks · M leads" on a placement's Target URL, on each creative
+  that has a link of its own, and beside the Creatives heading (every link
+  on the placement, each once). **A link is matched by record**: by `mh_ad`
+  when it has one, else by its four tags exactly, so the ads tagged by hand
+  before this are counted too. **Counted inside the placement's run**
+  (start to end date; no dates = everything): RoS August and RoS September
+  share a link and each shows its own month. Nothing is shown for a link
+  with no tags, or while the site's table does not exist (`ready` false).
+- A change to the tags or to the feed's shape is made on the site too.
+- Tests: `ad_place.php` was run on the server inside a transaction that was
+  rolled back (the method in "Testing marketing admin pages from the CLI");
+  the helpers have no suite of their own yet.
+
 ## Colours: the website's scheme (2026-10-28)
 
 The portal, the admin side and the template renderers follow the website's

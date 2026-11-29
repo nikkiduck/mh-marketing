@@ -218,6 +218,42 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
             <button type="button" class="sp-btn sp-btn-soft ad-one" id="adProbe">Check GIF size</button>
           </div>
           <p class="sp-help" id="adSize"></p>
+          <?php // Add to placement (Nikki, 2026-11-29): the GIF onto an agent's Advertising placement with its tagged link
+                // (ad_place.php), then that placement opens in a new tab. No names on these boxes: they are not part of
+                // the ad, so a saved ad does not keep them and the downloads do not post them. ?>
+          <div class="ad-place" id="adPlace">
+            <h3 class="ad-place-h">Add to placement</h3>
+            <div class="sp-two">
+              <label class="sp-field">Agent
+                <select id="adPlaceAgent">
+                  <option value="0">Choose an agent</option>
+                  <?php foreach ($ad_agents as $a): ?>
+                  <option value="<?= (int)$a['id'] ?>"><?= $e($a['name']) ?></option>
+                  <?php endforeach; ?>
+                </select>
+              </label>
+              <label class="sp-field">Placement
+                <select id="adPlaceCamp"><option value="new">New placement</option></select>
+              </label>
+            </div>
+            <div class="sp-two" id="adPlaceNew">
+              <label class="sp-field">Outlet
+                <select id="adPlaceOutlet">
+                  <?php foreach (mk_ad_outlets() as $ok => $on): ?>
+                  <option value="<?= $e($ok) ?>"><?= $e($on) ?></option>
+                  <?php endforeach; ?>
+                </select>
+              </label>
+              <label class="sp-field">Name
+                <input id="adPlaceName" maxlength="120" autocomplete="off">
+              </label>
+            </div>
+            <div class="sp-actions">
+              <button type="button" class="sp-btn" id="adPlaceAll">Add all sizes</button>
+              <button type="button" class="sp-btn sp-btn-soft ad-one" id="adPlaceOne">Add this size</button>
+            </div>
+            <p class="sp-help" id="adPlaceMsg"></p>
+          </div>
         </section>
       </div>
 
@@ -761,6 +797,67 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
     sizeOut.textContent = b.value === 'all' ? 'Making all seven GIFs (a minute or two)… the download starts when they are ready.'
                         : (b.value === 'gif' ? 'Making the GIF (about fifteen seconds)' : 'Making the hi-res JPGs (about half a minute)') + '… the download starts when it is ready.';
   });
+
+  // ── Add to placement: the GIF onto an agent's Advertising placement, with its tagged link (ad_place.php) ──
+  (function () {
+    const PLACE = <?= json_encode($place_url) ?>, OUTLET = { ADN: 'aspen_daily', VD: 'vail_daily' };
+    const box = document.getElementById('adPlace'), pAgent = document.getElementById('adPlaceAgent'), pCamp = document.getElementById('adPlaceCamp'),
+          pNew = document.getElementById('adPlaceNew'), pOutlet = document.getElementById('adPlaceOutlet'), pName = document.getElementById('adPlaceName'),
+          pMsg = document.getElementById('adPlaceMsg');
+    let agentPicked = false, namePicked = false, outletPicked = false;
+    const showNew = () => { pNew.hidden = pCamp.value !== 'new'; };
+    async function loadPlacements() {
+      const id = pAgent.value;
+      let j = { placements: [] };
+      if (id !== '0') { try { j = await (await fetch(PLACE + '?agent=' + encodeURIComponent(id), { credentials: 'same-origin' })).json(); } catch (e) {} }
+      if (pAgent.value !== id) return;   // she moved on while it loaded
+      pCamp.innerHTML = (j.placements || []).map(p => '<option value="' + p.id + '">' + esc(p.text) + '</option>').join('') + '<option value="new">New placement</option>';
+      showNew();
+    }
+    // Until she chooses otherwise: the ad's own broker, the listing as the new placement's name, the outlet its board's paper.
+    function follow() {
+      const opt = f('listing').selectedOptions[0];
+      if (!agentPicked) {
+        const a = f('agent').value;
+        if (pAgent.value !== a && [...pAgent.options].some(o => o.value === a)) { pAgent.value = a; loadPlacements(); }
+      }
+      if (!namePicked) pName.value = listingLabel();
+      if (!outletPicked && opt && OUTLET[opt.dataset.prefix]) pOutlet.value = OUTLET[opt.dataset.prefix];
+    }
+    pAgent.addEventListener('change', () => { agentPicked = true; loadPlacements(); });
+    pCamp.addEventListener('change', showNew);
+    pName.addEventListener('input', () => { namePicked = true; });
+    pOutlet.addEventListener('change', () => { outletPicked = true; });
+    form.addEventListener('change', e => { if (!box.contains(e.target)) follow(); });
+    box.addEventListener('pointerenter', follow);
+    box.addEventListener('focusin', e => { if (e.target !== pAgent && e.target !== pName && e.target !== pOutlet) follow(); });
+    setTimeout(follow, 0);
+    showNew();
+
+    async function place(all) {
+      follow();
+      pMsg.classList.remove('bad');
+      if (pAgent.value === '0') { pMsg.classList.add('bad'); pMsg.textContent = 'Choose an agent.'; return; }
+      // The tab is opened now, on the click, and sent to the placement when the ad is on it: one opened later is blocked.
+      const tab = window.open('', '_blank');
+      if (tab) tab.document.write('<title>Adding the ad</title><p style="font:16px/1.5 system-ui,sans-serif;padding:48px;color:#1f242c">Adding the ad to the placement. This tab opens it when it is ready.</p>');
+      pMsg.textContent = all ? 'Making all seven GIFs (a minute or two)…' : 'Making the GIF (about fifteen seconds)…';
+      const fd = new FormData(form);
+      fd.set('place_agent', pAgent.value); fd.set('place_campaign', pCamp.value); fd.set('place_platform', pOutlet.value);
+      fd.set('place_name', pName.value.trim()); fd.set('place_sizes', all ? 'all' : 'one');
+      let j;
+      try { j = await (await fetch(PLACE, { method: 'POST', body: fd, credentials: 'same-origin' })).json(); } catch (e) { j = { error: 'That did not go through. Please try again.' }; }
+      if (!j.ok) { if (tab) tab.close(); pMsg.classList.add('bad'); pMsg.textContent = j.error || 'That did not go through. Please try again.'; if (j.url) loadPlacements(); return; }
+      pMsg.innerHTML = 'Added ' + (j.added === 1 ? 'the ad' : j.added + ' sizes') + (j.added < j.asked ? ' of ' + j.asked + ' (the rest could not be made)' : '') + '. <a href="' + esc(j.url) + '" target="_blank">Open the placement</a>';
+      if (tab) tab.location = j.url;
+      const was = pCamp.value;
+      await loadPlacements();
+      if (was !== 'new') pCamp.value = was; else if (pCamp.options.length > 1) pCamp.selectedIndex = 0;   // the one just made is the newest
+      showNew();
+    }
+    document.getElementById('adPlaceAll').addEventListener('click', () => place(true));
+    document.getElementById('adPlaceOne').addEventListener('click', () => place(false));
+  })();
 
   // ── Listing Info: the listing's details in a window, each with a Copy button ──
   const info = document.getElementById('adInfo'), infoB = document.getElementById('adInfoB');
