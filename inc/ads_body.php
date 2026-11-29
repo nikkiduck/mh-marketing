@@ -63,7 +63,7 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
 
     <?php // Saved ads (Nikki, 2026-11-29: "saving an ad for editing later"): the list, drawn by the script; Open fills the form again. ?>
     <details class="sp-step ad-saved" id="adSaved" hidden>
-      <summary>Saved ads <b id="adSavedN">0</b></summary>
+      <summary class="sp-step-h">Saved ads <b id="adSavedN">0</b></summary>
       <div class="ad-saved-list" id="adSavedList"></div>
     </details>
 
