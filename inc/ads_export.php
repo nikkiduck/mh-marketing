@@ -304,6 +304,15 @@ function ads_build_gif(array $pngs, float $hold, int $colors, bool $dither = tru
 }
 
 /**
+ * The GIF's pixels for this ad: 2 when she asked for 2x, except on the Impact,
+ * which is always made at its own size (at 3840 x 800 it is many megabytes and
+ * minutes of work; she makes that one by hand or as one slide).
+ */
+function ads_gif_scale(array $ad): int {
+    return ((int)($ad['gif_scale'] ?? 1) === 2 && (string)($ad['size'] ?? '') !== '1920x400') ? 2 : 1;
+}
+
+/**
  * The ad as a GIF, the best that fits ADS_GIF_MAX: the masters scaled down to
  * the ad's size, each frame at its own 256 colors, joined; if that is over
  * the cap, the lightest lossy level that fits (ads_gif_fit()); only if no
@@ -312,13 +321,19 @@ function ads_build_gif(array $pngs, float $hold, int $colors, bool $dither = tru
  * "256 colors, compression 13", 'fits' => bool, 'frames' => n], or null when
  * the frames could not be made. $masters = the slides already rendered
  * larger than the ad (ads_masters()), to save rendering them twice.
+ * $ad['gif_scale'] 2 = the GIF at twice the ad's pixels; $ad['gif_cap']
+ * false = never compressed ('fits' still says whether it is under the cap).
  */
 function ads_export_gif(array $ad, ?array $masters = null): ?array {
     $S = ads_size($ad['size']);
-    $masters ??= ads_masters($ad, ADS_GIF_SCALE);
+    // Her two options (2026-11-29): the GIF at twice the ad's pixels (`gif_scale` 2: drawn at 2x and kept so), and the
+    // cap off (`gif_cap` false: all 256 colors and no compression, whatever it weighs).
+    $gs = ads_gif_scale($ad);
+    $cap = ($ad['gif_cap'] ?? true) !== false;
+    $masters ??= ads_masters($ad, max(ADS_GIF_SCALE, $gs));
     if ($masters === null) return null;
     $pngs = [];
-    foreach ($masters as $m) { $p = ads_scale_down($m, (int)$S['w'], (int)$S['h']); if ($p === null) return null; $pngs[] = $p; }
+    foreach ($masters as $m) { $p = ads_scale_down($m, (int)$S['w'] * $gs, (int)$S['h'] * $gs); if ($p === null) return null; $pngs[] = $p; }
     $res = fn(string $gif, int $colors, int $lossy, bool $dither = true) => ['gif' => $gif, 'bytes' => strlen($gif), 'colors' => $colors, 'dither' => $dither, 'lossy' => $lossy,
         'how' => $colors . ' colors' . ($dither ? '' : ', no dither') . ($lossy > 0 ? ', compression ' . $lossy : ''), 'fits' => strlen($gif) <= ADS_GIF_MAX, 'frames' => count($pngs)];
 
@@ -329,7 +344,7 @@ function ads_export_gif(array $ad, ?array $masters = null): ?array {
             foreach ($pngs as $p) { $q = ads_quantize($p, $colors); if ($q === null) { $parts = null; break; } $parts[] = $q; }
             $gif = $parts ? ads_join_gif($parts, (float)$ad['hold']) : null;
             if ($gif === null) { $last = null; break; }   // a tool failed: the fallback below
-            if (strlen($gif) <= ADS_GIF_MAX) return $res($gif, $colors, 0);
+            if (!$cap || strlen($gif) <= ADS_GIF_MAX) return $res($gif, $colors, 0);
             $fit = ads_gif_fit($gif);
             if ($fit !== null) return $res($fit[0], $colors, $fit[1]);
             $heavy = ads_gif_lossy($gif, 200);
@@ -374,7 +389,7 @@ function ads_export_all_zip(array $ad): ?string {
         $g = ads_export_gif($a);
         if ($g === null) { $zip->close(); @unlink($tmp); return null; }
         $zip->addFromString(ads_filename($a, 'gif'), $g['gif']);
-        $list[] = sprintf('%-48s %10s  %s%s', ads_filename($a, 'gif'), ads_bytes_text($g['bytes']), $g['how'], $g['fits'] ? '' : '  OVER 1 MB');
+        $list[] = sprintf('%-48s %10s  %s%s', ads_filename($a, 'gif'), ads_bytes_text($g['bytes']), $g['how'], $g['fits'] ? '' : '  OVER 1 MB');   // said so whether the cap was on or off
     }
     $zip->addFromString('sizes.txt', implode("\n", $list) . "\n");
     $zip->close();
@@ -424,7 +439,8 @@ function ads_export_slides_zip(array $ad): ?string {
 
 /** "VD_1100-N-Frontage-Rd-W-1513_970x250.gif", or "…_slides-4x.zip". */
 function ads_filename(array $ad, string $ext, string $suffix = ''): string {
-    return $ad['name'] . ($suffix !== '' ? '_' . $suffix : '') . '.' . $ext;
+    $at = ($ext === 'gif' && ads_gif_scale($ad) === 2) ? '@2x' : '';   // a GIF at twice the ad's pixels: "…_728x90@2x.gif"
+    return $ad['name'] . $at . ($suffix !== '' ? '_' . $suffix : '') . '.' . $ext;
 }
 
 /** "612 KB" / "1.02 MB". */

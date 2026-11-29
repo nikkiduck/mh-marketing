@@ -188,6 +188,12 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
 
         <section class="sp-step">
           <h2 class="sp-step-h">Download</h2>
+          <?php // The GIF's own options (2026-11-29): twice the pixels for a high-density screen, and the 1 MB cap on or off. ?>
+          <input type="hidden" name="gif_form" value="1">
+          <div class="ad-opts">
+            <label class="sp-check"><input type="checkbox" name="gif_scale" value="2"> GIF at 2x</label>
+            <label class="sp-check"><input type="checkbox" name="gif_cap" value="1" checked> Keep under 1 MB</label>
+          </div>
           <div class="sp-actions">
             <button type="submit" class="sp-btn" name="export" value="all">Download all sizes (ZIP)</button>
             <button type="submit" class="sp-btn sp-btn-soft ad-one" name="export" value="gif">Download GIF</button>
@@ -281,8 +287,8 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
   let prefixTouched = false;                               // and so does a prefix typed by hand
   const openGroups = new Set(['Listing photos']);   // the folding headers that are open; the stock library's areas start shut
   const HELP = {
-    all: 'One ZIP with a GIF for every size, each under 1 MB at the best quality that fits. A minute or two.',
-    one: 'The GIF is kept under 1 MB at the best quality that fits. Check GIF size shows what it took. The JPGs are the slides at four times the size.',
+    all: 'One ZIP with a GIF for every size. A minute or two, longer at 2x.',
+    one: 'Check GIF size shows what the GIF weighs and what it took. The JPGs are the slides at four times the size.',
   };
 
   // ── Which slides are on, and what each is ──
@@ -706,7 +712,7 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
     try {
       const fd = new FormData(form); fd.set('probe', '1');
       const j = await (await fetch(EXPORT, { method: 'POST', body: fd, credentials: 'same-origin' })).json();
-      sizeOut.textContent = j.error ? j.error : (j.text + (j.fits ? '. Under the 1 MB cap.' : ''));
+      sizeOut.textContent = j.error ? j.error : (j.text + (j.fits ? '. Under 1 MB.' : ''));
       sizeOut.classList.toggle('bad', !j.error && !j.fits);
     } catch (e) { sizeOut.textContent = 'The size check did not come back. Try again.'; }
   });

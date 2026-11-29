@@ -30,7 +30,8 @@ if ($probe) {
     if ($g === null) { echo json_encode(['error' => 'The GIF could not be made. Try again in a minute.']); exit; }
     unset($g['gif']);
     $g['text'] = str_replace('x', ' x ', $ad['size']) . ': ' . ads_bytes_text($g['bytes']) . ' at ' . $g['how'] . ', ' . $g['frames'] . ' slide' . ($g['frames'] === 1 ? '' : 's') . ' x ' . rtrim(rtrim(number_format($ad['hold'], 1), '0'), '.') . ' s'
-               . ($g['fits'] ? '' : ' (over the 1 MB cap even so: drop a slide)');
+               . (ads_gif_scale($ad) === 2 ? ', at 2x (' . (ads_size($ad['size'])['w'] * 2) . ' x ' . (ads_size($ad['size'])['h'] * 2) . ')' : '')
+               . ($g['fits'] ? '' : ($ad['gif_cap'] ? ' (over the 1 MB cap even so: drop a slide)' : ' (over 1 MB: the limit is off)'));
     echo json_encode($g);
     exit;
 }

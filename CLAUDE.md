@@ -4501,6 +4501,21 @@ sizes, InDesign for one-offs. The prototype, a card on social_media.php
   the fallback for a box without ffmpeg or gifsicle. Her own GIFs on
   ad_compress.php use the same finest-step fit. Samples:
   `Mont Haus Master/Advertising/Export quality 2026-11-29/`.
+- **GIF at 2x, and the 1 MB cap on or off (2026-11-29: the leaderboard "still
+  fuzzy ... what if we removed that 1MB limit just for experimenting").** At
+  the ad's own pixels the GIF already matched the true-color slide with no
+  compression (leaderboard 154 KB), so the cap was not the limit: the
+  softness is 728 x 90 pixels shown on a high-density screen. Two ticks in
+  the Download card (the hidden `gif_form` says they were posted): "GIF at
+  2x" (`gif_scale` 2: the GIF at twice the ad's pixels, drawn at 2x and
+  kept, file name `…_728x90@2x.gif`; never the Impact, `ads_gif_scale()`)
+  and "Keep under 1 MB" (`gif_cap`, on to begin with; off = 256 colors and
+  no compression whatever it weighs). At 2x, measured: three slides fit
+  untouched at every size but the marquee (leaderboard 527 KB; marquee
+  1.98 MB, or compression 30 under the cap); five slides fit untouched at
+  300 x 250, 728 x 90 and the two mobile sizes, 970 x 90 needs compression
+  5, the marquee is 3.5 MB and not worth capping. Whether each paper's ad
+  server takes a 2x file for a 1x slot is theirs to say: not yet asked.
 - **Listing Info (2026-11-29: "a Listing Info button that opens a modal with
   the details I can reference and copy as needed").** A button in the
   Listing card opens a window (`<dialog id="adInfo">`) with the address, the

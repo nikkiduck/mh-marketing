@@ -201,6 +201,12 @@ function ads_from_request(mysqli $conn, array $ctx, array $in): array|string {
     $texture = (string)($in['texture'] ?? ADS_TEXTURE_DEFAULT);
     if (!isset(ads_textures()[$texture])) $texture = ADS_TEXTURE_DEFAULT;
     $hold = max(2.0, min(8.0, round((float)($in['hold'] ?? 4), 1)));
+    // The GIF's own options (Nikki, 2026-11-29: the leaderboard "still fuzzy ... what if we removed that 1MB limit just for
+    // experimenting"): `gif_scale` 2 = twice the ad's pixels, for sharp type on a high-density screen (at its own size the
+    // GIF already matched the true-color slide: the softness was the 728 x 90 pixels themselves); `gif_cap` off = never
+    // compressed, whatever it weighs. The form posts gif_form with them; without it the GIF is 1x and kept under the cap.
+    $gifScale = (int)($in['gif_scale'] ?? 1) === 2 ? 2 : 1;
+    $gifCap = empty($in['gif_form']) ? true : !empty($in['gif_cap']);
     // The file name's prefix is the outlet (ADN, VD); the page starts it from the listing's board, and left blank the
     // name has none (Nikki, 2026-11-28: "any Aspen MLS listing = ADN; any Vail MLS listing = VD; other = blank").
     $prefix = mb_substr(preg_replace('/[^A-Za-z0-9]+/', '', (string)($in['prefix'] ?? 'MH')), 0, 12);
@@ -287,7 +293,7 @@ function ads_from_request(mysqli $conn, array $ctx, array $in): array|string {
 
     $preview = max(0, min(count($frames) - 1, (int)($in['frame'] ?? 0)));
     return [
-        'size' => $size, 'style' => $style, 'share' => $share, 'psize' => $psize, 'scrim_size' => $scrimSize, 'scrim_strength' => $scrimStrength, 'texture' => $texture, 'hold' => $hold, 'prefix' => $prefix,
+        'size' => $size, 'style' => $style, 'share' => $share, 'psize' => $psize, 'scrim_size' => $scrimSize, 'scrim_strength' => $scrimStrength, 'texture' => $texture, 'hold' => $hold, 'gif_scale' => $gifScale, 'gif_cap' => $gifCap, 'prefix' => $prefix,
         'listing' => $listing, 'agents' => $ags, 'pb' => $pb, 'frames' => $frames, 'preview' => $preview,
         'name_base' => $pre . ads_slug((string)$listing['address']) . ($style !== ADS_STYLE_DEFAULT ? '_' . $style : ''),
         'name' => $pre . ads_slug((string)$listing['address']) . ($style !== ADS_STYLE_DEFAULT ? '_' . $style : '') . '_' . $size,
