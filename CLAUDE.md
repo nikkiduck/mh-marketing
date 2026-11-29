@@ -4705,8 +4705,20 @@ notes on the agent's portal, and the answer emailed back.
   `creative.php?approval_file=` and `portal/asset.php?approval_file=`.
 - **An item is for one account.** On a team the sender TICKS which members
   get the email (Nikki: "let me tick who gets the email"; none are ticked to
-  begin with); every member sees it on their portal and the first answer
-  settles it (the UPDATE only matches status `sent`).
+  begin with); every member sees it on their portal.
+- **Everyone it was sent to signs off** (Nikki, 2026-11-29: "I need everyone
+  to sign off and the comments all to be logged"). Each ticked person answers
+  once per sending with their own notes: an `approval_events` row each, read
+  by `ap_signoffs()` (an answer belongs to the person whose sign-in gave it,
+  `users.intake_id`; no new table). The item is Approved only when all have
+  approved; one Not Approved makes it Changes requested at once, and the
+  others can still add their answer until the next version is started. A
+  member who was not ticked sees the item and the answers, with no buttons.
+  `ap_decide()` locks the item's row, so nobody answers twice. The sender is
+  emailed every answer, with where everyone stands; Send again goes only to
+  those who have not answered; a take back and resend asks everyone afresh.
+  The item's own `decided_*` columns hold the Not Approved, or the names of
+  all who approved (the lists read them).
 - **The email comes from the sender, by name, with their own phone and
   address** (Nikki: "this needs to come directly from me so that the agents
   don't feel like they're being automated"). The one exception to "agent copy

@@ -117,6 +117,9 @@ class mysqli {
         foreach ($this->D['shares'] ?? [] as $sh) if ((int)$sh['qr_id'] === (int)$q['id'] && in_array((int)$sh['intake_id'], $in, true)) return true;
         return false;
     }
+    public function begin_transaction(): bool { return true; }
+    public function commit(): bool { return true; }
+    public function rollback(): bool { return true; }
     private function write(string $what, array $vals): void {
         file_put_contents(__DIR__ . '/../writes.log', json_encode([$what, $vals]) . "\n", FILE_APPEND);
     }
@@ -293,11 +296,39 @@ class mysqli {
         if (preg_match('/FROM approval_events WHERE approval_id = \?/', $sql)) {
             return self::s(array_values(array_filter($D['approval_events'] ?? [], fn($x) => (int)$x['approval_id'] === (int)$p[0])));
         }
-        if (preg_match("/^UPDATE approvals SET status = \?, decided_at = NOW\(\), .* WHERE id = \? AND status = 'sent'/", $sql)) {
-            foreach ($D['approvals'] ?? [] as $a) if ((int)$a['id'] === (int)$p[4] && $a['status'] === 'sent') { $this->affected_rows = 1; $this->write('ap_decide', $p); }
-            return [];
+        // Everyone signs off (2026-11-29): ap_decide() locks the item, adds the person's answer, then sets where the
+        // item stands. The answer is added to this request's rows, so the count after it sees it.
+        if (preg_match('/^SELECT status, round FROM approvals WHERE id = \? FOR UPDATE/', $sql)) {
+            return self::s(array_values(array_map(fn($a) => ['status' => $a['status'], 'round' => $a['round']], array_filter($D['approvals'] ?? [], fn($a) => (int)$a['id'] === (int)$p[0]))));
         }
-        if (preg_match('/^INSERT INTO approval_events/', $sql)) { $this->write('ap_event', $p); return []; }
+        if (preg_match('/FROM approvals a JOIN marketing_intakes i ON i\.id = a\.intake_id WHERE a\.id = \?/', $sql)) {
+            $by = array_column($D['intakes'], null, 'id');
+            return self::s(array_values(array_map(fn($a) => $a + ['agent_name' => $by[$a['intake_id']]['agent_name'] ?? '', 'entity_type' => $by[$a['intake_id']]['entity_type'] ?? 'agent'],
+                array_filter($D['approvals'] ?? [], fn($a) => (int)$a['id'] === (int)$p[0]))));
+        }
+        if (preg_match('/^UPDATE approvals SET status = \?, decided_at = NOW\(\), .* WHERE id = \?$/', $sql)) { $this->write('ap_decide', $p); return []; }
+        if (preg_match('/^UPDATE approvals SET status = \? WHERE id = \?$/', $sql)) { $this->write('ap_status', $p); return []; }
+        if (preg_match('/^UPDATE approval_events SET detail = \? WHERE id = \?$/', $sql)) return [];
+        if (preg_match('/^INSERT INTO approval_events/', $sql)) {
+            $this->insert_id = 9001;
+            $this->D['approval_events'][] = ['id' => 9001, 'approval_id' => $p[0], 'round' => $p[1], 'kind' => $p[2], 'user_id' => $p[3], 'who' => $p[4], 'notes' => $p[5], 'detail' => $p[6], 'created_at' => '2026-11-29 19:00:00'];
+            $this->write('ap_event', $p); return [];
+        }
+        // ap_people(): a team's members, the sign-ins of the people asked; ap_signoffs(): whose answer is whose.
+        if (preg_match('/FROM team_members tm JOIN marketing_intakes m ON m\.id = tm\.member_id\s+WHERE tm\.team_id = \?/', $sql)) {
+            $by = array_column($D['intakes'], null, 'id'); $rows = [];
+            foreach ($D['teams'][(string)$p[0]] ?? [] as $mid) if (isset($by[$mid])) $rows[] = ['id' => $mid, 'agent_name' => $by[$mid]['agent_name'], 'mh_email' => $by[$mid]['mh_email'] ?? null];
+            return self::s($rows);
+        }
+        if (preg_match('/SELECT intake_id, email, first_name FROM users WHERE is_active = 1 AND intake_id IN \(([0-9, ]+)\)/', $sql, $m)) {
+            $in = array_map('intval', explode(',', $m[1]));
+            return self::s(array_values(array_map(fn($u) => ['intake_id' => $u['intake_id'], 'email' => $u['email'], 'first_name' => $u['first_name']],
+                array_filter($D['users'], fn($u) => in_array((int)$u['intake_id'], $in, true)))));
+        }
+        if (preg_match('/SELECT id, intake_id FROM users WHERE id IN \(([0-9, ]+)\)/', $sql, $m)) {
+            $in = array_map('intval', explode(',', $m[1]));
+            return self::s(array_values(array_map(fn($u) => ['id' => $u['id'], 'intake_id' => $u['intake_id']], array_filter($D['users'], fn($u) => in_array((int)$u['id'], $in, true)))));
+        }
         if (preg_match('/SELECT cell_phone FROM marketing_intakes WHERE mh_email = \?/', $sql)) {
             return ($p[0] ?? '') === 'nikki.boxer@monthaus.com' ? [['9705550199']] : [];
         }
@@ -1013,17 +1044,58 @@ ok('…nor a draft', $c === 302 && !writes() && !$apmail(), "{$c} " . json_encod
 ok('Not Approved without notes is not accepted', $c === 302 && !writes() && !$apmail(), "{$c} " . json_encode(writes()));
 [$c, $loc, $b] = req('jackson', '/portal/approvals.php', ['csrf_token' => 'tok', 'id' => 91, 'decision' => 'changes', 'notes' => 'Wrong phone number']);
 $w = writes(); $m = $apmail();
-ok('Not Approved with notes: recorded as his, with the notes', $c === 302 && has($loc, 'approvals.php?id=91') && ($w[0][0] ?? '') === 'ap_decide'
-   && ($w[0][1] ?? []) === ['changes', 101, 'Jackson Horn', 'Wrong phone number', 91] && ($w[1][0] ?? '') === 'ap_event', "{$c} {$loc} " . json_encode($w));
+ok('Not Approved with notes: recorded as his, with the notes', $c === 302 && has($loc, 'approvals.php?id=91') && ($w[0][0] ?? '') === 'ap_event'
+   && ($w[0][1] ?? []) === [91, 1, 'changes', 101, 'Jackson Horn', 'Wrong phone number', ''] && ($w[1] ?? []) === ['ap_decide', ['changes', 101, 'Jackson Horn', 'Wrong phone number', 91]], "{$c} {$loc} " . json_encode($w));
 ok('…and the sender is emailed his answer, with replies going to him', count($m) === 1 && $m[0]['to'] === 'nikki.boxer@monthaus.com' && has($m[0]['subject'], 'Jackson Horn asked for changes: Vail Daily Half Page')
    && has($m[0]['text'], 'Wrong phone number') && $m[0]['reply'] === 'jackson.horn@monthaus.com' && has($m[0]['text'], '/approvals.php?id=91'), json_encode($m));
 $apclear();
 [$c, $loc, $b] = req('jackson', '/portal/approvals.php', ['csrf_token' => 'tok', 'id' => 91, 'decision' => 'approved', 'notes' => 'Looks great']);
 $w = writes(); $m = $apmail();
-ok('Approved: recorded and emailed', ($w[0][1] ?? []) === ['approved', 101, 'Jackson Horn', 'Looks great', 91] && count($m) === 1 && has($m[0]['subject'], 'Jackson Horn approved: Vail Daily Half Page'), json_encode($w) . json_encode($m));
+ok('Approved: recorded and emailed', ($w[1][1] ?? []) === ['approved', 101, 'Jackson Horn', 'Looks great', 91] && count($m) === 1 && has($m[0]['subject'], 'Jackson Horn approved: Vail Daily Half Page'), json_encode($w) . json_encode($m));
 $apclear();
 [$c, $loc, $b] = req('jon', '/portal/approvals.php', ['csrf_token' => 'tok', 'id' => 94, 'decision' => 'approved', 'notes' => '']);
-ok('a team member can approve the team\'s item, with no notes', (writes()[0][1] ?? []) === ['approved', 102, 'Jonathan Boxer', '', 94] && count($apmail()) === 1, json_encode(writes()));
+ok('a team member can approve the team\'s item, with no notes', (writes()[1][1] ?? []) === ['approved', 102, 'Jonathan Boxer', '', 94] && count($apmail()) === 1, json_encode(writes()));
+$apclear();
+// Everyone signs off (Nikki, 2026-11-29): the team's item sent to Sara AND Jon. Each answers for themselves, the item
+// is approved only when both have, and every answer and its notes are kept.
+$two = ['db' => ['intakes' => [5 => ['id' => 21, 'agent_name' => 'Sara Perkowski', 'slug' => 'sara-perkowski', 'is_active' => 1, 'status' => 'active', 'headshot_url' => '', 'headshot_face_url' => '', 'entity_type' => 'agent']],
+                 'users' => [6 => ['id' => 107, 'first_name' => 'Sara', 'last_name' => 'Perkowski', 'email' => 'sara.perkowski@monthaus.com', 'role' => 'agent', 'is_active' => 1, 'intake_id' => 21]],
+                 'approvals' => [3 => ['recipients' => '21,30']]]];
+$sent94 = ['id' => 4, 'approval_id' => 94, 'round' => 1, 'kind' => 'sent', 'user_id' => 1, 'who' => 'Nikki Boxer', 'notes' => '', 'detail' => 'Emailed Sara Perkowski, Jonathan Boxer', 'created_at' => '2026-11-28 18:00:00'];
+$sara = fn(string $kind, string $notes) => ['id' => 5, 'approval_id' => 94, 'round' => 1, 'kind' => $kind, 'user_id' => 107, 'who' => 'Sara Perkowski', 'notes' => $notes, 'detail' => '', 'created_at' => '2026-11-28 19:00:00'];
+$with = fn(array ...$evs) => array_replace_recursive($two, ['db' => ['approval_events' => array_combine(range(3, 2 + count($evs)), $evs)]]);
+[$c, , $b] = req('jon', '/portal/approvals.php?id=94', null, $with($sent94));
+ok('sent to two: the page lists both as waiting and he can answer', $c === 200 && no_fatal($b) && has($b, 'Sign-off') && has($b, 'Sara Perkowski') && has($b, 'Jonathan Boxer') && has($b, 'value="approved"'), $b);
+[$c, $loc, $b] = req('jon', '/portal/approvals.php', ['csrf_token' => 'tok', 'id' => 94, 'decision' => 'approved', 'notes' => 'Fine by me'], $with($sent94));
+$w = writes(); $m = $apmail();
+ok('…the first approval is recorded with its notes and the item keeps waiting', ($w[0] ?? []) === ['ap_event', [94, 1, 'approved', 102, 'Jonathan Boxer', 'Fine by me', '']] && ($w[1] ?? []) === ['ap_status', ['sent', 94]], json_encode($w));
+ok('…and the sender is told who is still to answer', count($m) === 1 && has($m[0]['subject'], 'Jonathan Boxer approved') && has($m[0]['text'], 'Still to answer: Sara Perkowski') && has($m[0]['text'], 'Jonathan Boxer: Approved'), json_encode($m));
+$apclear();
+[$c, $loc, $b] = req('jon', '/portal/approvals.php', ['csrf_token' => 'tok', 'id' => 94, 'decision' => 'approved', 'notes' => ''], $with($sent94, $sara('approved', 'Love it')));
+$w = writes(); $m = $apmail();
+ok('the last approval makes it Approved, by both', ($w[1] ?? []) === ['ap_decide', ['approved', 102, 'Sara Perkowski, Jonathan Boxer', '', 94]] && count($m) === 1 && has($m[0]['subject'], 'Everyone has approved: WB Summer Ad'), json_encode($w) . json_encode($m));
+$apclear();
+[$c, $loc, $b] = req('jon', '/portal/approvals.php', ['csrf_token' => 'tok', 'id' => 94, 'decision' => 'changes', 'notes' => 'Wrong logo'], $with($sent94, $sara('approved', 'Love it')));
+ok('one Not Approved beats an approval: changes requested', (writes()[1] ?? []) === ['ap_decide', ['changes', 102, 'Jonathan Boxer', 'Wrong logo', 94]], json_encode(writes()));
+$apclear();
+$chg = array_replace_recursive($with($sent94, $sara('changes', 'SARA WANTS A NEW PHOTO')), ['db' => ['approvals' => [3 => ['status' => 'changes', 'decided_name' => 'Sara Perkowski', 'decided_at' => '2026-11-28 19:00:00']]]]);
+[$c, , $b] = req('jon', '/portal/approvals.php?id=94', null, $chg);
+ok('after a teammate asked for changes he sees her notes and can still add his answer', $c === 200 && no_fatal($b) && has($b, 'SARA WANTS A NEW PHOTO') && has($b, 'Not approved') && has($b, 'value="approved"') && has($b, 'You can still add your own answer'), $b);
+[$c, $loc, $b] = req('jon', '/portal/approvals.php', ['csrf_token' => 'tok', 'id' => 94, 'decision' => 'approved', 'notes' => 'I liked it'], $chg);
+ok('…his approval is kept and does not undo her Not Approved', (writes()[0][1] ?? []) === [94, 1, 'approved', 102, 'Jonathan Boxer', 'I liked it', ''] && (writes()[1] ?? []) === ['ap_status', ['changes', 94]], json_encode(writes()));
+$apclear();
+$mine = ['id' => 6, 'approval_id' => 94, 'round' => 1, 'kind' => 'approved', 'user_id' => 102, 'who' => 'Jonathan Boxer', 'notes' => 'JON SAID YES', 'detail' => '', 'created_at' => '2026-11-28 20:00:00'];
+[$c, , $b] = req('jon', '/portal/approvals.php?id=94', null, $with($sent94, $mine));
+ok('once he has answered: his notes show, no buttons, and it waits for the others', $c === 200 && no_fatal($b) && has($b, 'JON SAID YES') && !has($b, 'value="approved"') && has($b, 'Waiting for the others'), $b);
+[$c, $loc, $b] = req('jon', '/portal/approvals.php', ['csrf_token' => 'tok', 'id' => 94, 'decision' => 'changes', 'notes' => 'Changed my mind'], $with($sent94, $mine));
+ok('…and he cannot answer twice', $c === 302 && !writes() && !$apmail(), json_encode(writes()));
+[$c, , $b] = req('jon', '/portal/', null, $with($sent94, $mine));
+ok('…and Home stops asking him', $c === 200 && no_fatal($b) && !has($b, 'Waiting for your approval'), $b);
+$only_sara = array_replace_recursive($with($sent94), ['db' => ['approvals' => [3 => ['recipients' => '21']]]]);
+[$c, , $b] = req('jon', '/portal/approvals.php?id=94', null, $only_sara);
+ok('a member it was not sent to sees it without the buttons', $c === 200 && no_fatal($b) && has($b, 'WB Summer Ad') && !has($b, 'value="approved"') && has($b, 'sent to Sara Perkowski'), $b);
+[$c, $loc, $b] = req('jon', '/portal/approvals.php', ['csrf_token' => 'tok', 'id' => 94, 'decision' => 'approved', 'notes' => ''], $only_sara);
+ok('…and cannot answer it', $c === 302 && !writes() && !$apmail(), json_encode(writes()));
 $apclear();
 $cdir = dirname($SB) . '/creatives/';
 foreach (['AP91.jpg' => 'JACKSON-AP-BYTES', 'AP91_thumb.jpg' => 'JACKSON-AP-THUMB', 'KCAP.pdf' => 'KIM-AP-BYTES', 'JHDRAFT.jpg' => 'JACKSON-DRAFT-BYTES', 'WBAD.gif' => 'WB-AP-BYTES',

@@ -12,15 +12,24 @@
  *  - An item is for ONE account (an agent or a team). On a team the sender
  *    ticks which members get the email (Nikki: "let me tick who gets the
  *    email"); every member sees the item on their portal, as with all team
- *    marketing, and the first answer settles it.
+ *    marketing.
+ *  - EVERYONE it was sent to signs off (Nikki, 2026-11-29: "if I send to
+ *    multiple people, I need everyone to sign off and the comments all to be
+ *    logged"). Each person answers once per sending, with their own notes
+ *    (an approval_events row each; ap_signoffs() reads them). The item is
+ *    Approved only when every one of them has approved; one Not Approved
+ *    makes it Changes requested at once, and the others can still add their
+ *    answer until the next version is started. A team member who was not
+ *    ticked sees it and the answers, and cannot answer.
  *  - The request email comes FROM THE SENDER, by name, with their phone and
  *    address (Nikki: "this needs to come directly from me so that the agents
  *    don't feel like they're being automated"). This is the one place agent
  *    copy names a person rather than "the marketing team".
  *  - An agent never sees a draft. While a later round is being prepared they
  *    still see the rounds already sent (ap_visible_round()).
- *  - A decision is made once per round: the UPDATE only matches status
- *    'sent', so two members answering at the same moment cannot both win.
+ *  - Answers are taken one at a time (ap_decide() locks the item's row), so
+ *    two people answering at the same moment are both recorded, in order,
+ *    and nobody answers twice.
  *  - Times are stored in UTC and printed in Mountain time (ap_when()).
  */
 require_once __DIR__ . '/config.php';
@@ -183,9 +192,61 @@ function ap_visible_round(array $ap, bool $preview): int {
     return $preview || $ap['status'] !== 'draft' ? (int)$ap['round'] : (int)$ap['round'] - 1;
 }
 
-/** Where an item stands, in the agent's words. */
-function ap_portal_state(array $ap): string {
-    return ['draft' => (int)$ap['round'] > 1 ? 'New version on its way' : 'Not sent yet', 'sent' => 'Waiting for you',
+/**
+ * Who has to sign off the item as it was last sent, and what each has said.
+ *   people    the people it was sent to, each with 'answer' (their
+ *             approved / changes event) or null
+ *   answers   every answer since it was last sent, oldest first
+ *   left      the names still to answer
+ *   declined  someone said Not Approved
+ *   done      everyone has answered
+ * An answer belongs to the person whose sign-in gave it (users.intake_id);
+ * an item for one agent has one answer, whoever on that account gave it.
+ * Sending again after a take back starts the count afresh. $events saves
+ * the query when the caller has them.
+ */
+function ap_signoffs(mysqli $conn, array $ap, ?array $events = null): array {
+    $people = ap_recipients($conn, $ap);
+    $team   = ($ap['entity_type'] ?? 'agent') === 'team';
+    $answers = [];
+    foreach ($events ?? ap_events($conn, (int)$ap['id']) as $ev) {
+        if ((int)$ev['round'] !== (int)$ap['round']) continue;
+        if ($ev['kind'] === 'sent' || $ev['kind'] === 'taken_back') $answers = [];
+        elseif ($ev['kind'] === 'approved' || $ev['kind'] === 'changes') $answers[] = $ev;
+    }
+    $whose = [];
+    if ($team && $answers) {
+        $in = implode(',', array_unique(array_map(fn($a) => (int)$a['user_id'], $answers)));
+        $r = $conn->query("SELECT id, intake_id FROM users WHERE id IN ({$in})");
+        foreach ($r ? $r->fetch_all(MYSQLI_ASSOC) : [] as $u) $whose[(int)$u['id']] = (int)$u['intake_id'];
+    }
+    $by = [];
+    foreach ($answers as $a) { $k = $team ? ($whose[(int)$a['user_id']] ?? 0) : (int)$ap['intake_id']; $by[$k] ??= $a; }
+    $left = []; $declined = false;
+    foreach ($people as &$p) {
+        $p['answer'] = $by[$team ? (int)$p['id'] : (int)$ap['intake_id']] ?? null;
+        if (!$p['answer']) $left[] = $p['name'];
+        elseif ($p['answer']['kind'] === 'changes') $declined = true;
+    }
+    unset($p);
+    return ['people' => $people, 'answers' => $answers, 'left' => $left, 'declined' => $declined, 'done' => $people && !$left];
+}
+
+/** One person's line in the sign-off of an item: the row of ap_signoffs()['people'] for this portal account, or null when they were not asked. */
+function ap_signoff_of(array $so, array $ap, int $person_id): ?array {
+    $team = ($ap['entity_type'] ?? 'agent') === 'team';
+    foreach ($so['people'] as $p) if (!$team || (int)$p['id'] === $person_id) return $p;
+    return null;
+}
+
+/**
+ * Where an item stands, in the agent's words. $mine is what ap_portal_items()
+ * worked out for the person: 'waiting' (their answer is wanted), 'answered',
+ * or 'none' (it was sent to teammates, not to them).
+ */
+function ap_portal_state(array $ap, string $mine = 'waiting'): string {
+    $sent = ['waiting' => 'Waiting for you', 'answered' => 'Waiting for the others', 'none' => 'Waiting for sign-off'][$mine] ?? 'Waiting for you';
+    return ['draft' => (int)$ap['round'] > 1 ? 'New version on its way' : 'Not sent yet', 'sent' => $sent,
             'approved' => 'Approved', 'changes' => 'Changes requested'][$ap['status']] ?? '';
 }
 
@@ -194,15 +255,24 @@ function ap_portal_items(mysqli $conn, array $ctx): array {
     $in = implode(',', array_map(fn($s) => (int)$s['id'], $ctx['scopes']));
     $r = $conn->query("SELECT a.*, i.agent_name, i.entity_type FROM approvals a JOIN marketing_intakes i ON i.id = a.intake_id
                         WHERE a.intake_id IN ({$in}) ORDER BY (a.status = 'sent') DESC, COALESCE(a.sent_at, a.created_at) DESC, a.id DESC");
-    $out = [];
-    foreach ($r ? $r->fetch_all(MYSQLI_ASSOC) : [] as $a) if (ap_visible_round($a, !empty($ctx['preview'])) >= 1) $out[(int)$a['id']] = $a;
+    $out = []; $me = (int)($ctx['acct']['id'] ?? 0);
+    foreach ($r ? $r->fetch_all(MYSQLI_ASSOC) : [] as $a) {
+        if (ap_visible_round($a, !empty($ctx['preview'])) < 1) continue;
+        // 'mine': is this person's own answer still wanted? Only an item that is out for answers needs the look.
+        $a['mine'] = 'none';
+        if ($a['status'] === 'sent' || $a['status'] === 'changes') {
+            $p = ap_signoff_of(ap_signoffs($conn, $a), $a, $me);
+            $a['mine'] = $p ? ($p['answer'] ? 'answered' : 'waiting') : 'none';
+        }
+        $out[(int)$a['id']] = $a;
+    }
     return $out;
 }
 
-/** For the portal's menu and home: ['n' => items they can see, 'waiting' => the ones waiting for an answer]. */
+/** For the portal's menu and home: ['n' => items they can see, 'waiting' => the ones waiting for THEIR answer]. */
 function ap_portal_summary(mysqli $conn, array $ctx): array {
     $items = ap_portal_items($conn, $ctx);
-    return ['n' => count($items), 'waiting' => array_values(array_filter($items, fn($a) => $a['status'] === 'sent'))];
+    return ['n' => count($items), 'waiting' => array_values(array_filter($items, fn($a) => $a['status'] === 'sent' && $a['mine'] === 'waiting'))];
 }
 
 // ── Files ────────────────────────────────────────────────────────────────────
@@ -276,6 +346,10 @@ function ap_send(mysqli $conn, array $ap, int $user_id, bool $reminder = false):
     if (!$files) return [false, 'Add a file first.'];
     $people = ap_recipients($conn, $ap);
     if (!$people) return [false, ($ap['entity_type'] ?? '') === 'team' ? 'Tick who gets the email.' : 'This agent has no email address on record.'];
+    if ($reminder) {   // only the people who have not answered yet
+        $people = array_values(array_filter(ap_signoffs($conn, $ap)['people'], fn($p) => !$p['answer']));
+        if (!$people) return [false, 'Everyone has answered.'];
+    }
     $sender = ap_sender($conn, $user_id);
     if ($sender['email'] === '') return [false, 'Your sign-in has no email address.'];
 
@@ -301,7 +375,7 @@ function ap_send(mysqli $conn, array $ap, int $user_id, bool $reminder = false):
     return [true, ($reminder ? 'Sent again. ' : 'Sent for approval. ') . $detail . '.'];
 }
 
-/** Pull a waiting item back to a draft, to fix it before anyone answers. */
+/** Pull a waiting item back to a draft, to fix it. Answers already given stay in the history; sending again asks everyone afresh. */
 function ap_take_back(mysqli $conn, array $ap, int $user_id, string $who): bool {
     $conn->query("UPDATE approvals SET status = 'draft' WHERE id = " . (int)$ap['id'] . " AND status = 'sent'");
     if ($conn->affected_rows !== 1) return false;
@@ -325,33 +399,71 @@ function ap_new_round(mysqli $conn, array $ap): bool {
 }
 
 /**
- * Record an agent's answer and email it to whoever sent the item. $user is
- * the signed-in portal user (id, first_name, last_name, email). Returns
- * false when the item was not waiting any more (a teammate answered first).
+ * Record one person's answer and email it to whoever sent the item. $user is
+ * the signed-in portal user (id, first_name, last_name, email), $person_id
+ * their own account ($ctx['acct']['id']). Returns 'ok', or why not:
+ *   'closed'     the item is not out for answers (any more)
+ *   'not_asked'  it was sent to teammates, not to this person
+ *   'answered'   this person has already answered this sending
+ * The item's row is locked while the answer is added, so answers arriving
+ * together are taken one after the other. After each one the item is
+ * Changes requested when anyone has said so, Approved when everyone has
+ * approved, and still waiting otherwise.
  */
-function ap_decide(mysqli $conn, array $ap, array $user, bool $approved, string $notes): bool {
+function ap_decide(mysqli $conn, array $ap, array $user, bool $approved, string $notes, int $person_id): string {
     $id = (int)$ap['id']; $uid = (int)$user['id'];
     $who = trim((string)($user['first_name'] ?? '') . ' ' . (string)($user['last_name'] ?? '')) ?: (string)($user['email'] ?? '');
-    $status = $approved ? 'approved' : 'changes';
+    $kind = $approved ? 'approved' : 'changes';
     $notes = trim($notes);
-    $st = $conn->prepare("UPDATE approvals SET status = ?, decided_at = NOW(), decided_by = ?, decided_name = ?, decision_notes = ? WHERE id = ? AND status = 'sent'");
-    $st->bind_param('sissi', $status, $uid, $who, $notes, $id);
-    $st->execute();
-    $won = $st->affected_rows === 1;
-    $st->close();
-    if (!$won) return false;
 
-    $detail = '';
+    $conn->begin_transaction();
+    try {
+        $st = $conn->prepare("SELECT status, round FROM approvals WHERE id = ? FOR UPDATE");
+        $st->bind_param('i', $id);
+        $st->execute();
+        $now = $st->get_result()->fetch_assoc();
+        $st->close();
+        if (!$now || !in_array($now['status'], ['sent', 'changes'], true) || (int)$now['round'] !== (int)$ap['round']) { $conn->rollback(); return 'closed'; }
+        $ap['status'] = $now['status'];
+        $mine = ap_signoff_of(ap_signoffs($conn, $ap), $ap, $person_id);
+        if (!$mine)           { $conn->rollback(); return 'not_asked'; }
+        if ($mine['answer'])  { $conn->rollback(); return 'answered'; }
+
+        ap_event($conn, $ap, $kind, $uid, $who, $notes !== '' ? $notes : null, '');
+        $event_id = (int)$conn->insert_id;
+        $so = ap_signoffs($conn, $ap);
+        $status = $so['declined'] ? 'changes' : ($so['done'] ? 'approved' : 'sent');
+        // The item's own answer columns (the lists read them): the Not Approved that asked for changes, or everyone who approved.
+        if (!$approved || $status === 'approved') {
+            $names = $approved ? mb_substr(implode(', ', array_map(fn($a) => (string)$a['who'], $so['answers'])), 0, 200) : $who;
+            $st = $conn->prepare("UPDATE approvals SET status = ?, decided_at = NOW(), decided_by = ?, decided_name = ?, decision_notes = ? WHERE id = ?");
+            $st->bind_param('sissi', $status, $uid, $names, $notes, $id);
+        } else {
+            $st = $conn->prepare("UPDATE approvals SET status = ? WHERE id = ?");
+            $st->bind_param('si', $status, $id);
+        }
+        $st->execute();
+        $st->close();
+        $conn->commit();
+    } catch (Throwable $e) {
+        $conn->rollback();
+        error_log("approvals: answer for #{$id} failed: " . $e->getMessage());
+        return 'closed';
+    }
+
     $sender = ap_sender($conn, (int)($ap['sent_by'] ?? 0));
     if ($sender['email'] !== '') {
-        $m = ap_decision_email($ap, $who, $approved, $notes);
+        $m = ap_decision_email($ap, $who, $approved, $notes, $so);
         [$ok, $why] = ap_mail($m + ['to' => $sender['email'], 'to_name' => $sender['name'], 'from' => AP_PORTAL_FROM, 'from_name' => $who . ' (Mont Haus Agent Portal)',
                                     'reply' => (string)($user['email'] ?? ''), 'reply_name' => $who]);
         $detail = $ok ? 'Emailed ' . $sender['name'] : 'The email to ' . $sender['name'] . ' failed';
         if (!$ok) error_log("approvals: answer email for #{$id} failed: {$why}");
+        $st = $conn->prepare("UPDATE approval_events SET detail = ? WHERE id = ?");
+        $st->bind_param('si', $detail, $event_id);
+        $st->execute();
+        $st->close();
     }
-    ap_event($conn, $ap, $status, $uid, $who, $notes !== '' ? $notes : null, $detail);
-    return true;
+    return 'ok';
 }
 
 // ── Email ────────────────────────────────────────────────────────────────────
@@ -478,8 +590,12 @@ function ap_request_email(array $ap, array $files, array $sender, array $person,
     return ['subject' => $subject, 'html' => $html, 'text' => $t, 'attachments' => $attachments, 'embeds' => $embeds, 'attached' => $attach];
 }
 
-/** The email that tells the sender what the agent answered. */
-function ap_decision_email(array $ap, string $who, bool $approved, string $notes): array {
+/**
+ * The email that tells the sender what one person answered. With $so
+ * (ap_signoffs() after the answer) and more than one person asked, it also
+ * says where everyone stands.
+ */
+function ap_decision_email(array $ap, string $who, bool $approved, string $notes, ?array $so = null): array {
     $font = 'font-family:Arial, Helvetica, sans-serif;'; $ink = '#1f242c'; $dim = '#5c6574'; $slate = '#4a5566'; $line = '#dfe3e8'; $page = '#f6f7f9';
     $title = (string)$ap['title'];
     $acct  = (string)($ap['agent_name'] ?? '');
@@ -497,6 +613,24 @@ function ap_decision_email(array $ap, string $who, bool $approved, string $notes
     $h .= '<tr><td class="px" style="padding:18px 40px 0;"><div style="background:' . $page . ';border:1px solid ' . $line . ';padding:14px 16px;">'
         . '<div style="' . $font . 'font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:' . $slate . ';font-weight:bold;margin-bottom:6px;">Their notes</div>'
         . '<div style="' . $font . 'font-size:15px;line-height:1.6;color:' . $ink . ';">' . ($notes !== '' ? nl2br(ap_e($notes), false) : '<span style="color:' . $dim . ';">No notes.</span>') . '</div></div></td></tr>';
+    // Sent to several people: where each of them stands now.
+    $stand_t = '';
+    if ($so && count($so['people']) > 1) {
+        $sum = $so['done'] && !$so['declined'] ? 'Everyone has approved.'
+             : ($so['left'] ? 'Still to answer: ' . implode(', ', $so['left']) . '.' : 'Everyone has answered.');
+        $rows = '';
+        foreach ($so['people'] as $p) {
+            $word = !$p['answer'] ? 'Waiting' : ($p['answer']['kind'] === 'approved' ? 'Approved' : 'Not approved');
+            $c    = !$p['answer'] ? $dim : ($p['answer']['kind'] === 'approved' ? '#2f6b45' : '#9a3412');
+            $rows .= '<div style="' . $font . 'font-size:14px;line-height:1.7;color:' . $ink . ';">' . ap_e($p['name']) . ': <span style="color:' . $c . ';font-weight:bold;">' . $word . '</span></div>';
+            $stand_t .= $p['name'] . ': ' . $word . "\n";
+        }
+        $h .= '<tr><td class="px" style="padding:18px 40px 0;">'
+            . '<div style="' . $font . 'font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:' . $slate . ';font-weight:bold;margin-bottom:6px;">Sign-off</div>' . $rows
+            . '<div style="' . $font . 'font-size:14px;line-height:1.6;color:' . $ink . ';margin-top:8px;font-weight:bold;">' . ap_e($sum) . '</div></td></tr>';
+        $stand_t = "\nSign-off:\n" . $stand_t . $sum . "\n";
+        if ($so['done'] && !$so['declined']) $subject = 'Everyone has approved: ' . $title;
+    }
     $h .= '<tr><td class="px" align="left" style="padding:24px 40px 30px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td style="background:' . $slate . ';">'
         . '<a href="' . ap_e($link) . '" style="display:inline-block;padding:13px 24px;' . $font . 'font-size:13px;font-weight:bold;letter-spacing:.5px;color:#ffffff;text-decoration:none;">Open the approval</a>'
         . '</td></tr></table><div style="' . $font . 'font-size:12px;color:' . $dim . ';margin-top:10px;">Reply to this email to reach ' . ap_e($who) . ' directly.</div></td></tr>';
@@ -504,7 +638,7 @@ function ap_decision_email(array $ap, string $who, bool $approved, string $notes
     $html = ap_email_frame($subject, $h, 'Answered on the agent portal, ' . ap_e($when) . '<br>Mont Haus International Realty');
 
     $t = $who . $for . ($approved ? ' approved ' : ' did not approve and asked for changes to ') . '"' . $title . '"' . $version . ".\n\nTheir notes:\n"
-       . ($notes !== '' ? $notes : 'No notes.') . "\n\nOpen the approval: " . $link . "\n";
+       . ($notes !== '' ? $notes : 'No notes.') . "\n" . $stand_t . "\nOpen the approval: " . $link . "\n";
     return ['subject' => $subject, 'html' => $html, 'text' => $t, 'attachments' => [], 'embeds' => []];
 }
 

@@ -242,6 +242,8 @@ admin_tool_header([
     .ap-answer { border-left:3px solid #4a5566; background:#f6f7f9; padding:12px 16px; margin:0 0 4px; font-size:14.5px; color:#1f242c; line-height:1.55; white-space:pre-line; }
     .ap-answer.changes { border-color:#b4442f; }
     .ap-answer.approved { border-color:#2f6b45; }
+    .ap-answer.waiting { border-color:#c9d0d9; color:#6b7a8f; }
+    .ap-answer + .ap-answer { margin-top:10px; }
     .ap-answer b { display:block; font-size:12px; letter-spacing:.06em; text-transform:uppercase; color:#6b7a8f; margin-bottom:4px; white-space:normal; }
     .ap-notes { font-size:14.5px; color:#1f242c; line-height:1.55; white-space:pre-line; margin:0 0 14px; }
     .ap-table { width:100%; border-collapse:collapse; font-size:14px; }
@@ -307,6 +309,7 @@ admin_tool_header([
     $events = ap_events($conn, (int)$ap['id']);
     $people = ap_people($conn, (int)$ap['intake_id']);
     $to     = ap_recipients($conn, $ap);
+    $so     = $ap['status'] === 'draft' ? null : ap_signoffs($conn, $ap, $events);   // who has to sign off, and what each has said
     $see    = '/portal/approvals.php?preview=' . (int)($people['team'] ? ($to[0]['id'] ?? $people['people'][0]['id'] ?? $ap['intake_id']) : $ap['intake_id']) . '&id=' . (int)$ap['id'];
     $post   = fn(string $action, string $label, string $class = 'soft', string $confirm = '') =>
         '<form method="post" action="approvals.php"' . ($confirm !== '' ? ' onsubmit="return confirm(' . $e(json_encode($confirm)) . ')"' : '') . '>' . $hid
@@ -318,13 +321,19 @@ admin_tool_header([
       <span>For <a href="agent.php?id=<?= (int)$ap['intake_id'] ?>"><?= $e($ap['agent_name']) ?></a></span>
       <?php if ((int)$ap['round'] > 1): ?><span>Version <?= (int)$ap['round'] ?></span><?php endif; ?>
       <?php if ($ap['status'] === 'sent'): ?><span>Sent <?= $e(ap_when($ap['sent_at'])) ?><?= $to ? ' to ' . $e(implode(', ', array_map(fn($p) => $p['name'], $to))) : '' ?></span><?php endif; ?>
-      <?php if (in_array($ap['status'], ['approved', 'changes'], true)): ?><span><?= $e($ap['decided_name']) ?>, <?= $e(ap_when($ap['decided_at'])) ?></span><?php endif; ?>
+      <?php if ($so && count($so['people']) > 1): ?><span><?= count($so['people']) - count($so['left']) ?> of <?= count($so['people']) ?> answered</span><?php endif; ?>
+      <?php if (in_array($ap['status'], ['approved', 'changes'], true)): ?><span><?= $e(ap_when($ap['decided_at'])) ?></span><?php endif; ?>
     </p>
 
-    <?php if (in_array($ap['status'], ['approved', 'changes'], true)): ?>
+    <?php // Everyone it was sent to signs off: one line each, with their notes. Approved only when all have approved.
+    if ($so && ($so['answers'] || count($so['people']) > 1)): ?>
     <div class="ap-box">
-      <div class="ap-answer <?= $e($ap['status']) ?>"><b><?= $ap['status'] === 'approved' ? 'Approved' : 'Not approved' ?>: <?= $e($ap['decided_name']) ?></b><?= trim((string)$ap['decision_notes']) !== '' ? $e($ap['decision_notes']) : 'No notes.' ?></div>
+      <?php foreach ($so['people'] as $p): $a = $p['answer']; $k = $a ? $a['kind'] : 'waiting'; ?>
+      <div class="ap-answer <?= $e($k) ?>"><b><?= $e(['approved' => 'Approved', 'changes' => 'Not approved', 'waiting' => 'Waiting'][$k]) ?>: <?= $e($p['name']) ?><?= $a ? ' · ' . $e(ap_when($a['created_at'])) : '' ?></b><?= !$a ? 'No answer yet.' : (trim((string)$a['notes']) !== '' ? $e($a['notes']) : 'No notes.') ?></div>
+      <?php endforeach; ?>
+      <?php if (in_array($ap['status'], ['approved', 'changes'], true)): ?>
       <div class="ap-go"><?= $post('new_round', $ap['status'] === 'changes' ? 'Upload a new version' : 'Start a new version', $ap['status'] === 'changes' ? '' : 'soft') ?></div>
+      <?php endif; ?>
     </div>
     <?php endif; ?>
 
@@ -358,7 +367,7 @@ admin_tool_header([
       <div class="ap-go">
         <?php if ($ap['status'] === 'sent'): ?>
           <?= $post('remind', 'Send again', '') ?>
-          <?= $post('take_back', 'Take back to edit') ?>
+          <?= $post('take_back', 'Take back to edit', 'soft', $so && $so['answers'] ? 'Someone has already answered. Taking it back means everyone is asked again when you send it. Take it back?' : '') ?>
         <?php endif; ?>
         <a class="ap-btn soft" href="<?= $e($see) ?>" target="_blank" rel="noopener">See their page</a>
         <a class="ap-btn soft" href="approvals.php?id=<?= (int)$ap['id'] ?>&amp;email=1" target="_blank" rel="noopener">See the email</a>
@@ -387,7 +396,7 @@ admin_tool_header([
 
 <?php else: // ── the list ──
     $where = $agent > 0 ? 'WHERE a.intake_id = ' . $agent : '';
-    $r = $conn->query("SELECT a.*, i.agent_name FROM approvals a JOIN marketing_intakes i ON i.id = a.intake_id {$where}
+    $r = $conn->query("SELECT a.*, i.agent_name, i.entity_type FROM approvals a JOIN marketing_intakes i ON i.id = a.intake_id {$where}
                         ORDER BY COALESCE(a.decided_at, a.sent_at, a.created_at) DESC, a.id DESC LIMIT 500");
     $by = ['changes' => [], 'sent' => [], 'draft' => [], 'approved' => []];
     foreach ($r ? $r->fetch_all(MYSQLI_ASSOC) : [] as $a) $by[$a['status']][] = $a;
@@ -413,7 +422,7 @@ admin_tool_header([
             <?php if ($status === 'changes' && trim((string)$a['decision_notes']) !== ''): ?><br><small><?= $e(mb_strimwidth((string)$a['decision_notes'], 0, 140, '…')) ?></small><?php endif; ?></td>
           <td><a href="approvals.php?agent=<?= (int)$a['intake_id'] ?>"><?= $e($a['agent_name']) ?></a></td>
           <td style="text-align:right;white-space:nowrap"><small><?php
-            if ($status === 'sent') echo 'Sent ' . $e(ap_when($a['sent_at'], 'M j'));
+            if ($status === 'sent') { $n = ap_signoffs($conn, $a + ['entity_type' => $a['entity_type'] ?? 'agent']); echo 'Sent ' . $e(ap_when($a['sent_at'], 'M j')) . (count($n['people']) > 1 ? ' · ' . (count($n['people']) - count($n['left'])) . ' of ' . count($n['people']) . ' answered' : ''); }
             elseif ($status === 'draft') echo 'Saved ' . $e(ap_when($a['updated_at'], 'M j'));
             else echo $e($a['decided_name']) . ', ' . $e(ap_when($a['decided_at'], 'M j'));
           ?></small></td>

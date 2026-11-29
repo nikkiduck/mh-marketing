@@ -18,6 +18,10 @@
  * The page names the sender and gives their phone and address: this is the
  * one place agent copy names a person (Nikki: it "needs to come directly
  * from me"). Not Approved needs notes, so the sender knows what to change.
+ *
+ * Sent to several people of a team, everyone signs off (Nikki, 2026-11-29):
+ * each has their own answer and notes, the page lists where everyone
+ * stands, and a member it was not sent to sees it without the buttons.
  */
 require_once __DIR__ . '/../inc/portal.php';
 
@@ -38,12 +42,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     elseif ($ctx['preview'])          $flash = ['err', 'This is a preview: nothing was sent.'];
     elseif (!$one)                    $flash = ['err', 'That item could not be found.'];
     elseif (!in_array($say, ['approved', 'changes'], true)) $flash = ['err', 'Choose Approved or Not Approved.'];
-    elseif ($one['status'] !== 'sent') $flash = ['err', 'This has already been answered.'];
     elseif ($say === 'changes' && $notes === '') { $flash = ['err', 'Please add a note about what you would like changed, so it can be fixed.']; }
-    elseif (!ap_decide($conn, $one, $ctx['user'], $say === 'approved', $notes)) $flash = ['err', 'This has already been answered.'];
     else {
-        $from = ap_sender($conn, (int)$one['sent_by'])['first'];
-        $flash = ['ok', $say === 'approved' ? "Thank you. {$from} has been told you approved it." : "Thank you. {$from} has your notes and will be in touch."];
+        $got = ap_decide($conn, $one, $ctx['user'], $say === 'approved', $notes, (int)$ctx['acct']['id']);
+        if ($got === 'ok') {
+            $from = ap_sender($conn, (int)$one['sent_by'])['first'];
+            $left = ap_signoffs($conn, ap_get($conn, (int)$one['id']) ?? $one)['left'];
+            $flash = ['ok', $say === 'approved' ? "Thank you. {$from} has been told you approved it." . ($left ? ' Still to answer: ' . implode(', ', $left) . '.' : '')
+                                                : "Thank you. {$from} has your notes and will be in touch."];
+        } else {
+            $flash = ['err', ['answered' => 'You have already answered this.', 'not_asked' => 'This was sent to your teammates for their answer.'][$got] ?? 'This is not open for answers any more.'];
+        }
     }
     $_SESSION['pt_ap_flash'] = $flash + [2 => $flash[0] === 'err' ? $notes : ''];
     header('Location: ' . $self($one ? ['id' => (int)$one['id']] : []));
@@ -98,7 +107,14 @@ if ($want > 0 && !$one):
     $notes  = $showing_old ? '' : trim((string)$ap['notes']);
     $state  = $draft && $ctx['preview'] ? 'Draft' : ap_portal_state($ap);
     $tel    = preg_replace('/\D+/', '', $sender['phone']);
-    $waiting = $ap['status'] === 'sent';
+    // Who has to sign off and what each has said; $me is this person's own line (null: sent to teammates, not to them).
+    $so      = $draft ? ['people' => [], 'answers' => [], 'left' => [], 'declined' => false, 'done' => false] : ap_signoffs($conn, $ap, $events);
+    $me      = ap_signoff_of($so, $ap, (int)$ctx['acct']['id']);
+    $several = count($so['people']) > 1;
+    $open    = in_array($ap['status'], ['sent', 'changes'], true);
+    $waiting = $open && $me && !$me['answer'];
+    $state   = $draft ? $state : ap_portal_state($ap, (string)($ap['mine'] ?? 'none'));
+    $said    = fn(?array $a) => !$a ? 'Waiting' : ($a['kind'] === 'approved' ? 'Approved' : 'Not approved');
 ?>
   <p class="pt-back"><a href="<?= ph($self()) ?>">← All approvals</a></p>
   <?php if ($draft && $ctx['preview']): ?><p class="pt-note">Draft: not sent yet. Only you see this. This is the page <?= ph($ap['agent_name']) ?> will open from the email.</p><?php endif; ?>
@@ -128,11 +144,28 @@ if ($want > 0 && !$one):
   </div>
   <?php endif; ?>
 
+  <?php if ($several): ?>
+  <div class="pt-card pt-ap-signoff">
+    <h2 class="pt-card-h">Sign-off</h2>
+    <p class="pt-card-sub"><?= $ap['status'] === 'approved' ? 'Everyone has approved.' : 'This needs an answer from everyone it was sent to.' ?></p>
+    <?php foreach ($so['people'] as $p): $a = $p['answer']; ?>
+    <div class="pt-ap-who">
+      <b><?= ph($p['name']) ?></b>
+      <span class="pt-state pt-ap-state <?= !$a ? 'sent' : ph($a['kind']) ?>"><?= $said($a) ?></span>
+      <?php if ($a): ?><small><?= ph(ap_when($a['created_at'])) ?></small><?php endif; ?>
+      <?php if ($a && trim((string)$a['notes']) !== ''): ?><p class="pt-ap-said"><?= nl2br(ph($a['notes']), false) ?></p><?php endif; ?>
+    </div>
+    <?php endforeach; ?>
+    <?php if ($ap['status'] === 'changes'): ?><p class="pt-card-sub" style="margin-top:12px"><?= ph($sender['first']) ?> has the notes. Everyone gets an email when the new version is ready.</p><?php endif; ?>
+  </div>
+  <?php endif; ?>
+
   <?php if ($waiting || ($draft && $ctx['preview'])): $dis = $ctx['preview'] ? ' disabled' : ''; ?>
   <form method="post" class="pt-card pt-form pt-ap-answer" action="<?= ph($self()) ?>" id="apAnswer">
     <input type="hidden" name="csrf_token" value="<?= ph($_SESSION['csrf_token'] ?? '') ?>">
     <input type="hidden" name="id" value="<?= (int)$ap['id'] ?>">
     <h2 class="pt-card-h">Your answer</h2>
+    <?php if ($ap['status'] === 'changes'): ?><p class="pt-card-sub">Changes have been asked for, so a new version is coming. You can still add your own answer.</p><?php endif; ?>
     <label>Notes <textarea name="notes" id="apNotes" rows="4" maxlength="4000"<?= $dis ?>><?= ph($flash[2] ?? '') ?></textarea></label>
     <p class="pt-help" id="apNeed" hidden>Please add a note about what you would like changed.</p>
     <div class="pt-row">
@@ -150,13 +183,15 @@ if ($want > 0 && !$one):
   });
   </script>
 
-  <?php elseif (in_array($ap['status'], ['approved', 'changes'], true)): ?>
-  <div class="pt-card pt-ap-done <?= ph($ap['status']) ?>">
-    <h2 class="pt-card-h"><?= $ap['status'] === 'approved' ? 'Approved' : 'Not approved: changes requested' ?></h2>
-    <p class="pt-card-sub"><?= (int)$ap['decided_by'] === (int)$ctx['user']['id'] && !$ctx['preview'] ? 'You' : ph($ap['decided_name']) ?> answered on <?= ph(ap_when($ap['decided_at'])) ?>.</p>
-    <?php if (trim((string)$ap['decision_notes']) !== ''): ?><p class="pt-ap-said"><?= nl2br(ph($ap['decision_notes']), false) ?></p><?php endif; ?>
-    <?php if ($ap['status'] === 'changes'): ?><p class="pt-card-sub" style="margin-top:10px"><?= ph($sender['first']) ?> has your notes. You will get an email when the new version is ready.</p><?php endif; ?>
+  <?php elseif (!$several && $so['answers']): $a = $so['answers'][0]; // one person asked: their answer ?>
+  <div class="pt-card pt-ap-done <?= ph($a['kind']) ?>">
+    <h2 class="pt-card-h"><?= $a['kind'] === 'approved' ? 'Approved' : 'Not approved: changes requested' ?></h2>
+    <p class="pt-card-sub"><?= (int)$a['user_id'] === (int)$ctx['user']['id'] && !$ctx['preview'] ? 'You' : ph($a['who']) ?> answered on <?= ph(ap_when($a['created_at'])) ?>.</p>
+    <?php if (trim((string)$a['notes']) !== ''): ?><p class="pt-ap-said"><?= nl2br(ph($a['notes']), false) ?></p><?php endif; ?>
+    <?php if ($a['kind'] === 'changes'): ?><p class="pt-card-sub" style="margin-top:10px"><?= ph($sender['first']) ?> has your notes. You will get an email when the new version is ready.</p><?php endif; ?>
   </div>
+  <?php elseif ($open && !$me && !$several && $so['people']): ?>
+  <p class="pt-note">This was sent to <?= ph($so['people'][0]['name']) ?> for an answer.</p>
   <?php endif; ?>
 
   <div class="pt-card pt-ap-talk">
@@ -174,7 +209,8 @@ if ($want > 0 && !$one):
       $r = (int)$ev['round'];
       if ($r >= $vis && !$showing_old) continue;
       if ($r > $vis) continue;
-      if (in_array($ev['kind'], ['sent', 'approved', 'changes'], true)) $rounds[$r][$ev['kind'] === 'sent' ? 'sent' : 'answer'] = $ev;
+      if ($ev['kind'] === 'sent' || $ev['kind'] === 'taken_back') { if ($ev['kind'] === 'sent') $rounds[$r]['sent'] = $ev; $rounds[$r]['answers'] = []; }
+      elseif (in_array($ev['kind'], ['approved', 'changes'], true)) $rounds[$r]['answers'][] = $ev;
   }
   krsort($rounds);
   if ($rounds): ?>
@@ -186,7 +222,7 @@ if ($want > 0 && !$one):
         <?php if (!empty($evs['sent'])): ?><small>Sent <?= ph(ap_when($evs['sent']['created_at'], 'M j, Y')) ?></small><?php endif; ?></div>
       <?php if (!empty($evs['sent']) && trim((string)$evs['sent']['notes']) !== ''): ?><p class="pt-ap-old"><span><?= ph($evs['sent']['who']) ?>:</span> <?= nl2br(ph($evs['sent']['notes']), false) ?></p><?php endif; ?>
       <?php if ($old): ?><p class="pt-ap-old"><?php foreach ($old as $i => $f): ?><?= $i ? ' · ' : '' ?><a href="<?= ph(portal_url($ctx, '/portal/asset.php', ['approval_file' => (int)$f['id']])) ?>" target="_blank" rel="noopener"><?= ph($f['orig_name'] ?: $f['file']) ?></a><?php endforeach; ?></p><?php endif; ?>
-      <?php if (!empty($evs['answer'])): ?><p class="pt-ap-old"><span><?= ph($evs['answer']['who']) ?>, <?= $evs['answer']['kind'] === 'approved' ? 'approved' : 'not approved' ?>:</span> <?= trim((string)$evs['answer']['notes']) !== '' ? nl2br(ph($evs['answer']['notes']), false) : 'No notes.' ?></p><?php endif; ?>
+      <?php foreach ($evs['answers'] ?? [] as $an): ?><p class="pt-ap-old"><span><?= ph($an['who']) ?>, <?= $an['kind'] === 'approved' ? 'approved' : 'not approved' ?>:</span> <?= trim((string)$an['notes']) !== '' ? nl2br(ph($an['notes']), false) : 'No notes.' ?></p><?php endforeach; ?>
     </div>
     <?php endforeach; ?>
   </div>
@@ -203,20 +239,21 @@ if ($want > 0 && !$one):
             if ((int)$f['round'] === ap_visible_round($items[$aid], $ctx['preview'])) $pics[$aid] ??= $f;
         }
     }
-    $waiting = array_filter($items, fn($a) => $a['status'] === 'sent');
-    $rest    = array_filter($items, fn($a) => $a['status'] !== 'sent');
+    $mine    = fn($a) => $a['status'] === 'sent' && ($a['mine'] ?? '') === 'waiting';   // their own answer is wanted
+    $waiting = array_filter($items, $mine);
+    $rest    = array_filter($items, fn($a) => !$mine($a));
     $card = function (array $a) use ($ctx, $pics, $self): string {
         $f    = $pics[(int)$a['id']] ?? null;
         $team = portal_ap_team($ctx, $a);
         $when = $a['status'] === 'sent' ? 'Sent ' . ap_when($a['sent_at'], 'M j, Y')
               : (in_array($a['status'], ['approved', 'changes'], true) ? 'Answered ' . ap_when($a['decided_at'], 'M j, Y') : '');
-        $state = $a['status'] === 'draft' && $ctx['preview'] && (int)$a['round'] === 1 ? 'Draft' : ap_portal_state($a);
+        $state = $a['status'] === 'draft' && $ctx['preview'] && (int)$a['round'] === 1 ? 'Draft' : ap_portal_state($a, (string)($a['mine'] ?? 'none'));
         return '<a class="pt-card pt-item pt-ap-card" href="' . ph($self(['id' => (int)$a['id']])) . '">'
              . ($f ? portal_picture($ctx, ['approval_file' => (int)$f['id']], $f['file'], $f['thumb'], '') : '')
              . '<span class="pt-item-body"><span class="pt-state pt-ap-state ' . ph($a['status']) . '">' . ph($state) . '</span>'
              . '<h2 class="pt-card-h">' . ph($a['title']) . '</h2>'
              . '<p class="pt-card-sub">' . ph(implode(' · ', array_filter([$team, $when]))) . '</p>'
-             . '<span class="pt-card-go">' . ($a['status'] === 'sent' ? 'Review and respond ›' : 'See it ›') . '</span></span></a>';
+             . '<span class="pt-card-go">' . ($a['status'] === 'sent' && ($a['mine'] ?? '') === 'waiting' ? 'Review and respond ›' : 'See it ›') . '</span></span></a>';
     };
 ?>
   <?php if ($flash): ?><div class="pt-flash <?= $flash[0] === 'ok' ? 'ok' : 'err' ?>"><?= ph($flash[1]) ?></div><?php endif; ?>

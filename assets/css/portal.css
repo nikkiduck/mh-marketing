@@ -396,6 +396,10 @@ a.pt-list-row[href]:hover { border-color: var(--gold); }
 .pt-ap-done.changes { border-left: 4px solid #b4442f; }
 .pt-ap-said { margin: 10px 0 0; padding: 10px 14px; background: var(--panel); border-radius: 10px; font-size: 16px; }
 .pt-ap-talk .pt-row { margin-top: 12px; }
+.pt-ap-signoff { margin-bottom: 20px; }
+.pt-ap-who { padding: 12px 0 0; margin-top: 12px; border-top: 1px solid var(--line); }
+.pt-ap-who b { font-weight: 600; margin-right: 10px; }
+.pt-ap-who small { color: var(--muted); margin-left: 8px; white-space: nowrap; }
 .pt-ap-talk .pt-btn { padding: 11px 16px; font-size: 15px; overflow-wrap: anywhere; }
 .pt-ap-old { margin: 8px 0 0; font-size: 15px; color: var(--text-2); overflow-wrap: anywhere; }
 .pt-ap-old span { color: var(--muted); }
