@@ -235,6 +235,14 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
             <label class="sp-zoom">Zoom <input type="range" id="adZoom" min="1" max="3" step="0.02" value="1"></label>
           </div>
           <?php // Full Bleed's gradient behind the text (2026-11-28): how far it reaches and how dark it is, for the whole ad. ?>
+          <?php // The Background's own gradient (2026-11-29): how far the slate covers the picture and how strongly. Shown with the Background pill. ?>
+          <div class="ad-grad" id="adBgGrad" hidden>
+            <span class="sp-look-l">Background gradient</span><button type="button" class="ad-grad-reset" id="adBgGradReset" hidden>Reset</button>
+            <div class="sp-ranges">
+              <label class="sp-range">Size <input type="range" name="bg_size" min="40" max="160" step="5" value="100"><output>100%</output></label>
+              <label class="sp-range">Strength <input type="range" name="bg_strength" min="0" max="150" step="5" value="100"><output>100%</output></label>
+            </div>
+          </div>
           <div class="ad-grad" id="adGrad">
             <span class="sp-look-l">Gradient behind the text</span><button type="button" class="ad-grad-reset" id="adGradReset" hidden>Reset</button>
             <div class="sp-ranges">
@@ -376,7 +384,6 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
     f('style').value = k;
     stylePills.querySelectorAll('.ad-pill').forEach(p => p.classList.toggle('on', p.dataset.style === k));
     // The Photo size slider is Classic's: Full Bleed has no panel. The gradient is Full Bleed's.
-    document.getElementById('adShare').hidden = k !== 'classic';
     document.getElementById('adGrad').hidden = k !== 'bleed';
     setMode(mode);
   }
@@ -392,6 +399,8 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
       '<button type="button" class="ad-pill' + (v === s ? ' on' : '') + '" data-slot="' + v + '">Slide ' + (vis.indexOf(v) + 1) + '</button>').join('')
       + (bgOn() ? '<button type="button" class="ad-pill' + (s === 'bg' ? ' on' : '') + '" data-slot="bg">Background</button>' : '');
     document.getElementById('adBgNone').hidden = s !== 'bg';
+    document.getElementById('adBgGrad').hidden = s !== 'bg';
+    document.getElementById('adShare').hidden = style !== 'classic' || s === 'bg';   // Classic's Photo size; not while the background is in hand
     form.querySelectorAll('.ad-slide').forEach(c => {
       const i = vis.indexOf(c.dataset.slot);
       c.classList.toggle('act', c.dataset.slot === s); c.classList.toggle('off', i < 0);
@@ -574,11 +583,14 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
 
   // ── The gradient: the readouts, and Reset once either has moved ──
   const gradReset = document.getElementById('adGradReset');
+  const bgGradReset = document.getElementById('adBgGradReset');
   function showGrad() {
-    ['scrim_size', 'scrim_strength'].forEach(n => { f(n).parentElement.querySelector('output').textContent = f(n).value + '%'; });
+    ['scrim_size', 'scrim_strength', 'bg_size', 'bg_strength'].forEach(n => { f(n).parentElement.querySelector('output').textContent = f(n).value + '%'; });
     gradReset.hidden = f('scrim_size').value === '100' && f('scrim_strength').value === '100';
+    bgGradReset.hidden = f('bg_size').value === '100' && f('bg_strength').value === '100';
   }
   gradReset.addEventListener('click', () => { f('scrim_size').value = 100; f('scrim_strength').value = 100; showGrad(); update(); });
+  bgGradReset.addEventListener('click', () => { f('bg_size').value = 100; f('bg_strength').value = 100; showGrad(); update(); });
 
   // ── Framing: the same CSS the slide uses, as a control; drag and zoom write the active slide's fields ──
   // Classic's Photo size: each size's own, kept within that size's limits (SIZES[..].share = [designed, least, most] per cent of
@@ -598,7 +610,7 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
     const z = cur(), all = mode === 'all';
     if (all) { psizeCtl.min = 60; psizeCtl.max = 150; psizeCtl.step = 1; psizeCtl.value = Math.round(+psizeFld(z).value); }
     else { psizeCtl.min = SIZES[z].share[1]; psizeCtl.max = SIZES[z].share[2]; psizeCtl.step = 0.5; psizeCtl.value = psizePct(z); }
-    psizeL.textContent = all ? 'Photo size, every size' : 'Photo size, ' + SIZES[z].name;
+    psizeL.textContent = all ? 'Photo size: all slides, all sizes' : 'Photo size: all slides';
     // The fractions this size has room for (on All sizes, the ones at least one size has room for).
     marksEl.innerHTML = MARKS.filter(([m]) => all ? Object.keys(SIZES).some(k => fitsMark(k, m)) : fitsMark(z, m))
       .map(([m, t]) => '<button type="button" class="ad-mark" data-m="' + m + '">' + t + '</button>').join('');
@@ -710,7 +722,7 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
   });
   form.addEventListener('input', e => {
     const n = e.target.name || '';
-    if (n === 'scrim_size' || n === 'scrim_strength') { showGrad(); update(); return; }
+    if (n === 'scrim_size' || n === 'scrim_strength' || n === 'bg_size' || n === 'bg_strength') { showGrad(); update(); return; }
     if (n === 'prefix') { prefixTouched = true; return; }
     if (n === 'pb_head_size') syncPb();
     if (/^(headline|line1|line2)\[/.test(n) || /^pb_/.test(n)) update(slotOf(n));

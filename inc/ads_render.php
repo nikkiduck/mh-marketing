@@ -232,6 +232,23 @@ function ads_texture(array $ad, string $base, bool $export): array {
     return [($export && is_file($file)) ? 'file://' . (realpath($file) ?: $file) : $base . '/assets/stock/' . $tex . '.jpg', $css];
 }
 
+/**
+ * The slate's veil over that picture, as a CSS gradient: solid where the text
+ * begins, thinning to the right so the picture shows. Its reach and strength
+ * are hers (Nikki, 2026-11-29: "a slider to control the background gradient
+ * size and strength. This could change depending on the photo selected"):
+ * `veil_size` moves every stop along (100 = as designed, 50 = it thins in
+ * half the distance), `veil_strength` multiplies how much slate covers the
+ * picture (100 = as designed, 0 = none, the picture at its own faintness).
+ */
+function ads_veil(array $ad, string $rgb): string {
+    $g = max(40, min(160, (int)($ad['veil_size'] ?? 100))) / 100;
+    $k = max(0, min(150, (int)($ad['veil_strength'] ?? 100))) / 100;
+    $stops = [];
+    foreach ([[1, 0], [.9, 34], [.5, 72], [.3, 100]] as [$a, $at]) $stops[] = "rgba({$rgb}," . round(min(1, $a * $k), 3) . ') ' . round($at * $g, 1) . '%';
+    return 'linear-gradient(to right,' . implode(',', $stops) . ')';
+}
+
 /** The textures an ad without a chosen background can name (`texture`): stock photos, '' = the plain panel. */
 function ads_textures(): array {
     return [
@@ -506,7 +523,7 @@ function ads_render_frame(array $ad, int $i, ?string $base = null, bool $export 
          . ($p2x !== null ? $frameCss('p2', '2', $PW, $PH) : '')
          . ".panel{position:absolute;left:{$panX}px;top:{$panY}px;width:{$panW}px;height:{$panH}px;background:{$c['panel']};overflow:hidden}\n"
          . ".tex{position:absolute;left:0;top:0;{$texCss};filter:grayscale(1) brightness(.78) contrast(1.05);opacity:.34}\n"
-         . ".veil{position:absolute;left:0;top:0;right:0;bottom:0;background:linear-gradient(to right,rgba({$c['panel_rgb']},1) 0%,rgba({$c['panel_rgb']},.9) 34%,rgba({$c['panel_rgb']},.5) 72%,rgba({$c['panel_rgb']},.3) 100%)}\n"
+         . ".veil{position:absolute;left:0;top:0;right:0;bottom:0;background:" . ads_veil($ad, $c['panel_rgb']) . "}\n"
          . ".words{position:absolute;left:{$pad}px;width:{$textW}px;" . $place([]) . "}\n"
          . ".h{margin:0;font-weight:{$Hc['weight']};font-size:{$hsize}px;line-height:{$Hc['lh']};letter-spacing:.004em;text-wrap:balance" . ((int)$Hc['lines'] === 1 ? ';white-space:nowrap' : '') . "}\n"
          . ".caps{margin:" . round($Cc['gap'] * $k) . "px 0 0;font-size:{$capsSize}px;font-weight:500;letter-spacing:{$Cc['ls']}em;text-transform:uppercase;color:{$c['accent']};line-height:1.5" . (isset($Cc['steps']) ? '' : ';white-space:nowrap') . "}\n"

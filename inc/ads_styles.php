@@ -337,9 +337,13 @@ function ads_render_presenters(array $ad, int $i, ?string $base = null, bool $ex
     $pn = $ad['_panel'] ?? null;   // Classic: the panel's own box, where every other slide has the picture
     // Where that box stops short of the ad's edge (a photo is there on the other slides), the picture fades into the slate
     // instead of ending in a line: to the right on the sizes with a photo either side, downward on the rectangle.
-    $fade = '';
-    if ($pn && $pn[0] + $pn[2] < $W - 1) $fade = "linear-gradient(to right,rgba({$c['panel_rgb']},0) 55%,rgba({$c['panel_rgb']},1) 100%)";
-    elseif ($pn && $pn[1] + $pn[3] < $H - 1) $fade = "linear-gradient(to bottom,rgba({$c['panel_rgb']},0) 45%,rgba({$c['panel_rgb']},1) 100%)";
+    $fade = [];
+    if ($pn && $pn[0] + $pn[2] < $W - 1) $fade[] = "linear-gradient(to right,rgba({$c['panel_rgb']},0) 55%,rgba({$c['panel_rgb']},1) 100%)";
+    elseif ($pn && $pn[1] + $pn[3] < $H - 1) $fade[] = "linear-gradient(to bottom,rgba({$c['panel_rgb']},0) 45%,rgba({$c['panel_rgb']},1) 100%)";
+    // And at the box's left, where the brokers' plain slate begins: seamless as designed (the veil is solid there), so
+    // it only matters once she has thinned the veil.
+    if ($pn && $pn[0] > 0 && (int)($ad['veil_strength'] ?? 100) < 100) $fade[] = "linear-gradient(to right,rgba({$c['panel_rgb']},1) 0%,rgba({$c['panel_rgb']},0) 22%)";
+    $fade = implode(',', $fade);
     $logoFile = realpath(__DIR__ . '/../assets/images/MH_vert-stack_white.svg');
     $logo = ($export && $logoFile) ? 'file://' . $logoFile : $base . '/assets/images/MH_vert-stack_white.svg';
     [$lpos, $lr, $lv, $lh] = $ad['_logo'] ?? $B['logo'];
@@ -425,7 +429,7 @@ function ads_render_presenters(array $ad, int $i, ?string $base = null, bool $ex
          // slide to slide; outside it the plain slate.
          . ".pn{position:absolute;overflow:hidden;" . ($pn ? "left:{$pn[0]}px;top:{$pn[1]}px;width:{$pn[2]}px;height:{$pn[3]}px" : 'left:0;top:0;right:0;bottom:0') . "}"
          . ".tex{position:absolute;left:0;top:0;{$texCss};filter:grayscale(1) brightness(.78) contrast(1.05);opacity:.34}"
-         . ".veil{position:absolute;left:0;top:0;right:0;bottom:0;background:linear-gradient(to right,rgba({$c['panel_rgb']},1) 0%,rgba({$c['panel_rgb']},.9) 34%,rgba({$c['panel_rgb']},.5) 72%,rgba({$c['panel_rgb']},.3) 100%)}"
+         . ".veil{position:absolute;left:0;top:0;right:0;bottom:0;background:" . ads_veil($ad, $c['panel_rgb']) . "}"
          . ".logo{position:absolute;{$logoCss};height:{$lh}px}"
          . ".hd{flex:none;display:block;width:{$hd}px;height:{$hd}px;object-fit:cover;object-position:50% 18%;background:{$c['photo_bg']}}"
          . ".lbl{font-size:{$lb}px;font-weight:500;letter-spacing:.2em;text-transform:uppercase;color:{$soft};line-height:1.4;margin-bottom:" . round($lb * .9) . "px;white-space:nowrap}"

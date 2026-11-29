@@ -198,6 +198,9 @@ function ads_from_request(mysqli $conn, array $ctx, array $in): array|string {
     // Full Bleed's gradient: its size (40 to 160 % of the designed reach) and strength (0 to 150 % of the designed darkness).
     $scrimSize = max(40, min(160, (int)($in['scrim_size'] ?? 100)));
     $scrimStrength = max(0, min(150, (int)($in['scrim_strength'] ?? 100)));
+    // The slate's veil over its background picture (2026-11-29): the same two sliders, for the Background (ads_veil()).
+    $veilSize = max(40, min(160, (int)($in['bg_size'] ?? 100)));
+    $veilStrength = max(0, min(150, (int)($in['bg_strength'] ?? 100)));
     $texture = (string)($in['texture'] ?? ADS_TEXTURE_DEFAULT);
     if (!isset(ads_textures()[$texture])) $texture = ADS_TEXTURE_DEFAULT;
     // The background behind the slate is hers to pick (2026-11-29): any photo in the picker, posted like a slide's as
@@ -303,7 +306,7 @@ function ads_from_request(mysqli $conn, array $ctx, array $in): array|string {
 
     $preview = max(0, min(count($frames) - 1, (int)($in['frame'] ?? 0)));
     return $bg + [
-        'size' => $size, 'style' => $style, 'share' => $share, 'psize' => $psize, 'scrim_size' => $scrimSize, 'scrim_strength' => $scrimStrength, 'texture' => $texture, 'hold' => $hold, 'gif_scale' => $gifScale, 'gif_cap' => $gifCap, 'prefix' => $prefix,
+        'size' => $size, 'style' => $style, 'share' => $share, 'psize' => $psize, 'scrim_size' => $scrimSize, 'scrim_strength' => $scrimStrength, 'veil_size' => $veilSize, 'veil_strength' => $veilStrength, 'texture' => $texture, 'hold' => $hold, 'gif_scale' => $gifScale, 'gif_cap' => $gifCap, 'prefix' => $prefix,
         'listing' => $listing, 'agents' => $ags, 'pb' => $pb, 'frames' => $frames, 'preview' => $preview,
         'name_base' => $pre . ads_slug((string)$listing['address']) . ($style !== ADS_STYLE_DEFAULT ? '_' . $style : ''),
         'name' => $pre . ads_slug((string)$listing['address']) . ($style !== ADS_STYLE_DEFAULT ? '_' . $style : '') . '_' . $size,

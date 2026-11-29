@@ -4552,6 +4552,18 @@ sizes, InDesign for one-offs. The prototype, a card on social_media.php
   box stops short of the ad's edge (the sizes with a photo either side, the
   rectangle's top band) it fades into the slate. Full Bleed's no-photo
   slide keeps the picture across the whole ad: it has no panel to match.
+- **The background's own gradient (2026-11-29: "a slider to control the
+  background gradient size and strength. This could change depending on the
+  photo selected").** Two sliders shown with the Background pill, as Full
+  Bleed has for its scrim: `bg_size` (40 to 160) and `bg_strength` (0 to
+  150), the ad's `veil_size` and `veil_strength`, drawn by `ads_veil()` in
+  inc/ads_render.php (Classic's panel and both no-photo slides): size moves
+  the veil's stops along, strength multiplies how much slate covers the
+  picture (0 = the picture at its own faintness, no veil). Under 100 the
+  no-photo slide also fades the picture in at the panel's left, where the
+  brokers' plain slate begins. Same day: Classic's slider reads "Photo size:
+  all slides" (", all sizes" on All sizes) and is hidden while the
+  Background is in hand.
 - **Listing Info (2026-11-29: "a Listing Info button that opens a modal with
   the details I can reference and copy as needed").** A button in the
   Listing card opens a window (`<dialog id="adInfo">`) with the address, the
