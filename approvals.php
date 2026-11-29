@@ -124,6 +124,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 [$ok, $why] = ap_mail($m + ['to' => $sender['email'], 'to_name' => $sender['name'], 'from' => $sender['email'], 'from_name' => $sender['name'], 'reply' => $sender['email'], 'reply_name' => $sender['name']]);
                 if ($ok) $done = 'A test was emailed to ' . $sender['email'] . ', written as ' . $to[0]['name'] . ' will get it.'; else $err = 'The test could not be sent: ' . $why;
             }
+        } elseif ($action === 'record') {
+            // An approval given by phone or email, recorded for the person (2026-11-29).
+            $st = $conn->prepare("SELECT id, first_name, last_name, email FROM users WHERE id = ? LIMIT 1");
+            $st->bind_param('i', $uid);
+            $st->execute();
+            $me = $st->get_result()->fetch_assoc() ?: ['id' => $uid];
+            $st->close();
+            $got = ap_record($conn, $ap, $me, (int)($_POST['person'] ?? 0), mb_substr(trim((string)($_POST['notes'] ?? '')), 0, 4000));
+            if ($got === 'ok') { $left = ap_signoffs($conn, ap_get($conn, $id))['left']; $done = 'Recorded as approved.' . ($left ? ' Still to answer: ' . implode(', ', $left) . '.' : ''); }
+            else $err = ['answered' => 'They have already answered.', 'not_asked' => 'It was not sent to that person.', 'not_ready' => 'sql/approvals_v2.sql has not been run yet.'][$got] ?? 'It is not waiting for answers any more.';
         } elseif ($action === 'take_back') {
             if (ap_take_back($conn, $ap, $uid, $who)) $done = 'Taken back. It is a draft again and the agent no longer sees this version.';
             else $err = 'It was not waiting any more.';
@@ -243,7 +253,9 @@ admin_tool_header([
     .ap-answer.changes { border-color:#b4442f; }
     .ap-answer.approved { border-color:#2f6b45; }
     .ap-answer.waiting { border-color:#c9d0d9; color:#6b7a8f; }
-    .ap-answer + .ap-answer { margin-top:10px; }
+    .ap-answer + .ap-answer, .ap-record + .ap-answer { margin-top:10px; }
+    .ap-record { display:flex; gap:8px; margin:6px 0 0; }
+    .ap-record input[type=text] { flex:1; min-width:0; padding:8px 10px; border:1px solid #c9d0d9; border-radius:6px; font:inherit; font-size:14px; }
     .ap-answer b { display:block; font-size:12px; letter-spacing:.06em; text-transform:uppercase; color:#6b7a8f; margin-bottom:4px; white-space:normal; }
     .ap-notes { font-size:14.5px; color:#1f242c; line-height:1.55; white-space:pre-line; margin:0 0 14px; }
     .ap-table { width:100%; border-collapse:collapse; font-size:14px; }
@@ -326,10 +338,16 @@ admin_tool_header([
     </p>
 
     <?php // Everyone it was sent to signs off: one line each, with their notes. Approved only when all have approved.
-    if ($so && ($so['answers'] || count($so['people']) > 1)): ?>
+    $can_record = $so && in_array($ap['status'], ['sent', 'changes'], true) && ap_can_record($conn);
+    if ($so && $so['people']): ?>
     <div class="ap-box">
       <?php foreach ($so['people'] as $p): $a = $p['answer']; $k = $a ? $a['kind'] : 'waiting'; ?>
-      <div class="ap-answer <?= $e($k) ?>"><b><?= $e(['approved' => 'Approved', 'changes' => 'Not approved', 'waiting' => 'Waiting'][$k]) ?>: <?= $e($p['name']) ?><?= $a ? ' · ' . $e(ap_when($a['created_at'])) : '' ?></b><?= !$a ? 'No answer yet.' : (trim((string)$a['notes']) !== '' ? $e($a['notes']) : 'No notes.') ?></div>
+      <div class="ap-answer <?= $e($k) ?>"><b><?= $e(['approved' => 'Approved', 'changes' => 'Not approved', 'waiting' => 'Waiting'][$k]) ?>: <?= $e($p['name']) ?><?= $a ? ' · ' . $e(ap_when($a['created_at'])) : '' ?></b><?= !$a ? 'No answer yet.' : (trim((string)$a['notes']) !== '' ? $e($a['notes']) : 'No notes.') ?><?= ap_was_recorded($a) ? "\n" . $e($a['detail']) : '' ?></div>
+      <?php if (!$a && $can_record): ?>
+      <form method="post" action="approvals.php" class="ap-record"><?= $hid ?><input type="hidden" name="ap_action" value="record"><input type="hidden" name="id" value="<?= (int)$ap['id'] ?>"><input type="hidden" name="person" value="<?= (int)$p['id'] ?>">
+        <input type="text" name="notes" maxlength="4000" placeholder="Notes" aria-label="Notes">
+        <button type="submit" class="ap-btn soft">Mark approved</button></form>
+      <?php endif; ?>
       <?php endforeach; ?>
       <?php if (in_array($ap['status'], ['approved', 'changes'], true)): ?>
       <div class="ap-go"><?= $post('new_round', $ap['status'] === 'changes' ? 'Upload a new version' : 'Start a new version', $ap['status'] === 'changes' ? '' : 'soft') ?></div>

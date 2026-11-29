@@ -4719,6 +4719,15 @@ notes on the agent's portal, and the answer emailed back.
   those who have not answered; a take back and resend asks everyone afresh.
   The item's own `decided_*` columns hold the Not Approved, or the names of
   all who approved (the lists read them).
+- **Mark approved** (Nikki, 2026-11-29: agents "will email or call me to
+  discuss and then give me a verbal approval"): on approvals.php each person
+  still waiting has a Notes box and Mark approved (`ap_record()`). It is that
+  person's answer, counted like their own, kept with
+  `approval_events.for_intake_id` (sql/approvals_v2.sql) and "Recorded by
+  {admin}", which both sides show. No email is sent for it. Approval only: a
+  Not Approved is the agent's to give, and a recorded approval does not
+  replace an answer already given. Hidden until the SQL has run
+  (`ap_can_record()`).
 - **The email comes from the sender, by name, with their own phone and
   address** (Nikki: "this needs to come directly from me so that the agents
   don't feel like they're being automated"). The one exception to "agent copy

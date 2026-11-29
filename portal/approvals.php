@@ -152,7 +152,7 @@ if ($want > 0 && !$one):
     <div class="pt-ap-who">
       <b><?= ph($p['name']) ?></b>
       <span class="pt-state pt-ap-state <?= !$a ? 'sent' : ph($a['kind']) ?>"><?= $said($a) ?></span>
-      <?php if ($a): ?><small><?= ph(ap_when($a['created_at'])) ?></small><?php endif; ?>
+      <?php if ($a): ?><small><?= ph(ap_when($a['created_at'])) ?><?= ap_was_recorded($a) ? ' · ' . ph(lcfirst((string)$a['detail'])) : '' ?></small><?php endif; ?>
       <?php if ($a && trim((string)$a['notes']) !== ''): ?><p class="pt-ap-said"><?= nl2br(ph($a['notes']), false) ?></p><?php endif; ?>
     </div>
     <?php endforeach; ?>
@@ -186,7 +186,8 @@ if ($want > 0 && !$one):
   <?php elseif (!$several && $so['answers']): $a = $so['answers'][0]; // one person asked: their answer ?>
   <div class="pt-card pt-ap-done <?= ph($a['kind']) ?>">
     <h2 class="pt-card-h"><?= $a['kind'] === 'approved' ? 'Approved' : 'Not approved: changes requested' ?></h2>
-    <p class="pt-card-sub"><?= (int)$a['user_id'] === (int)$ctx['user']['id'] && !$ctx['preview'] ? 'You' : ph($a['who']) ?> answered on <?= ph(ap_when($a['created_at'])) ?>.</p>
+    <?php if (ap_was_recorded($a)): ?><p class="pt-card-sub"><?= ph($a['detail']) ?> for <?= ph($a['who']) ?> on <?= ph(ap_when($a['created_at'])) ?>.</p>
+    <?php else: ?><p class="pt-card-sub"><?= (int)$a['user_id'] === (int)$ctx['user']['id'] && !$ctx['preview'] ? 'You' : ph($a['who']) ?> answered on <?= ph(ap_when($a['created_at'])) ?>.</p><?php endif; ?>
     <?php if (trim((string)$a['notes']) !== ''): ?><p class="pt-ap-said"><?= nl2br(ph($a['notes']), false) ?></p><?php endif; ?>
     <?php if ($a['kind'] === 'changes'): ?><p class="pt-card-sub" style="margin-top:10px"><?= ph($sender['first']) ?> has your notes. You will get an email when the new version is ready.</p><?php endif; ?>
   </div>
