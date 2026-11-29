@@ -11,7 +11,7 @@ cb8922862f6e9f15fa755bffd4807a61  anyprop_debug.php
 94b5609c7ce17d8b602b6ae9f8c6d2fd  api/linkinbio_cover.php
 8db68990509a90ff2039183370a3f36c  api/market_reports.php
 ff7f6a7531ce72989e7644e90d1e0e87  api/pipeline_webhook.php
-a7abb6f939b9fed6aeb16a9a32bccfd2  api/roster.php
+0bc6fc8e19aa1e0ab5ee419c5ea68b7a  api/roster.php
 e7696b4c0f1fc78d519667c874f05858  api/whats_new.php
 d09ce10bb653f92d51bf21700e33202f  approvals.php
 24ba7edcace4e458d8ea5b50303f629e  assets/css/elevation-print.css
@@ -111,6 +111,7 @@ a4344439c0eca5af174a5edf377f95db  inc/social.php
 157f59a418e26a5ed916585164f96050  inc/social_body.php
 33b12d2ba947bebd26ff8d0a114a8853  inc/social_render.php
 b3e1949ec8c009c7f17380f820e86130  inc/sso.php
+68a7becde8f05eefe2e578d677c659db  inc/team_pages.php
 7b4ac0f711a478dd23b345d064ef0b9d  inc/video.php
 c49834591e100a83289c777201f61858  inc/video_ai.php
 6d51a52753a35d69ef8baca249c31bc0  inc/video_body.php
@@ -197,7 +198,7 @@ f1cd0368bc051fc2bbeeb9bc5b415894  social_media.php
 ca92c2f52d13cda06fafbebe78780a35  social_plan.php
 c9202493f2fb27ab99b920d1d5f9428c  sql/collateral_accounting_v1.sql
 9295cd5c1896217a0b7300cd53cba8b4  subscribers.php
-a2696231c2d3fd2d6e296897584a7218  teams.php
+e8e50a897197f0c864cab73aabab0fb2  teams.php
 1cd52881daba087487e2c99291de4d91  template_ad.php
 31f0f091fef8f29c9d4dc5aea10b1ffd  template_branding.php
 fa70ecf2e98157cc6ffccd30f9ae3d60  template_broker.php

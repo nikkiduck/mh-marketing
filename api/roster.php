@@ -24,6 +24,7 @@ require_once __DIR__ . '/../inc/config.php';
 require_once __DIR__ . '/../inc/agent_roster.php';
 require_once __DIR__ . '/../inc/linkinbio.php';   // bio_feed(): the Link in Bio covers (2026-11-12)
 require_once __DIR__ . '/../inc/former_slugs.php';   // former_keys: the addresses an agent used to have (2026-11-14)
+require_once __DIR__ . '/../inc/team_pages.php';     // teams: the teams with a listings page on the site (2026-11-29)
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -118,6 +119,13 @@ try {
     error_log('roster feed: former_keys left out: ' . $e->getMessage());
     $former_by = null;
 }
+
+// The teams with a listings page (inc/team_pages.php, 2026-11-29): each { key, name, label, members: [agent keys] },
+// the page being monthaus.com/{key}-listings. Read here, while the connection is open. Key present = the site replaces
+// the teams it had from this feed (an empty list leaves it its own); left out when they cannot be read, never a failed feed.
+$teams_out = null;
+try { $teams_out = tp_for_feed($conn); }
+catch (Throwable $e) { error_log('roster feed: teams left out: ' . $e->getMessage()); $teams_out = null; }
 
 // ── Leadership (leadership_v1.sql) ───────────────────────────────────────────
 // docs/HANDOFF-leadership-and-staff.md, Phase 3. Agents and staff marked for
@@ -222,6 +230,7 @@ if ($listing_photos_out !== null) $out['listing_photos'] = $listing_photos_out; 
 // Link in Bio (inc/linkinbio.php, 2026-11-12): the covers on monthaus.com/linkinbio in page order, each { id, url, title,
 // image }. Key present = the site replaces its list (an empty list empties the page); absent = older marketing, the site keeps its own.
 $out['linkinbio'] = bio_feed();
+if ($teams_out !== null) $out['teams'] = $teams_out;
 if ($leaders !== null) {
     $out['leadership'] = [];
     foreach ($leaders as $l) {

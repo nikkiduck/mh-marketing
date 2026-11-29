@@ -613,9 +613,21 @@ follow describe the old card layout; the optional card view keeps its spirit.
   team's `marketing_intakes` row and `team_members`, so a team made there
   behaves as Weber Boxer Group does everywhere those are read (Approvals'
   "Email to" ticks, the team section on each member's portal, billing, QR).
-  It does not remove a team, give it an MLS id (an alias identity on each
-  credited member, agent.php) or make its listings page on the public site
-  (site `webroot/_teams.php`, still its own list).
+  It does not remove a team or give it an MLS id (an alias identity on each
+  credited member, agent.php).
+- **A team's listings page on the site** is the form's "Listings page" box
+  (monthaus.com/{key}-listings; Add Team fills it from the name as it is
+  typed, blank = no page). `inc/team_pages.php` keeps it in
+  CREATIVES_DIR/roster/team_pages.json ({ team id: key }; never in `slug`,
+  which means an agent's profile address) and `api/roster.php` sends
+  `teams` ({ key, name, label, members: agent slugs in the team's order }).
+  The site draws the page after its next agent sync and publishes all its
+  teams back in api/boards.php, which is what `mk_site_teams()` reads (QR
+  dropdowns, the Video tool's presenters): so a new team reaches those
+  about an hour later, and it is still tied to its team account by MEMBERS.
+  A key may not be anyone's web address or another team's (`tp_problem()`).
+  A team with no key saved shows the page the site already has for the same
+  members (Weber Boxer Group's), and saving keeps it.
 
 ### Roster statuses (2026-09-22)
 - Active = with MH in the MLS; Inactive = `departure_detected_at` set (the sync

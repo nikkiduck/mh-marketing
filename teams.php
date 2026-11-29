@@ -14,19 +14,26 @@
  *   teams.php            the teams, each with a Change form; Add Team on top
  *
  * POSTs come back here: csrf_token + tm_action = add | set, with name,
- * initials, members[] (account ids) and order (the ids in the order they
- * were ticked: that is team_members.sort_order, the order Approvals and the
- * portal list them in).
+ * initials, page, members[] (account ids) and order (the ids in the order
+ * they were ticked: that is team_members.sort_order, the order Approvals,
+ * the portal and the listings page list them in).
  *
- * Not here: a team's listings page on the public site (site
- * webroot/_teams.php, still its own list), a team's MLS id (an alias
- * identity on each credited member, agent.php), and removing a team (its
- * campaigns and billing hang off the row).
+ * page is the team's listings page on the public site,
+ * monthaus.com/{page}-listings (inc/team_pages.php keeps it; the roster feed
+ * sends it as `teams`; the site draws the page). Add Team fills the box from
+ * the name as it is typed; blank = no page. The site has the page after its
+ * next agent sync (the roster's Sync to Website, or hourly at :30).
+ *
+ * Not here: a team's MLS id (an alias identity on each credited member,
+ * agent.php), and removing a team (its campaigns and billing hang off the
+ * row).
  */
 require_once __DIR__ . '/inc/auth.php';
 require_once __DIR__ . '/inc/db.php';
 require_once __DIR__ . '/inc/config.php';
 require_once __DIR__ . '/inc/schema.php';
+require_once __DIR__ . '/inc/team_pages.php';     // the team's listings page on the site: tp_all(), tp_set()
+require_once __DIR__ . '/inc/qr.php';             // qr_site_team_of(): the page the site already has for these members
 require_once __DIR__ . '/inc/admin_tool_shell.php';
 require_role('admin');          // calls require_login() itself
 
@@ -80,6 +87,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $id     = (int)($_POST['id'] ?? 0);
     $name   = mb_substr(trim(preg_replace('/\s+/', ' ', (string)($_POST['name'] ?? ''))), 0, 150);
     $short  = mb_substr(trim((string)($_POST['initials'] ?? '')), 0, 4);
+    $page   = strtolower(trim((string)($_POST['page'] ?? '')));
+    $page   = (string)preg_replace('~^(https?://)?(www\.)?monthaus\.com/~', '', $page);   // a pasted address
+    $page   = (string)preg_replace('~-listings/?$~', '', trim($page, '/'));
 
     if (!hash_equals($csrf, (string)($_POST['csrf_token'] ?? ''))) {
         $err = 'That page had been open too long. Nothing was changed: please try again.';
@@ -108,6 +118,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         elseif ($name === '')             $err = 'Give the team a name.';
         elseif ($taken)                   $err = 'There is already an account named ' . $name . '.';
         elseif (count($members) < 2)      $err = 'Tick at least two brokers.';
+        elseif (($why = tp_problem($conn, $id, $page)) !== '') $err = $why;
         else {
             try {
                 $conn->begin_transaction();
@@ -132,6 +143,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $st->close();
                 $conn->commit();
                 $done = $action === 'add' ? $name . ' was added.' : $name . ' was saved.';
+                $had  = tp_all()[$id] ?? '';
+                if ($page !== $had && !tp_set($id, $page)) $done .= ' Its listings page could not be saved: try Change again.';
+                elseif ($page !== '') $done .= ' Its listings page, monthaus.com/' . $page . '-listings, follows the website\'s next agent sync: Sync to Website on the roster, or by itself within the hour.';
             } catch (Throwable $ex) {
                 $conn->rollback();
                 error_log('teams.php: ' . $ex->getMessage());
@@ -139,7 +153,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
     }
-    $_SESSION['tm_flash'] = $err !== '' ? ['ok' => false, 'text' => $err, 'keep' => ['id' => $action === 'set' ? $id : 0, 'name' => $name, 'initials' => $short,
+    $_SESSION['tm_flash'] = $err !== '' ? ['ok' => false, 'text' => $err, 'keep' => ['id' => $action === 'set' ? $id : 0, 'name' => $name, 'initials' => $short, 'page' => $page,
                                                                                          'members' => array_map('intval', (array)($_POST['members'] ?? [])), 'order' => (string)($_POST['order'] ?? '')]]
                                         : ['ok' => true, 'text' => $done];
     header('Location: teams.php'); exit;
@@ -152,6 +166,23 @@ $keep    = (!empty($flash) && empty($flash['ok'])) ? (array)($flash['keep'] ?? [
 $brokers = $ready ? tm_brokers($conn) : [];
 $teams   = $ready ? tm_teams($conn) : [];
 $hid     = '<input type="hidden" name="csrf_token" value="' . $e($csrf) . '">';
+$pages   = $ready ? tp_all() : [];
+// A team with no page saved here whose members the site already has a page for (Weber Boxer Group's,
+// from the site's own list): the box shows that page, and Save keeps it here.
+if ($ready && $teams) {
+    $ids = [];
+    foreach ($teams as $t) foreach ($t['members'] as $mid => $_) $ids[$mid] = true;
+    $slug_of = [];
+    if ($ids) {
+        $r = $conn->query("SELECT id, slug FROM marketing_intakes WHERE slug <> '' AND id IN (" . implode(',', array_map('intval', array_keys($ids))) . ")");
+        foreach ($r ? $r->fetch_all(MYSQLI_ASSOC) : [] as $row) $slug_of[(int)$row['id']] = (string)$row['slug'];
+    }
+    foreach ($teams as $t) {
+        if (isset($pages[$t['id']])) continue;
+        $site = qr_site_team_of(array_values(array_intersect_key($slug_of, $t['members'])));
+        if ($site && !in_array($site['key'], $pages, true)) $pages[$t['id']] = $site['key'];
+    }
+}
 
 /** One team form's fields. $v: name, initials, members (ids, in order). $list: the brokers offered. $n keeps the ids apart. */
 $fields = function (array $v, array $list, string $n) use ($e): string {
@@ -162,6 +193,8 @@ $fields = function (array $v, array $list, string $n) use ($e): string {
           <input type="text" id="tmName<?= $e($n) ?>" name="name" maxlength="150" value="<?= $e($v['name'] ?? '') ?>" required autocomplete="off"></div>
         <div class="tm-short"><label for="tmShort<?= $e($n) ?>">Short name</label>
           <input type="text" id="tmShort<?= $e($n) ?>" name="initials" maxlength="4" value="<?= $e($v['initials'] ?? '') ?>" autocomplete="off"></div>
+        <div class="tm-page"><label for="tmPage<?= $e($n) ?>">Listings page</label>
+          <div class="tm-url"><span>monthaus.com/</span><input type="text" id="tmPage<?= $e($n) ?>" name="page" maxlength="59" value="<?= $e($v['page'] ?? '') ?>" autocomplete="off" spellcheck="false"><span>-listings</span></div></div>
       </div>
       <label class="tm-label">Brokers</label>
       <div class="tm-ticks">
@@ -188,6 +221,10 @@ admin_tool_header([
     .tm-fields label, .tm-label { display:block; font-size:12px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:#6b7a8f; margin:0 0 4px; }
     .tm-fields input[type=text] { width:100%; font:inherit; font-size:14px; color:#1f242c; border:1px solid #c9d0d9; border-radius:8px; padding:8px 10px; background:#fff; }
     .tm-fields input:focus { border-color:#4a5566; outline:0; }
+    .tm-page { grid-column:1 / -1; }
+    .tm-url { display:flex; align-items:center; gap:4px; font-size:14px; color:#6b7a8f; }
+    .tm-url input[type=text] { max-width:280px; }
+    .tm-m a { color:#4a5569; }
     .tm-ticks { display:grid; grid-template-columns:1fr 1fr; gap:6px 14px; }
     @media (min-width:720px) { .tm-ticks { grid-template-columns:1fr 1fr 1fr; } }
     @media (min-width:980px) { .tm-ticks { grid-template-columns:1fr 1fr 1fr 1fr; } }
@@ -238,14 +275,16 @@ admin_tool_header([
       <ul class="tm-list">
         <?php foreach ($teams as $t):
             $open = $keep && (int)($keep['id'] ?? 0) === $t['id'];
-            $v    = $open ? $keep : ['name' => $t['name'], 'initials' => $t['initials'], 'members' => array_keys($t['members'])];
+            $page = $pages[$t['id']] ?? '';
+            $v    = $open ? $keep : ['name' => $t['name'], 'initials' => $t['initials'], 'page' => $page, 'members' => array_keys($t['members'])];
             if ($open) {   // the ticks as they were sent, in the order sent
                 $ord = array_map('intval', array_filter(explode(',', (string)($keep['order'] ?? '')), 'strlen'));
                 $v['members'] = array_values(array_unique(array_merge(array_values(array_intersect($ord, $keep['members'])), $keep['members'])));
             } ?>
         <li class="tm-row">
           <p class="tm-t"><?= $e($t['name']) ?><?php if ($t['initials'] !== ''): ?><small><?= $e($t['initials']) ?></small><?php endif; ?></p>
-          <p class="tm-m"><?= $t['members'] ? $e(implode(', ', $t['members'])) : 'No brokers yet' ?></p>
+          <p class="tm-m"><?= $t['members'] ? $e(implode(', ', $t['members'])) : 'No brokers yet' ?><?php if ($page !== ''): ?>
+            · <a href="<?= $e(qr_listings_url($page)) ?>" target="_blank" rel="noopener">monthaus.com/<?= $e($page) ?>-listings</a><?php endif; ?></p>
           <div class="tm-tools">
             <details<?= $open ? ' open' : '' ?>><summary class="tm-btn soft">Change</summary>
               <form method="post" action="teams.php"><?= $hid ?><input type="hidden" name="tm_action" value="set"><input type="hidden" name="id" value="<?= $t['id'] ?>">
@@ -268,6 +307,15 @@ admin_tool_header([
       var add = document.getElementById('tmAdd'), btn = document.getElementById('tmAddBtn'), no = document.getElementById('tmAddCancel');
       if (add && btn) btn.addEventListener('click', function () { add.hidden = false; add.querySelector('input[name=name]').focus(); });
       if (add && no)  no.addEventListener('click', function () { add.hidden = true; });
+
+      // Add Team: the listings page follows the name as it is typed, until the box is typed in itself.
+      if (add) {
+        var nm = add.querySelector('input[name=name]'), pg = add.querySelector('input[name=page]'), own = pg.value !== '';
+        pg.addEventListener('input', function () { own = true; });
+        nm.addEventListener('input', function () {
+          if (!own) pg.value = nm.value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 59);
+        });
+      }
 
       // The brokers keep the order they were ticked in: the number beside each
       // name, and the hidden "order" field the page saves.
