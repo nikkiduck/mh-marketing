@@ -4530,6 +4530,28 @@ sizes, InDesign for one-offs. The prototype, a card on social_media.php
   applied to a 2x GIF (nothing is reduced) or to the JPG masters. Not yet
   done, offered: larger, bolder small text on the strips (ours is about
   10 px, her InDesign ads' 12).
+- **The background behind the slate is hers to choose, and it keeps its place
+  (2026-11-29).** The picture ghosted on the slate (Classic's panel, and the
+  no-photo Presented by slide in either layout) was a dropdown of nine
+  stock photos; now it is a slot of its own, `bg`, in the photo picker
+  ("the option to choose the background behind the slate. This way I can
+  choose which mountain we see quietly in the background"): a "Background"
+  pill beside the slides' in "Photo for" (shown while a slate is in the ad,
+  `bgOn()`), then any tile (stock, her own, the listing's), zoom and drag
+  as for a slide, and "No background". Posted as `photo[bg]`, `zoom[bg]`,
+  `fx[bg]`, `fy[bg]` ('none' = the plain slate); the ad carries
+  `texture_url`, `texture_file`, `texture_fit` and both renderers draw it
+  through `ads_texture()` in inc/ads_render.php. An ad without them (a
+  harness, the IDML export) still names one of `ads_textures()`. A tile in
+  use as the background is badged BG. Another listing keeps the background
+  unless it was that listing's own photo.
+  **On Classic's no-photo slide the picture sits in the panel's own box**
+  (`_panel`, handed over by `ads_render_frame()`), exactly where and at the
+  scale the other slides have it, with the plain slate behind the brokers
+  ("so there's no weird jump ... it can be solid behind them"). Where that
+  box stops short of the ad's edge (the sizes with a photo either side, the
+  rectangle's top band) it fades into the slate. Full Bleed's no-photo
+  slide keeps the picture across the whole ad: it has no panel to match.
 - **Listing Info (2026-11-29: "a Listing Info button that opens a modal with
   the details I can reference and copy as needed").** A button in the
   Listing card opens a window (`<dialog id="adInfo">`) with the address, the

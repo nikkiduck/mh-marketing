@@ -333,11 +333,13 @@ function ads_render_presenters(array $ad, int $i, ?string $base = null, bool $ex
     $hk = max(.5, min(1.4, (float)$pb['head_scale']));
 
     // The ground: the slate, the ghosted texture and the veil, as Classic's panel; the logo where the layout keeps it.
-    $tex = (string)($ad['texture'] ?? ''); $texUrl = '';
-    if ($tex !== '') {
-        $file = __DIR__ . '/../assets/stock/' . $tex . '.jpg';
-        $texUrl = ($export && is_file($file)) ? 'file://' . (realpath($file) ?: $file) : $base . '/assets/stock/' . $tex . '.jpg';
-    }
+    [$texUrl, $texCss] = ads_texture($ad, $base, $export);
+    $pn = $ad['_panel'] ?? null;   // Classic: the panel's own box, where every other slide has the picture
+    // Where that box stops short of the ad's edge (a photo is there on the other slides), the picture fades into the slate
+    // instead of ending in a line: to the right on the sizes with a photo either side, downward on the rectangle.
+    $fade = '';
+    if ($pn && $pn[0] + $pn[2] < $W - 1) $fade = "linear-gradient(to right,rgba({$c['panel_rgb']},0) 55%,rgba({$c['panel_rgb']},1) 100%)";
+    elseif ($pn && $pn[1] + $pn[3] < $H - 1) $fade = "linear-gradient(to bottom,rgba({$c['panel_rgb']},0) 45%,rgba({$c['panel_rgb']},1) 100%)";
     $logoFile = realpath(__DIR__ . '/../assets/images/MH_vert-stack_white.svg');
     $logo = ($export && $logoFile) ? 'file://' . $logoFile : $base . '/assets/images/MH_vert-stack_white.svg';
     [$lpos, $lr, $lv, $lh] = $ad['_logo'] ?? $B['logo'];
@@ -419,7 +421,10 @@ function ads_render_presenters(array $ad, int $i, ?string $base = null, bool $ex
     $css = "html,body{margin:0;padding:0;width:{$W}px;height:{$H}px;overflow:hidden;background:{$c['panel']}}\n" . social_font_css($base, $export) . "\n"
          . ".ad{position:relative;width:{$W}px;height:{$H}px;overflow:hidden;background:{$c['panel']};font-family:'Jost','Helvetica Neue',Helvetica,Arial,sans-serif;color:{$ink};-webkit-font-smoothing:antialiased}"
          . "p{margin:0}"
-         . ".tex{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;object-position:50% 40%;filter:grayscale(1) brightness(.78) contrast(1.05);opacity:.34}"
+         // The picture: across the whole ad, or (Classic) in the panel's box, so it neither moves nor changes scale from
+         // slide to slide; outside it the plain slate.
+         . ".pn{position:absolute;overflow:hidden;" . ($pn ? "left:{$pn[0]}px;top:{$pn[1]}px;width:{$pn[2]}px;height:{$pn[3]}px" : 'left:0;top:0;right:0;bottom:0') . "}"
+         . ".tex{position:absolute;left:0;top:0;{$texCss};filter:grayscale(1) brightness(.78) contrast(1.05);opacity:.34}"
          . ".veil{position:absolute;left:0;top:0;right:0;bottom:0;background:linear-gradient(to right,rgba({$c['panel_rgb']},1) 0%,rgba({$c['panel_rgb']},.9) 34%,rgba({$c['panel_rgb']},.5) 72%,rgba({$c['panel_rgb']},.3) 100%)}"
          . ".logo{position:absolute;{$logoCss};height:{$lh}px}"
          . ".hd{flex:none;display:block;width:{$hd}px;height:{$hd}px;object-fit:cover;object-position:50% 18%;background:{$c['photo_bg']}}"
@@ -441,6 +446,7 @@ function ads_render_presenters(array $ad, int $i, ?string $base = null, bool $ex
     }
 
     return "<!DOCTYPE html>\n<html><head><meta charset=\"utf-8\"><title>Ad</title><style>{$css}</style></head><body><div class=\"ad\">"
-         . ($texUrl !== '' ? '<img class="tex" src="' . $e($texUrl) . '" alt="">' : '') . '<div class="veil"></div>'
+         . '<div class="pn">' . ($texUrl !== '' ? '<img class="tex" src="' . $e($texUrl) . '" alt="">' : '') . '<div class="veil"></div>'
+         . ($fade !== '' ? '<div class="veil" style="background:' . $fade . '"></div>' : '') . '</div>'
          . $html . ((($ad['frames'][$i] ?? [])['logo'] ?? true) ? '<img class="logo" src="' . $e($logo) . '" alt="">' : '') . '</div></body></html>';
 }

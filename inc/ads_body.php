@@ -39,6 +39,8 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
     <?php foreach ($boxes as $k => $b): /* Classic's Photo size for each ad size, a per cent of the designed photo */ ?><input type="hidden" name="psize[<?= $e($k) ?>]" value="100"><?php endforeach; ?>
     <?php foreach ($boxes as $k => $b): /* the brokers' name size on Presented by, each ad size its own (2026-11-29) */ ?><input type="hidden" name="pb_name_size[<?= $e($k) ?>]" value="100"><?php endforeach; ?>
     <?php // Every slide's photo and framing, by slot: the five content slots and Presented by (and the right-hand photo of each). ?>
+    <?php // The background behind the slate, a slot of its own: its photo and framing (2026-11-29). ?>
+    <input type="hidden" name="photo[bg]" value="stock:<?= $e(ADS_TEXTURE_DEFAULT) ?>"><input type="hidden" name="zoom[bg]" value="1"><input type="hidden" name="fx[bg]" value="50"><input type="hidden" name="fy[bg]" value="40">
     <?php foreach (array_merge(ADS_SLOTS, ['agent']) as $k): foreach (['', '2'] as $sfx): ?>
     <input type="hidden" name="photo<?= $sfx ?>[<?= $e($k) ?>]" value=""><input type="hidden" name="zoom<?= $sfx ?>[<?= $e($k) ?>]" value="1"><input type="hidden" name="fx<?= $sfx ?>[<?= $e($k) ?>]" value="50"><input type="hidden" name="fy<?= $sfx ?>[<?= $e($k) ?>]" value="50">
     <?php endforeach; endforeach; ?>
@@ -227,6 +229,7 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
               <div class="ad-marks" id="adMarks"></div>
             </div>
           </div>
+          <button type="button" class="ad-grad-reset" id="adBgNone" style="margin:0 0 6px" hidden>No background</button>
           <div class="sp-framing" style="margin-top:14px">
             <div class="sp-framer empty ad-framer" id="adFramer"><img id="adFramerImg" alt="" draggable="false"><span class="sp-framer-hint">Drag to move</span></div>
             <label class="sp-zoom">Zoom <input type="range" id="adZoom" min="1" max="3" step="0.02" value="1"></label>
@@ -244,13 +247,6 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
             <span id="adDropMsg">Drop a photo of your own here, or <label class="sp-link" for="adFile">choose one</label>.</span>
             <input type="file" id="adFile" accept="image/jpeg,image/png,image/webp,image/*" hidden>
           </div>
-          <label class="sp-field" id="adTexture" style="margin-top:14px">Texture (ghosted behind the text, on the slate)
-            <select name="texture">
-              <?php foreach (ads_textures() as $k => $t): ?>
-              <option value="<?= $e($k) ?>"<?= $k === ADS_TEXTURE_DEFAULT ? ' selected' : '' ?>><?= $e($t) ?></option>
-              <?php endforeach; ?>
-            </select>
-          </label>
         </section>
 
       </div>
@@ -297,13 +293,16 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
   const kindOf = s => s === 'agent' ? 'agent' : (f('image[' + s + ']').checked ? 'image' : textKind(s));
   const anyone = () => f('agent').value !== '0' || f('agent2').value !== '0';   // Presented by needs a broker
   const noPhoto = () => f('pb_nophoto').checked;
-  const on = s => s === 'agent' ? (f('frame_agent').checked && anyone()) : used(s);
+  // The slate has a picture ghosted on it in Classic, and on Presented by with no photo in either layout: the "Background" slot.
+  const bgOn = () => style === 'classic' || (f('frame_agent').checked && anyone() && noPhoto());
+  const BG_DEFAULT = <?= json_encode('stock:' . ADS_TEXTURE_DEFAULT) ?>;
+  const on = s => s === 'bg' ? bgOn() : (s === 'agent' ? (f('frame_agent').checked && anyone()) : used(s));
   const visible = () => SLOTS.filter(on);
   const contentCount = () => CONTENT.filter(used).length;
   const cur = () => mode === 'all' ? '970x250' : mode;                      // the size the framer is shaped for
   const sizesNow = () => STYLES[style].sizes;
-  const wholeAd = s => kindOf(s) === 'image' || (s === 'agent' && noPhoto());   // a slide with no panel: one photo (or none) across the ad
-  const twoSided = () => style === 'classic' && !wholeAd(act) && (mode === 'all' || SIZES[mode].layout === 'tri');   // Classic's sizes with a photo either side of the panel
+  const wholeAd = s => s !== 'bg' && (kindOf(s) === 'image' || (s === 'agent' && noPhoto()));   // a slide with no panel: one photo (or none) across the ad
+  const twoSided = () => style === 'classic' && act !== 'bg' && !wholeAd(act) && (mode === 'all' || SIZES[mode].layout === 'tri');   // Classic's sizes with a photo either side of the panel
   const side = () => twoSided() ? (form.querySelector('input[name="_side"]:checked') || {}).value || '' : '';
   const fld = (n, s) => f(n + side() + '[' + (s || act) + ']');
 
@@ -379,11 +378,9 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
     // The Photo size slider is Classic's: Full Bleed has no panel. The gradient is Full Bleed's.
     document.getElementById('adShare').hidden = k !== 'classic';
     document.getElementById('adGrad').hidden = k !== 'bleed';
-    syncTexture();
     setMode(mode);
   }
-  // The ghosted texture is behind Classic's panel, and behind Presented by when it has no photo (either layout).
-  function syncTexture() { document.getElementById('adTexture').hidden = !(style === 'classic' || (on('agent') && noPhoto())); }
+  const upd = () => update(act === 'bg' ? undefined : act);   // the background is on every slide: all of them redraw
   stylePills.addEventListener('click', e => { const p = e.target.closest('.ad-pill'); if (p) setStyle(p.dataset.style); });
   // The slide in hand: the one the photo tools work on. Its card is marked; each card's chip says where it plays.
   function setActive(s) {
@@ -392,7 +389,9 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
     const vis = visible();
     // "Photo for": every slide in use that shows a photo.
     slidePills.innerHTML = '<span class="ad-pills-l">Photo for</span>' + vis.filter(v => !(v === 'agent' && noPhoto())).map(v =>
-      '<button type="button" class="ad-pill' + (v === s ? ' on' : '') + '" data-slot="' + v + '">Slide ' + (vis.indexOf(v) + 1) + '</button>').join('');
+      '<button type="button" class="ad-pill' + (v === s ? ' on' : '') + '" data-slot="' + v + '">Slide ' + (vis.indexOf(v) + 1) + '</button>').join('')
+      + (bgOn() ? '<button type="button" class="ad-pill' + (s === 'bg' ? ' on' : '') + '" data-slot="bg">Background</button>' : '');
+    document.getElementById('adBgNone').hidden = s !== 'bg';
     form.querySelectorAll('.ad-slide').forEach(c => {
       const i = vis.indexOf(c.dataset.slot);
       c.classList.toggle('act', c.dataset.slot === s); c.classList.toggle('off', i < 0);
@@ -464,6 +463,7 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
       if (f('photo[' + s + ']').value === id) out.push(String(i + 1));
       if (rights && !wholeAd(s) && f('photo2[' + s + ']').value === id) out.push((i + 1) + 'R');
     });
+    if (bgOn() && f('photo[bg]').value === id) out.push('BG');
     return out;
   }
   function paintBadges() {
@@ -506,6 +506,8 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
       // A photo that is gone (removed from her uploads) gives its slide back to the listing's.
       PHOTO_ORDER.forEach((s, i) => ['', '2'].forEach(sfx => { const id = f('photo' + sfx + '[' + s + ']').value; if (id && !tiles.some(p => p.id === id)) setPhoto(s, sfx, pick(i)); }));
     }
+    // A background that is not among these photos (another listing's, or one removed) goes back to the usual one.
+    { const id = f('photo[bg]').value; if (id && id !== 'none' && !tiles.some(p => p.id === id)) { setPhoto('bg', '', BG_DEFAULT); f('fy[bg]').value = 40; } }
     // A header whose photo is on a slide is open, so what is in use can be seen.
     SLOTS.forEach(s => ['', '2'].forEach(sfx => { const t = tiles.find(p => p.id === f('photo' + sfx + '[' + s + ']').value); if (t && t.own && on(s)) openGroups.add('Your photos'); }));
     drawTiles(); framerLoad(); paintBadges(); update();
@@ -531,7 +533,7 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
     }
     const tile = e.target.closest('.sp-photo'); if (!tile) return;
     e.preventDefault();
-    setPhoto(act, side(), tile.dataset.id); framerLoad(); paintBadges(); update(act);
+    setPhoto(act, side(), tile.dataset.id); framerLoad(); paintBadges(); upd();
   });
   // Her own photos: the Instagram tools' uploads. A new one lands under Your photos and goes on the slide in hand.
   const drop = document.getElementById('adDrop'), dropMsg = document.getElementById('adDropMsg'), fileIn = document.getElementById('adFile');
@@ -566,6 +568,9 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
     (mode === 'all' ? Object.keys(SIZES) : [mode]).forEach(k => { nameFld(k).value = nameCtl.value; });
     nameOut.textContent = nameCtl.value + '%'; update('agent');
   });
+
+  // ── The background: none at all, at a click (any tile brings one back) ──
+  document.getElementById('adBgNone').addEventListener('click', () => { f('photo[bg]').value = 'none'; framerLoad(); paintBadges(); update(); });
 
   // ── The gradient: the readouts, and Reset once either has moved ──
   const gradReset = document.getElementById('adGradReset');
@@ -625,7 +630,13 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
     const b = SIZES[cur()];
     // Full Bleed's photo is the whole ad, and so is an image-only slide's, so it is framed in the whole ad; Classic's in
     // its photo box, at the size it has now.
-    if (style === 'bleed' || wholeAd(act)) framer.style.aspectRatio = b.w + ' / ' + b.h;
+    if (act === 'bg') {   // the slate's own shape: the panel in Classic (what the photo leaves), the whole ad on a no-photo slide alone
+      const p = psizePct(cur()) / 100;
+      if (style !== 'classic') framer.style.aspectRatio = b.w + ' / ' + b.h;
+      else if (b.layout === 'top') framer.style.aspectRatio = b.w + ' / ' + Math.round(b.h * (1 - p));
+      else framer.style.aspectRatio = Math.round(b.w * (1 - p * (b.layout === 'tri' ? 2 : 1))) + ' / ' + b.h;
+    }
+    else if (style === 'bleed' || wholeAd(act)) framer.style.aspectRatio = b.w + ' / ' + b.h;
     else if (b.layout === 'top') framer.style.aspectRatio = b.w + ' / ' + Math.round(b.h * psizePct(cur()) / 100);
     else framer.style.aspectRatio = Math.round(b.w * psizePct(cur()) / 100) + ' / ' + b.h;
   }
@@ -640,7 +651,7 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
     fimg.style.objectPosition = fx + '% ' + fy + '%';
     fimg.style.transform = 'translate(' + (-(Z - 1) * fx / 100 * bw) + 'px,' + (-(Z - 1) * fy / 100 * bh) + 'px)';
   }
-  zoomCtl.addEventListener('input', () => { fld('zoom').value = zoomCtl.value; framerApply(); update(act); });
+  zoomCtl.addEventListener('input', () => { fld('zoom').value = zoomCtl.value; framerApply(); upd(); });
   let drag = null;
   framer.addEventListener('pointerdown', e => { if (!fimg.getAttribute('src')) return; framer.setPointerCapture(e.pointerId); drag = { x: e.clientX, y: e.clientY, fx: +fld('fx').value, fy: +fld('fy').value }; framer.classList.add('dragging'); });
   framer.addEventListener('pointermove', e => {
@@ -650,7 +661,7 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
     const ox = Math.max(1, Math.max(bw, bh * nat) * Z - bw), oy = Math.max(1, Math.max(bh, bw / nat) * Z - bh);
     fld('fx').value = Math.round(Math.max(0, Math.min(100, drag.fx - (e.clientX - drag.x) / ox * 100)));
     fld('fy').value = Math.round(Math.max(0, Math.min(100, drag.fy - (e.clientY - drag.y) / oy * 100)));
-    framerApply(); update(act);
+    framerApply(); upd();
   });
   ['pointerup', 'pointercancel'].forEach(ev => framer.addEventListener(ev, () => { drag = null; framer.classList.remove('dragging'); }));
 
@@ -681,7 +692,7 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
     form.querySelectorAll('.ad-only-agent').forEach(el => el.hidden = !f('frame_agent').checked);
     f('pb_head_size').parentElement.querySelector('output').textContent = f('pb_head_size').value + '%';
   }
-  function syncSlides() { syncCards(); syncPb(); syncTexture(); buildStages(); setActive(act); }
+  function syncSlides() { syncCards(); syncPb(); buildStages(); setActive(act); }
   const slotOf = n => (/\[(c\d|agent)\]$/.exec(n) || [])[1] || (/^pb_/.test(n) ? 'agent' : null);   // the slide a field belongs to
   form.addEventListener('change', e => {
     const n = e.target.name || '';

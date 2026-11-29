@@ -207,7 +207,32 @@ function ads_classic_logo_spot(array $S, int $panH): ?array {
     return $L['pos'] === 'br' ? ['br', $L['r'], $L['b'], $L['h']] : ['mr', $L['r'], 0, $L['h']];
 }
 
-/** The panel textures: stock photos shown grayscale and ghosted behind the words ('' = the plain panel). */
+/**
+ * The picture ghosted on the slate, and how it is framed: [url ('' = the
+ * plain slate), css for its size and place]. Hers to choose since 2026-11-29
+ * ("the option to choose the background behind the slate. This way I can
+ * choose which mountain we see quietly in the background"): any photo in the
+ * picker, zoomed and moved like a slide's (`texture_url`, `texture_file`,
+ * `texture_fit` [zoom, x, y] from ads_from_request()). An ad without those (a
+ * harness, the IDML export) names one of ads_textures() in `texture`.
+ */
+function ads_texture(array $ad, string $base, bool $export): array {
+    $fit = array_values((array)($ad['texture_fit'] ?? [])) + [1.0, 50, 40];
+    $z = max(1.0, min(3.0, (float)$fit[0])); $fx = max(0, min(100, (int)$fit[1])); $fy = max(0, min(100, (int)$fit[2]));
+    // The picture is the box zoomed, slid so the focus keeps its place: the move is a share of the picture's own size.
+    $css = 'width:' . round($z * 100, 2) . '%;height:' . round($z * 100, 2) . "%;object-fit:cover;object-position:{$fx}% {$fy}%;"
+         . 'transform:translate(-' . round(($z - 1) / $z * $fx, 3) . '%,-' . round(($z - 1) / $z * $fy, 3) . '%)';
+    if (array_key_exists('texture_url', $ad)) {
+        $url = ($export && !empty($ad['texture_file'])) ? 'file://' . $ad['texture_file'] : (string)$ad['texture_url'];
+        return [$url, $css];
+    }
+    $tex = (string)($ad['texture'] ?? '');
+    if ($tex === '') return ['', $css];
+    $file = __DIR__ . '/../assets/stock/' . $tex . '.jpg';
+    return [($export && is_file($file)) ? 'file://' . (realpath($file) ?: $file) : $base . '/assets/stock/' . $tex . '.jpg', $css];
+}
+
+/** The textures an ad without a chosen background can name (`texture`): stock photos, '' = the plain panel. */
 function ads_textures(): array {
     return [
         'vail-mountain-gore-range-winter-401309793'      => 'Gore Range, winter',
@@ -292,7 +317,9 @@ function ads_render_frame(array $ad, int $i, ?string $base = null, bool $export 
     // (inc/ads_styles.php), and told where this layout keeps its logo.
     $spot = ads_classic_logo_spot($S, (int)$panH);
     if ($kind === 'image') return ads_render_style(($spot ? ['_logo' => $spot] : []) + $ad, $i, $base, $export);
-    if ($kind === 'agent' && !empty($f['nophoto'])) return ads_render_presenters(($spot ? ['_logo' => $spot] : []) + $ad, $i, $base, $export);
+    // … and where its panel is, so the ghosted picture sits on the no-photo slide exactly where it sits on the others, at
+    // the same scale (Nikki, 2026-11-29: "so there's no weird jump"); the rest of that slide is the plain slate.
+    if ($kind === 'agent' && !empty($f['nophoto'])) return ads_render_presenters(($spot ? ['_logo' => $spot] : []) + ['_panel' => [(int)$panX, (int)$panY, (int)$panW, (int)$panH]] + $ad, $i, $base, $export);
     $l    = (array)($ad['listing'] ?? []);
     $agents = array_slice(array_values(array_filter((array)($ad['agents'] ?? (isset($ad['agent']) ? [$ad['agent']] : [])))), 0, 2);
     $two  = $kind === 'agent' && count($agents) >= 2;
@@ -323,12 +350,7 @@ function ads_render_frame(array $ad, int $i, ?string $base = null, bool $export 
 
     // The texture behind the words: a stock photo, grayscale and ghosted, under a veil that is solid at the words' edge
     // and thins to the right, so the words sit on a clean ground and the ridge line shows behind the logo.
-    $tex = (string)($ad['texture'] ?? '');
-    $texUrl = '';
-    if ($tex !== '') {
-        $file = __DIR__ . '/../assets/stock/' . $tex . '.jpg';
-        $texUrl = ($export && is_file($file)) ? 'file://' . (realpath($file) ?: $file) : $base . '/assets/stock/' . $tex . '.jpg';
-    }
+    [$texUrl, $texCss] = ads_texture($ad, $base, $export);
 
     // The words.
     $headline = trim(str_replace("\r", '', (string)($f['headline'] ?? '')));
@@ -483,7 +505,7 @@ function ads_render_frame(array $ad, int $i, ?string $base = null, bool $export 
                        : $frameCss('p1', '', $PW, $PH))
          . ($p2x !== null ? $frameCss('p2', '2', $PW, $PH) : '')
          . ".panel{position:absolute;left:{$panX}px;top:{$panY}px;width:{$panW}px;height:{$panH}px;background:{$c['panel']};overflow:hidden}\n"
-         . ".tex{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;object-position:50% 40%;filter:grayscale(1) brightness(.78) contrast(1.05);opacity:.34}\n"
+         . ".tex{position:absolute;left:0;top:0;{$texCss};filter:grayscale(1) brightness(.78) contrast(1.05);opacity:.34}\n"
          . ".veil{position:absolute;left:0;top:0;right:0;bottom:0;background:linear-gradient(to right,rgba({$c['panel_rgb']},1) 0%,rgba({$c['panel_rgb']},.9) 34%,rgba({$c['panel_rgb']},.5) 72%,rgba({$c['panel_rgb']},.3) 100%)}\n"
          . ".words{position:absolute;left:{$pad}px;width:{$textW}px;" . $place([]) . "}\n"
          . ".h{margin:0;font-weight:{$Hc['weight']};font-size:{$hsize}px;line-height:{$Hc['lh']};letter-spacing:.004em;text-wrap:balance" . ((int)$Hc['lines'] === 1 ? ';white-space:nowrap' : '') . "}\n"

@@ -200,6 +200,16 @@ function ads_from_request(mysqli $conn, array $ctx, array $in): array|string {
     $scrimStrength = max(0, min(150, (int)($in['scrim_strength'] ?? 100)));
     $texture = (string)($in['texture'] ?? ADS_TEXTURE_DEFAULT);
     if (!isset(ads_textures()[$texture])) $texture = ADS_TEXTURE_DEFAULT;
+    // The background behind the slate is hers to pick (2026-11-29): any photo in the picker, posted like a slide's as
+    // photo[bg] with zoom[bg], fx[bg], fy[bg] ('none' = the plain slate). A page without it names a texture, as before.
+    $bg = [];
+    $bgIn = is_array($in['photo'] ?? null) ? ($in['photo']['bg'] ?? null) : null;
+    if ($bgIn !== null) {
+        $bgIn = (string)$bgIn;
+        [$bgUrl, $bgFile] = ($bgIn === '' || $bgIn === 'none') ? ['', null] : plan_photo($ctx, $bgIn, $listing);
+        $bg = ['texture_url' => $bgUrl, 'texture_file' => $bgFile,
+               'texture_fit' => [max(1.0, min(3.0, (float)($in['zoom']['bg'] ?? 1))), max(0, min(100, (int)($in['fx']['bg'] ?? 50))), max(0, min(100, (int)($in['fy']['bg'] ?? 40)))]];
+    }
     $hold = max(2.0, min(8.0, round((float)($in['hold'] ?? 4), 1)));
     // The GIF's own options (Nikki, 2026-11-29: the leaderboard "still fuzzy ... what if we removed that 1MB limit just for
     // experimenting"): `gif_scale` 2 = twice the ad's pixels, for sharp type on a high-density screen (at its own size the
@@ -292,7 +302,7 @@ function ads_from_request(mysqli $conn, array $ctx, array $in): array|string {
     }
 
     $preview = max(0, min(count($frames) - 1, (int)($in['frame'] ?? 0)));
-    return [
+    return $bg + [
         'size' => $size, 'style' => $style, 'share' => $share, 'psize' => $psize, 'scrim_size' => $scrimSize, 'scrim_strength' => $scrimStrength, 'texture' => $texture, 'hold' => $hold, 'gif_scale' => $gifScale, 'gif_cap' => $gifCap, 'prefix' => $prefix,
         'listing' => $listing, 'agents' => $ags, 'pb' => $pb, 'frames' => $frames, 'preview' => $preview,
         'name_base' => $pre . ads_slug((string)$listing['address']) . ($style !== ADS_STYLE_DEFAULT ? '_' . $style : ''),
