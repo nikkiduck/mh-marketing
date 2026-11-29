@@ -272,7 +272,7 @@ $pk_portal = plan_portal();   // the agents' side (property only)
             <?php foreach ($labels as $lb): ?><option value="<?= $e($lb) ?>"><?= $e($lb) ?></option><?php endforeach; ?>
             <option value="__custom">Custom…</option>
           </select></label>
-          <label class="sp-field sp-inline" id="spCustomWrap" hidden><input name="label_custom" maxlength="28" placeholder="Your words" aria-label="Your badge label"></label>
+          <label class="sp-field sp-inline" id="spCustomWrap" hidden><input name="label_custom" maxlength="28" placeholder="Your text" aria-label="Your badge label"></label>
         </div>
         <div class="sp-look" id="spBadgePlace">
           <span class="sp-look-l">Badge position</span>
@@ -306,7 +306,7 @@ $pk_portal = plan_portal();   // the agents' side (property only)
         <div class="sp-look" id="spLogoPlace">
           <span class="sp-look-l">Logo position</span>
           <?php foreach (social_logo_places() as $k => $t): if ($k === 'none') continue; ?>
-          <label class="sp-pillopt" data-logo="<?= $e($k) ?>"><input type="radio" name="logo" value="<?= $e($k) ?>"<?= $k === $default_logo ? ' checked' : '' ?>><span><?= $e($pk === 'broker' ? ['top' => 'With the words', 'bottom' => 'Lower right'][$k] ?? $t : $t) ?></span></label>
+          <label class="sp-pillopt" data-logo="<?= $e($k) ?>"><input type="radio" name="logo" value="<?= $e($k) ?>"<?= $k === $default_logo ? ' checked' : '' ?>><span><?= $e($pk === 'broker' ? ['top' => 'With the text', 'bottom' => 'Lower right'][$k] ?? $t : $t) ?></span></label>
           <?php endforeach; ?>
         </div>
         <div class="sp-look">
@@ -505,7 +505,7 @@ $pk_portal = plan_portal();   // the agents' side (property only)
       }
       if (frames.length < MAX_FRAMES) html += '<button type="button" class="sp-tabbtn" data-add="1">+ Add photo</button>';
       if (cur > 0 && cur < frames.length && frames.length > 1) html += '<button type="button" class="sp-tabbtn" data-remove="1">Remove this frame</button>';
-      html += '<p class="sp-tabhint">' + (cur === 0 ? 'The cover: the words on this photo. Click a photo below to change it; drag and zoom it above.'
+      html += '<p class="sp-tabhint">' + (cur === 0 ? 'The cover: the text on this photo. Click a photo below to change it; drag and zoom it above.'
                                         : (cur < frames.length ? 'Frame ' + (cur + 1) + ': the photo alone. Click a photo below to put it here; drag and zoom it; choose its logo.' : 'The closing card: the logo, the address and who listed it.')) + '</p>';
       pills.innerHTML = html;
       // The per-frame logo row: for an internal frame (not the cover, not the end card), showing its choice.

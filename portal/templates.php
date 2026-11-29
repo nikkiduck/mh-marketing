@@ -21,7 +21,7 @@ $groups = [
         PLAN_PORTAL_OPEN   // Listing Post + Set (portal/post.php, 2026-11-28) takes the old page's place once it is open
             ? ['Listing Post + Set', '/portal/post.php', 'An Instagram or Facebook ready post or story from one of your listings: one picture, or a set of photos as one carousel or story.', 'Make a post ›']
             : ['Listing Post/Story', '/portal/social.php', 'An Instagram or Facebook ready post or story from one of your listings.', 'Make a post ›'],
-        ['General Social', '/portal/general.php', 'A post, square or story that is not about a listing: a Mont Haus stock photo or your own, your words, the logo where you want it.', 'Make a post ›'],   // 2026-10-28
+        ['General Social', '/portal/general.php', 'A post, square or story that is not about a listing: a Mont Haus stock photo or your own, your text, the logo where you want it.', 'Make a post ›'],   // 2026-10-28
         ['Market Snapshot', '/portal/market_post.php', 'One place\'s month on a card: the median sale price, closed sales, days on market and months of supply. A post or a story.', 'Make a snapshot ›'],   // from the Market Report (2026-10-18)
     ],
     'Print Templates' => [

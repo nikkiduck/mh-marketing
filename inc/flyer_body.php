@@ -93,7 +93,7 @@
             </select>
           </label>
           <div class="sp-two" id="flBannerCustom" hidden>
-            <label class="sp-field">Banner words <input name="banner_custom" maxlength="24" placeholder="Coming Soon"></label>
+            <label class="sp-field">Banner text <input name="banner_custom" maxlength="24" placeholder="Coming Soon"></label>
             <label class="sp-field">Banner colour
               <select name="banner_color"><?php foreach (flyer_banner_colors() as $k => $hex): ?><option value="<?= ph($k) ?>"><?= ph(flyer_banner_color_label($k)) ?></option><?php endforeach; ?></select>
             </label>

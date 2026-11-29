@@ -48,11 +48,11 @@ $groups = [
         ['Broker Feature', 'template_broker.php', 'Spotlight a broker tied to their market with one of the plan\'s hooks, or a milestone: their cutout in front of a location photo under the slate veil.', 'Make a feature ›', $super, false],
         ['Location Feature', 'template_location.php', 'An office, an area or a town: the office or a view, the brokers based there with their faces in a row, or a local real estate angle.', 'Make a feature ›', $super, false],
         ['Branding Story', 'template_branding.php', 'The seasonal taglines on a mountain photo, centred, with the logo. Two a week in the plan.', 'Make a story ›', $super, false],
-        ['General Social', 'template_general.php', 'A post, square or story that is not about a listing: a Mont Haus stock photo or your own, your words, the logo where you want it.', 'Make a post ›', true, false],
+        ['General Social', 'template_general.php', 'A post, square or story that is not about a listing: a Mont Haus stock photo or your own, your text, the logo where you want it.', 'Make a post ›', true, false],
     ]],
     'Market Stats + Video' => ['', false, [
         ['Market Snapshot', 'market_snapshot.php', 'One place\'s month on a card: the average sale price and three figures. A post or a story.', 'Make a snapshot ›', true, false],
-        ['Video', 'template_video.php', 'A story or reel as an MP4: a listing\'s photos in slow motion with cross-fades, or a video clip you upload, with the logo, the words and a closing card.', 'Make a video ›', $super, false],
+        ['Video', 'template_video.php', 'A story or reel as an MP4: a listing\'s photos in slow motion with cross-fades, or a video clip you upload, with the logo, the text and a closing card.', 'Make a video ›', $super, false],
     ]],
     'For an Agent' => ['The tool agents have on their portal, for any agent. Choose the agent, then open it.', true, [
         ['Listing Post/Story', 'template_social.php' . $q, 'An Instagram or Facebook ready post or story from one of the agent\'s listings, with their name and contact info.', 'Make a post ›', true, true],

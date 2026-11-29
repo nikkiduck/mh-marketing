@@ -87,6 +87,14 @@ database"). Look before guessing; when the answer needs a write or a query
 you cannot run, say so plainly and supply the single command or query that
 resolves it, rather than presenting a guess as a likely cause.
 
+**On screen it is "text", never "words"** (Nikki, 2026-11-28: "Use 'Text'
+instead of 'Words' for the label please ... everywhere. This is a pet-peeve
+of mine"). A label, a card title, a hint or a message, for admins and agents
+alike: "Text", "Banner text", "Text for the picture", "your text", "the text
+lower left". Every such label on the portal was changed that day. An
+ordinary idiom is not a label ("in a few words"), and a count of words is a
+count of words.
+
 ## SQL — read this before writing any migration
 
 **Never use `IF NOT EXISTS` (or `IF EXISTS`) with `ALTER TABLE`.** It is
@@ -3545,7 +3553,7 @@ now Social Media, and they mark that link current (`'active' => 'social'`).**
   the default). The stack is ONE right-aligned column at the right
   (`.stack`, top 400 / 260 / 190 by size, width 680 / 660 / 560): the
   badge (smaller), the hook at 0.92 of its size, the call line, then the
-  logo under the words (`logo` top, the pill reads "With the words";
+  logo under the words (`logo` top, the pill reads "With the text";
   Lower right and None still apply); the figure is larger again (1400 /
   1050 / 740) and stands in front of the column's left part, so a long
   hook meets the head: drag or zoom. Left is the page before. The first
@@ -4343,6 +4351,30 @@ sizes, InDesign for one-offs. The prototype, a card on social_media.php
   seven sizes in both layouts (own text + largest headshot, none + smallest,
   headshots off, team alone, team + broker, two at the largest, both as
   designed).
+- **The page: a card a slide, its preview just above its text
+  (2026-11-28, Nikki: "have the Text cards broken up by Slide with the
+  preview just above, so as I'm editing and resizing the headshots etc I get
+  a visual of what's happening without having to continuously scroll up and
+  down").** inc/ads_body.php: the Layout and size pills, the Listing card
+  (listing, prefix, seconds), then two columns. Left (`#adSlideCol`): one
+  `.ad-slide` card a slide (Headline; Headline + price; Presented by, which
+  now holds the two broker dropdowns too), each with its own
+  `.ad-stages[data-kind]` above its fields, then Download. Right
+  (`.ad-side`): the Photos card, which follows the page down (sticky, its
+  own scroll); its "Photo for" pills (`#adSlides`) choose the slide the
+  photo tools work on, and so does a click on a preview or working in a
+  slide's card (`setActive()`). One size in view: each card shows its slide
+  at that size, and the preview stays under the header while the card
+  scrolls (`.ad-col.one .ad-stages` is sticky). All sizes: each card shows
+  its slide at every size, at one scale, the wide sizes first
+  (`orderAll()`, `scale()`); that is seven previews a card, so it is for
+  looking over, and a click on one opens that size. The page opens on
+  970 x 250, not All sizes, so a preview and its text share the screen.
+  `update(kind)` redraws one slide's previews, `update()` all of them; each
+  preview keeps its own request counter (`_seq`); `buildStages()` rebuilds
+  a card's previews only when the size, the layout or the slide being on
+  changes (`data-sig`). A card's chip says "Slide n" by the slides in use,
+  or "Off".
 - **What a listing starts with (2026-11-28).** The brokers
   (`ads_agents_for_listing()` in inc/ads.php, on each listing option as
   `data-agent` / `data-agent2`): a listing in a team's name starts with the

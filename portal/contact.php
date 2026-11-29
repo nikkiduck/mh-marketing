@@ -22,7 +22,7 @@ if (!portal_csrf_ok()) {
 } elseif ($ctx['preview']) {
     $_SESSION['pt_contact_flash'] = ['err', 'This is a preview: nothing was sent.'];
 } elseif ($subject === '' || $message === '') {
-    $_SESSION['pt_contact_flash'] = ['err', 'Please give your message a subject and some words.'];
+    $_SESSION['pt_contact_flash'] = ['err', 'Please add a subject and a message.'];
 } else {
     $u = $ctx['user']; $who = trim($u['first_name'] . ' ' . $u['last_name']) ?: $u['email'];
     $acct = (int)$ctx['acct']['id'];

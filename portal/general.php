@@ -34,7 +34,7 @@ portal_header($ctx, 'General Social', 'social');
 ?>
 <link rel="stylesheet" href="/assets/css/social.css?v=<?= (int)@filemtime(__DIR__ . '/../assets/css/social.css') ?>">
   <h1 class="pt-h1">General Social</h1>
-  <p class="pt-lead">A post, square or story that is not about a listing: choose a Mont Haus stock photo or upload your own, place the words and the logo, and download. If you'd like to create a custom post, you may download the MH logos from the Brand Tools tab.</p>
+  <p class="pt-lead">A post, square or story that is not about a listing: choose a Mont Haus stock photo or upload your own, place the text and the logo, and download. If you'd like to create a custom post, you may download the MH logos from the Brand Tools tab.</p>
   <p class="tp-back"><a href="<?= ph(portal_url($ctx, '/portal/templates.php')) ?>">‹ All templates</a></p>
 <?php include __DIR__ . '/../inc/social_body.php';
 portal_footer();

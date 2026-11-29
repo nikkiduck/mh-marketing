@@ -194,7 +194,7 @@ admin_tool_header([
         <div><label for="lbOfferUrl">Where the cover goes</label>
           <input type="text" id="lbOfferUrl" name="url" maxlength="<?= BIO_URL_MAX ?>" value="<?= $e($offer['dest']) ?>" placeholder="https://monthaus.com/…" required>
           <small><?= $offer['dest'] !== '' ? ($offer['kind'] === 'property' ? 'The listing\'s page on monthaus.com. Change it to the agent\'s page or anything else.' : 'Filled in from the post. Change it to anything else.') : 'Paste the page this post should open.' ?></small></div>
-        <div><label for="lbOfferTitle">Words for the picture</label>
+        <div><label for="lbOfferTitle">Text for the picture</label>
           <input type="text" id="lbOfferTitle" name="title" maxlength="<?= BIO_TITLE_MAX ?>" value="<?= $e(bio_clean_title((string)($offer['piece']['summary'] ?? ''))) ?>">
           <small>Not shown on the page; read aloud by screen readers.</small></div>
       </div>
@@ -217,7 +217,7 @@ admin_tool_header([
             <form method="post" action="social_linkinbio.php"><?= $hid ?><input type="hidden" name="bio_action" value="set"><input type="hidden" name="id" value="<?= $e($it['id']) ?>">
               <div class="lb-fields two">
                 <div><label>Where the cover goes</label><input type="text" name="url" maxlength="<?= BIO_URL_MAX ?>" value="<?= $e($it['url']) ?>" required></div>
-                <div><label>Words for the picture</label><input type="text" name="title" maxlength="<?= BIO_TITLE_MAX ?>" value="<?= $e($it['title'] ?? '') ?>"></div>
+                <div><label>Text for the picture</label><input type="text" name="title" maxlength="<?= BIO_TITLE_MAX ?>" value="<?= $e($it['title'] ?? '') ?>"></div>
               </div>
               <div class="lb-tools"><button type="submit" class="lb-btn soft">Save changes</button></div>
             </form>
@@ -245,7 +245,7 @@ admin_tool_header([
         <div><label for="lbCover">The picture</label><input type="file" id="lbCover" name="cover" accept="image/jpeg,image/png,image/webp" required>
           <small>JPG, PNG or WEBP. Shown as a 3:4 tile like the Instagram grid, cut from the middle.</small></div>
         <div><label for="lbUrl">Where the cover goes</label><input type="text" id="lbUrl" name="url" maxlength="<?= BIO_URL_MAX ?>" placeholder="https://monthaus.com/…" required></div>
-        <div><label for="lbTitle">Words for the picture</label><input type="text" id="lbTitle" name="title" maxlength="<?= BIO_TITLE_MAX ?>" placeholder="New listing, 123 Main St, Aspen"></div>
+        <div><label for="lbTitle">Text for the picture</label><input type="text" id="lbTitle" name="title" maxlength="<?= BIO_TITLE_MAX ?>" placeholder="New listing, 123 Main St, Aspen"></div>
       </div>
       <div class="lb-go"><button type="submit" class="lb-btn">Add to link in bio</button></div>
     </form>
