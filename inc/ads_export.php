@@ -217,6 +217,14 @@ function ads_masters(array $ad, int $scale = ADS_SLIDE_SCALE): ?array { return a
  * one). Strong (sigma .8, amount 1.4) outlined the letters.
  */
 const ADS_SHARPEN = ['medium' => [0, 0.6, 0.9, 0.02], 'light' => [0, 0.5, 0.5, 0.02]];
+/**
+ * Which of those a slide gets: 'medium' | 'light' | '' (none), for a content
+ * slide and for Presented by. OFF since the evening of 2026-11-29: after a few
+ * hours of medium (light on Presented by) she found the text no better
+ * ("let's remove that sharpening or lessen it for now. I don't think it's
+ * working"). The strengths stay above for another try.
+ */
+const ADS_SHARPEN_USE = ['slide' => '', 'agent' => ''];
 
 /** A master scaled down to $w x $h (Lanczos) and, when it was reduced, sharpened by $sharpen (a key of ADS_SHARPEN, '' = not), as a PNG; null on failure. */
 function ads_scale_down(string $png, int $w, int $h, string $sharpen = ''): ?string {
@@ -348,9 +356,9 @@ function ads_export_gif(array $ad, ?array $masters = null): ?array {
     if ($masters === null) return null;
     $pngs = [];
     foreach (array_values($masters) as $i => $m) {
-        // Medium sharpening on the way down; the Presented by slide takes the light one (its serif names read worse at medium).
+        // Sharpened on the way down as ADS_SHARPEN_USE says for this kind of slide (not at all, since she turned it off).
         $kind = (string)(($ad['frames'][$i] ?? [])['kind'] ?? '');
-        $p = ads_scale_down($m, (int)$S['w'] * $gs, (int)$S['h'] * $gs, $kind === 'agent' ? 'light' : 'medium');
+        $p = ads_scale_down($m, (int)$S['w'] * $gs, (int)$S['h'] * $gs, ADS_SHARPEN_USE[$kind === 'agent' ? 'agent' : 'slide']);
         if ($p === null) return null;
         $pngs[] = $p;
     }

@@ -4564,6 +4564,19 @@ sizes, InDesign for one-offs. The prototype, a card on social_media.php
   brokers' plain slate begins. Same day: Classic's slider reads "Photo size:
   all slides" (", all sizes" on All sizes) and is hidden while the
   Background is in hand.
+- **Sharpening is OFF again (2026-11-29, evening).** After a few hours of
+  medium she found the text no better at actual size ("I'm still not happy
+  with the way the text is rendering on the gif. 2X looks great ... let's
+  remove that sharpening or lessen it for now. I don't think it's working"):
+  `ADS_SHARPEN_USE` in inc/ads_export.php is '' for both kinds of slide (the
+  strengths stay in `ADS_SHARPEN`). Tested the same evening and ruled out:
+  Chromium's font hinting and subpixel positioning flags, and drawing at 1x
+  instead of reducing from 2x; all six came out alike at 728 x 90. What does
+  read crisper at actual size is HEAVIER TYPE (Classic's strip headline is
+  Jost 300, strokes under a pixel wide): samples of four weights are in
+  `Advertising/Export quality 2026-11-29/Type weight test 728x90/`, her
+  choice pending. She has asked both papers whether they take a 2x GIF and
+  expects a no.
 - **Listing Info (2026-11-29: "a Listing Info button that opens a modal with
   the details I can reference and copy as needed").** A button in the
   Listing card opens a window (`<dialog id="adInfo">`) with the address, the
