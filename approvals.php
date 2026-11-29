@@ -256,6 +256,12 @@ admin_tool_header([
     .ap-answer.approved { border-color:#2f6b45; }
     .ap-answer.waiting { border-color:#c9d0d9; color:#6b7a8f; }
     .ap-answer + .ap-answer, .ap-record + .ap-answer { margin-top:10px; }
+    .ap-file-hidden { position:absolute; width:1px; height:1px; opacity:0; overflow:hidden; }
+    .ap-picked { list-style:none; margin:0 0 10px; padding:0; }
+    .ap-picked li { display:flex; align-items:center; gap:10px; padding:8px 12px; border:1px solid #dfe3e8; border-radius:8px; margin-bottom:6px; font-size:14px; }
+    .ap-picked li span { flex:1; min-width:0; overflow-wrap:anywhere; }
+    .ap-picked small { color:#6b7a8f; white-space:nowrap; }
+    .ap-x { border:0; background:none; color:#8f2424; font:inherit; font-size:13px; cursor:pointer; padding:2px 4px; }
     .ap-record { margin:6px 0 0; }
     .ap-record summary { cursor:pointer; font-size:13px; color:#4a5566; padding:2px 0; }
     .ap-record textarea { display:block; width:100%; box-sizing:border-box; margin:8px 0; padding:8px 10px; border:1px solid #c9d0d9; border-radius:6px; font:inherit; font-size:14px; line-height:1.5; }
@@ -297,6 +303,8 @@ admin_tool_header([
       <div class="ap-field"><label for="apNotes">Notes</label>
         <textarea id="apNotes" name="notes" rows="5"></textarea></div>
       <div class="ap-field"><label for="apFiles">Files</label>
+        <ul class="ap-picked" id="apPicked" hidden></ul>
+        <button type="button" class="ap-btn soft ap-add" id="apAdd" hidden>Add files</button>
         <input type="file" id="apFiles" name="files[]" multiple accept="image/jpeg,image/png,image/gif,application/pdf"></div>
       <div class="ap-go">
         <button type="submit" name="go" value="send" class="ap-btn">Send for Approval</button>
@@ -371,6 +379,8 @@ admin_tool_header([
         <textarea id="apNotes" name="notes" rows="5"><?= $e($ap['notes']) ?></textarea></div>
       <div class="ap-field"><label for="apFiles">Files</label>
         <?php if ($now): ?><ul class="ap-files"><?php foreach ($now as $f) echo $file_row($f, true); ?></ul><?php endif; ?>
+        <ul class="ap-picked" id="apPicked" hidden></ul>
+        <button type="button" class="ap-btn soft ap-add" id="apAdd" hidden>Add files</button>
         <input type="file" id="apFiles" name="files[]" multiple accept="image/jpeg,image/png,image/gif,application/pdf"></div>
       <div class="ap-go">
         <button type="submit" name="go" value="send" class="ap-btn">Send for Approval</button>
@@ -456,4 +466,37 @@ admin_tool_header([
     </div>
     <?php endforeach; ?>
 <?php endif; ?>
+<script>
+// Files: each pick ADDS to the ones already chosen (a plain file field replaces them), listed with a remove button.
+(function () {
+  var input = document.getElementById('apFiles'), list = document.getElementById('apPicked'), add = document.getElementById('apAdd');
+  if (!input || !list || typeof DataTransfer === 'undefined') return;   // an old browser keeps the plain field
+  input.classList.add('ap-file-hidden');
+  add.hidden = false;
+  add.addEventListener('click', function () { input.click(); });
+  var kept = [];
+  function size(b) { return b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; }
+  function draw() {
+    var dt = new DataTransfer();
+    kept.forEach(function (f) { dt.items.add(f); });
+    input.files = dt.files;
+    list.innerHTML = '';
+    kept.forEach(function (f, i) {
+      var li = document.createElement('li'), name = document.createElement('span'), small = document.createElement('small'), x = document.createElement('button');
+      name.textContent = f.name; small.textContent = size(f.size);
+      x.type = 'button'; x.textContent = 'Remove'; x.className = 'ap-x';
+      x.addEventListener('click', function () { kept.splice(i, 1); draw(); });
+      li.appendChild(name); li.appendChild(small); li.appendChild(x); list.appendChild(li);
+    });
+    list.hidden = kept.length === 0;
+    add.textContent = kept.length ? 'Add more files' : 'Add files';
+  }
+  input.addEventListener('change', function () {
+    Array.prototype.forEach.call(input.files, function (f) {
+      if (!kept.some(function (k) { return k.name === f.name && k.size === f.size && k.lastModified === f.lastModified; })) kept.push(f);
+    });
+    draw();
+  });
+})();
+</script>
 <?php admin_tool_footer();

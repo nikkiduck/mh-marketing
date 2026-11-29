@@ -4719,6 +4719,10 @@ notes on the agent's portal, and the answer emailed back.
   those who have not answered; a take back and resend asks everyone afresh.
   The item's own `decided_*` columns hold the Not Approved, or the names of
   all who approved (the lists read them).
+- **The Files field adds** (Nikki, 2026-11-29): each pick is added to the
+  files already chosen, listed with Remove, and the button reads "Add more
+  files" (a script at the foot of approvals.php keeps them in the one
+  `files[]` field; a plain file field replaces its selection on every pick).
 - **Record an answer** (Nikki, 2026-11-29: agents "will email or call me to
   discuss and then give me a verbal approval"; then "so I can override a
   previous not approved and so that I can mark something not approved"): on
