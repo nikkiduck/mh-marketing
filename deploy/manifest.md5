@@ -6,7 +6,7 @@
 568c9320faac600845db927aa32d99c9  ad_render.php
 8738cfc0a2395dbb5262945d7087cd65  ad_saved.php
 1156fa2c5b83c56f7653ad8121c51b9b  agent.php
-acc65c98ab6a2a47efcec0a0029d3fcb  agents.php
+7fb8e4d25ce3c45b18c1b8dce60921ef  agents.php
 cb8922862f6e9f15fa755bffd4807a61  anyprop_debug.php
 94b5609c7ce17d8b602b6ae9f8c6d2fd  api/linkinbio_cover.php
 8db68990509a90ff2039183370a3f36c  api/market_reports.php
@@ -197,6 +197,7 @@ f1cd0368bc051fc2bbeeb9bc5b415894  social_media.php
 ca92c2f52d13cda06fafbebe78780a35  social_plan.php
 c9202493f2fb27ab99b920d1d5f9428c  sql/collateral_accounting_v1.sql
 9295cd5c1896217a0b7300cd53cba8b4  subscribers.php
+a2696231c2d3fd2d6e296897584a7218  teams.php
 1cd52881daba087487e2c99291de4d91  template_ad.php
 31f0f091fef8f29c9d4dc5aea10b1ffd  template_branding.php
 fa70ecf2e98157cc6ffccd30f9ae3d60  template_broker.php

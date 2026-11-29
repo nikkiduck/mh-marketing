@@ -703,6 +703,7 @@ function e($v): string { return htmlspecialchars((string)$v, ENT_QUOTES); }
         <?php // Website Order hidden 2026-10-18 (Nikki): the site lists agents alphabetically for now. website_order.php still
               // answers by URL; put the line back to show the button again.
               // <a class="btn btn-outline btn-sm" href="website_order.php"><i class="ti ti-arrows-sort"></i> Website Order</a> ?>
+        <a class="btn btn-outline btn-sm" href="teams.php" title="The team accounts and who is on each"><i class="ti ti-friends"></i> Teams</a>
         <a class="btn btn-outline btn-sm" href="leadership.php"><i class="ti ti-crown"></i> Leadership &amp; Staff</a>
         <?php if (is_super_admin()): // users.php admits super admins only ?>
         <a class="btn btn-outline btn-sm" href="users.php" title="Portal logins: who may sign in, their role, and which marketing account they see"><i class="ti ti-key"></i> Portal Users</a>

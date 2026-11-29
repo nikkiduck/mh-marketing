@@ -42,7 +42,7 @@ Nikki: "Agent Roster page should be just for agent management."
 - **The Agent Roster is `agents.php`** (it was `index.php` until that day; an
   older note or a commit message that says `index.php` for the roster means
   this file). Its header buttons are agent management only: Agent Billing,
-  Leadership & Staff, Portal Users (super admin), Sync to Website, New Agent.
+  Teams, Leadership & Staff, Portal Users (super admin), Sync to Website, New Agent.
   A tool that is not about agents gets a card on Admin Home, not a button
   here. `index.php` passes a POST on to `agents.php` with a 307, for a roster
   page somebody still had open.
@@ -605,6 +605,17 @@ follow describe the old card layout; the optional card view keeps its spirit.
 - Team MLS IDs live as `is_alias = 1` identities on the credited members only (not
   every member: WB's is on Jonathan and Scott, not Sara), never on the team.
 - Split a mixed team/person row with cron/split_team.php (see docs/AGENT_ROSTER_PLAN.md).
+- **Teams are added and changed on `teams.php`** (2026-11-29, Nikki: "Add Team
+  button, Select Brokers, functions like Weber Boxer Group"; the Teams button
+  on the roster, any admin): team name, short name (`initials`, the portal's
+  "WB Marketing" headings) and the brokers ticked, at least two, active agents
+  only. The order ticked is `team_members.sort_order`. It writes only the
+  team's `marketing_intakes` row and `team_members`, so a team made there
+  behaves as Weber Boxer Group does everywhere those are read (Approvals'
+  "Email to" ticks, the team section on each member's portal, billing, QR).
+  It does not remove a team, give it an MLS id (an alias identity on each
+  credited member, agent.php) or make its listings page on the public site
+  (site `webroot/_teams.php`, still its own list).
 
 ### Roster statuses (2026-09-22)
 - Active = with MH in the MLS; Inactive = `departure_detected_at` set (the sync
