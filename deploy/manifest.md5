@@ -1,5 +1,5 @@
 # marketing.monthaus.com deploy manifest
-# Generated 2026-11-29 11:45 from git HEAD
+# Generated 2026-11-29 11:53 from git HEAD
 5faa48f2712a6d79e0445dde7ecbf66f  ad_compress.php
 8f0dc228b0143e7ba72380f65bf08cd4  ad_export.php
 4cb9cfc12fc3dbb5d51818e254def86e  ad_listing_info.php
@@ -54,7 +54,7 @@ f32e288def93742e583d55fb02ab9b18  forgot-password.php
 1416650f629297e360a8ec92e459e0a8  inc/accounting_mail.php
 483abf8b5c660ab454647aa9426feb5f  inc/admin_tool_shell.php
 fcf2f3becc5ba51ed4332c99e8fe46aa  inc/ads.php
-40e83e0ed0972298c736f636cfcc1703  inc/ads_body.php
+e4140b90770298a87d3a9d6063473158  inc/ads_body.php
 bf01157aa460391809a7b55f09142c0d  inc/ads_compress_body.php
 4b8596647a48b55b094276c8c4d31199  inc/ads_export.php
 5422478fb5840e1e07a3c37b50f45db4  inc/ads_render.php
