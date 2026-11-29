@@ -104,7 +104,7 @@ admin_tool_header([
     .ad-saved-a button.del:hover { color:#8f2424; }
     .ad-saved-a button:disabled { color:#aab2bd; text-decoration:none; cursor:default; }
     .ad-save { display:grid; grid-template-columns:minmax(0, 1fr) auto auto; gap:10px; align-items:end; margin:0 0 6px; }
-    .ad-save .sp-btn { white-space:nowrap; }
+    .ad-save .sp-btn { white-space:nowrap; font-size:14px; padding:9px 18px; min-height:0; line-height:1.3; margin:0 0 1px; }
     .ad-save-msg { margin:0 0 14px; font-size:13px; color:#6b7a8f; min-height:1.2em; }
     .ad-add .sp-note { margin:0; }
     .ad-side .ad-grad .sp-ranges { grid-template-columns:1fr; }
