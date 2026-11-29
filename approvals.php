@@ -157,7 +157,10 @@ if ($ready && isset($_GET['email']) && ($ap = ap_get($conn, (int)($_GET['id'] ??
          . ' &nbsp;&middot;&nbsp; <b>To:</b> ' . $e(implode(', ', array_map(fn($p) => $p['name'], $to)) ?: 'nobody ticked yet')
          . ' &nbsp;&middot;&nbsp; ' . ($m['attached'] ? count($files) . (count($files) === 1 ? ' file attached' : ' files attached') : 'no attachment (too large): link only')
          . ' &nbsp;&middot;&nbsp; <a href="approvals.php?id=' . (int)$ap['id'] . '" style="color:#aebbcc;">Back</a></div>';
-    echo preg_replace('/<body[^>]*>/', '$0' . $bar, $m['html'], 1);
+    // On screen the button opens the agent's page as a preview (the real link is for the agent's own sign-in, and stops an admin with a 403).
+    $as   = (int)($to[0]['id'] ?? $ap['intake_id']);
+    $html = str_replace(ap_e(rtrim(SITE_URL, '/') . '/portal/approvals.php?id=' . (int)$ap['id']), ap_e('/portal/approvals.php?preview=' . $as . '&id=' . (int)$ap['id']), $m['html']);
+    echo preg_replace('/<body[^>]*>/', '$0' . $bar, $html, 1);
     exit;
 }
 
