@@ -4604,6 +4604,16 @@ sizes, InDesign for one-offs. The prototype, a card on social_media.php
   but cannot be opened. A new field on the form is saved by itself as long
   as it has a name; one that needs a default refreshed on opening goes into
   `ownDefaults()` and `restore()`. Nothing is saved automatically.
+- **Text 2 reads the same on every slide (2026-11-29: "make the 3rd lines
+  match across the slides. I like the white of the price on the second slide
+  but it doesn't carry over to my newly created 3rd slide").** Text 2 is
+  drawn white in the price's style whether it holds the price or the beds
+  and baths, on every slide, in both layouts (Classic: the specs rows take
+  the `price` class in `ads_render_frame()`, and that size is now fitted to
+  the column like the capitals; Full Bleed: `$last` is always class `p` in
+  `ads_content()`). Text 1 stays the quieter capitals. A slide she adds is
+  still kind `headline` underneath (only the second slot's Text 2 STARTS as
+  the list price); the look no longer depends on that.
 - **Listing Info (2026-11-29: "a Listing Info button that opens a modal with
   the details I can reference and copy as needed").** A button in the
   Listing card opens a window (`<dialog id="adInfo">`) with the address, the

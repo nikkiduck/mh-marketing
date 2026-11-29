@@ -110,7 +110,7 @@ function ads_content(array $ad, int $i): array {
     $specsShort = ads_specs_parts($l)['short'];
     if (($f['line1'] ?? null) !== null) $addr = $addr0 = trim((string)$f['line1']);
     if (($f['line2'] ?? null) !== null) $specs = $specsShort = trim((string)$f['line2']);
-    $last = $kind === 'price' ? ($price !== '' ? ['p', $price] : ['c', $specs]) : ['c', $specs];
+    $last = ['p', ($kind === 'price' && $price !== '') ? $price : $specs];   // Text 2 in one style on every slide, the price's white (2026-11-29)
     $rows = array_values(array_filter([['c', $addr], $last], fn($r) => $r[1] !== ''));
     $rows0 = array_values(array_filter([['c', $addr0], $last], fn($r) => $r[1] !== ''));
     $head = array_slice(array_values(array_filter(array_map('trim', preg_split('/\n+/', $headline) ?: []), fn($x) => $x !== '')), 0, 2);

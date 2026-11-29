@@ -418,8 +418,11 @@ function ads_render_frame(array $ad, int $i, ?string $base = null, bool $export 
     // The lines under the headline, each a [class, text]; the capitals are one size, fitted to the longest.
     $rows = [];
     foreach (($kind === 'agent' ? [] : ($S['lines'][$kind] ?? [])) as $t) {
-        if ($t === 'price') { if ($price !== '') $rows[] = ['price', $price]; elseif ($tok['specs'] !== '') $rows[] = ['caps', $tok['specs']]; }
-        elseif (($tok[$t] ?? '') !== '') $rows[] = ['caps', $tok[$t]];
+        // Text 2 reads the same on every slide: white, in the price's style, whether it holds the price or the beds and
+        // baths (Nikki, 2026-11-29: "make the 3rd lines match across the slides. I like the white of the price"). Text 1 is
+        // the quieter capitals.
+        if ($t === 'price') { if ($price !== '') $rows[] = ['price', $price]; elseif ($tok['specs'] !== '') $rows[] = ['price', $tok['specs']]; }
+        elseif (($tok[$t] ?? '') !== '') $rows[] = [str_starts_with($t, 'specs') ? 'price' : 'caps', $tok[$t]];
     }
     $capsBase = round($Cc['size'] * $k, 1);
     if (isset($Cc['steps'])) {
@@ -429,6 +432,7 @@ function ads_render_frame(array $ad, int $i, ?string $base = null, bool $export 
         foreach ($rows as [$cls, $text]) if ($cls === 'caps') $capsSize = min($capsSize, ads_fit((float)$Cc['size'], mb_strlen($text), $textW, .54 + ($sw > 500 ? .02 : 0) + $Cc['ls'], .72));   // a heavier capital is a little wider
     }
     $priceSize = round($S['price']['size'] * $k, 1);
+    foreach ($rows as [$cls, $text]) if ($cls === 'price') $priceSize = min($priceSize, ads_fit($priceSize, mb_strlen($text), $textW, .56 + ($sw > 500 ? .02 : 0) + $Cc['ls'], .72));   // Text 2 can be long now: it is fitted too
 
     $fontCss = social_font_css($base, $export);
     $headSrc = fn(array $a) => ($export && !empty($a['headshot_file'])) ? 'file://' . $a['headshot_file'] : (string)($a['headshot_url'] ?? '');
@@ -544,6 +548,7 @@ function ads_render_frame(array $ad, int $i, ?string $base = null, bool $export 
          . ".caps{margin:" . round($Cc['gap'] * $k) . "px 0 0;font-size:{$capsSize}px;font-weight:{$sw};letter-spacing:{$Cc['ls']}em;text-transform:uppercase;color:{$c['accent']};line-height:1.5" . (isset($Cc['steps']) ? '' : ';white-space:nowrap') . "}\n"
          . ".caps+.caps{margin-top:{$Cc['gap2']}px}\n"
          . ".price{margin:{$S['price']['gap']}px 0 0;font-size:{$priceSize}px;font-weight:{$sw};letter-spacing:{$Cc['ls']}em;text-transform:uppercase;color:{$c['text']};line-height:1.4;white-space:nowrap}\n"
+         . ".h+.price{margin-top:" . round($Cc['gap'] * $k) . "px}.price+.price{margin-top:{$Cc['gap2']}px}\n"   // Text 2 straight under the headline, or on two lines (320 x 100)
          . $logoCss
          // The Presented by slide: the headshot, then the words beside it.
          . ".pres{position:absolute;left:{$pad}px;width:{$textW}px;" . $place($A) . ";display:flex;align-items:center;gap:" . round($A['gap'] * $k) . "px}\n"
