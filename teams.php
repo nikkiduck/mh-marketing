@@ -293,7 +293,6 @@ admin_tool_header([
               </form>
             </details>
             <a class="tm-btn soft" href="agent.php?id=<?= $t['id'] ?>">Open account</a>
-            <a class="tm-btn soft" href="approvals.php?new=1&amp;agent=<?= $t['id'] ?>">Send for approval</a>
           </div>
         </li>
         <?php endforeach; ?>
