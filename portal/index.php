@@ -140,6 +140,15 @@ portal_header($ctx, 'Home', 'home');
     </div>
   </div>
 
+  <?php // Creative waiting for their approval (2026-11-29): first thing on the page, one row per item, until it is answered.
+        foreach ($ctx['approvals']['waiting'] ?? [] as $w): ?>
+  <a class="pt-card pt-ap-wait" href="<?= ph(portal_url($ctx, '/portal/approvals.php', ['id' => (int)$w['id']])) ?>">
+    <span><span class="pt-state pt-ap-state sent">Waiting for your approval</span>
+      <b><?= ph($w['title']) ?></b></span>
+    <span class="pt-card-go">Review and respond ›</span>
+  </a>
+  <?php endforeach; ?>
+
   <?php // Home mirrors the menu (Nikki, 2026-10-12): My Profile, My Marketing, My Tools. ?>
   <div class="pt-cards">
     <a class="pt-card" href="<?= ph(portal_url($ctx, '/portal/profile.php')) ?>">

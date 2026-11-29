@@ -22,6 +22,7 @@ require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/schema.php';
 require_once __DIR__ . '/whats_new.php';   // What's New: the bell and the banner in the header (2026-11-14)
+require_once __DIR__ . '/approvals.php';   // Approvals: what is waiting for the person, for the menu and Home (2026-11-29)
 
 /** Where agents' questions and requests go (Nikki, 2026-10-01: the team inbox, not a person). */
 if (!defined('PORTAL_MARKETING_EMAIL')) define('PORTAL_MARKETING_EMAIL', 'marketing@monthaus.com');
@@ -327,6 +328,9 @@ function portal_context(mysqli $conn): array {
     // What's New (2026-11-14): worked out here, while the connection is open; portal_header() only draws it.
     try { $ctx['whats_new'] = wn_portal_state($conn, $ctx); }
     catch (Throwable $e) { error_log('whats_new: ' . $e->getMessage()); $ctx['whats_new'] = ['items' => [], 'new' => [], 'new_more' => 0, 'latest' => 0, 'can_mark' => false]; }
+    // Approvals (2026-11-29): what has been sent to them, and what is waiting for an answer. null until sql/approvals_v1.sql has run.
+    try { $ctx['approvals'] = ap_ready($conn) ? ap_portal_summary($conn, $ctx) : null; }
+    catch (Throwable $e) { error_log('approvals: ' . $e->getMessage()); $ctx['approvals'] = null; }
     return $ctx;
 }
 
@@ -577,6 +581,7 @@ function portal_nav(): array {
             'ads'    => ['Advertising', '/portal/advertising.php'],
             'orders' => ['Collateral', '/portal/orders.php'],
             'memberships' => ['Memberships', '/portal/memberships.php'],   // chambers, associations, clubs Mont Haus joined for them (2026-10-14)
+            'approvals' => ['Approvals', '/portal/approvals.php'],   // creative sent for their approval (2026-11-29); portal_header() leaves it out for a person who has never been sent any
         ]],
         'tools'     => ['My Tools', null, [
             'social'    => ['Templates', '/portal/templates.php'],   // "Templates" (Nikki, 2026-10-13): a landing with the Instagram Post and Listing Flyer tools, which switch between each other. First under My Tools since 2026-11-28 (Nikki)
@@ -692,6 +697,7 @@ function portal_send_item(array $ctx): array {
 
 function portal_header(array $ctx, string $title, string $active, array $jump = []): void {
     $nav   = portal_nav();
+    if (empty($ctx['approvals']['n']) && $active !== 'approvals') unset($nav['marketing'][2]['approvals']);   // Approvals: in the menu once they have been sent something
     if ($send = portal_send_item($ctx)) {
         if (empty($send['send'][2])) $nav['tools'][2] = $send + $nav['tools'][2];   // the single B2B Portal link: in My Tools too
         $nav += $send;                                                              // and after My Tools: that link, or the MH Send menu

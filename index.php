@@ -3,7 +3,7 @@
  * index.php — Admin Home: the landing page of the admin side (Nikki,
  * 2026-11-14: "Agent Roster page should be just for agent management").
  *
- * One card per area, in the order she gave: Agent Roster, Social Media,
+ * One card per area, in the order she gave: Agent Roster, Approvals (added 2026-11-29), Social Media,
  * Digital + Print, MH Send, Blog, Market Reports, Hot Sheets, QR Codes, Agent Billing, Brand
  * Guidelines, Portal Users, What's New, Anyprop Feed. (2026-11-28: Templates
  * was folded into Social Media, its print tools into Digital + Print, which
@@ -41,12 +41,20 @@ if (mk_table_exists($conn, 'hs_pipeline_transactions')) {
     if ($r) $pipeline_pending = (int)$r->fetch_row()[0];
 }
 
+// Approvals (2026-11-29): creative waiting for an agent's answer, and answers that asked for changes.
+$ap_wait = 0; $ap_changes = 0;
+if (mk_table_exists($conn, 'approvals')) {
+    $r = $conn->query("SELECT status, COUNT(*) FROM approvals WHERE status IN ('sent','changes') GROUP BY status");
+    while ($r && ($row = $r->fetch_row())) { if ($row[0] === 'sent') $ap_wait = (int)$row[1]; else $ap_changes = (int)$row[1]; }
+}
+
 $super = is_super_admin();
 $e = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
 
 // title, href, icon, what it is, opens a new tab, shown
 $cards = [
     ['Agent Roster',     'agents.php',                 'users',           'Every agent: profiles, onboarding, website approval, leadership and staff.', false, true],
+    ['Approvals',        'approvals.php',              'checkbox',        'Send creative to an agent for approval, and see what is waiting and what came back.', false, true],   // Nikki, 2026-11-29
     ['Social Media',     'social_media.php',           'brand-instagram', 'Every post, story and video tool: the weekly plans, the pieces they call for, and the agents\' post tool for any agent.', false, true],   // Templates folded in (Nikki, 2026-11-28); a card on it is drawn only for a role that can open it
     ['Digital + Print',  'digital_print.php',          'ad-2',            'Property ads for the Vail Daily and Aspen Daily News sites, and the printed listing flyer and one-page brochure.', false, true],   // Digital Ads + the Print Templates (Nikki, 2026-11-28)
     ['MH Send',          'https://send.monthaus.com/', 'send',            'B2Bs, Client Emails and mailing lists. Same Microsoft sign-in.', true, $super],
@@ -88,6 +96,12 @@ admin_tool_header([
           <p><?= $e($sub) ?></p>
           <?php if ($href === 'hot_sheet_preview.php' && $pipeline_pending): ?>
           <span class="ah-badge"><?= $pipeline_pending ?> Pipeline deal<?= $pipeline_pending === 1 ? '' : 's' ?> to review</span>
+          <?php endif; ?>
+          <?php if ($href === 'approvals.php' && $ap_changes): ?>
+          <span class="ah-badge"><?= $ap_changes ?> with changes requested</span>
+          <?php endif; ?>
+          <?php if ($href === 'approvals.php' && $ap_wait): ?>
+          <span class="ah-badge"><?= $ap_wait ?> waiting for an answer</span>
           <?php endif; ?>
         </div>
       </a>

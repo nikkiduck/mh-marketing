@@ -4617,6 +4617,52 @@ sizes, InDesign for one-offs. The prototype, a card on social_media.php
   design decisions pending now that she can see every size.
 
 
+## Approvals (2026-11-29)
+
+Nikki: creative (a GIF ad, a print PDF, a brochure, anything) uploaded for an
+agent, sent for approval by email, answered Approved or Not Approved with
+notes on the agent's portal, and the answer emailed back.
+
+- **Tables** `approvals`, `approval_files`, `approval_events`
+  (sql/approvals_v1.sql). Rules and both emails: `inc/approvals.php`. Admin
+  side: `approvals.php` (a card on Admin Home with what is waiting and what
+  came back, and an Approvals link in the agent page's tab bar: a `.tab-link`,
+  not a `.tab-btn`, so the tab script leaves it alone). Agent side:
+  `portal/approvals.php`. Files are in CREATIVES_DIR, served by
+  `creative.php?approval_file=` and `portal/asset.php?approval_file=`.
+- **An item is for one account.** On a team the sender TICKS which members
+  get the email (Nikki: "let me tick who gets the email"; none are ticked to
+  begin with); every member sees it on their portal and the first answer
+  settles it (the UPDATE only matches status `sent`).
+- **The email comes from the sender, by name, with their own phone and
+  address** (Nikki: "this needs to come directly from me so that the agents
+  don't feel like they're being automated"). The one exception to "agent copy
+  says the marketing team". The sender is whoever is signed in; the phone is
+  the mobile on their own roster row, matched by sign-in address
+  (`ap_sender()`). The email and the page both say to call or email them any
+  time. The answer is emailed to whoever sent it, from portal@monthaus.com
+  with Reply-To the agent.
+- **Files are attached when together they are 7 MB or less**
+  (`AP_ATTACH_MAX_BYTES`), else the email has the link only. The picture in
+  the email is the thumbnail embedded in the message (the portal's copy needs
+  a sign-in).
+- **Versions.** A Not Approved is followed by "Upload a new version" on the
+  SAME item: the files are carried over as new rows naming the same stored
+  files (a stored file is removed only when no row names it), she swaps in
+  the new ones and sends. Earlier versions and both sides' notes stay under
+  the item. Not Approved needs notes; Approved does not.
+- **An agent never sees a draft** (`ap_visible_round()`): not the item, not
+  its files. While a new version is being prepared they see the last one
+  sent. The sender's "See their page" is the portal with `?preview=`, which
+  shows the draft marked as one, with the buttons off; "See the email" and
+  "Email me a test" show the email before it goes.
+- **Approvals is in the portal's My Marketing menu only for a person who has
+  been sent something**; Home leads with a row per item waiting for an answer.
+- No reminders are sent by themselves: "Send again" on a waiting item.
+- Tests: the APPROVALS block of tests/render_portal.php (who sees what, who
+  can answer, the files). Five older assertions in that file were already
+  failing before this (home, the menu, Brand Tools, yard signs, profile).
+
 ## What's New (2026-11-14)
 
 Nikki: "B2B has a What's New notification system. I'd like to create

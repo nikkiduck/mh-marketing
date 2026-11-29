@@ -2017,6 +2017,9 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
       margin-bottom:-2px; white-space:nowrap; transition:color .15s, border-color .15s;
       display:inline-flex; align-items:center; gap:6px;
     }
+    .tab-link { padding:10px 18px; font-size:13px; font-weight:600; color:#6b7280; border-bottom:2px solid transparent; margin-bottom:-2px;
+                white-space:nowrap; display:inline-flex; align-items:center; gap:6px; text-decoration:none; }
+    .tab-link:hover { color:#111; text-decoration:none; }
     .tab-btn:hover { color:#111; }
     .tab-btn.active { color:#111; border-bottom-color:#111; }
     .tab-btn .badge { background:#4a5566; color:#fff; border-radius:10px;
@@ -2910,6 +2913,9 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
       <i class="ti ti-notes"></i> Notes
       <?php if ($notes): ?><span class="badge" style="background:#6b7280;"><?= count($notes) ?></span><?php endif; ?>
     </button>
+    <?php // Approvals (2026-11-29) is its own page, not a panel here: a link drawn like a tab. Not a .tab-btn, which the tab script and the phone menu take for a panel.
+          // The phone menu therefore does not list it; it is on Admin Home there. ?>
+    <a class="tab-link" href="approvals.php?agent=<?= (int)$id ?>"><i class="ti ti-checkbox"></i> Approvals</a>
     <?php else: ?>
     <span class="hint" style="align-self:center;margin-left:10px;">Staff: not an agent. Shown on the Leadership page only.</span>
     <?php endif; ?>

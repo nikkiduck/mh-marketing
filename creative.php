@@ -8,6 +8,7 @@
  *   creative.php?asset=12&thumb=1    → its thumbnail (JPEG made at upload)
  *   creative.php?asset=12&dl=1       → download
  *   creative.php?order=42[&thumb=1|&dl=1]   → a collateral order's proof
+ *   creative.php?approval_file=7[&thumb=1|&dl=1]   → a file sent for approval (approvals.php)
  *
  * Files live outside the web root (CREATIVES_DIR) and are only reachable
  * through here and through portal/asset.php, which asks a different question
@@ -25,12 +26,16 @@ require_role('admin');
 $asset_id  = (int)($_GET['asset'] ?? 0);
 $order_id  = (int)($_GET['order'] ?? 0);
 $pocket_id = (int)($_GET['pocket'] ?? 0);   // a pocket listing's photo (sql/pocket_listings_v1.sql, 2026-10-14)
-if (!$asset_id && !$order_id && !$pocket_id) { http_response_code(400); exit('Missing asset, order or pocket.'); }
+$apfile_id = (int)($_GET['approval_file'] ?? 0);   // a file sent for approval (sql/approvals_v1.sql, 2026-11-29)
+if (!$asset_id && !$order_id && !$pocket_id && !$apfile_id) { http_response_code(400); exit('Missing asset, order or pocket.'); }
 
 // Table and columns chosen here, never from input; only a bound integer reaches the query.
 if ($asset_id) {
     $sql  = "SELECT image_file, image_orig_name, image_thumb FROM marketing_campaign_assets WHERE id = ? LIMIT 1";
     $want = $asset_id;
+} elseif ($apfile_id) {
+    $sql  = "SELECT file AS image_file, orig_name AS image_orig_name, thumb AS image_thumb FROM approval_files WHERE id = ? LIMIT 1";
+    $want = $apfile_id;
 } elseif ($pocket_id) {
     $sql  = "SELECT photo_file, photo_orig_name, photo_thumb FROM pocket_listings WHERE id = ? LIMIT 1";
     $want = $pocket_id;

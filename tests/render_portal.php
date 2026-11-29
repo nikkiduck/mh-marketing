@@ -43,6 +43,7 @@ mkdir($SB . '/inc', 0777, true);
 mkdir($SB . '/portal', 0777, true);
 foreach (['portal/index.php', 'portal/qr.php', 'portal/spend.php', 'portal/receipt.php', 'portal/advertising.php', 'portal/orders.php', 'portal/memberships.php',
           'portal/asset.php', 'portal/hotsheets.php', 'portal/brand.php', 'portal/profile.php', 'portal/elevation.php', 'portal/elevation_save.php', 'portal/elevation_print.php', 'portal/elevation_pdf.php', 'portal/contact.php', 'portal/brand_guidelines.php', 'portal/business_cards.php', 'portal/yard_signs.php', 'inc/brand_embed.php', 'brand-guidelines/index.html', 'brand-guidelines/assets/css/brand-guidelines.css', 'inc/portal.php', 'inc/elevation.php', 'inc/portal_hotsheets.php', 'inc/qr.php', 'inc/schema.php', 'inc/config.php', 'inc/financials.php',
+          'portal/approvals.php', 'inc/approvals.php',
           'inc/creatives.php', 'inc/whats_new.php', 'inc/boards.php', 'inc/agent_lifecycle.php', 'inc/_onboarding.php'] as $f) {
     if (!is_file("{$ROOT}/{$f}")) { fwrite(STDERR, "FATAL: missing {$f}\n"); exit(1); }
     @mkdir(dirname("{$SB}/{$f}"), 0777, true);
@@ -91,13 +92,15 @@ class mh_stmt {
         if (strlen($types) !== count($vars)) throw new RuntimeException("bind_param: {$types} for " . count($vars) . " args");
         $this->vars = $vars; return true;
     }
-    public function execute(): bool { $this->res = $this->db->run($this->sql, $this->vars); return true; }
+    public function execute(): bool { $this->db->affected_rows = 0; $this->res = $this->db->run($this->sql, $this->vars); $this->affected_rows = $this->db->affected_rows; return true; }
     public $res = [];
+    public int $affected_rows = 0;
     public function get_result() { return new mh_result($this->res); }
     public function close(): bool { return true; }
 }
 class mysqli {
     public int $insert_id = 0;
+    public int $affected_rows = 0;
     public string $error = '';
     private array $D;
     public function __construct() { $this->D = json_decode(file_get_contents(__DIR__ . '/../scenario.json'), true)['db']; }
@@ -261,6 +264,43 @@ class mysqli {
         if (preg_match('/^UPDATE elevation_plans SET plan = /', $sql)) { $this->write('plan_update', $p); return []; }
         if (preg_match('/^UPDATE elevation_plans SET name = /', $sql)) { $this->write('plan_rename', $p); return []; }
         if (preg_match('/^DELETE FROM elevation_plans/', $sql))        { $this->write('plan_delete', $p); return []; }
+        // Approvals (sql/approvals_v1.sql, 2026-11-29): the list is scoped by the context's ids; one file by id for
+        // the owners only; an answer only lands on an item that is still waiting.
+        if (preg_match('/FROM approvals a JOIN marketing_intakes i ON i\.id = a\.intake_id\s+WHERE a\.intake_id IN \(([0-9, ]+)\)/', $sql, $m)) {
+            $in = array_map('intval', explode(',', $m[1]));
+            $by = array_column($D['intakes'], null, 'id');
+            $rows = array_values(array_filter($D['approvals'] ?? [], fn($a) => in_array((int)$a['intake_id'], $in, true)));
+            usort($rows, fn($x, $y) => [$y['status'] === 'sent', $y['id']] <=> [$x['status'] === 'sent', $x['id']]);
+            return self::s(array_map(fn($a) => $a + ['agent_name' => $by[$a['intake_id']]['agent_name'] ?? '', 'entity_type' => $by[$a['intake_id']]['entity_type'] ?? 'agent'], $rows));
+        }
+        if (preg_match('/FROM approval_files f JOIN approvals a ON a\.id = f\.approval_id\s+WHERE f\.id = \? AND a\.intake_id IN \(([0-9, ]+)\)/', $sql, $m)) {
+            $in = array_map('intval', explode(',', $m[1]));
+            $aps = array_column($D['approvals'] ?? [], null, 'id'); $rows = [];
+            foreach ($D['approval_files'] ?? [] as $f) {
+                $a = $aps[$f['approval_id']] ?? null;
+                if ((int)$f['id'] === (int)$p[0] && $a && in_array((int)$a['intake_id'], $in, true))
+                    $rows[] = ['image_file' => $f['file'], 'image_orig_name' => $f['orig_name'], 'image_thumb' => $f['thumb'], 'f_round' => $f['round'], 'round' => $a['round'], 'status' => $a['status']];
+            }
+            return self::s($rows);
+        }
+        if (preg_match('/FROM approval_files WHERE approval_id = \?/', $sql)) {
+            return self::s(array_values(array_filter($D['approval_files'] ?? [], fn($f) => (int)$f['approval_id'] === (int)$p[0])));
+        }
+        if (preg_match('/FROM approval_files WHERE approval_id IN \(([0-9, ]+)\)/', $sql, $m)) {
+            $in = array_map('intval', explode(',', $m[1]));
+            return self::s(array_values(array_filter($D['approval_files'] ?? [], fn($f) => in_array((int)$f['approval_id'], $in, true))));
+        }
+        if (preg_match('/FROM approval_events WHERE approval_id = \?/', $sql)) {
+            return self::s(array_values(array_filter($D['approval_events'] ?? [], fn($x) => (int)$x['approval_id'] === (int)$p[0])));
+        }
+        if (preg_match("/^UPDATE approvals SET status = \?, decided_at = NOW\(\), .* WHERE id = \? AND status = 'sent'/", $sql)) {
+            foreach ($D['approvals'] ?? [] as $a) if ((int)$a['id'] === (int)$p[4] && $a['status'] === 'sent') { $this->affected_rows = 1; $this->write('ap_decide', $p); }
+            return [];
+        }
+        if (preg_match('/^INSERT INTO approval_events/', $sql)) { $this->write('ap_event', $p); return []; }
+        if (preg_match('/SELECT cell_phone FROM marketing_intakes WHERE mh_email = \?/', $sql)) {
+            return ($p[0] ?? '') === 'nikki.boxer@monthaus.com' ? [['9705550199']] : [];
+        }
         throw new RuntimeException("stub mysqli: no fixture for SQL:\n" . trim($sql));
     }
     public function query(string $sql) { return new mh_result($this->run($sql, [])); }
@@ -362,6 +402,34 @@ function scenario(array $over = []): array {
                 ['id' => 42, 'intake_id' => 7, 'address' => 'KC Secret Pocket Rd', 'city' => 'Vail', 'list_price' => 9999999, 'beds' => null, 'baths' => null, 'sqft' => null, 'is_rental' => 0, 'status' => 'available', 'notes' => '',
                  'photo_file' => 'KCPKT.jpg', 'photo_orig_name' => 'kc.jpg', 'photo_thumb' => null, 'photo_uploaded_at' => null],
             ],
+            // Approvals (sql/approvals_v1.sql): one waiting for Jackson; Kim's, never his; a draft he must not see;
+            // the team's, for its members; and one whose second version is still a draft (he sees version 1 only).
+            'approvals' => [
+                ['id' => 91, 'intake_id' => 6, 'title' => 'Vail Daily Half Page', 'notes' => 'JH NOTE: check the phone number', 'round' => 1, 'status' => 'sent', 'recipients' => '',
+                 'sent_at' => '2026-11-29 18:00:00', 'sent_by' => 1, 'decided_at' => null, 'decided_by' => null, 'decided_name' => '', 'decision_notes' => null, 'created_by' => 1, 'created_at' => '2026-11-29 17:00:00', 'updated_at' => '2026-11-29 18:00:00'],
+                ['id' => 92, 'intake_id' => 7, 'title' => 'KC SECRET BROCHURE', 'notes' => 'KC SECRET NOTES', 'round' => 1, 'status' => 'sent', 'recipients' => '',
+                 'sent_at' => '2026-11-29 18:00:00', 'sent_by' => 1, 'decided_at' => null, 'decided_by' => null, 'decided_name' => '', 'decision_notes' => null, 'created_by' => 1, 'created_at' => '2026-11-29 17:00:00', 'updated_at' => '2026-11-29 18:00:00'],
+                ['id' => 93, 'intake_id' => 6, 'title' => 'JH DRAFT POSTCARD', 'notes' => 'DRAFT NOTES', 'round' => 1, 'status' => 'draft', 'recipients' => '',
+                 'sent_at' => null, 'sent_by' => null, 'decided_at' => null, 'decided_by' => null, 'decided_name' => '', 'decision_notes' => null, 'created_by' => 1, 'created_at' => '2026-11-29 17:00:00', 'updated_at' => '2026-11-29 17:00:00'],
+                ['id' => 94, 'intake_id' => 8, 'title' => 'WB Summer Ad', 'notes' => '', 'round' => 1, 'status' => 'sent', 'recipients' => '30',
+                 'sent_at' => '2026-11-28 18:00:00', 'sent_by' => 1, 'decided_at' => null, 'decided_by' => null, 'decided_name' => '', 'decision_notes' => null, 'created_by' => 1, 'created_at' => '2026-11-28 17:00:00', 'updated_at' => '2026-11-28 18:00:00'],
+                ['id' => 95, 'intake_id' => 6, 'title' => 'JH Sign Rider', 'notes' => 'V2 DRAFT NOTES', 'round' => 2, 'status' => 'draft', 'recipients' => '',
+                 'sent_at' => '2026-11-20 18:00:00', 'sent_by' => 1, 'decided_at' => '2026-11-21 18:00:00', 'decided_by' => 101, 'decided_name' => 'Jackson Horn', 'decision_notes' => 'Make the logo bigger', 'created_by' => 1, 'created_at' => '2026-11-20 17:00:00', 'updated_at' => '2026-11-22 17:00:00'],
+            ],
+            'approval_files' => [
+                ['id' => 911, 'approval_id' => 91, 'round' => 1, 'file' => 'AP91.jpg', 'orig_name' => 'vail-daily-half.jpg', 'thumb' => 'AP91_thumb.jpg', 'bytes' => 2000000, 'sort_order' => 1],
+                ['id' => 912, 'approval_id' => 91, 'round' => 1, 'file' => 'AP91.pdf', 'orig_name' => 'vail-daily-half-print.pdf', 'thumb' => null, 'bytes' => 9000000, 'sort_order' => 2],
+                ['id' => 921, 'approval_id' => 92, 'round' => 1, 'file' => 'KCAP.pdf', 'orig_name' => 'kc-secret.pdf', 'thumb' => null, 'bytes' => 1, 'sort_order' => 1],
+                ['id' => 931, 'approval_id' => 93, 'round' => 1, 'file' => 'JHDRAFT.jpg', 'orig_name' => 'draft-postcard.jpg', 'thumb' => null, 'bytes' => 1, 'sort_order' => 1],
+                ['id' => 941, 'approval_id' => 94, 'round' => 1, 'file' => 'WBAD.gif', 'orig_name' => 'wb-summer.gif', 'thumb' => 'WBAD_thumb.jpg', 'bytes' => 1, 'sort_order' => 1],
+                ['id' => 951, 'approval_id' => 95, 'round' => 1, 'file' => 'RIDER1.jpg', 'orig_name' => 'rider-v1.jpg', 'thumb' => null, 'bytes' => 1, 'sort_order' => 1],
+                ['id' => 952, 'approval_id' => 95, 'round' => 2, 'file' => 'RIDER2.jpg', 'orig_name' => 'rider-v2-unsent.jpg', 'thumb' => null, 'bytes' => 1, 'sort_order' => 1],
+            ],
+            'approval_events' => [
+                ['id' => 1, 'approval_id' => 95, 'round' => 1, 'kind' => 'sent', 'user_id' => 1, 'who' => 'Nikki Boxer', 'notes' => 'FIRST TRY NOTES', 'detail' => 'Emailed Jackson Horn', 'created_at' => '2026-11-20 18:00:00'],
+                ['id' => 2, 'approval_id' => 95, 'round' => 1, 'kind' => 'changes', 'user_id' => 101, 'who' => 'Jackson Horn', 'notes' => 'Make the logo bigger', 'detail' => '', 'created_at' => '2026-11-21 18:00:00'],
+                ['id' => 3, 'approval_id' => 91, 'round' => 1, 'kind' => 'sent', 'user_id' => 1, 'who' => 'Nikki Boxer', 'notes' => 'JH NOTE: check the phone number', 'detail' => 'Emailed Jackson Horn', 'created_at' => '2026-11-29 18:00:00'],
+            ],
             // Elevation plans (sql/elevation_plans_v1.sql): Jackson's working plan and one he saved; Kim's, never his.
             'plans' => [
                 ['id' => 81, 'intake_id' => 6, 'kind' => 'working', 'name' => '', 'plan' => '{"goal":450000,"tax":30,"expenses":60000,"split":70,"price":4000000,"rate":2.5,"weeks":48,"apptRate":10,"agreeRate":40,"closeRate":75,"q1":20,"q2":25,"q3":30,"q4":25,"markets":["Aspen"],"n1":"JH WORKING NOTE","n2":"","n3":""}',
@@ -398,7 +466,8 @@ http_response_code(!empty($scen['mail_fails']) ? 500 : 202);
 PHP);
 $log  = $SB . '/server.log';
 file_put_contents($SB . '/scenario.json', json_encode(scenario()));
-$pid = (int)trim(shell_exec(sprintf('PHP_CLI_SERVER_WORKERS=4 MH_BOARDS_CACHE=' . escapeshellarg($SB . '/boards.json') . ' MH_SENDGRID_URL=%s php -n -d extension=curl -d extension=mbstring -d session.save_path=%s -S 127.0.0.1:%d -t %s > %s 2>&1 & echo $!',
+@mkdir($SB . '/apmail');
+$pid = (int)trim(shell_exec(sprintf('PHP_CLI_SERVER_WORKERS=4 MH_AP_MAIL_DIR=' . escapeshellarg($SB . '/apmail') . ' MH_BOARDS_CACHE=' . escapeshellarg($SB . '/boards.json') . ' MH_SENDGRID_URL=%s php -n -d extension=curl -d extension=mbstring -d session.save_path=%s -S 127.0.0.1:%d -t %s > %s 2>&1 & echo $!',
     escapeshellarg("http://127.0.0.1:{$PORT}/fake_sendgrid.php"), escapeshellarg($SB), $PORT, escapeshellarg($SB), escapeshellarg($log))));
 register_shutdown_function(function () use ($pid, $SB) { if ($pid > 0) @exec("kill {$pid} 2>/dev/null"); @exec('rm -rf ' . escapeshellarg($SB)); });
 for ($i = 0, $up = false; $i < 60 && !$up; $i++) { $fp = @fsockopen('127.0.0.1', $PORT, $e, $s, 0.2); if ($fp) { fclose($fp); $up = true; } else usleep(120000); }
@@ -895,6 +964,84 @@ ok('before the migration: a 403 naming it', $c === 403 && has($b, 'portal_identi
 [$c, , $b] = req('jackson', '/portal/', null, ['db' => ['intakes' => [0 => ['is_active' => 0]]]]);
 ok('an archived account is refused', $c === 403 && has($b, 'no longer active'), "{$c}");
 
+echo "\nAPPROVALS\n";
+$apmail = fn() => array_values(array_filter(array_map(fn($f) => json_decode((string)file_get_contents($f), true), glob($SB . '/apmail/*.json') ?: [])));
+$apclear = function () use ($SB) { foreach (glob($SB . '/apmail/*') ?: [] as $f) @unlink($f); };
+[$c, , $b] = req('jackson', '/portal/');
+ok('home leads with what is waiting for his approval, and the menu has Approvals', $c === 200 && no_fatal($b) && has($b, 'Waiting for your approval') && has($b, 'Vail Daily Half Page')
+   && has($b, '/portal/approvals.php?id=91') && has($b, '>Approvals<') && !has($b, 'JH DRAFT POSTCARD') && !has($b, 'KC SECRET') && !has($b, 'WB Summer'), $b);
+[$c, , $b] = req('sierrah', '/portal/');
+ok('someone who has been sent nothing: no banner and no Approvals in the menu', $c === 200 && no_fatal($b) && !has($b, 'Waiting for your approval') && !has($b, '>Approvals<'), $b);
+[$c, , $b] = req('sierrah', '/portal/approvals.php');
+ok('…and the page itself says nothing is waiting', $c === 200 && no_fatal($b) && has($b, 'Nothing is waiting for you') && !has($b, 'Vail Daily') && !has($b, 'KC SECRET'), $b);
+[$c, , $b] = req('jackson', '/portal/approvals.php');
+ok('his list: the waiting one first, the one being revised under Earlier, never a draft, Kim\'s or the team\'s', $c === 200 && no_fatal($b) && has($b, 'Waiting for you') && has($b, 'Vail Daily Half Page')
+   && has($b, 'Review and respond') && has($b, 'JH Sign Rider') && has($b, 'New version on its way') && has($b, 'asset.php?approval_file=911&amp;thumb=1')
+   && !has($b, 'JH DRAFT POSTCARD') && !has($b, 'KC SECRET') && !has($b, 'WB Summer') && !has($b, 'approval_file=952'), $b);
+[$c, , $b] = req('jackson', '/portal/approvals.php?id=91');
+ok('the item: both files, the sender\'s notes, the two buttons, and how to reach the sender', $c === 200 && no_fatal($b) && has($b, 'Vail Daily Half Page') && has($b, 'JH NOTE: check the phone number')
+   && has($b, 'From Nikki') && has($b, 'asset.php?approval_file=911&amp;thumb=1') && has($b, 'asset.php?approval_file=912') && has($b, 'Open PDF') && has($b, 'asset.php?approval_file=911&amp;dl=1')
+   && has($b, 'value="approved"') && has($b, 'value="changes"') && has($b, '>Approved<') && has($b, '>Not Approved<') && !has($b, 'disabled')
+   && has($b, 'Call or email Nikki any time') && has($b, 'href="tel:9705550199"') && has($b, '970.555.0199') && has($b, 'mailto:nikki.boxer@monthaus.com'), $b);
+[$c, , $b] = req('jackson', '/portal/approvals.php?id=92');
+ok('Kim\'s item by id: 404, nothing of hers', $c === 404 && !has($b, 'KC SECRET'), "{$c} {$b}");
+[$c, , $b] = req('jackson', '/portal/approvals.php?id=93');
+ok('his own DRAFT by id: 404 until it is sent', $c === 404 && !has($b, 'DRAFT'), "{$c} {$b}");
+[$c, , $b] = req('jackson', '/portal/approvals.php?id=94');
+ok('the team\'s item is not his (he is not a member)', $c === 404 && !has($b, 'WB Summer'), "{$c} {$b}");
+[$c, , $b] = req('jon', '/portal/approvals.php?id=94');
+ok('a team member sees the team\'s item, with the team named, and can answer it', $c === 200 && no_fatal($b) && has($b, 'WB Summer Ad') && has($b, 'Weber Boxer Group') && has($b, 'value="approved"'), $b);
+[$c, , $b] = req('jackson', '/portal/approvals.php?id=95');
+ok('a new version being prepared: he sees version 1 and what he said, never the unsent version or its notes', $c === 200 && no_fatal($b) && has($b, 'New version on its way') && has($b, 'working on a new version')
+   && has($b, 'approval_file=951') && has($b, 'Make the logo bigger') && has($b, 'FIRST TRY NOTES') && !has($b, 'approval_file=952') && !has($b, 'V2 DRAFT NOTES') && !has($b, 'value="approved"'), $b);
+[$c, , $b] = req('nikki', '/portal/approvals.php?preview=6&id=93');
+ok('the sender\'s preview shows the draft as the agent will see it, marked, with the buttons off', $c === 200 && no_fatal($b) && has($b, 'Draft: not sent yet') && has($b, 'JH DRAFT POSTCARD') && has($b, 'DRAFT NOTES')
+   && has($b, '>Approved<') && has($b, 'disabled') && has($b, 'Preview: the buttons are turned off'), $b);
+[$c, , $b] = req('nikki', '/portal/approvals.php?preview=6&id=95');
+ok('…and the unsent second version', $c === 200 && no_fatal($b) && has($b, 'approval_file=952') && has($b, 'V2 DRAFT NOTES'), $b);
+
+$apclear();
+[$c, $loc, $b] = req('nikki', '/portal/approvals.php?preview=6', ['csrf_token' => 'tok', 'id' => 91, 'decision' => 'approved', 'notes' => '']);
+ok('a preview cannot answer', $c === 302 && !writes() && !$apmail(), "{$c} " . json_encode(writes()));
+[$c, $loc, $b] = req('jackson', '/portal/approvals.php', ['id' => 91, 'decision' => 'approved', 'notes' => '']);
+ok('an answer without the token is refused', $c === 302 && !writes() && !$apmail(), "{$c} " . json_encode(writes()));
+[$c, $loc, $b] = req('jackson', '/portal/approvals.php', ['csrf_token' => 'tok', 'id' => 92, 'decision' => 'approved', 'notes' => '']);
+ok('he cannot answer Kim\'s item', $c === 302 && !writes() && !$apmail(), "{$c} " . json_encode(writes()));
+[$c, $loc, $b] = req('jackson', '/portal/approvals.php', ['csrf_token' => 'tok', 'id' => 93, 'decision' => 'approved', 'notes' => '']);
+ok('…nor a draft', $c === 302 && !writes() && !$apmail(), "{$c} " . json_encode(writes()));
+[$c, $loc, $b] = req('jackson', '/portal/approvals.php', ['csrf_token' => 'tok', 'id' => 91, 'decision' => 'changes', 'notes' => '   ']);
+ok('Not Approved without notes is not accepted', $c === 302 && !writes() && !$apmail(), "{$c} " . json_encode(writes()));
+[$c, $loc, $b] = req('jackson', '/portal/approvals.php', ['csrf_token' => 'tok', 'id' => 91, 'decision' => 'changes', 'notes' => 'Wrong phone number']);
+$w = writes(); $m = $apmail();
+ok('Not Approved with notes: recorded as his, with the notes', $c === 302 && has($loc, 'approvals.php?id=91') && ($w[0][0] ?? '') === 'ap_decide'
+   && ($w[0][1] ?? []) === ['changes', 101, 'Jackson Horn', 'Wrong phone number', 91] && ($w[1][0] ?? '') === 'ap_event', "{$c} {$loc} " . json_encode($w));
+ok('…and the sender is emailed his answer, with replies going to him', count($m) === 1 && $m[0]['to'] === 'nikki.boxer@monthaus.com' && has($m[0]['subject'], 'Jackson Horn asked for changes: Vail Daily Half Page')
+   && has($m[0]['text'], 'Wrong phone number') && $m[0]['reply'] === 'jackson.horn@monthaus.com' && has($m[0]['text'], '/approvals.php?id=91'), json_encode($m));
+$apclear();
+[$c, $loc, $b] = req('jackson', '/portal/approvals.php', ['csrf_token' => 'tok', 'id' => 91, 'decision' => 'approved', 'notes' => 'Looks great']);
+$w = writes(); $m = $apmail();
+ok('Approved: recorded and emailed', ($w[0][1] ?? []) === ['approved', 101, 'Jackson Horn', 'Looks great', 91] && count($m) === 1 && has($m[0]['subject'], 'Jackson Horn approved: Vail Daily Half Page'), json_encode($w) . json_encode($m));
+$apclear();
+[$c, $loc, $b] = req('jon', '/portal/approvals.php', ['csrf_token' => 'tok', 'id' => 94, 'decision' => 'approved', 'notes' => '']);
+ok('a team member can approve the team\'s item, with no notes', (writes()[0][1] ?? []) === ['approved', 102, 'Jonathan Boxer', '', 94] && count($apmail()) === 1, json_encode(writes()));
+$apclear();
+$cdir = dirname($SB) . '/creatives/';
+foreach (['AP91.jpg' => 'JACKSON-AP-BYTES', 'AP91_thumb.jpg' => 'JACKSON-AP-THUMB', 'KCAP.pdf' => 'KIM-AP-BYTES', 'JHDRAFT.jpg' => 'JACKSON-DRAFT-BYTES', 'WBAD.gif' => 'WB-AP-BYTES',
+          'RIDER1.jpg' => 'RIDER-ONE-BYTES', 'RIDER2.jpg' => 'RIDER-TWO-BYTES'] as $f => $bytes) file_put_contents($cdir . $f, $bytes);
+[$c, , $b] = req('jackson', '/portal/asset.php?approval_file=911');
+ok('files: he opens the one sent to him, and its thumbnail', $c === 200 && $b === 'JACKSON-AP-BYTES' && req('jackson', '/portal/asset.php?approval_file=911&thumb=1')[2] === 'JACKSON-AP-THUMB', "{$c} {$b}");
+[$c, , $b] = req('jackson', '/portal/asset.php?approval_file=921');
+ok('files: Kim\'s is not found for him', $c === 404 && !has($b, 'KIM'), "{$c} {$b}");
+[$c, , $b] = req('jackson', '/portal/asset.php?approval_file=931');
+ok('files: a draft\'s file is not found for him', $c === 404 && !has($b, 'DRAFT'), "{$c} {$b}");
+[$c, , $b] = req('jackson', '/portal/asset.php?approval_file=952');
+ok('files: the unsent second version is not found, the first still opens', $c === 404 && !has($b, 'RIDER') && req('jackson', '/portal/asset.php?approval_file=951')[2] === 'RIDER-ONE-BYTES', "{$c} {$b}");
+[$c, , $b] = req('jackson', '/portal/asset.php?approval_file=941');
+ok('files: the team\'s is not his; a member opens it', $c === 404 && req('jon', '/portal/asset.php?approval_file=941')[2] === 'WB-AP-BYTES', "{$c} {$b}");
+[$c, , $b] = req('nikki', '/portal/asset.php?preview=6&approval_file=931');
+ok('files: the sender\'s preview opens the draft\'s file', $c === 200 && $b === 'JACKSON-DRAFT-BYTES', "{$c} {$b}");
+foreach (['AP91.jpg', 'AP91_thumb.jpg', 'KCAP.pdf', 'JHDRAFT.jpg', 'WBAD.gif', 'RIDER1.jpg', 'RIDER2.jpg'] as $f) @unlink($cdir . $f);
+
 // Optional: save rendered pages for a visual check
 // (PORTAL_SNAPSHOTS=/some/dir php tests/render_portal.php).
 if ($snap = getenv('PORTAL_SNAPSHOTS')) {
@@ -909,7 +1056,9 @@ if ($snap = getenv('PORTAL_SNAPSHOTS')) {
               'ads-jackson' => ['jackson', '/portal/advertising.php'], 'ad-jackson' => ['jackson', '/portal/advertising.php?id=21'],
               'orders-jackson' => ['jackson', '/portal/orders.php'], 'order-jackson' => ['jackson', '/portal/orders.php?id=11'],
               'ads-wb' => ['jon', '/portal/advertising.php'], 'orders-wb' => ['jon', '/portal/orders.php'],
-              'memberships-jackson' => ['jackson', '/portal/memberships.php'], 'memberships-wb' => ['jon', '/portal/memberships.php']] as $name => [$who, $path]) {
+              'memberships-jackson' => ['jackson', '/portal/memberships.php'], 'memberships-wb' => ['jon', '/portal/memberships.php'],
+              'approvals-jackson' => ['jackson', '/portal/approvals.php'], 'approval-jackson' => ['jackson', '/portal/approvals.php?id=91'],
+              'approval-revising' => ['jackson', '/portal/approvals.php?id=95'], 'approval-draft-preview' => ['nikki', '/portal/approvals.php?preview=6&id=93']] as $name => [$who, $path]) {
         file_put_contents("{$snap}/{$name}.html", req($who, $path)[2]);
     }
     echo "  (snapshots saved to {$snap})\n";
