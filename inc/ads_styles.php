@@ -232,7 +232,8 @@ function ads_render_style(array $ad, int $i, ?string $base = null, bool $export 
     // An image-only slide (Nikki, 2026-11-29: "just image slides with no text (but logo)"): no text, so no gradient
     // behind it; the logo keeps the small shade in its corner.
     $layers = $kind === 'image' ? [] : ['linear-gradient(' . ($B['mode'] === 'bottom' ? 'to top' : 'to right') . ',' . $stops . ')'];
-    if ($B['lscrim']) $layers[] = 'linear-gradient(' . (['tr' => 'to bottom left', 'mr' => 'to left'][$lpos] ?? 'to top left') . ",rgba({$ink}," . $op($B['lscrim'][1]) . ") 0%,rgba({$ink},0) {$B['lscrim'][2]}%)";
+    $showLogo = (bool)($f['logo'] ?? true);   // a slide can go without the logo (2026-11-29), and then without its shade
+    if ($B['lscrim'] && $showLogo) $layers[] = 'linear-gradient(' . (['tr' => 'to bottom left', 'mr' => 'to left'][$lpos] ?? 'to top left') . ",rgba({$ink}," . $op($B['lscrim'][1]) . ") 0%,rgba({$ink},0) {$B['lscrim'][2]}%)";
     $scrim = $layers ? implode(',', $layers) : 'none';
     $logoCss = match ($lpos) { 'tr' => "right:{$lr}px;top:{$lv}px", 'mr' => "right:{$lr}px;top:50%;transform:translateY(-50%)", default => "right:{$lr}px;bottom:{$lv}px" };
     $place = $B['mode'] === 'bottom' ? "left:{$B['left']}px;bottom:14px" : "left:{$B['left']}px;top:50%;transform:translateY(-50%)";
@@ -274,7 +275,7 @@ function ads_render_style(array $ad, int $i, ?string $base = null, bool $export 
     return "<!DOCTYPE html>\n<html><head><meta charset=\"utf-8\"><title>Ad</title><style>{$css}</style></head><body><div class=\"ad\">"
          . '<div class="ph">' . $photo . '</div><div class="scrim"></div>'
          . ($kind === 'agent' ? $agHtml : ($kind === 'image' ? '' : '<div class="w">' . $wordsHtml . '</div>'))
-         . '<img class="logo" src="' . $e($logo) . '" alt=""></div></body></html>';
+         . ($showLogo ? '<img class="logo" src="' . $e($logo) . '" alt="">' : '') . '</div></body></html>';
 }
 
 /**
@@ -417,5 +418,5 @@ function ads_render_presenters(array $ad, int $i, ?string $base = null, bool $ex
 
     return "<!DOCTYPE html>\n<html><head><meta charset=\"utf-8\"><title>Ad</title><style>{$css}</style></head><body><div class=\"ad\">"
          . ($texUrl !== '' ? '<img class="tex" src="' . $e($texUrl) . '" alt="">' : '') . '<div class="veil"></div>'
-         . $html . '<img class="logo" src="' . $e($logo) . '" alt=""></div></body></html>';
+         . $html . ((($ad['frames'][$i] ?? [])['logo'] ?? true) ? '<img class="logo" src="' . $e($logo) . '" alt="">' : '') . '</div></body></html>';
 }

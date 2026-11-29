@@ -4431,6 +4431,35 @@ sizes, InDesign for one-offs. The prototype, a card on social_media.php
   texture dropdown shows for Full Bleed too while this is ticked.
 - Also 2026-11-29: the headline boxes have no example text in them, and the
   prefix box is labeled "File name prefix".
+- **Every slide is one plain form (2026-11-29, last word that day: "don't
+  worry about explaining what is what and over managing the form. Let's keep
+  it simple: option for Image only, option for logo or no logo, Headline,
+  Text 1, Text 2").** This replaces the kind pills, the price box, the
+  Reset links and every note on a slide's card described above. A content
+  card has two ticks, `image[slot]` (Image only) and `logo[slot]` (Logo, on
+  to begin with), and three boxes: `headline[slot]`, `line1[slot]` (Text 1)
+  and `line2[slot]` (Text 2), both filled with what the listing gives.
+  `kind[slot]` is now a HIDDEN field that says only whether Text 2 is the
+  price: the second slot starts as `price` (its Text 2 starts as the list
+  price, the option's `data-price`, and is drawn as the price), every other
+  as `headline` (Text 2 starts as the beds, baths and square feet). The
+  server makes a slide `image` when its tick is on. A blank headline still
+  lets the address (or, on the price slide, Text 2) lead as the headline.
+  **No logo**: a frame's `logo` false leaves the logo out, and in the
+  full-photo drawings its corner shade too (all three drawings; Presented
+  by has the tick as `logo[agent]`). Presented by is as plain: Use this
+  slide, No photo, Logo, Headshots, Headshot size, the two brokers, Text
+  above the name, Website text, and each broker's Name and Phone, whose
+  boxes hold the profile's and start afresh when the broker changes. On a
+  card, do not add explanatory notes or "blank = …" labels back.
+  `lines_form` is 3 for this form; `ads_from_request()` still reads 2 and 1.
+- **Listing Info (2026-11-29: "a Listing Info button that opens a modal with
+  the details I can reference and copy as needed").** A button in the
+  Listing card opens a window (`<dialog id="adInfo">`) with the address, the
+  beds / baths / SF and the full description, each with a Copy button.
+  `ad_listing_info.php?listing=` (super admin) returns them from
+  `ads_listing_info()`: the description is the site's public remarks (the
+  listings feed's photos scope), paragraphs kept.
 - **What a listing starts with (2026-11-28).** The brokers
   (`ads_agents_for_listing()` in inc/ads.php, on each listing option as
   `data-agent` / `data-agent2`): a listing in a team's name starts with the

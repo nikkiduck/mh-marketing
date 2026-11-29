@@ -519,6 +519,6 @@ function ads_render_frame(array $ad, int $i, ?string $base = null, bool $export 
          . ($p2x !== null ? '<div class="photo p2">' . ($photo2 !== '' ? '<img class="pic" src="' . $e($photo2) . '" alt="">' : '') . '</div>' : '')
          . '<div class="panel">' . ($texUrl !== '' ? '<img class="tex" src="' . $e($texUrl) . '" alt="">' : '') . '<div class="veil"></div>'
          . $panel
-         . ($twoLogo !== 'none' ? '<img class="logo" src="' . $e($logoUrl) . '" alt="">' : '')
+         . (($twoLogo !== 'none' && ($f['logo'] ?? true)) ? '<img class="logo" src="' . $e($logoUrl) . '" alt="">' : '')   // a slide can go without (2026-11-29)
          . '</div></div></body></html>';
 }

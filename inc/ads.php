@@ -9,6 +9,7 @@
  *   template_ad.php    the page: the slides previewed at the top, the controls
  *                      under them (inc/ads_body.php)
  *   ad_render.php      POST → one slide as HTML, for a preview iframe
+ *   ad_listing_info.php  GET → a listing's address, details and description (the Listing Info window)
  *   ad_export.php      POST → the animated GIF (under ADS_GIF_MAX, colours
  *                      dropped until it fits), or a ZIP of the slides as 2x
  *                      JPGs for Photoshop (Nikki: "so if I choose I can port
@@ -104,6 +105,39 @@ function ads_prefix_for_listing(array $l): string {
     return ['aspen' => 'ADN', 'vail' => 'VD'][(string)($l['market'] ?? '')] ?? '';
 }
 
+/** The price a listing's ad starts with: the list price as the feed words it ('' for a rental or a closed listing). */
+function ads_price_for_listing(array $l): string {
+    return (string)($l['price_text'] ?? '');
+}
+
+/**
+ * A listing's details to look at and copy from while writing an ad (Nikki,
+ * 2026-11-29: "a Listing Info button that opens a modal with the details I
+ * can reference and copy as needed: address, beds/baths/SF, full
+ * description"). The description is the public remarks, asked of the site as
+ * the photos are (its feed's photos scope carries them), paragraphs kept.
+ */
+function ads_listing_info(array $l): array {
+    $remarks = '';
+    if (defined('LISTINGS_FEED_URL') && defined('LISTINGS_FEED_TOKEN') && (string)LISTINGS_FEED_TOKEN !== '') {
+        $ch = curl_init(LISTINGS_FEED_URL . '?scope=photos&market=' . rawurlencode((string)$l['market']) . '&key=' . rawurlencode((string)$l['listing_key']));
+        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 8, CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . LISTINGS_FEED_TOKEN, 'Accept: application/json']]);
+        $body = curl_exec($ch); $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
+        $j = ($code === 200 && $body) ? json_decode($body, true) : null;
+        $remarks = trim((string)($j['remarks'] ?? ''));
+    }
+    if ($remarks === '') $remarks = trim((string)($_SESSION['social_remarks'][$l['market'] . '|' . $l['listing_key']] ?? ''));
+    $remarks = trim(preg_replace("/\n{3,}/", "\n\n", preg_replace("/[ \t]+\n/", "\n", str_replace("\r", '', $remarks))));
+    $addr = trim((string)($l['address'] ?? '')); $city = trim((string)($l['city'] ?? ''));
+    return [
+        'address' => implode(', ', array_filter([$addr !== '' ? $addr : 'Address withheld', $city, 'Colorado'])),
+        'specs' => preg_replace('/\s+/', ' ', ads_specs_caps($l)),
+        'price' => ads_price_for_listing($l),
+        'description' => $remarks,
+        'url' => (string)($l['url'] ?? ''),
+    ];
+}
+
 /** A short file-name slug from the listing's address: "1100-N-Frontage-Rd-W-1513". */
 function ads_slug(string $s): string {
     $s = social_short_address($s);
@@ -184,22 +218,28 @@ function ads_from_request(mysqli $conn, array $ctx, array $in): array|string {
             $in[$n] = ['c1' => $v['headline'] ?? null, 'c2' => $v['price'] ?? null, 'agent' => $v['agent'] ?? null];
         }
     }
-    $kindsIn = (array)$in['kind']; $use = (array)($in['use'] ?? []);
+    // The form as it is since the slides were made plain (Nikki, 2026-11-29: "don't worry about explaining what is what
+    // and over managing the form. Let's keep it simple: option for Image only, option for logo or no logo, Headline,
+    // Text 1, Text 2"): lines_form 3. Every slide posts image[slot] and logo[slot] (ticks) and headline, line1 and line2;
+    // kind[slot] is hidden and says only whether Text 2 is drawn as the price (the second slide starts so). Older values
+    // of lines_form are pages opened earlier that day (2: a kind chosen by pill and a price box; 1: ticks beside blank boxes).
+    $linesForm = (int)($in['lines_form'] ?? 0);
+    $plain = $linesForm >= 3;
+    $kindsIn = (array)$in['kind']; $use = (array)($in['use'] ?? []); $images = (array)($in['image'] ?? []); $logos = (array)($in['logo'] ?? []);
     $slots = [];
     foreach (ADS_SLOTS as $slot) {
         if ($slot !== 'c1' && empty($use[$slot])) continue;
         $k = (string)($kindsIn[$slot] ?? 'headline');
+        if ($plain) $k = !empty($images[$slot]) ? 'image' : ($k === 'price' ? 'price' : 'headline');
         $slots[$slot] = in_array($k, ['headline', 'price', 'image'], true) ? $k : 'headline';
     }
     if (!empty($in['frame_agent']) && $ags) $slots['agent'] = 'agent';
     $slots = array_slice($slots, 0, ADS_MAX_SLIDES, true);
 
     $heads = (array)($in['headline'] ?? []); $prices = (array)($in['price'] ?? []);
-    // The text under a headline (2026-11-29). Each box arrives holding what the listing gives ("so I can just spell out
-    // Street instead of St"): left as it is = the listing's own text on every size, as designed (null); edited = her text;
-    // emptied = none (''). lines_form says how the boxes were posted: 2 = so; 1 = a page opened earlier that day (blank =
-    // the listing's, an unticked box = none); absent (a harness) = the listing's.
-    $linesForm = (int)($in['lines_form'] ?? 0);
+    // Text 1 and Text 2 arrive holding what the listing gives ("so I can just spell out Street instead of St"): left as it
+    // is = the listing's own text on every size, as designed (null); edited = her text; emptied = none (''). Without
+    // lines_form (a harness) both are the listing's.
     $l1on = (array)($in['l1on'] ?? []); $l2on = (array)($in['l2on'] ?? []); $line1s = (array)($in['line1'] ?? []); $line2s = (array)($in['line2'] ?? []);
     $same = fn(string $a, string $b) => mb_strtoupper(preg_replace('/\s+/u', ' ', trim($a))) === mb_strtoupper(preg_replace('/\s+/u', ' ', trim($b)));
     $line = function (array $on, array $text, string $slot, string $given) use ($linesForm, $same): ?string {
@@ -216,13 +256,17 @@ function ads_from_request(mysqli $conn, array $ctx, array $in): array|string {
     foreach ($slots as $slot => $kind) {
         [$url, $file] = plan_photo($ctx, (string)($photos[$slot] ?? ''), $listing);
         [$url2, $file2] = (string)($photos2[$slot] ?? '') !== '' ? plan_photo($ctx, (string)$photos2[$slot], $listing) : ['', null];   // blank = the first photo again
-        $price = '';
-        if ($kind === 'price') {
-            $priceIn = mb_substr(trim((string)($prices[$slot] ?? '')), 0, 40);
-            $price = $priceIn !== '' ? $priceIn : (string)($listing['price_text'] ?? '');
-            if ($price !== '' && $priceIn === '' && !empty($listing['closed']) && $listing['close_price'] !== null) $price = social_price_text($listing['close_price']);
-        }
         $text = $kind === 'headline' || $kind === 'price';
+        $price = ''; $line2 = $kind === 'headline' ? $line($l2on, $line2s, $slot, $given2) : null;
+        if ($kind === 'price' && $plain) {
+            // Text 2 of the slide that carries the price: what is in the box (it starts as the list price), drawn as the
+            // price; emptied = no second text at all (never the beds and baths in its place).
+            $price = mb_substr(trim((string)($line2s[$slot] ?? '')), 0, 80);
+            $line2 = '';
+        } elseif ($kind === 'price') {
+            $priceIn = mb_substr(trim((string)($prices[$slot] ?? '')), 0, 40);
+            $price = $priceIn !== '' ? $priceIn : ads_price_for_listing($listing);
+        }
         $frames[] = [
             'kind' => $kind, 'slot' => $slot, 'photo_url' => $url, 'photo_file' => $file,
             'zoom' => max(1.0, min(3.0, (float)($zooms[$slot] ?? 1))), 'fx' => max(0, min(100, (int)($fxs[$slot] ?? 50))), 'fy' => max(0, min(100, (int)($fys[$slot] ?? 50))),
@@ -231,8 +275,9 @@ function ads_from_request(mysqli $conn, array $ctx, array $in): array|string {
             'headline' => $text ? mb_substr(trim(str_replace("\r", '', (string)($heads[$slot] ?? ''))), 0, 90) : '',
             'price' => $price,
             'line1' => $text ? $line($l1on, $line1s, $slot, $given1) : null,
-            'line2' => $kind === 'headline' ? $line($l2on, $line2s, $slot, $given2) : null,   // on a price slide the second text is the price
+            'line2' => $line2,
             'nophoto' => $kind === 'agent' && !empty($in['pb_nophoto']),   // Presented by on the slate alone, the brokers side by side
+            'logo' => $plain ? !empty($logos[$slot]) : true,               // each slide with the logo or without ("option for logo or no logo")
         ];
     }
 

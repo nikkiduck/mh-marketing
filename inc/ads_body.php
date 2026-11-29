@@ -41,7 +41,7 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
     <?php foreach (array_merge(ADS_SLOTS, ['agent']) as $k): foreach (['', '2'] as $sfx): ?>
     <input type="hidden" name="photo<?= $sfx ?>[<?= $e($k) ?>]" value=""><input type="hidden" name="zoom<?= $sfx ?>[<?= $e($k) ?>]" value="1"><input type="hidden" name="fx<?= $sfx ?>[<?= $e($k) ?>]" value="50"><input type="hidden" name="fy<?= $sfx ?>[<?= $e($k) ?>]" value="50">
     <?php endforeach; endforeach; ?>
-    <input type="hidden" name="lines_form" value="2">
+    <input type="hidden" name="lines_form" value="3">
 
     <div class="ad-bar">
       <div class="ad-pills" id="adStyles">
@@ -59,21 +59,22 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
     </div>
 
     <section class="sp-step">
-      <h2 class="sp-step-h">Listing</h2>
+      <?php // Listing Info (Nikki, 2026-11-29): the address, the beds, baths and square feet and the full description, to read and copy from. ?>
+      <h2 class="sp-step-h">Listing <button type="button" class="sp-btn sp-btn-soft ad-info-btn" id="adInfoBtn">Listing Info</button></h2>
       <div class="ad-listing-row">
-        <label class="sp-field">Which listing (every Mont Haus listing in the feed)
+        <label class="sp-field">Listing
           <select name="listing" id="adListing">
             <?php $first = true; foreach (plan_listing_groups($ad_listings) as $gname => $group): ?>
             <optgroup label="<?= $e($gname) ?>">
               <?php foreach ($group as $l): ?>
-              <option value="<?= $e($l['id']) ?>" <?php [$ag1, $ag2] = ads_agents_for_listing($conn, $l, $ad_agents); ?>data-agent="<?= (int)$ag1 ?>" data-agent2="<?= (int)$ag2 ?>" data-prefix="<?= $e(ads_prefix_for_listing($l)) ?>" data-addr="<?= $e(ads_address_caps($l)) ?>" data-specs="<?= $e(ads_specs_caps($l)) ?>"<?= $first ? ' selected' : '' ?>><?= $e(implode('  ·  ', array_filter([($l['address'] !== '' ? $l['address'] : 'Address withheld') . ', ' . $l['city'], $l['price_text'], social_status_words((string)$l['status']), $l['agent']]))) ?></option>
+              <option value="<?= $e($l['id']) ?>" <?php [$ag1, $ag2] = ads_agents_for_listing($conn, $l, $ad_agents); ?>data-agent="<?= (int)$ag1 ?>" data-agent2="<?= (int)$ag2 ?>" data-prefix="<?= $e(ads_prefix_for_listing($l)) ?>" data-addr="<?= $e(ads_address_caps($l)) ?>" data-specs="<?= $e(ads_specs_caps($l)) ?>" data-price="<?= $e(ads_price_for_listing($l)) ?>"<?= $first ? ' selected' : '' ?>><?= $e(implode('  ·  ', array_filter([($l['address'] !== '' ? $l['address'] : 'Address withheld') . ', ' . $l['city'], $l['price_text'], social_status_words((string)$l['status']), $l['agent']]))) ?></option>
               <?php $first = false; endforeach; ?>
             </optgroup>
             <?php endforeach; ?>
           </select>
         </label>
         <label class="sp-field">File name prefix
-          <input name="prefix" value="" maxlength="12" placeholder="ADN, VD">
+          <input name="prefix" value="" maxlength="12">
         </label>
         <label class="sp-field">Seconds per slide
           <input type="number" name="hold" value="4" min="2" max="8" step="0.5">
@@ -81,54 +82,36 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
       </div>
     </section>
 
-    <?php // One card a slide, its preview just above its text (Nikki, 2026-11-28: "have the Text cards broken up by Slide with the
-          // preview just above, so as I'm editing and resizing the headshots etc I get a visual of what's happening without
-          // having to continuously scroll up and down"). The photo tools keep to the right and follow the page down. ?>
+    <?php // One card a slide, its preview just above its text (Nikki, 2026-11-28). Every card is the same plain form
+          // (2026-11-29: "don't worry about explaining what is what and over managing the form. Let's keep it simple: option
+          // for Image only, option for logo or no logo, Headline, Text 1, Text 2"). The photo tools keep to the right. ?>
     <div class="ad-grid">
       <div class="ad-col" id="adSlideCol">
-        <?php // Up to five content slides (Nikki, 2026-11-29: "the option to add more slides, up to 5 total"), one card a slot; the
-              // first two are in use to begin with, as the ad has always had them. Each is a headline, a headline with the
-              // price, or a photo alone, and the text under a headline is hers (blank = as the listing gives it; unticked = none). ?>
-        <?php foreach (ADS_SLOTS as $n => $slot): $k0 = $slot === 'c2' ? 'price' : 'headline'; ?>
+        <?php // Up to five content slides, one card a slot; the first two are in use to begin with. kind[slot] is hidden: it
+              // says only that the second slide's Text 2 starts as the price and is drawn as one. ?>
+        <?php foreach (ADS_SLOTS as $n => $slot): ?>
         <section class="sp-step ad-slide" data-slot="<?= $e($slot) ?>"<?= $n < 2 ? '' : ' hidden' ?>>
-          <h2 class="sp-step-h"><i class="ad-slide-n">Slide <?= $n + 1 ?></i> <em class="ad-slide-t"><?= $e($kinds[$k0]) ?></em></h2>
+          <h2 class="sp-step-h"><i class="ad-slide-n">Slide <?= $n + 1 ?></i><?php if ($n > 0): ?><button type="button" class="ad-remove" data-slot="<?= $e($slot) ?>">Remove</button><?php endif; ?></h2>
           <input type="hidden" name="use[<?= $e($slot) ?>]" value="<?= $n < 2 ? '1' : '0' ?>">
-          <div class="sp-look ad-kind">
-            <span class="sp-look-l">This slide</span>
-            <?php foreach (['headline', 'price', 'image'] as $k): ?>
-            <label class="sp-pillopt"><input type="radio" name="kind[<?= $e($slot) ?>]" value="<?= $e($k) ?>"<?= $k === $k0 ? ' checked' : '' ?>><span><?= $e($kinds[$k]) ?></span></label>
-            <?php endforeach; ?>
-            <?php if ($n > 0): ?><button type="button" class="ad-remove" data-slot="<?= $e($slot) ?>">Remove this slide</button><?php endif; ?>
-          </div>
+          <input type="hidden" name="kind[<?= $e($slot) ?>]" value="<?= $slot === 'c2' ? 'price' : 'headline' ?>">
           <div class="ad-stages" data-slot="<?= $e($slot) ?>"></div>
-          <div class="ad-f-text">
-            <div class="sp-two ad-f-top">
-              <label class="sp-field"><span class="ad-f-head-l">Headline (Enter for a second line; blank = the address)</span>
-                <textarea name="headline[<?= $e($slot) ?>]" rows="2" maxlength="90"></textarea>
-              </label>
-              <label class="sp-field ad-f-price">Price text (blank = the list price)
-                <input name="price[<?= $e($slot) ?>]" maxlength="40">
-              </label>
-            </div>
-            <div class="sp-two">
-              <?php // Each box holds what the listing gives, to edit (Nikki, 2026-11-29: "let me edit what is there by default
-                    // (i.e., if I want to just spell out Street instead of st)"); emptied = no text; Reset puts the listing's back. ?>
-              <div class="ad-line">
-                <label class="sp-field">Text under the headline
-                  <input name="line1[<?= $e($slot) ?>]" maxlength="80">
-                </label>
-                <button type="button" class="ad-grad-reset ad-line-reset" data-for="line1[<?= $e($slot) ?>]" hidden>Reset</button>
-              </div>
-              <div class="ad-line ad-f-l2">
-                <label class="sp-field">Second text
-                  <input name="line2[<?= $e($slot) ?>]" maxlength="80">
-                </label>
-                <button type="button" class="ad-grad-reset ad-line-reset" data-for="line2[<?= $e($slot) ?>]" hidden>Reset</button>
-              </div>
-            </div>
-            <p class="sp-note" style="margin-top:10px">Edit either text, or empty its box to leave it out. Left as it is, each size shows what it has room for (the strips drop the town); once you edit it, every size shows your text. The strips set the headline on one line, and the two smallest sizes have room for less of the text under it<span class="ad-f-price">; the 320 × 50 leads with the price</span>.</p>
+          <div class="ad-opts">
+            <label class="sp-check"><input type="checkbox" name="image[<?= $e($slot) ?>]" value="1"> Image only</label>
+            <label class="sp-check"><input type="checkbox" name="logo[<?= $e($slot) ?>]" value="1" checked> Logo</label>
           </div>
-          <p class="sp-note ad-f-image" hidden>The photo alone, across the whole ad, with the logo. Choose and frame it under Photos.</p>
+          <div class="ad-f-text">
+            <label class="sp-field">Headline
+              <textarea name="headline[<?= $e($slot) ?>]" rows="2" maxlength="90"></textarea>
+            </label>
+            <div class="sp-two">
+              <label class="sp-field">Text 1
+                <input name="line1[<?= $e($slot) ?>]" maxlength="80">
+              </label>
+              <label class="sp-field">Text 2
+                <input name="line2[<?= $e($slot) ?>]" maxlength="80">
+              </label>
+            </div>
+          </div>
         </section>
         <?php endforeach; ?>
         <div class="ad-add">
@@ -138,12 +121,20 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
 
         <section class="sp-step ad-slide" data-slot="agent">
           <h2 class="sp-step-h"><i class="ad-slide-n">Slide 3</i> Presented by</h2>
-          <label class="sp-check"><input type="checkbox" name="frame_agent" value="1" checked> Use this slide, the last one: the broker(s) with headshot, name and phone</label>
-          <?php // Slide 3 is hers to edit (2026-11-28): the brokers, the text above the names, each name and phone as they read on the
-                // ad, the website text, and the headshots. ?>
           <input type="hidden" name="pb_form" value="1">
+          <div class="ad-opts">
+            <label class="sp-check"><input type="checkbox" name="frame_agent" value="1" checked> Use this slide</label>
+          </div>
           <div class="ad-only-agent">
             <div class="ad-stages" data-slot="agent"></div>
+            <div class="ad-opts">
+              <label class="sp-check"><input type="checkbox" name="pb_nophoto" value="1"> No photo</label>
+              <label class="sp-check"><input type="checkbox" name="logo[agent]" value="1" checked> Logo</label>
+              <label class="sp-check"><input type="checkbox" name="pb_heads" value="1" checked> Headshots</label>
+              <div class="sp-ranges ad-head-size">
+                <label class="sp-range">Headshot size <input type="range" name="pb_head_size" min="50" max="140" step="5" value="100"><output>100%</output></label>
+              </div>
+            </div>
             <div class="sp-two">
               <label class="sp-field">Broker
               <select name="agent" id="adAgent">
@@ -153,7 +144,7 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
                   <?php endforeach; ?>
                 </select>
               </label>
-              <label class="sp-field">Second broker (optional)
+              <label class="sp-field">Second broker
               <select name="agent2">
                   <option value="0">None</option>
                   <?php foreach ($ad_agents as $a): ?>
@@ -162,40 +153,31 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
                 </select>
               </label>
             </div>
-            <?php // No photo (Nikki, 2026-11-29: "without a photo they can be spaced horizontally not vertically"): the brokers side
-                  // by side on the slate, far larger than beside a photo. ?>
-            <label class="sp-check"><input type="checkbox" name="pb_nophoto" value="1"> No photo on this slide: the brokers side by side, larger</label>
-            <div class="ad-heads">
-              <label class="sp-check"><input type="checkbox" name="pb_heads" value="1" checked> Show the headshot(s)</label>
-              <div class="sp-ranges" style="grid-template-columns:1fr">
-                <label class="sp-range">Headshot size <input type="range" name="pb_head_size" min="50" max="140" step="5" value="100"><output>100%</output></label>
-              </div>
-            </div>
             <div class="sp-two">
-              <label class="sp-field">Text above the name (blank = none)
+              <label class="sp-field">Text above the name
                 <input name="pb_label" value="Presented by" maxlength="40">
               </label>
-              <label class="sp-field">Website text (blank = none)
+              <label class="sp-field">Website text
                 <input name="pb_site" value="monthaus.com" maxlength="50">
               </label>
             </div>
+            <?php // Each broker's name and phone as they read on the ad: the boxes hold the profile's, to edit. ?>
             <div class="sp-two">
-              <label class="sp-field">Name as it reads (blank = the broker's)
-                <input name="pb_name[1]" maxlength="60" placeholder="Name">
+              <label class="sp-field">Name
+                <input name="pb_name[1]" maxlength="60">
               </label>
-              <label class="sp-field">Phone as it reads (blank = the broker's)
-                <input name="pb_phone[1]" maxlength="40" placeholder="Phone">
+              <label class="sp-field">Phone
+                <input name="pb_phone[1]" maxlength="40">
               </label>
             </div>
             <div class="sp-two">
-              <label class="sp-field">Second name (blank = the second broker's)
-                <input name="pb_name[2]" maxlength="60" placeholder="Name">
+              <label class="sp-field">Second name
+                <input name="pb_name[2]" maxlength="60">
               </label>
               <label class="sp-field">Second phone
-                <input name="pb_phone[2]" maxlength="40" placeholder="Phone">
+                <input name="pb_phone[2]" maxlength="40">
               </label>
             </div>
-            <p class="sp-note" style="margin-top:10px">A team's listing starts with the team's first two brokers. The smallest sizes leave out the text above the name and the website text.</p>
           </div>
         </section>
 
@@ -264,6 +246,11 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
     </div>
   </form>
 
+  <dialog class="ad-info" id="adInfo" aria-labelledby="adInfoT">
+    <div class="ad-info-h"><h2 id="adInfoT">Listing Info</h2><button type="button" class="ad-info-x" id="adInfoX" aria-label="Close">×</button></div>
+    <div class="ad-info-b" id="adInfoB"></div>
+  </dialog>
+
 <script>
 (function () {
   const form = document.getElementById('adForm');
@@ -273,7 +260,7 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
   const UPLOAD = <?= json_encode($upload_url) ?>, DELETE_URL = <?= json_encode($delete_url) ?>;
   // The slides: up to five content slides in the slots c1 to c5 (always filled from c1 up), then Presented by. MAX in all.
   const CONTENT = <?= json_encode(ADS_SLOTS) ?>, SLOTS = CONTENT.concat(['agent']), MAX = <?= (int)ADS_MAX_SLIDES ?>;
-  const KIND_NAMES = <?= json_encode($kinds) ?>;
+  const INFO = <?= json_encode($info_url) ?>;
   const SIZES = <?= json_encode($boxes) ?>;   // key → {name, w, h, layout, pw (0 = from the Photo width choice), ph}
   const STYLES = <?= json_encode($style_list) ?>;   // key → {name, sizes}
   const stylePills = document.getElementById('adStyles');
@@ -295,7 +282,8 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
 
   // ── Which slides are on, and what each is ──
   const used = s => s === 'c1' || f('use[' + s + ']').value === '1';
-  const kindOf = s => s === 'agent' ? 'agent' : ((form.querySelector('input[name="kind[' + s + ']"]:checked') || {}).value || 'headline');
+  const textKind = s => f('kind[' + s + ']').value;   // headline, or price: its Text 2 starts as the price and is drawn as one
+  const kindOf = s => s === 'agent' ? 'agent' : (f('image[' + s + ']').checked ? 'image' : textKind(s));
   const anyone = () => f('agent').value !== '0' || f('agent2').value !== '0';   // Presented by needs a broker
   const noPhoto = () => f('pb_nophoto').checked;
   const on = s => s === 'agent' ? (f('frame_agent').checked && anyone()) : used(s);
@@ -393,7 +381,7 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
     const vis = visible();
     // "Photo for": every slide in use that shows a photo.
     slidePills.innerHTML = '<span class="ad-pills-l">Photo for</span>' + vis.filter(v => !(v === 'agent' && noPhoto())).map(v =>
-      '<button type="button" class="ad-pill' + (v === s ? ' on' : '') + '" data-slot="' + v + '"><b>' + (vis.indexOf(v) + 1) + '</b> ' + esc(KIND_NAMES[kindOf(v)]) + '</button>').join('');
+      '<button type="button" class="ad-pill' + (v === s ? ' on' : '') + '" data-slot="' + v + '">Slide ' + (vis.indexOf(v) + 1) + '</button>').join('');
     form.querySelectorAll('.ad-slide').forEach(c => {
       const i = vis.indexOf(c.dataset.slot);
       c.classList.toggle('act', c.dataset.slot === s); c.classList.toggle('off', i < 0);
@@ -412,31 +400,30 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
   });
   slideCol.addEventListener('focusin', e => { const c = e.target.closest('.ad-slide'); if (c && c.dataset.slot !== act && on(c.dataset.slot)) setActive(c.dataset.slot); });
 
-  // ── The text under a headline: what the listing gives, in the boxes; Reset shows on a box she has changed ──
-  const given = () => { const d = (f('listing').selectedOptions[0] || {}).dataset || {}; return { addr: d.addr || '', specs: d.specs || '' }; };
-  const givenFor = n => /^line1\[/.test(n) ? given().addr : given().specs;
-  function lineResets() { form.querySelectorAll('.ad-line-reset').forEach(b => { b.hidden = f(b.dataset.for).value.trim() === givenFor(b.dataset.for); }); }
-  slideCol.addEventListener('click', e => {
-    const b = e.target.closest('.ad-line-reset'); if (!b) return;
-    f(b.dataset.for).value = givenFor(b.dataset.for); lineResets(); update(slotOf(b.dataset.for));
-  });
+  // ── Text 1 and Text 2 start as what the listing gives: the address, then the beds, baths and square feet (the price on
+  // the slide that carries it) ──
+  const given = () => { const d = (f('listing').selectedOptions[0] || {}).dataset || {}; return { addr: d.addr || '', specs: d.specs || '', price: d.price || '' }; };
+  function fillText(s) { const g = given(); f('line1[' + s + ']').value = g.addr; f('line2[' + s + ']').value = textKind(s) === 'price' ? g.price : g.specs; }
 
   // ── Adding and removing slides (Nikki, 2026-11-29: "the option to add more slides, up to 5 total") ──
   // What a content slide carries, by field name; a slot's fields are name[slot].
-  const TEXTS = ['headline', 'price', 'line1', 'line2'];
+  const TEXTS = ['kind', 'headline', 'line1', 'line2'], TICKS = ['image', 'logo'];
   const FRAMING = ['photo', 'zoom', 'fx', 'fy', 'photo2', 'zoom2', 'fx2', 'fy2'];
-  function setKind(s, k) { form.querySelectorAll('input[name="kind[' + s + ']"]').forEach(r => { r.checked = r.value === k; }); }
   function copySlot(from, to) {
-    setKind(to, kindOf(from));
     TEXTS.concat(FRAMING).forEach(n => { f(n + '[' + to + ']').value = f(n + '[' + from + ']').value; });
+    TICKS.forEach(n => { f(n + '[' + to + ']').checked = f(n + '[' + from + ']').checked; });
   }
+  // A slot as a new slide finds it: a text slide's fields, the logo on.
   function clearSlot(s) {
-    TEXTS.forEach(n => { f(n + '[' + s + ']').value = n === 'line1' ? given().addr : (n === 'line2' ? given().specs : ''); });
+    f('kind[' + s + ']').value = 'headline'; f('headline[' + s + ']').value = '';
+    f('image[' + s + ']').checked = false; f('logo[' + s + ']').checked = true;
+    fillText(s);
   }
   addBtn.addEventListener('click', () => {
     const s = CONTENT.find(x => !used(x)); if (!s || visible().length >= MAX) return;
+    clearSlot(s);
     f('use[' + s + ']').value = '1';
-    setKind(s, 'image');   // a new slide starts as a photo alone; its card offers the other two kinds
+    f('image[' + s + ']').checked = true;   // a new slide starts as a photo alone; untick Image only for a headline and text
     syncSlides(); setActive(s);
     cardOf(s).scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   });
@@ -447,25 +434,14 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
     f('use[' + CONTENT[last] + ']').value = '0'; clearSlot(CONTENT[last]);
     if (CONTENT.indexOf(act) >= n) act = CONTENT[Math.max(0, Math.min(n, last - 1))];
     SLOTS.forEach(s => { delete stagesOf(s).dataset.sig; });   // every card after it shows another slide now
-    lineResets(); syncSlides();
+    syncSlides();
   });
-  // Each card shows what its kind of slide has, and its title says which kind it is.
+  // A card in use shows; its text boxes hide while it is an image alone.
   function syncCards() {
-    const total = visible().length;
-    CONTENT.forEach(s => {
-      const c = cardOf(s), k = kindOf(s);
-      c.hidden = !used(s);
-      c.querySelector('.ad-slide-t').textContent = KIND_NAMES[k];
-      c.querySelector('.ad-f-text').hidden = k === 'image';
-      c.querySelector('.ad-f-image').hidden = k !== 'image';
-      c.querySelectorAll('.ad-f-price').forEach(el => el.hidden = k !== 'price');
-      c.querySelectorAll('.ad-f-l2').forEach(el => el.hidden = k !== 'headline');
-      c.querySelector('.ad-f-top').classList.toggle('solo', k !== 'price');
-      c.querySelector('.ad-f-head-l').textContent = k === 'price' ? 'Headline (blank = the price leads)' : 'Headline (Enter for a second line; blank = the address)';
-    });
-    const full = total >= MAX || contentCount() >= CONTENT.length;
+    CONTENT.forEach(s => { const c = cardOf(s); c.hidden = !used(s); c.querySelector('.ad-f-text').hidden = kindOf(s) === 'image'; });
+    const full = visible().length >= MAX || contentCount() >= CONTENT.length;
     addBtn.disabled = full;
-    addNote.textContent = full ? 'Five slides is the most an ad has.' : '';
+    addNote.textContent = full ? 'Five slides is the most.' : '';
   }
 
   // ── Photos ──
@@ -663,18 +639,18 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
       f(sel).value = f(sel).querySelector('option[value="' + want + '"]') ? want : '0';
     });
     if (!prefixTouched) f('prefix').value = d.prefix || '';   // ADN for an Aspen MLS listing, VD for a Vail MLS one, else none
-    // What the listing puts under a headline goes INTO the boxes, hers to edit; another listing starts them afresh.
-    CONTENT.forEach(s => { f('line1[' + s + ']').value = d.addr || ''; f('line2[' + s + ']').value = d.specs || ''; });
-    lineResets();
+    CONTENT.forEach(fillText);   // Text 1 and Text 2 start afresh with another listing
   }
-  // The names and phones the brokers' profiles give, shown faintly in the boxes they would fill.
+  // The name and phone boxes hold what the chosen broker's profile gives, to edit; another broker starts them afresh.
+  const pbBroker = { 1: null, 2: null };
   function syncPb() {
     [['agent', 1], ['agent2', 2]].forEach(([sel, n]) => {
-      const o = f(sel).selectedOptions[0] || {}, d = o.dataset || {};
-      const none = f(sel).value === '0';   // nobody chosen: nothing for a name or phone to change
-      [['pb_name', d.name, 'Name'], ['pb_phone', d.phone, 'Phone']].forEach(([fn, v, word]) => {
+      const d = (f(sel).selectedOptions[0] || {}).dataset || {}, none = f(sel).value === '0';
+      const fresh = pbBroker[n] !== f(sel).value; pbBroker[n] = f(sel).value;
+      [['pb_name', d.name], ['pb_phone', d.phone]].forEach(([fn, v]) => {
         const box = f(fn + '[' + n + ']');
-        box.disabled = none; box.placeholder = none ? (n === 1 ? 'Choose a broker' : 'Choose a second broker') : (v || word);
+        box.disabled = none;
+        if (fresh) box.value = none ? '' : (v || '');
       });
     });
     form.querySelectorAll('.ad-only-agent').forEach(el => el.hidden = !f('frame_agent').checked);
@@ -688,10 +664,9 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
     if (n === 'agent' || n === 'agent2') agentTouched[n] = true;
     if (n === '_side') { framerLoad(); paintBadges(); return; }
     if (n === 'frame_agent' && e.target.checked && contentCount() >= MAX) {   // no room: five content slides already
-      e.target.checked = false; addNote.textContent = 'Five slides is the most an ad has: remove one to use Presented by.'; return;
+      e.target.checked = false; addNote.textContent = 'Five slides is the most: remove one to use Presented by.'; return;
     }
-    if (n === 'agent' || n === 'agent2' || n === 'frame_agent' || n === 'pb_nophoto' || /^kind\[/.test(n)) {
-      if (/^kind\[/.test(n) || n === 'pb_nophoto') SLOTS.forEach(s => { delete stagesOf(s).dataset.sig; });
+    if (n === 'agent' || n === 'agent2' || n === 'frame_agent' || n === 'pb_nophoto' || /^image\[/.test(n)) {
       syncSlides(); return;
     }
     if (n === 'prefix' || n === 'hold') return;   // the file's name and the GIF's pace: nothing a preview shows
@@ -702,8 +677,7 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
     if (n === 'scrim_size' || n === 'scrim_strength') { showGrad(); update(); return; }
     if (n === 'prefix') { prefixTouched = true; return; }
     if (n === 'pb_head_size') syncPb();
-    if (/^line[12]\[/.test(n)) lineResets();
-    if (/^(headline|price|line1|line2)\[/.test(n) || /^pb_/.test(n)) update(slotOf(n));
+    if (/^(headline|line1|line2)\[/.test(n) || /^pb_/.test(n)) update(slotOf(n));
   });
 
   // ── The size readout: the GIF made once on the server, nothing downloaded ──
@@ -722,6 +696,29 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
     sizeOut.classList.remove('bad');
     sizeOut.textContent = b.value === 'all' ? 'Making all seven GIFs (about a minute)… the download starts when they are ready.'
                         : (b.value === 'gif' ? 'Making the GIF' : 'Making the slides') + ' (about ten seconds)… the download starts when it is ready.';
+  });
+
+  // ── Listing Info: the listing's details in a window, each with a Copy button ──
+  const info = document.getElementById('adInfo'), infoB = document.getElementById('adInfoB');
+  let infoParts = [];
+  document.getElementById('adInfoBtn').addEventListener('click', async () => {
+    infoB.innerHTML = '<p class="ad-info-wait">Loading…</p>';
+    info.showModal();
+    let j = {};
+    try { j = await (await fetch(INFO + '?listing=' + encodeURIComponent(f('listing').value), { credentials: 'same-origin' })).json(); } catch (e) { j = { error: 'The details did not come back. Try again.' }; }
+    if (j.error) { infoB.innerHTML = '<p class="ad-info-wait">' + esc(j.error) + '</p>'; return; }
+    infoParts = [['Address', j.address], ['Beds / Baths / SF', j.specs], ['Description', j.description]];
+    infoB.innerHTML = infoParts.map(([l, t], i) => '<section><div class="ad-info-l"><span>' + l + '</span>' + (t ? '<button type="button" class="ad-copy" data-i="' + i + '">Copy</button>' : '') + '</div>'
+      + '<p class="ad-info-t">' + (t ? esc(t) : 'None in the feed.') + '</p></section>').join('');
+  });
+  document.getElementById('adInfoX').addEventListener('click', () => info.close());
+  info.addEventListener('click', async e => {
+    if (e.target === info) { info.close(); return; }   // a click on the backdrop
+    const b = e.target.closest('.ad-copy'); if (!b) return;
+    const text = (infoParts[+b.dataset.i] || [])[1] || '';
+    try { await navigator.clipboard.writeText(text); }
+    catch (err) { const t = document.createElement('textarea'); t.value = text; info.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); }
+    b.textContent = 'Copied'; setTimeout(() => { b.textContent = 'Copy'; }, 1500);
   });
 
   syncAgent(); syncCards(); syncPb();
