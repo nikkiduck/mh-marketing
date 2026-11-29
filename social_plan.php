@@ -147,6 +147,9 @@ admin_tool_header([
     .pl-day { margin:0; }
     .pl-day select { font:inherit; font-weight:600; color:#1f242c; -webkit-appearance:none; appearance:none; border:1px solid transparent; border-radius:8px; padding:4px 24px 4px 7px; margin:-5px 0 0 -8px; cursor:pointer;
       background:transparent url("data:image/svg+xml;utf8,<svg xmlns=%27http://www.w3.org/2000/svg%27 width=%2711%27 height=%2711%27 viewBox=%270 0 14 14%27><path d=%27M2.5 5l4.5 4.5L11.5 5%27 fill=%27none%27 stroke=%27%239aa5b5%27 stroke-width=%271.8%27/></svg>") no-repeat right 7px center; }
+    /* Its own small chevron and room: mh-theme.css makes the shared ones !important, so these say so too, one step more specific. */
+    .pl-day select:not([multiple]):not([size]) { padding-right:24px !important; background-position:right 7px center !important;
+      background-image:url("data:image/svg+xml;utf8,<svg xmlns=%27http://www.w3.org/2000/svg%27 width=%2711%27 height=%2711%27 viewBox=%270 0 14 14%27><path d=%27M2.5 5l4.5 4.5L11.5 5%27 fill=%27none%27 stroke=%27%239aa5b5%27 stroke-width=%271.8%27/></svg>") !important; }
     .pl-day select:hover, .pl-day select:focus { border-color:#4a5566; background-color:#fff; outline:0; }
     .pl-day select.rep { font-weight:400; color:#9aa5b5; }
     .pl-table td.piece { color:#434b57; white-space:nowrap; width:230px; }
