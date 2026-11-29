@@ -10,6 +10,7 @@
  *                      under them (inc/ads_body.php)
  *   ad_render.php      POST → one slide as HTML, for a preview iframe
  *   ad_listing_info.php  GET → a listing's address, details and description (the Listing Info window)
+ *   ad_saved.php       the saved ads: list, read, save, delete (see "Saved ads" below)
  *   ad_export.php      POST → the animated GIF (under ADS_GIF_MAX, colours
  *                      dropped until it fits), or a ZIP of the slides as 2x
  *                      JPGs for Photoshop (Nikki: "so if I choose I can port
@@ -143,6 +144,80 @@ function ads_slug(string $s): string {
     $s = social_short_address($s);
     $s = preg_replace('/[^A-Za-z0-9]+/', '-', $s);
     return trim($s, '-') ?: 'ad';
+}
+
+// ── Saved ads ────────────────────────────────────────────────────────────────
+// An ad saved for editing later (Nikki, 2026-11-29: "saving an ad for editing
+// later. That would help me out a lot"). One JSON file per saved ad in the
+// person's own folder (CREATIVES_DIR/ads/admin-{user id}/saved/{id}.json: id,
+// name, saved, data), no table, as the Video tool's saved videos. `data` is the
+// FORM as the page holds it (every box and tick by name, the layout and size in
+// view, which text was still the listing's own), written and read back by the
+// page alone (snapshot() and restore() in inc/ads_body.php); the server only
+// keeps it. Nothing in it is trusted: an ad is still made from the posted form,
+// through ads_from_request().
+
+const ADS_SAVED_MAX = 300;                 // a person's saved ads; the oldest go when there are more
+const ADS_SAVED_MAX_BYTES = 200 * 1024;    // one saved form
+
+function ads_saved_id_ok(string $id): bool { return (bool)preg_match('/^[a-f0-9]{12}$/', $id); }
+
+/** This person's folder of saved ads, made when it is not there; '' when it cannot be. */
+function ads_saved_dir(array $ctx): string {
+    if (!defined('CREATIVES_DIR')) return '';
+    $dir = rtrim(CREATIVES_DIR, '/') . '/ads/admin-' . (int)$ctx['user']['id'] . '/saved';
+    if (!is_dir($dir) && !@mkdir($dir, 02775, true)) return '';
+    return $dir;
+}
+
+/**
+ * This person's saved ads, newest first: [['id', 'name', 'saved' => unix
+ * time, 'listing' => its id, 'label' => the listing as it read when saved,
+ * 'here' => whether that listing is in the feed now, 'slides', 'thumb'], …].
+ */
+function ads_saved_list(mysqli $conn, array $ctx): array {
+    if (($dir = ads_saved_dir($ctx)) === '') return [];
+    $listings = plan_listings($conn);
+    $out = [];
+    foreach (glob($dir . '/*.json') ?: [] as $file) {
+        $s = json_decode((string)@file_get_contents($file), true);
+        if (!is_array($s) || !ads_saved_id_ok((string)($s['id'] ?? ''))) continue;
+        $d = is_array($s['data'] ?? null) ? $s['data'] : [];
+        $listing = is_array($d['fields'] ?? null) && is_string($d['fields']['listing'] ?? null) ? $d['fields']['listing'] : '';
+        $thumb = is_string($d['thumb'] ?? null) && preg_match('~^(https://|/)[^\s"<>]{1,600}$~', $d['thumb']) ? $d['thumb'] : '';
+        $out[] = ['id' => $s['id'], 'name' => (string)($s['name'] ?? 'Ad'), 'saved' => (int)($s['saved'] ?? 0),
+                  'listing' => $listing, 'label' => is_string($d['label'] ?? null) ? mb_substr($d['label'], 0, 120) : '',
+                  'here' => isset($listings[$listing]), 'slides' => is_numeric($d['slides'] ?? null) ? max(1, min(ADS_MAX_SLIDES, (int)$d['slides'])) : 0,
+                  'thumb' => $thumb];
+    }
+    usort($out, fn($a, $b) => $b['saved'] <=> $a['saved']);
+    return $out;
+}
+
+/** One saved ad: ['id', 'name', 'saved', 'data'], or null. */
+function ads_saved_read(array $ctx, string $id): ?array {
+    if (!ads_saved_id_ok($id) || ($dir = ads_saved_dir($ctx)) === '') return null;
+    $s = json_decode((string)@file_get_contents("{$dir}/{$id}.json"), true);
+    return is_array($s) && is_array($s['data'] ?? null) ? ['id' => $id, 'name' => (string)($s['name'] ?? 'Ad'), 'saved' => (int)($s['saved'] ?? 0), 'data' => $s['data']] : null;
+}
+
+/** Save one: over $id when it is this person's, else a new one. Its id, or null. */
+function ads_saved_write(mysqli $conn, array $ctx, string $id, string $name, array $data): ?string {
+    if (($dir = ads_saved_dir($ctx)) === '') return null;
+    if (!ads_saved_id_ok($id) || !is_file("{$dir}/{$id}.json")) $id = bin2hex(random_bytes(6));
+    $name = mb_substr(trim(preg_replace('/\s+/', ' ', $name)), 0, 80);
+    $json = json_encode(['id' => $id, 'name' => $name !== '' ? $name : 'Ad', 'saved' => time(), 'data' => $data], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    if ($json === false || strlen($json) > ADS_SAVED_MAX_BYTES + 1024) return null;
+    $tmp = "{$dir}/{$id}.tmp";
+    if (file_put_contents($tmp, $json) === false || !rename($tmp, "{$dir}/{$id}.json")) { @unlink($tmp); return null; }
+    @chmod("{$dir}/{$id}.json", 0664);
+    foreach (array_slice(ads_saved_list($conn, $ctx), ADS_SAVED_MAX) as $old) @unlink("{$dir}/{$old['id']}.json");
+    return $id;
+}
+
+function ads_saved_delete(array $ctx, string $id): bool {
+    if (!ads_saved_id_ok($id) || ($dir = ads_saved_dir($ctx)) === '') return false;
+    return @unlink("{$dir}/{$id}.json");
 }
 
 /** The form's slots for content slides, in play order, and the most slides an ad has (Presented by included). */

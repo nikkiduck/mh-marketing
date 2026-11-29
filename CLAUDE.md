@@ -4586,6 +4586,24 @@ sizes, InDesign for one-offs. The prototype, a card on social_media.php
   the thin type: they have the pixels for it. Full Bleed is untouched (its
   small sizes were already a 600 serif). Checked at all five sizes on every
   kind of slide, a long address included.
+- **Saved ads (2026-11-29: "saving an ad for editing later. That would help
+  me out a lot").** As the Video tool's saved videos: one JSON file an ad in
+  the person's own folder, `CREATIVES_DIR/ads/admin-{user id}/saved/{id}.json`
+  (id, name, saved, data), NO TABLE; `ads_saved_*()` in inc/ads.php, the
+  endpoint `ad_saved.php` (list, read, save, delete; super admin). `data` is
+  the FORM as the page holds it, written and read back by the page alone
+  (`snapshot()` and `restore()` in inc/ads_body.php): every named field and
+  tick, the layout and the size in view, the touched flags, and `own`, the
+  boxes whose text was still the listing's or the broker's profile's own, so
+  on opening those take TODAY'S (a new price, a new phone) and what she typed
+  stays as typed. Nothing saved is trusted: the ad is still made from the
+  posted form through `ads_from_request()`. On the page: a Name box with
+  Save (over the ad in hand) and Save as new in the "Save and download"
+  card; a "Saved ads" card at the top (hidden when there are none) with
+  Open and Delete on each; an ad whose listing has left the feed is listed
+  but cannot be opened. A new field on the form is saved by itself as long
+  as it has a name; one that needs a default refreshed on opening goes into
+  `ownDefaults()` and `restore()`. Nothing is saved automatically.
 - **Listing Info (2026-11-29: "a Listing Info button that opens a modal with
   the details I can reference and copy as needed").** A button in the
   Listing card opens a window (`<dialog id="adInfo">`) with the address, the

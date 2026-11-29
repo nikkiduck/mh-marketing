@@ -61,6 +61,12 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
       </div>
     </div>
 
+    <?php // Saved ads (Nikki, 2026-11-29: "saving an ad for editing later"): the list, drawn by the script; Open fills the form again. ?>
+    <details class="sp-step ad-saved" id="adSaved" hidden>
+      <summary>Saved ads <b id="adSavedN">0</b></summary>
+      <div class="ad-saved-list" id="adSavedList"></div>
+    </details>
+
     <section class="sp-step">
       <?php // Listing Info (Nikki, 2026-11-29): the address, the beds, baths and square feet and the full description, to read and copy from. ?>
       <h2 class="sp-step-h">Listing <button type="button" class="sp-btn sp-btn-soft ad-info-btn" id="adInfoBtn">Listing Info</button></h2>
@@ -189,7 +195,15 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
         </section>
 
         <section class="sp-step">
-          <h2 class="sp-step-h">Download</h2>
+          <h2 class="sp-step-h">Save and download</h2>
+          <div class="ad-save">
+            <label class="sp-field">Name
+              <input id="adSaveName" maxlength="80" autocomplete="off">
+            </label>
+            <button type="button" class="sp-btn" id="adSave">Save</button>
+            <button type="button" class="sp-btn sp-btn-soft" id="adSaveNew" hidden>Save as new</button>
+          </div>
+          <p class="ad-save-msg" id="adSaveMsg"></p>
           <?php // The GIF's own options (2026-11-29): twice the pixels for a high-density screen, and the 1 MB cap on or off. ?>
           <input type="hidden" name="gif_form" value="1">
           <div class="ad-opts">
@@ -275,7 +289,8 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
   const UPLOAD = <?= json_encode($upload_url) ?>, DELETE_URL = <?= json_encode($delete_url) ?>;
   // The slides: up to five content slides in the slots c1 to c5 (always filled from c1 up), then Presented by. MAX in all.
   const CONTENT = <?= json_encode(ADS_SLOTS) ?>, SLOTS = CONTENT.concat(['agent']), MAX = <?= (int)ADS_MAX_SLIDES ?>;
-  const INFO = <?= json_encode($info_url) ?>;
+  const INFO = <?= json_encode($info_url) ?>, SAVED = <?= json_encode($saved_url) ?>;
+  let savedList = <?= json_encode($ad_saved) ?>, savedId = '';   // the saved ads, and the one in hand ('' = not yet saved)
   const SIZES = <?= json_encode($boxes) ?>;   // key → {name, w, h, layout, pw (0 = from the Photo width choice), ph}
   const STYLES = <?= json_encode($style_list) ?>;   // key → {name, sizes}
   const stylePills = document.getElementById('adStyles');
@@ -769,7 +784,115 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
     b.textContent = 'Copied'; setTimeout(() => { b.textContent = 'Copy'; }, 1500);
   });
 
-  syncAgent(); syncCards(); syncPb();
+  // ── Saved ads: the form as it stands, kept under a name, and put back ──
+  const saveName = document.getElementById('adSaveName'), saveMsg = document.getElementById('adSaveMsg'), saveNew = document.getElementById('adSaveNew');
+  const savedBox = document.getElementById('adSaved'), savedRows = document.getElementById('adSavedList');
+  const listingLabel = () => ((f('listing').selectedOptions[0] || {}).textContent || '').split('  ·  ')[0].trim();
+  let nameTouched = false;
+  saveName.addEventListener('input', () => { nameTouched = true; });
+  const syncSaveName = () => { if (!nameTouched && !savedId) saveName.value = listingLabel(); };
+  // Text that is still what the listing or the broker's profile gives is remembered as such, so it follows a change
+  // (a new price, a new phone) when the ad is opened again; what she typed stays as typed.
+  function ownDefaults() {
+    const g = given(), d = {};
+    CONTENT.forEach(s => {
+      if (f('line1[' + s + ']').value.trim() === g.addr) d['line1[' + s + ']'] = 1;
+      if (f('line2[' + s + ']').value.trim() === (textKind(s) === 'price' ? g.price : g.specs)) d['line2[' + s + ']'] = 1;
+    });
+    [['agent', 1], ['agent2', 2]].forEach(([sel, n]) => {
+      const o = (f(sel).selectedOptions[0] || {}).dataset || {};
+      if (f('pb_name[' + n + ']').value.trim() === (o.name || '')) d['pb_name[' + n + ']'] = 1;
+      if (f('pb_phone[' + n + ']').value.trim() === (o.phone || '')) d['pb_phone[' + n + ']'] = 1;
+    });
+    return d;
+  }
+  function snapshot() {
+    const fields = {}, checks = {};
+    Array.from(form.elements).forEach(el => {
+      if (!el.name || el.name === 'csrf_token' || el.name === '_side' || el.type === 'file' || el.type === 'submit' || el.type === 'button') return;
+      if (el.type === 'checkbox') checks[el.name] = el.checked; else fields[el.name] = el.value;
+    });
+    const first = tiles.find(p => p.id === f('photo[c1]').value);
+    return { v: 1, fields: fields, checks: checks, own: ownDefaults(), style: style, mode: mode, agentTouched: agentTouched, prefixTouched: prefixTouched,
+             label: listingLabel(), slides: visible().length, thumb: first ? first.thumb : '' };
+  }
+  async function restore(d) {
+    const fields = d.fields || {}, checks = d.checks || {}, own = d.own || {};
+    if (!f('listing').querySelector('option[value="' + CSS.escape(fields.listing || '') + '"]')) return false;
+    Array.from(form.elements).forEach(el => {
+      if (!el.name || el.name === 'csrf_token' || el.name === '_side') return;
+      if (el.type === 'checkbox') { if (el.name in checks) el.checked = !!checks[el.name]; }
+      else if (el.name in fields && el.type !== 'file') el.value = fields[el.name];
+    });
+    ['agent', 'agent2'].forEach(n => { if (f(n).selectedIndex < 0) f(n).value = '0'; });   // a broker no longer on the roster
+    // What was the listing's or the profile's own text takes today's.
+    const g = given();
+    CONTENT.forEach(s => {
+      if (own['line1[' + s + ']']) f('line1[' + s + ']').value = g.addr;
+      if (own['line2[' + s + ']']) f('line2[' + s + ']').value = textKind(s) === 'price' ? g.price : g.specs;
+    });
+    [['agent', 1], ['agent2', 2]].forEach(([sel, n]) => {
+      const o = (f(sel).selectedOptions[0] || {}).dataset || {};
+      if (own['pb_name[' + n + ']']) f('pb_name[' + n + ']').value = o.name || '';
+      if (own['pb_phone[' + n + ']']) f('pb_phone[' + n + ']').value = o.phone || '';
+      pbBroker[n] = f(sel).value;   // the boxes are filled: syncPb() leaves them
+    });
+    Object.assign(agentTouched, d.agentTouched || { agent: true, agent2: true }); prefixTouched = !!d.prefixTouched;
+    style = STYLES[d.style] ? d.style : style; mode = (d.mode === 'all' || SIZES[d.mode]) ? d.mode : mode; act = 'c1';
+    SLOTS.forEach(s => { delete stagesOf(s).dataset.sig; });
+    await loadPhotos(true);   // this listing's photos; every slide keeps the one it was saved with
+    syncCards(); syncPb(); showGrad(); nameSync(); setStyle(style);
+    return true;
+  }
+  const when = t => { const d = new Date(t * 1000); return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + ', ' + d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }); };
+  function drawSaved() {
+    savedBox.hidden = !savedList.length;
+    document.getElementById('adSavedN').textContent = savedList.length;
+    savedRows.innerHTML = savedList.map(s => '<div class="ad-saved-row' + (s.id === savedId ? ' on' : '') + '">'
+      + (s.thumb ? '<img src="' + esc(s.thumb) + '" alt="" loading="lazy">' : '<span class="ad-saved-ph"></span>')
+      + '<div><div class="ad-saved-n">' + esc(s.name) + '</div><div class="ad-saved-m">' + esc([s.label !== s.name ? s.label : '', s.slides ? s.slides + ' slides' : '', when(s.saved), s.here ? '' : 'listing no longer in the feed'].filter(Boolean).join('  ·  ')) + '</div></div>'
+      + '<div class="ad-saved-a"><button type="button" data-open="' + s.id + '"' + (s.here ? '' : ' disabled') + '>Open</button><button type="button" class="del" data-del="' + s.id + '">Delete</button></div></div>').join('');
+    saveNew.hidden = !savedId;
+  }
+  async function save(asNew) {
+    const fd = new FormData(); fd.append('csrf_token', f('csrf_token').value);
+    fd.append('name', saveName.value.trim() || listingLabel()); fd.append('data', JSON.stringify(snapshot()));
+    if (savedId && !asNew) fd.append('id', savedId);
+    saveMsg.textContent = 'Saving…';
+    let j = {};
+    try { j = await (await fetch(SAVED, { method: 'POST', body: fd, credentials: 'same-origin' })).json(); } catch (e) { j = { error: 'That could not be saved. Please try again.' }; }
+    if (j.error) { saveMsg.textContent = j.error; return; }
+    savedId = j.id; savedList = j.saved || savedList; nameTouched = true;
+    if (!saveName.value.trim()) saveName.value = listingLabel();
+    saveMsg.textContent = 'Saved ' + new Date().toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) + '.';
+    drawSaved();
+  }
+  document.getElementById('adSave').addEventListener('click', () => save(false));
+  saveNew.addEventListener('click', () => save(true));
+  savedRows.addEventListener('click', async e => {
+    const open = e.target.closest('[data-open]'), del = e.target.closest('[data-del]');
+    if (open) {
+      let j = {};
+      try { j = await (await fetch(SAVED + '?id=' + open.dataset.open, { credentials: 'same-origin' })).json(); } catch (err) { j = { error: 'That did not open. Please try again.' }; }
+      if (j.error) { alert(j.error); return; }
+      if (!(await restore(j.data || {}))) { alert('That listing is no longer in the feed, so this ad cannot be opened.'); return; }
+      savedId = j.id; saveName.value = j.name; nameTouched = true; saveMsg.textContent = 'Opened "' + j.name + '".';
+      savedBox.open = false; drawSaved();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } else if (del) {
+      const s = savedList.find(x => x.id === del.dataset.del);
+      if (!confirm('Delete the saved ad "' + (s ? s.name : '') + '"? GIFs you already downloaded are not affected.')) return;
+      const fd = new FormData(); fd.append('csrf_token', f('csrf_token').value); fd.append('delete', del.dataset.del);
+      let j = {};
+      try { j = await (await fetch(SAVED, { method: 'POST', body: fd, credentials: 'same-origin' })).json(); } catch (err) { j = { error: 'That did not work. Please try again.' }; }
+      if (j.error) { alert(j.error); return; }
+      if (savedId === del.dataset.del) { savedId = ''; saveMsg.textContent = ''; }
+      savedList = j.saved || []; drawSaved();
+    }
+  });
+  f('listing').addEventListener('change', syncSaveName);
+
+  syncAgent(); syncCards(); syncPb(); syncSaveName(); drawSaved();
   setStyle(style); loadPhotos();
 })();
 </script>

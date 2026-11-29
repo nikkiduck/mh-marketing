@@ -20,11 +20,12 @@ $ad_phones   = ads_agent_phones($conn);
 $csrf = (string)$_SESSION['csrf_token'];
 $render_url = 'ad_render.php'; $export_url = 'ad_export.php'; $photos_url = 'plan_photos.php';
 $info_url = 'ad_listing_info.php';   // Listing Info (2026-11-29)
+$saved_url = 'ad_saved.php'; $ad_saved = ads_saved_list($conn, $ctx);   // saved ads (2026-11-29)
 $upload_url = social_url($ctx, '/portal/social_upload.php'); $delete_url = social_url($ctx, '/portal/social_delete.php');   // her own photos, the Instagram tools' uploads (2026-11-28)
 
 admin_tool_header([
     'title'   => 'Digital Ads',
-    'hint'    => 'Prototype. A property ad for the Vail Daily and Aspen Daily News sites in seven sizes: two or three slides as a looping GIF under 1 MB, or the slides as 2x JPGs for Photoshop. Two layouts: Full Bleed and Classic.',
+    'hint'    => 'A property ad for the Vail Daily and Aspen Daily News sites in seven sizes: up to five slides as a looping GIF under 1 MB, or the slides as hi-res JPGs. Two layouts: Full Bleed and Classic.',
     'actions' => '<a class="btn btn-outline btn-sm" href="digital_print.php"><i class="ti ti-ad-2"></i> Digital + Print</a>',   // its landing since 2026-11-28
     'styles'  => ['/assets/css/social.css'],
     'css'     => plan_admin_css() . '
@@ -85,6 +86,26 @@ admin_tool_header([
     .ad-info-t { margin:0; font-size:15px; line-height:1.55; white-space:pre-wrap; }
     .ad-info-wait { margin:16px 0 0; font-size:14px; color:#6b7a8f; }
     .ad-add { display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; margin:0 0 16px; }
+    .ad-saved { margin:0 0 16px; }
+    .ad-saved > summary { cursor:pointer; font-family:var(--serif); font-size:26px; font-weight:500; list-style:none; display:flex; align-items:center; gap:10px; }
+    .ad-saved > summary::-webkit-details-marker { display:none; }
+    .ad-saved > summary::before { content:"›"; font:400 22px/1 var(--sans); color:#6b7a8f; transition:transform .15s; }
+    .ad-saved[open] > summary::before { transform:rotate(90deg); }
+    .ad-saved > summary b { font:600 12px/1 var(--sans); padding:5px 9px; border-radius:999px; background:#dfe3e8; color:#1f242c; }
+    .ad-saved-list { margin:12px 0 0; max-height:330px; overflow-y:auto; }
+    .ad-saved-row { display:grid; grid-template-columns:72px minmax(0, 1fr) auto; gap:12px; align-items:center; padding:8px 0; border-top:1px solid #eef0f3; }
+    .ad-saved-row:first-child { border-top:0; }
+    .ad-saved-row img, .ad-saved-row .ad-saved-ph { width:72px; height:48px; object-fit:cover; border-radius:5px; background:#dfe3e8; display:block; }
+    .ad-saved-row.on .ad-saved-n { font-weight:600; }
+    .ad-saved-n { font-size:15px; color:#1f242c; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .ad-saved-m { font-size:13px; color:#6b7a8f; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .ad-saved-a { display:flex; gap:14px; align-items:center; }
+    .ad-saved-a button { background:none; border:0; padding:0; font:500 13px/1 var(--sans); color:#4a5569; text-decoration:underline; cursor:pointer; }
+    .ad-saved-a button.del:hover { color:#8f2424; }
+    .ad-saved-a button:disabled { color:#aab2bd; text-decoration:none; cursor:default; }
+    .ad-save { display:grid; grid-template-columns:minmax(0, 1fr) auto auto; gap:10px; align-items:end; margin:0 0 6px; }
+    .ad-save .sp-btn { white-space:nowrap; }
+    .ad-save-msg { margin:0 0 14px; font-size:13px; color:#6b7a8f; min-height:1.2em; }
     .ad-add .sp-note { margin:0; }
     .ad-side .ad-grad .sp-ranges { grid-template-columns:1fr; }
     /* One size in view: each preview stays under the header while its card scrolls, so a change shows as it is made. */
