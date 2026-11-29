@@ -142,7 +142,7 @@ function ads_render_style(array $ad, int $i, ?string $base = null, bool $export 
 
     // The words. On the smallest size the price slide has no room for a second headline: the price leads, the short specs follow.
     $head = $x['head'];
-    $rows = match ($B['rows']) { 'full' => $x['rows'], 'strip' => $x['rows0'] ?: $x['rows'], 'last' => $x['last'], default => [] };
+    $rows = match ($B['rows']) { 'full' => $x['rows'], 'strip' => $x['rows'],   /* the strips showed the address without its town (rows0) until 2026-11-29: Text 1 shows as it reads in its box */ 'last' => $x['last'], default => [] };
     if (!empty($B['price_leads']) && $kind === 'price') {
         if ($x['price'] !== '') $head = [$x['price']];
         $rows = $x['short'] !== '' ? [['c', $x['short']]] : [];

@@ -44,7 +44,9 @@ const ADS_GIF_MAX = 1000000;
  * height, 1 or 2 lines; `steps` = the marquee's own size steps, else the
  * size is fitted to the column by estimate); `caps` the spaced capitals;
  * `price` the price line; `lines` what follows the headline on each slide
- * (addr = short address + city, addr0 = without the city, specs, specs_a +
+ * (addr = short address + city; addr0 = without the city, which no size uses
+ * since 2026-11-29: the strips and the rectangle dropped the town, and she
+ * asked why her address would not show the city; specs, specs_a +
  * specs_b = the specs on two lines, specs_short, price = the price or, when
  * the price already leads, the specs); `price_leads` = the price slide's
  * headline is always the price (no room for a second headline); `logo`
@@ -58,7 +60,7 @@ function ads_sizes(): array {
         'pad_l' => 20, 'text_r' => 100, 'valign' => 'mid',
         'hl' => ['size' => 20, 'weight' => 400, 'lh' => 1.15, 'lines' => 1],
         'caps' => ['size' => 11, 'ls' => .12, 'gap' => 5, 'gap2' => 1], 'price' => ['size' => 12, 'gap' => 3],
-        'lines' => ['headline' => ['addr0', 'specs'], 'price' => ['addr0', 'price']],
+        'lines' => ['headline' => ['addr', 'specs'], 'price' => ['addr', 'price']],
         'logo' => ['h' => 56, 'pos' => 'mr', 'r' => 14],
         'agent' => ['label' => false, 'head' => 66, 'gap' => 14, 'name' => 19, 'nweight' => 400, 'tel' => 11, 'tel_ls' => .16, 'tel_gap' => 4, 'site' => 9.5],
         'two' => ['label' => false, 'head' => 36, 'gap' => 9, 'row_gap' => 5, 'name' => 14, 'nweight' => 500, 'tel' => 10.5, 'tel_ls' => .14, 'site' => 0, 'logo' => 'full'],
@@ -76,7 +78,7 @@ function ads_sizes(): array {
             'pad_l' => 14, 'text_r' => 88, 'valign' => 'mid',
             'hl' => ['size' => 17, 'weight' => 400, 'lh' => 1.16, 'lines' => 2],
             'caps' => ['size' => 10, 'ls' => .1, 'gap' => 6, 'gap2' => 1], 'price' => ['size' => 11, 'gap' => 4],
-            'lines' => ['headline' => ['addr0', 'specs'], 'price' => ['addr0', 'price']],
+            'lines' => ['headline' => ['addr', 'specs'], 'price' => ['addr', 'price']],
             'logo' => ['h' => 52, 'pos' => 'mr', 'r' => 11],
             'agent' => ['label' => false, 'head' => 62, 'gap' => 10, 'name' => 16, 'nweight' => 500, 'tel' => 11, 'tel_ls' => .12, 'tel_gap' => 4, 'site' => 9],
             'two' => ['label' => false, 'head' => 36, 'gap' => 8, 'row_gap' => 6, 'name' => 13, 'nweight' => 500, 'tel' => 10, 'tel_ls' => .1, 'site' => 0, 'logo' => 'full']],
@@ -429,7 +431,11 @@ function ads_render_frame(array $ad, int $i, ?string $base = null, bool $export 
         $capsSize = round(social_fit_size($tok['addr'], (int)($Cc['size'] * 2), array_map(fn($v) => (int)($v * 2), $Cc['steps'])) / 2 * $k, 1);   // 12.5 → 11.5 → 10.5 for a long address
     } else {
         $capsSize = (float)$Cc['size'];
-        foreach ($rows as [$cls, $text]) if ($cls === 'caps') $capsSize = min($capsSize, ads_fit((float)$Cc['size'], mb_strlen($text), $textW, .54 + ($sw > 500 ? .02 : 0) + $Cc['ls'], .72));   // a heavier capital is a little wider
+        $capsPer = .54 + ($sw > 500 ? .06 : 0) + $Cc['ls'];   // a heavier capital is wider: .69 em measured on the rectangle at 600, spacing included
+        // Text 1 too long for the column even at its smallest (a long address with its town, on the rectangle) breaks
+        // into two lines instead of running into the logo.
+        foreach ($rows as [$cls, $text]) if ($cls === 'caps' && mb_strlen($text) * $Cc['size'] * .72 * $capsPer > $textW) $capsWrap = true;
+        foreach ($rows as [$cls, $text]) if ($cls === 'caps') $capsSize = min($capsSize, ads_fit((float)$Cc['size'], !empty($capsWrap) ? (int)ceil(mb_strlen($text) * .58) : mb_strlen($text), $textW, $capsPer, .72));
     }
     $priceSize = round($S['price']['size'] * $k, 1);
     foreach ($rows as [$cls, $text]) if ($cls === 'price') $priceSize = min($priceSize, ads_fit($priceSize, mb_strlen($text), $textW, .56 + ($sw > 500 ? .02 : 0) + $Cc['ls'], .72));   // Text 2 can be long now: it is fitted too
@@ -545,7 +551,7 @@ function ads_render_frame(array $ad, int $i, ?string $base = null, bool $export 
          . ".veil{position:absolute;left:0;top:0;right:0;bottom:0;background:" . ads_veil($ad, $c['panel_rgb']) . "}\n"
          . ".words{position:absolute;left:{$pad}px;width:{$textW}px;" . $place([]) . "}\n"
          . ".h{margin:0;font-weight:{$Hc['weight']};font-size:{$hsize}px;line-height:{$Hc['lh']};letter-spacing:.004em;text-wrap:balance" . ((int)$Hc['lines'] === 1 ? ';white-space:nowrap' : '') . "}\n"
-         . ".caps{margin:" . round($Cc['gap'] * $k) . "px 0 0;font-size:{$capsSize}px;font-weight:{$sw};letter-spacing:{$Cc['ls']}em;text-transform:uppercase;color:{$c['accent']};line-height:1.5" . (isset($Cc['steps']) ? '' : ';white-space:nowrap') . "}\n"
+         . ".caps{margin:" . round($Cc['gap'] * $k) . "px 0 0;font-size:{$capsSize}px;font-weight:{$sw};letter-spacing:{$Cc['ls']}em;text-transform:uppercase;color:{$c['accent']};line-height:1.5" . ((isset($Cc['steps']) || !empty($capsWrap)) ? ';text-wrap:balance' : ';white-space:nowrap') . "}\n"
          . ".caps+.caps{margin-top:{$Cc['gap2']}px}\n"
          . ".price{margin:{$S['price']['gap']}px 0 0;font-size:{$priceSize}px;font-weight:{$sw};letter-spacing:{$Cc['ls']}em;text-transform:uppercase;color:{$c['text']};line-height:1.4;white-space:nowrap}\n"
          . ".h+.price{margin-top:" . round($Cc['gap'] * $k) . "px}.price+.price{margin-top:{$Cc['gap2']}px}\n"   // Text 2 straight under the headline, or on two lines (320 x 100)

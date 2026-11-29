@@ -4409,8 +4409,8 @@ sizes, InDesign for one-offs. The prototype, a card on social_media.php
   default (i.e., if I want to just spell out Street instead of st)"): the
   page fills them from the option's `data-addr` / `data-specs`
   (`ads_address_caps()`, `ads_specs_caps()`) whenever the listing changes.
-  Left as it is = the listing's own text, each size showing what it is
-  designed to (the strips drop the town, the smallest shorten the details);
+  Left as it is = the listing's own text (the smallest sizes shorten the
+  details in Text 2; the strips no longer drop the town, see below);
   edited = her text on every size that shows it; emptied = none; Reset (on a
   box she has changed) puts the listing's back. `ads_from_request()` tells
   "left as it is" by comparing the posted text with those two functions, so
@@ -4614,6 +4614,19 @@ sizes, InDesign for one-offs. The prototype, a card on social_media.php
   `ads_content()`). Text 1 stays the quieter capitals. A slide she adds is
   still kind `headline` underneath (only the second slot's Text 2 STARTS as
   the list price); the look no longer depends on that.
+- **Text 1 shows as it reads in its box, on every size (2026-11-29: "why
+  won't my address line actually show the city?").** The strips and the
+  rectangle used to show an untouched address WITHOUT its town (`addr0` in
+  Classic's `lines`, `rows0` in Full Bleed), and an address retyped in other
+  capitals still counted as untouched (the comparison in
+  `ads_from_request()` ignores case), so she could not get the city to show.
+  Now every size that shows Text 1 shows the address with its town, as the
+  box has it; to leave the town out she deletes it from the box. One
+  exception stays: with a BLANK headline the address leads as the headline
+  and an untouched Text 1 reads "ASPEN, COLORADO". In Classic a Text 1 too
+  long for its column at the smallest type (a long address and town on the
+  rectangle) breaks into two lines (`$capsWrap`) so it cannot reach the
+  logo; the heavy capitals' width estimate was raised to .70 em with it.
 - **Listing Info (2026-11-29: "a Listing Info button that opens a modal with
   the details I can reference and copy as needed").** A button in the
   Listing card opens a window (`<dialog id="adInfo">`) with the address, the
