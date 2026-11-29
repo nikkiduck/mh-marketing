@@ -37,6 +37,7 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
     <input type="hidden" name="size" value="970x250">
     <input type="hidden" name="style" value="<?= $e(ADS_STYLE_DEFAULT) ?>">
     <?php foreach ($boxes as $k => $b): /* Classic's Photo size for each ad size, a per cent of the designed photo */ ?><input type="hidden" name="psize[<?= $e($k) ?>]" value="100"><?php endforeach; ?>
+    <?php foreach ($boxes as $k => $b): /* the brokers' name size on Presented by, each ad size its own (2026-11-29) */ ?><input type="hidden" name="pb_name_size[<?= $e($k) ?>]" value="100"><?php endforeach; ?>
     <?php // Every slide's photo and framing, by slot: the five content slots and Presented by (and the right-hand photo of each). ?>
     <?php foreach (array_merge(ADS_SLOTS, ['agent']) as $k): foreach (['', '2'] as $sfx): ?>
     <input type="hidden" name="photo<?= $sfx ?>[<?= $e($k) ?>]" value=""><input type="hidden" name="zoom<?= $sfx ?>[<?= $e($k) ?>]" value="1"><input type="hidden" name="fx<?= $sfx ?>[<?= $e($k) ?>]" value="50"><input type="hidden" name="fy<?= $sfx ?>[<?= $e($k) ?>]" value="50">
@@ -133,6 +134,10 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
               <label class="sp-check"><input type="checkbox" name="pb_heads" value="1" checked> Headshots</label>
               <div class="sp-ranges ad-head-size">
                 <label class="sp-range">Headshot size <input type="range" name="pb_head_size" min="50" max="140" step="5" value="100"><output>100%</output></label>
+              </div>
+              <?php // The names' size, for the ad size in view (every size together on All sizes): pb_name_size[size]. ?>
+              <div class="sp-ranges ad-head-size">
+                <label class="sp-range"><span id="adNameL">Name size</span> <input type="range" id="adNameSize" min="70" max="160" step="5" value="100"><output id="adNameOut">100%</output></label>
               </div>
             </div>
             <div class="sp-two">
@@ -359,7 +364,7 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
     form.querySelectorAll('.ad-one').forEach(b => b.disabled = m === 'all');
     sizeOut.textContent = m === 'all' ? HELP.all : HELP.one; sizeOut.classList.remove('bad');
     slideCol.classList.toggle('one', m !== 'all');   // one size: each preview keeps in view above its text
-    psizeSync(); buildStages(); setActive(act);
+    psizeSync(); nameSync(); buildStages(); setActive(act);
   }
   function setStyle(k) {
     style = k;
@@ -541,6 +546,20 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
   ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
   ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
   drop.addEventListener('drop', e => upload(e.dataTransfer.files[0]));
+
+  // ── Presented by: the names' size, each ad size its own. The slider is the size in view; on All sizes it moves every size. ──
+  const nameCtl = document.getElementById('adNameSize'), nameL = document.getElementById('adNameL'), nameOut = document.getElementById('adNameOut');
+  const nameFld = z => f('pb_name_size[' + z + ']');
+  function nameSync() {
+    const all = mode === 'all', same = Object.keys(SIZES).every(k => nameFld(k).value === nameFld(cur()).value);
+    nameCtl.value = nameFld(cur()).value;
+    nameL.textContent = all ? 'Name size, every size' : 'Name size, ' + SIZES[cur()].name;
+    nameOut.textContent = (all && !same) ? 'varies' : nameCtl.value + '%';
+  }
+  nameCtl.addEventListener('input', () => {
+    (mode === 'all' ? Object.keys(SIZES) : [mode]).forEach(k => { nameFld(k).value = nameCtl.value; });
+    nameOut.textContent = nameCtl.value + '%'; update('agent');
+  });
 
   // ── The gradient: the readouts, and Reset once either has moved ──
   const gradReset = document.getElementById('adGradReset');

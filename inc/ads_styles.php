@@ -190,7 +190,17 @@ function ads_render_style(array $ad, int $i, ?string $base = null, bool $export 
         $cap2 = !empty($B['ag2_row']) ? $tall : ($lb > 0 ? ($tall - $lb * 1.4) / 2.27 : $tall / 2.13);
         $hd2 = min($hd2, max((int)$B['ag2'][0], (int)floor($cap2)));
     }
-    $nameSize = (float)($two ? $nm2 : $nm);
+    // The names as large as she set them for this size (ads_name_scale()), but a larger one never taller than the ad has room for.
+    $nameBase = (float)($two ? $nm2 : $nm);
+    $nameSize = round($nameBase * ($kind === 'agent' ? ads_name_scale($ad) : 1), 1);
+    if ($nameSize > $nameBase) {
+        $airN = max(4, round($H * .07)); $tallN = $B['mode'] === 'bottom' ? $H - 14 - $airN : $H - 2 * $airN;
+        if ($two && $flushCfg) $capN = ($H - 7) / 2 / 1.1;                                                   // two lines, name and phone on each
+        elseif ($two && !empty($B['ag2_row'])) $capN = ($tallN - $tl2 * 1.55) / 1.08;                        // side by side: a name over its phone
+        elseif ($two) $capN = (($tallN - ($lb > 0 ? $lb * 1.4 + $hd2 * .14 : 0) - $hd2 * .13) / 2 - $tl2 * 1.55) / 1.08;   // one above the other
+        else $capN = ($tallN - ($lb > 0 ? $lb * 1.85 : 0) - $tl * 1.8 - ($st > 0 ? $st * 1.7 : 0)) / 1.08;
+        $nameSize = round(max($nameBase, min($nameSize, $capN)), 1);
+    }
     foreach ($agents as $a) {
         $n = mb_strlen((string)($a['name'] ?? ''));
         if ($two && $flushCfg) $n += 1 + (int)round(mb_strlen($tel($a)) * 1.15);   // name and phone share a line
@@ -338,15 +348,26 @@ function ads_render_presenters(array $ad, int $i, ?string $base = null, bool $ex
     // above and below it; the name and the phone fitted to the room each broker has.
     $lb = $pb['label'] !== '' ? (float)$P['lbl'] : 0; $st = $pb['site'] !== '' ? (float)$P['site'] : 0;
     $lblH = $lb > 0 ? $lb * 1.4 + round($lb * .9) : 0; $stH = $st > 0 ? $st * 1.4 + round($st * .8) : 0;
-    $nameSize = (float)$P['name'][$serif ? 0 : 1]; $tl = (float)$P['tel'];
-    $per = $serif ? .47 : .46;
+    $nameBase = (float)$P['name'][$serif ? 0 : 1]; $tl = (float)$P['tel'];
+    if ($P['mode'] === 'flush' && $two) { $nameBase = 10.5; $tl = 10.5; }   // the smallest size, two brokers: name and phone on one line each
+    // The names as large as she set them for this size (ads_name_scale()), but a larger one never taller than the ad has room for.
+    $nameSize = round($nameBase * ads_name_scale($ad), 1);
+    if ($nameSize > $nameBase) {
+        $airN = max(4, round($H * .07));
+        $capN = match ($P['mode']) {
+            'flush' => $two ? ($H - 7) / 2 / 1.1 : ($H - 4 - $tl * 1.75) / 1.1,
+            'cols'  => ($H - (($ad['_logo'] ?? $B['logo'])[0] === 'tr' ? ($ad['_logo'] ?? $B['logo'])[2] + ($ad['_logo'] ?? $B['logo'])[3] + 4 : 8) - 8 - $lblH - $stH - $P['head'] - $P['gap'] - $tl * 1.75) / 1.12,
+            default => ($H - 2 * $airN - $lblH - $stH - $tl * 1.75) / 1.1,
+        };
+        $nameSize = round(max($nameBase, min($nameSize, $capN)), 1);
+    }
+    $per = $serif ? .445 : .435;   // a name's width in em a character, measured on the marquee (.43 serif, .42 sans) with a little to spare
     $weight = $serif ? (int)$B['h'][1] : ($H >= 250 ? 300 : 400);
     $air = max(4, round($H * .07));
     $mode = $P['mode']; $top = 0; $colW = 0;
     if ($mode === 'flush') {
         $hd = $H;
         $room = $W - $heads * $H - $P['gap'] - ($lr + $logoW + 8) - ($heads ? 0 : $P['left']);
-        if ($two) { $nameSize = 10.5; $tl = 10.5; }
     } elseif ($mode === 'cols') {
         $top = $lpos === 'tr' ? $lv + $lh + 4 : 8;
         $colW = ($W - 2 * $P['left'] - ($n - 1) * $P['between']) / $n;
@@ -357,9 +378,12 @@ function ads_render_presenters(array $ad, int $i, ?string $base = null, bool $ex
         $hd = $heads ? (int)min(round($P['head'] * $hk), max($P['head'], floor($H - 2 * $air - $lblH - $stH))) : 0;
         $avail = $W - $P['left'] - ($lr + $logoW + 16);
         $roomFor = fn(int $hd) => ($avail - ($n - 1) * $P['between']) / $n - ($hd > 0 ? $hd + $P['gap'] : 0);
-        // A larger headshot never squeezes the longest name below four fifths of its size.
-        $need = max(array_map(fn($a) => mb_strlen((string)($a['name'] ?? '')), $agents ?: [[]])) * $nameSize * $per * .8;
-        while ($hd > $P['head'] && $roomFor($hd) < $need) $hd -= 2;
+        // A larger headshot never squeezes the longest name below four fifths of its size. And a name she has set larger
+        // comes first: the headshot gives way for it, down to three quarters of its designed size.
+        $big = $nameSize > $nameBase;
+        $need = max(array_map(fn($a) => mb_strlen((string)($a['name'] ?? '')), $agents ?: [[]])) * $nameSize * $per * ($big ? 1 : .8);
+        $floor = $big ? (int)round($P['head'] * .75) : (int)$P['head'];
+        while ($hd > $floor && $roomFor($hd) < $need) $hd -= 2;
         $room = $roomFor($hd);
     }
     $room = max(24, $room);

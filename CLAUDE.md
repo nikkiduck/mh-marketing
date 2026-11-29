@@ -4453,6 +4453,21 @@ sizes, InDesign for one-offs. The prototype, a card on social_media.php
   boxes hold the profile's and start afresh when the broker changes. On a
   card, do not add explanatory notes or "blank = …" labels back.
   `lines_form` is 3 for this form; `ads_from_request()` still reads 2 and 1.
+- **Name size on Presented by, each ad size its own (2026-11-29: "control
+  over the font sizes ... for the Agent Names. I want these a little bigger
+  but will need to be able to adjust depending on ad dimensions").** A
+  slider beside Headshot size, 70 to 160 per cent of the designed name. It
+  works on the ad size in view and is labeled with it ("Name size,
+  Marquee"); on All sizes it moves every size. The form holds one hidden
+  `pb_name_size[size]` a size; the ad carries `pb.name_scales[size]` and all
+  three Presented by drawings read it through `ads_name_scale()`. A larger
+  name still obeys the room: it is fitted to its width as before, never
+  grows taller than the ad or the panel holds, and in Classic never pushes
+  the phone into the logo. On the no-photo slide a larger name comes before
+  the headshot, which gives way down to three quarters of its designed size
+  (two brokers on the marquee: free to about 110 per cent, then the
+  headshots shrink, and nothing more past about 125). Only the names: she
+  asked for no other text size.
 - **Listing Info (2026-11-29: "a Listing Info button that opens a modal with
   the details I can reference and copy as needed").** A button in the
   Listing card opens a window (`<dialog id="adInfo">`) with the address, the

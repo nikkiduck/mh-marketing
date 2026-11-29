@@ -185,6 +185,10 @@ function ads_from_request(mysqli $conn, array $ctx, array $in): array|string {
            'site' => $posted ? mb_substr(trim((string)($in['pb_site'] ?? '')), 0, 50) : 'monthaus.com',
            'heads' => $posted ? !empty($in['pb_heads']) : true,
            'head_scale' => max(50, min(140, (int)($in['pb_head_size'] ?? 100))) / 100];
+    // The brokers' names, larger or smaller, EACH AD SIZE ITS OWN (2026-11-29: "will need to be able to adjust depending
+    // on ad dimensions"): pb_name_size[size], a per cent of the designed name (ads_name_scale()).
+    $pb['name_scales'] = [];
+    foreach ((array)($in['pb_name_size'] ?? []) as $k => $v) if (isset(ads_sizes()[(string)$k])) $pb['name_scales'][(string)$k] = max(70, min(160, (int)$v)) / 100;
     $share = isset(ads_shares()[(string)($in['share'] ?? '')]) ? (string)$in['share'] : ADS_SHARE_DEFAULT;
     // Classic's Photo size, per ad size: a per cent of the designed photo (100 = as designed); ads_photo_pct() keeps it in bounds.
     $psize = [];

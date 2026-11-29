@@ -181,6 +181,19 @@ function ads_photo_pct(string $size, float $rel, int $share = 0): ?float {
 function ads_frame_kinds(): array { return ['headline' => 'Headline', 'price' => 'Headline + price', 'image' => 'Image only', 'agent' => 'Presented by']; }
 
 /**
+ * How large she has set the brokers' names on Presented by, for this ad's
+ * size (Nikki, 2026-11-29: "control over the font sizes ... for the Agent
+ * Names. I want these a little bigger but will need to be able to adjust
+ * depending on ad dimensions"): $ad['pb']['name_scales'][size], 1 = as
+ * designed, .7 to 1.6. Each drawing still fits a name to its room and stops
+ * a larger one where it would leave the ad.
+ */
+function ads_name_scale(array $ad): float {
+    $v = ((array)(((array)($ad['pb'] ?? []))['name_scales'] ?? []))[(string)($ad['size'] ?? '')] ?? 1;
+    return max(.7, min(1.6, (float)$v));
+}
+
+/**
  * Where Classic's logo sits, in the ad's own coordinates, for a slide that has
  * no panel to hold it (an image-only slide, or Presented by with no photo):
  * [corner, right, top or bottom, height], as ads_bleed_sizes() gives a logo.
@@ -390,7 +403,8 @@ function ads_render_frame(array $ad, int $i, ?string $base = null, bool $export 
     // lower right) and whether they fit at their smallest. The designed size is always allowed.
     $tel = fn(array $a) => trim((string)($a['phone'] ?? '')) !== '' ? ads_phone_text((string)$a['phone']) : '';
     $hp = $heads > 0 ? (int)round($A['head'] * max(.5, min(1.4, (float)$pb['head_scale']))) : 0;   // no headshot: its room goes to the name
-    $nameSize = round($A['name'] * $k, 1);
+    $nameBase = round($A['name'] * $k, 1);
+    $nameSize = $kind === 'agent' ? round($nameBase * ads_name_scale($ad), 1) : $nameBase;   // the names as large as she set them for this size
     $telSize = round($A['tel'] * $k, 1);
     $siteSize = round(($A['site'] ?? 0) * $k, 1);
     $gapPx = round(($A['gap'] ?? 0) * $k);
@@ -402,7 +416,7 @@ function ads_render_frame(array $ad, int $i, ?string $base = null, bool $export 
     $brLogo = $kind === 'agent' && $twoLogo === 'full' && $L['pos'] === 'br';
     $logoTop = $brLogo ? $panH - $L['b'] - $L['h'] - $panH * .02 : 0;   // with a little air above it
     $clearW = $brLogo ? min($textW, $panW - $L['r'] - $L['h'] * 1.328 - $pad - 10) : $textW;   // the stack is 1.328 wide to 1 high
-    $presRoom = function (int $hp) use ($A, $S, $k, $two, $panH, $textW, $clearW, $brLogo, $logoTop, $gapPx, $lblOn, $siteOn, $nameSize, $telSize, $siteSize, $capsBase, $telN, $nameN, $per, $pb): array {
+    $presRoom = function (int $hp) use ($A, $S, $k, $two, $panH, $textW, $clearW, $brLogo, $logoTop, $gapPx, $lblOn, $siteOn, &$nameSize, $nameBase, $telSize, $siteSize, $capsBase, $telN, $nameN, $per, $pb): array {
         $side = $hp > 0 ? $hp + $gapPx : 0;
         $col = $textW - $side; $clear = $clearW - $side;
         $lblH = $lblOn ? $capsBase * 1.5 + ($two ? round(10 * $k) : round(6 * max(1, $capsBase / 12.5))) : 0;
@@ -421,7 +435,8 @@ function ads_render_frame(array $ad, int $i, ?string $base = null, bool $export 
             $low = $brLogo && $y + $B - $siteH - ($rowH - $rowT) / 2 > $logoTop;   // the second broker is level with the logo
             $nameRoom = $low ? $clear : $col; $telRoom = $nameRoom; $siteRoom = $brLogo ? $clearW : $textW;
             $air = max(4, round($panH * .07));   // kept clear above and below two rows of headshots
-            $ok = $hp <= 0 || ($y >= $air && $y + $B <= $panH - $air);
+            $tall = $y >= $air && $y + $B <= $panH - $air;
+            $ok = ($hp <= 0 && $nameSize <= $nameBase) || $tall;
         } else {
             $lines = (!empty($A['wrap']) && $nameN * $nameSize * $per((int)$A['nweight']) > $col) ? 2 : 1;
             $T = $lblH + $nameSize * 1.15 * $lines + $telH + $siteH;
@@ -429,15 +444,22 @@ function ads_render_frame(array $ad, int $i, ?string $base = null, bool $export 
             $nameRoom = $col;
             $telRoom = ($brLogo && $y + $T - $siteH > $logoTop) ? $clear : $col;
             $siteRoom = ($brLogo && $siteOn && $y + $T > $logoTop) ? $clear : $col;
-            $ok = $hp <= $panH;
+            $tall = $nameSize <= $nameBase || ($y >= 2 && $y + $T <= $panH - 2);   // a name set larger stays inside the panel
+            $ok = $hp <= $panH && $tall;
         }
         $ok = $ok && ($telN < 1 || !empty($A['inline']) || $telN * $telSize * (.55 + (float)$A['tel_ls']) * .85 <= $telRoom)
                   && (!$siteOn || mb_strlen((string)$pb['site']) * $siteSize * .72 * .8 <= $siteRoom);
-        return [$ok, $nameRoom, $telRoom, $siteRoom];
+        return [$ok, $nameRoom, $telRoom, $siteRoom, $tall];
     };
     $nameW = $textW;
     if ($kind === 'agent') {
         $least = min($hp, (int)$A['head']);
+        if ($nameSize > $nameBase) {
+            // Names set larger give way before they leave the panel or push the phone into the logo: whatever the designed
+            // name passes at the designed headshot, a larger one must pass too.
+            $asked = $nameSize; $nameSize = $nameBase; $test = $presRoom($least)[0] ? 0 : 4; $nameSize = $asked;
+            while ($nameSize > $nameBase && !$presRoom($least)[$test]) $nameSize = max($nameBase, round($nameSize - .5, 1));
+        }
         while ($hp > $least && !$presRoom($hp)[0]) $hp -= 2;
         [, $nameW, $telRoom, $siteRoom] = $presRoom($hp);
         foreach ($agents as $a) {
