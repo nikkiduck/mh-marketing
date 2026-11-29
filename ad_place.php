@@ -15,7 +15,9 @@
  *                      agent's portal shows it) labelled with its size, and
  *                      given its tagged link: the listing's page on
  *                      monthaus.com with the outlet, the size, the address
- *                      and the creative's own id (inc/ad_clicks.php). JSON
+ *                      and the creative's own id (inc/ad_clicks.php); a UTM
+ *                      box filled on an existing placement replaces that
+ *                      tag. JSON
  *                      {ok, url, added}; `url` is the placement on the
  *                      agent's Advertising tab, open for editing.
  *
@@ -71,7 +73,7 @@ $base = (string)($ad['listing']['url'] ?? '');
 if (!preg_match('~^https://[^\s]+$~', $base)) $json(['error' => 'This listing has no page on monthaus.com to link to.'], 400);
 
 // The placement: one of this agent's digital ones, or a new one with its outlet and name.
-$which = (string)($_POST['place_campaign'] ?? '');
+$which = (string)($_POST['place_campaign'] ?? ''); $own_tags = [];
 if ($which === 'new') {
     $platform = (string)($_POST['place_platform'] ?? '');
     $name = mb_substr(trim(preg_replace('/\s+/', ' ', (string)($_POST['place_name'] ?? ''))), 0, 255);
@@ -86,11 +88,14 @@ if ($which === 'new') {
     if ($cid <= 0) $json(['error' => 'The placement could not be saved. Please try again.'], 500);
 } else {
     $cid = (int)$which;
-    $st = $conn->prepare("SELECT platform FROM marketing_campaigns WHERE id = ? AND intake_id = ?" . ($has_medium ? " AND medium = 'digital'" : '') . " LIMIT 1");
+    $st = $conn->prepare("SELECT platform, utm_source, utm_medium, utm_campaign, utm_content FROM marketing_campaigns WHERE id = ? AND intake_id = ?" . ($has_medium ? " AND medium = 'digital'" : '') . " LIMIT 1");
     $st->bind_param('ii', $cid, $agent_id); $st->execute();
     $row = $st->get_result()->fetch_assoc(); $st->close();
     if (!$row) $json(['error' => 'Choose a placement.'], 400);
     $platform = (string)$row['platform'];
+    // The placement's own UTM boxes are the tags on its ads: one with something in it replaces the ad's own tag
+    // (agent.php writes them onto these links on every save too).
+    foreach (['utm_source', 'utm_medium', 'utm_campaign', 'utm_content'] as $u) if (trim((string)$row[$u]) !== '') $own_tags[$u] = trim((string)$row[$u]);
 }
 
 $sizes = ($_POST['place_sizes'] ?? '') === 'all' ? ads_style_sizes((string)($ad['style'] ?? 'classic')) : [$ad['size']];
@@ -118,7 +123,7 @@ foreach ($sizes as $size) {
     if ($aid <= 0) { mk_delete_creative_files($img['file'], $img['thumb']); break; }
 
     // The link carries the creative's own id, so it is written once the row has one.
-    $link = mk_ad_tagged_url($base, $platform, $size, $content, $aid);
+    $link = mk_ad_retag(mk_ad_tagged_url($base, $platform, $size, $content, $aid), $own_tags);
     $st = $conn->prepare("UPDATE marketing_campaign_assets SET target_url = ? WHERE id = ?");
     $st->bind_param('si', $link, $aid);
     $st->execute();

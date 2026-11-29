@@ -5038,6 +5038,17 @@ the Advertising editor open with the ad and its link in place.
   `utm_content` = the address (`mk_ad_content()`), plus `mh_ad` = the
   creative's own id (written after the row exists). Target URL stays where
   it always was, on the creative; she can still paste or build one by hand.
+- **The placement's UTM boxes are the tags on its ads** (Nikki, same day:
+  "The UTMs didn't save my Leaderboard which I had put instead of
+  728x90"; until then the boxes in the placement's Edit form were stored
+  and used by nothing). On every save of a placement (agent.php,
+  `update_campaign`) a box with something in it is written onto every link
+  the tool made there (`mk_ad_link_is_ours()`: it has `mh_ad`;
+  `mk_ad_retag()`), mirrored to a shared placement's copies, and
+  ad_place.php puts a filled box on an ad added later. An EMPTY box leaves
+  that tag as each ad has it (its size, its address). A link she pasted or
+  tagged by hand is never rewritten. Clicks are counted by `mh_ad`, so a
+  retagged ad keeps its counts.
 - **The counts.** The website records every tagged landing and ties a lead
   to its click (site `webroot/_ads.php`); `mk_ad_clicks()` reads the site's
   `api/ad_clicks.php` (Bearer AGENT_SYNC_TOKEN, beside boards.php), one row

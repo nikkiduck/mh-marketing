@@ -58,6 +58,28 @@ function mk_ad_tagged_url(string $base, string $platform, string $size, string $
     return ($p['scheme'] ?? 'https') . '://' . $p['host'] . ($p['path'] ?? '/') . '?' . http_build_query($q, '', '&', PHP_QUERY_RFC3986);
 }
 
+/**
+ * $url with these tags changed ([utm_campaign => 'leaderboard', …]); every
+ * other part of the link, `mh_ad` included, stays as it is and in its place.
+ */
+function mk_ad_retag(string $url, array $tags): string {
+    $p = parse_url($url);
+    if (!is_array($p) || empty($p['host'])) return $url;
+    $q = [];
+    parse_str((string)($p['query'] ?? ''), $q);
+    foreach ($tags as $k => $v) {
+        if (!in_array($k, ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content'], true) || trim((string)$v) === '') continue;
+        $q[$k] = mb_substr(trim((string)$v), 0, 100);
+    }
+    return ($p['scheme'] ?? 'https') . '://' . $p['host'] . ($p['path'] ?? '/') . ($q ? '?' . http_build_query($q, '', '&', PHP_QUERY_RFC3986) : '')
+         . (isset($p['fragment']) ? '#' . $p['fragment'] : '');
+}
+
+/** True for a link the Digital Ads tool made: it carries the creative's id. */
+function mk_ad_link_is_ours(?string $url): bool {
+    return str_starts_with(mk_ad_link_key($url), 'ad:');
+}
+
 /** How the site files a link's clicks: "ad:123", or "utm:source|medium|campaign|content"; '' for a link with no tags. */
 function mk_ad_link_key(?string $url): string {
     $q = [];

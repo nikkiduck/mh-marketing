@@ -341,6 +341,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $s = $conn->prepare("UPDATE marketing_campaigns SET " . implode(', ', $sets) . " WHERE id=? AND intake_id=?");
             if ($s) { $s->bind_param($types, ...$vals); $s->execute(); $s->close(); }
         }
+        // The placement's UTM boxes are the tags on its ads (Nikki, 2026-11-29: "The UTMs didn't save my Leaderboard
+        // which I had put instead of 728x90"): a box with something in it is written onto every link the Digital Ads
+        // tool made on this placement (a link with `mh_ad`; inc/ad_clicks.php), on every save. An empty box leaves
+        // that tag as each ad has it (its size, its address), and a link she pasted or tagged by hand is hers.
+        // Clicks are counted by the link's id, so they stay with the ad whatever its tags say.
+        $own = null;
+        if ($cid) {
+            $s = $conn->prepare("SELECT utm_source, utm_medium, utm_campaign, utm_content FROM marketing_campaigns WHERE id=? AND intake_id=? LIMIT 1");
+            if ($s) { $s->bind_param('ii', $cid, $id); $s->execute(); $own = $s->get_result()->fetch_assoc() ?: null; $s->close(); }
+        }
+        $tags = array_filter($own ?? [], fn($v) => trim((string)$v) !== '');
+        if ($tags) {
+            $r = $conn->query("SELECT id, label, file_url, target_url FROM marketing_campaign_assets WHERE campaign_id = {$cid} ORDER BY id");
+            foreach ($r ? $r->fetch_all(MYSQLI_ASSOC) : [] as $as) {
+                if (!mk_ad_link_is_ours($as['target_url'])) continue;
+                $link = mk_ad_retag((string)$as['target_url'], $tags);
+                if ($link === (string)$as['target_url'] || strlen($link) > 500) continue;
+                $s = $conn->prepare("UPDATE marketing_campaign_assets SET target_url = ? WHERE id = ? AND campaign_id = ?");
+                $aid = (int)$as['id'];
+                if ($s) { $s->bind_param('sii', $link, $aid, $cid); $s->execute(); $s->close(); }
+                mk_mirror_asset_update($conn, $cid, $as, ['label' => $as['label'], 'file_url' => $as['file_url'], 'target_url' => $link]);   // a shared placement's other copies
+            }
+        }
         header("Location: agent.php?id={$id}&tab=advertising&saved=1"); exit;
     }
 
