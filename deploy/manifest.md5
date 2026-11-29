@@ -1,12 +1,12 @@
 # marketing.monthaus.com deploy manifest
-# Generated 2026-11-29 15:57 from git HEAD
+# Generated 2026-11-29 16:02 from git HEAD
 5faa48f2712a6d79e0445dde7ecbf66f  ad_compress.php
 8f0dc228b0143e7ba72380f65bf08cd4  ad_export.php
 4cb9cfc12fc3dbb5d51818e254def86e  ad_listing_info.php
-47635384364b975431141fdf36bcb893  ad_place.php
+2e6249b56be06a53afc70196d8237e19  ad_place.php
 568c9320faac600845db927aa32d99c9  ad_render.php
 8738cfc0a2395dbb5262945d7087cd65  ad_saved.php
-efe077880f7a6a8e9d3b0d8344a2f6b5  agent.php
+2f3895eb20015250820718cefa90ac4f  agent.php
 7fb8e4d25ce3c45b18c1b8dce60921ef  agents.php
 cb8922862f6e9f15fa755bffd4807a61  anyprop_debug.php
 94b5609c7ce17d8b602b6ae9f8c6d2fd  api/linkinbio_cover.php
@@ -53,7 +53,7 @@ f32e288def93742e583d55fb02ab9b18  forgot-password.php
 0c6b82b2fc0e3d6fb3bc7fd6f65795f2  inc/_nav.php
 8cf7fab783d903989871994744bd76a0  inc/_onboarding.php
 1416650f629297e360a8ec92e459e0a8  inc/accounting_mail.php
-83c5cd7c442efac1e9ce00c469eee67f  inc/ad_clicks.php
+bad6ced8f991c5f440d5da38b6b109d6  inc/ad_clicks.php
 483abf8b5c660ab454647aa9426feb5f  inc/admin_tool_shell.php
 7f0f55c39362ea43f1c4141b6a192dd2  inc/ads.php
 98b2ab660e37174413a0767949225ec4  inc/ads_body.php
