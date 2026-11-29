@@ -103,7 +103,7 @@ if ($want > 0 && !$one):
   <p class="pt-back"><a href="<?= ph($self()) ?>">← All approvals</a></p>
   <?php if ($draft && $ctx['preview']): ?><p class="pt-note">Draft: not sent yet. Only you see this. This is the page <?= ph($ap['agent_name']) ?> will open from the email.</p><?php endif; ?>
   <?php if ($flash): ?><div class="pt-flash <?= $flash[0] === 'ok' ? 'ok' : 'err' ?>"><?= ph($flash[1]) ?></div><?php endif; ?>
-  <h1 class="pt-h1"><?= ph($ap['title']) ?></h1>
+  <h1 class="pt-h1 pt-ap-title"><?= ph($ap['title']) ?></h1>
   <p class="pt-lead" style="margin-bottom:18px">
     <span class="pt-state pt-ap-state <?= ph($ap['status']) ?>"><?= ph($state) ?></span>
     <?php if ($team !== ''): ?><span class="pt-state"><?= ph($team) ?></span><?php endif; ?>
@@ -211,7 +211,7 @@ if ($want > 0 && !$one):
         $when = $a['status'] === 'sent' ? 'Sent ' . ap_when($a['sent_at'], 'M j, Y')
               : (in_array($a['status'], ['approved', 'changes'], true) ? 'Answered ' . ap_when($a['decided_at'], 'M j, Y') : '');
         $state = $a['status'] === 'draft' && $ctx['preview'] && (int)$a['round'] === 1 ? 'Draft' : ap_portal_state($a);
-        return '<a class="pt-card pt-item" href="' . ph($self(['id' => (int)$a['id']])) . '">'
+        return '<a class="pt-card pt-item pt-ap-card" href="' . ph($self(['id' => (int)$a['id']])) . '">'
              . ($f ? portal_picture($ctx, ['approval_file' => (int)$f['id']], $f['file'], $f['thumb'], '') : '')
              . '<span class="pt-item-body"><span class="pt-state pt-ap-state ' . ph($a['status']) . '">' . ph($state) . '</span>'
              . '<h2 class="pt-card-h">' . ph($a['title']) . '</h2>'

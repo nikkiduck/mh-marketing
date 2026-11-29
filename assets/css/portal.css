@@ -372,6 +372,9 @@ a.pt-list-row[href]:hover { border-color: var(--gold); }
 .pt-jump a:hover { border-color: var(--gold); color: var(--gold-deep); }
 
 /* ── Approvals (portal/approvals.php, 2026-11-29) ───────────────────────── */
+/* The item's name is a label, not a headline (Nikki, 2026-11-29: "it doesn't need to be that huge title size"): on its page, on Home and on the list cards. */
+.pt-ap-title { font-family: var(--sans); font-size: 21px; font-weight: 600; line-height: 1.3; margin-bottom: 4px; }
+.pt-ap-card .pt-card-h { font-family: var(--sans); font-size: 17px; font-weight: 600; line-height: 1.3; }
 .pt-ap-state.sent { color: var(--warn); }
 .pt-ap-state.approved { color: var(--ok); }
 .pt-ap-state.changes { color: #8f2424; }
@@ -398,5 +401,5 @@ a.pt-list-row[href]:hover { border-color: var(--gold); }
 .pt-ap-old span { color: var(--muted); }
 /* On Home: one row per item waiting for an answer, above everything else. */
 a.pt-ap-wait { display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; margin-bottom: 16px; border: 2px solid var(--ink); }
-.pt-ap-wait b { display: block; font-family: var(--serif); font-size: 24px; font-weight: 500; line-height: 1.2; margin-top: 2px; overflow-wrap: anywhere; }
+.pt-ap-wait b { display: block; font-size: 17px; font-weight: 600; line-height: 1.3; margin-top: 2px; overflow-wrap: anywhere; }
 .pt-ap-wait .pt-card-go { margin-top: 0; white-space: nowrap; }

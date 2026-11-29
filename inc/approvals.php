@@ -421,7 +421,7 @@ function ap_request_email(array $ap, array $files, array $sender, array $person,
 
     $h  = '<tr><td class="px" style="padding:28px 40px 0;' . $font . '">'
         . '<div style="font-size:11px;letter-spacing:2px;text-transform:uppercase;color:' . $slate . ';font-weight:bold;">' . ($reminder ? 'Reminder: for your approval' : 'For your approval') . '</div>'
-        . '<div style="font-size:24px;line-height:1.25;color:' . $ink . ';font-weight:bold;margin-top:6px;">' . ap_e($title) . '</div>'
+        . '<div style="font-size:17px;line-height:1.35;color:' . $ink . ';font-weight:bold;margin-top:6px;">' . ap_e($title) . '</div>'
         . '<div style="font-size:15px;line-height:1.6;color:' . $ink . ';margin-top:18px;">' . ap_e($hi) . '</div>'
         . '<div style="font-size:15px;line-height:1.6;color:' . $ink . ';margin-top:8px;">' . ap_e($lead) . ': <strong>' . ap_e($title) . '</strong>.</div>'
         . '</td></tr>';
@@ -465,7 +465,7 @@ function ap_decision_email(array $ap, string $who, bool $approved, string $notes
 
     $h  = '<tr><td class="px" style="padding:28px 40px 0;' . $font . '">'
         . '<div style="font-size:11px;letter-spacing:2px;text-transform:uppercase;color:' . $colour . ';font-weight:bold;">' . ($approved ? 'Approved' : 'Not approved: changes requested') . '</div>'
-        . '<div style="font-size:24px;line-height:1.25;color:' . $ink . ';font-weight:bold;margin-top:6px;">' . ap_e($title) . '</div>'
+        . '<div style="font-size:17px;line-height:1.35;color:' . $ink . ';font-weight:bold;margin-top:6px;">' . ap_e($title) . '</div>'
         . '<div style="font-size:15px;line-height:1.6;color:' . $ink . ';margin-top:14px;"><strong>' . ap_e($who) . '</strong>' . ap_e($for)
         . ($approved ? ' approved this' : ' did not approve this and asked for changes') . ap_e($version) . '.</div></td></tr>';
     $h .= '<tr><td class="px" style="padding:18px 40px 0;"><div style="background:' . $page . ';border:1px solid ' . $line . ';padding:14px 16px;">'
