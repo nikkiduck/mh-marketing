@@ -368,7 +368,9 @@ function ads_render_presenters(array $ad, int $i, ?string $base = null, bool $ex
         $nameSize = round(max($nameBase, min($nameSize, $capN)), 1);
     }
     $per = $serif ? .445 : .435;   // a name's width in em a character, measured on the marquee (.43 serif, .42 sans) with a little to spare
-    $weight = $serif ? (int)$B['h'][1] : ($H >= 250 ? 300 : 400);
+    $weight = $serif ? (int)$B['h'][1] : (ads_is_small($S) ? 500 : 300);   // Classic: a step heavier on the small sizes (ads_is_small())
+    $telW = 500;
+    if (!$serif && ads_is_small($S)) { $telW = 600; if ($P['mode'] !== 'flush') $tl = $tl <= 10.5 && $tl > 10 ? 11.0 : $tl + 1; }   // and the phone 600, a pixel larger
     $air = max(4, round($H * .07));
     $mode = $P['mode']; $top = 0; $colW = 0;
     if ($mode === 'flush') {
@@ -434,7 +436,7 @@ function ads_render_presenters(array $ad, int $i, ?string $base = null, bool $ex
          . ".hd{flex:none;display:block;width:{$hd}px;height:{$hd}px;object-fit:cover;object-position:50% 18%;background:{$c['photo_bg']}}"
          . ".lbl{font-size:{$lb}px;font-weight:500;letter-spacing:.2em;text-transform:uppercase;color:{$soft};line-height:1.4;margin-bottom:" . round($lb * .9) . "px;white-space:nowrap}"
          . ".nm{{$nameFont}font-weight:{$weight};font-size:{$nameSize}px;line-height:1.1;white-space:nowrap}"
-         . ".tl{font-size:{$tl}px;font-weight:500;letter-spacing:.14em;line-height:1.35;margin-top:" . round($tl * .4) . "px;white-space:nowrap}"
+         . ".tl{font-size:{$tl}px;font-weight:{$telW};letter-spacing:.14em;line-height:1.35;margin-top:" . round($tl * .4) . "px;white-space:nowrap}"
          . ".st{font-size:{$st}px;font-weight:500;letter-spacing:.2em;color:{$soft};line-height:1.4;margin-top:" . round($st * .8) . "px}";
     if ($mode === 'flush') {
         $css .= ".pb{position:absolute;left:0;top:0;height:{$H}px;display:flex;align-items:center}.rows{margin-left:" . ($heads ? $P['gap'] : $P['left']) . "px}.b+.b{margin-top:3px}"

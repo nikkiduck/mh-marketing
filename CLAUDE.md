@@ -4574,9 +4574,18 @@ sizes, InDesign for one-offs. The prototype, a card on social_media.php
   instead of reducing from 2x; all six came out alike at 728 x 90. What does
   read crisper at actual size is HEAVIER TYPE (Classic's strip headline is
   Jost 300, strokes under a pixel wide): samples of four weights are in
-  `Advertising/Export quality 2026-11-29/Type weight test 728x90/`, her
-  choice pending. She has asked both papers whether they take a 2x GIF and
-  expects a no.
+  `Advertising/Export quality 2026-11-29/Type weight test 728x90/`. She has
+  asked both papers whether they take a 2x GIF and expects a no.
+- **Classic's small sizes carry heavier type (2026-11-29, her pick, "Option
+  3").** Every size but the marquee and the Impact (`ads_is_small()` in
+  inc/ads_render.php): the strips' headline is Jost 400 (was 300); the
+  capitals under it, the price and the phone are 600 (were 500,
+  `ads_small_weight()`) and a pixel larger; the brokers' names a step
+  heavier (the numbers are in `ads_sizes()`; the no-photo slide's are in
+  `ads_render_presenters()`, Classic only). The marquee and the Impact keep
+  the thin type: they have the pixels for it. Full Bleed is untouched (its
+  small sizes were already a 600 serif). Checked at all five sizes on every
+  kind of slide, a long address included.
 - **Listing Info (2026-11-29: "a Listing Info button that opens a modal with
   the details I can reference and copy as needed").** A button in the
   Listing card opens a window (`<dialog id="adInfo">`) with the address, the

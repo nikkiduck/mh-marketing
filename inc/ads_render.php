@@ -56,12 +56,12 @@ const ADS_GIF_MAX = 1000000;
 function ads_sizes(): array {
     $strip = [   // the two 90-high strips share everything but their widths
         'pad_l' => 20, 'text_r' => 100, 'valign' => 'mid',
-        'hl' => ['size' => 20, 'weight' => 300, 'lh' => 1.15, 'lines' => 1],
-        'caps' => ['size' => 10, 'ls' => .14, 'gap' => 5, 'gap2' => 1], 'price' => ['size' => 11, 'gap' => 3],
+        'hl' => ['size' => 20, 'weight' => 400, 'lh' => 1.15, 'lines' => 1],
+        'caps' => ['size' => 11, 'ls' => .12, 'gap' => 5, 'gap2' => 1], 'price' => ['size' => 12, 'gap' => 3],
         'lines' => ['headline' => ['addr0', 'specs'], 'price' => ['addr0', 'price']],
         'logo' => ['h' => 56, 'pos' => 'mr', 'r' => 14],
-        'agent' => ['label' => false, 'head' => 66, 'gap' => 14, 'name' => 19, 'nweight' => 300, 'tel' => 10.5, 'tel_ls' => .16, 'tel_gap' => 4, 'site' => 9.5],
-        'two' => ['label' => false, 'head' => 36, 'gap' => 9, 'row_gap' => 5, 'name' => 14, 'nweight' => 400, 'tel' => 9.5, 'tel_ls' => .14, 'site' => 0, 'logo' => 'full'],
+        'agent' => ['label' => false, 'head' => 66, 'gap' => 14, 'name' => 19, 'nweight' => 400, 'tel' => 11, 'tel_ls' => .16, 'tel_gap' => 4, 'site' => 9.5],
+        'two' => ['label' => false, 'head' => 36, 'gap' => 9, 'row_gap' => 5, 'name' => 14, 'nweight' => 500, 'tel' => 10.5, 'tel_ls' => .14, 'site' => 0, 'logo' => 'full'],
     ];
     return [
         '970x250' => ['w' => 970, 'h' => 250, 'name' => 'Marquee', 'layout' => 'side', 'pw' => 0, 'words_w' => 350,
@@ -75,17 +75,17 @@ function ads_sizes(): array {
         '300x250' => ['w' => 300, 'h' => 250, 'name' => 'Rectangle', 'layout' => 'top', 'panel_h' => 92,
             'pad_l' => 14, 'text_r' => 88, 'valign' => 'mid',
             'hl' => ['size' => 17, 'weight' => 400, 'lh' => 1.16, 'lines' => 2],
-            'caps' => ['size' => 9, 'ls' => .1, 'gap' => 6, 'gap2' => 1], 'price' => ['size' => 10, 'gap' => 4],
+            'caps' => ['size' => 10, 'ls' => .1, 'gap' => 6, 'gap2' => 1], 'price' => ['size' => 11, 'gap' => 4],
             'lines' => ['headline' => ['addr0', 'specs'], 'price' => ['addr0', 'price']],
             'logo' => ['h' => 52, 'pos' => 'mr', 'r' => 11],
-            'agent' => ['label' => false, 'head' => 62, 'gap' => 10, 'name' => 16, 'nweight' => 400, 'tel' => 10, 'tel_ls' => .12, 'tel_gap' => 4, 'site' => 9],
-            'two' => ['label' => false, 'head' => 36, 'gap' => 8, 'row_gap' => 6, 'name' => 13, 'nweight' => 400, 'tel' => 9, 'tel_ls' => .1, 'site' => 0, 'logo' => 'full']],
+            'agent' => ['label' => false, 'head' => 62, 'gap' => 10, 'name' => 16, 'nweight' => 500, 'tel' => 11, 'tel_ls' => .12, 'tel_gap' => 4, 'site' => 9],
+            'two' => ['label' => false, 'head' => 36, 'gap' => 8, 'row_gap' => 6, 'name' => 13, 'nweight' => 500, 'tel' => 10, 'tel_ls' => .1, 'site' => 0, 'logo' => 'full']],
         '728x90' => ['w' => 728, 'h' => 90, 'name' => 'Leaderboard', 'layout' => 'side', 'pw' => 276] + $strip,
         '970x90' => ['w' => 970, 'h' => 90, 'name' => 'Super leaderboard', 'layout' => 'tri', 'pw' => 278, 'pad_l' => 18, 'text_r' => 96] + $strip,
         '320x100' => ['w' => 320, 'h' => 100, 'name' => 'Mobile, large', 'layout' => 'side', 'pw' => 150,
             'pad_l' => 12, 'text_r' => 10, 'valign' => 'top', 'top' => 11,
             'hl' => ['size' => 13.5, 'weight' => 400, 'lh' => 1.18, 'lines' => 2],
-            'caps' => ['size' => 8.5, 'ls' => .08, 'gap' => 5, 'gap2' => 0], 'price' => ['size' => 9.5, 'gap' => 5],
+            'caps' => ['size' => 9.5, 'ls' => .08, 'gap' => 5, 'gap2' => 0], 'price' => ['size' => 10.5, 'gap' => 5],
             'lines' => ['headline' => ['specs_a', 'specs_b'], 'price' => ['price']],
             'logo' => ['h' => 30, 'pos' => 'br', 'r' => 8, 'b' => 8],
             'agent' => ['label' => false, 'head' => 46, 'gap' => 8, 'name' => 12.5, 'nweight' => 500, 'wrap' => true, 'tel' => 10, 'tel_ls' => .04, 'tel_gap' => 2, 'site' => 0, 'top' => 12],
@@ -93,7 +93,7 @@ function ads_sizes(): array {
         '320x50' => ['w' => 320, 'h' => 50, 'name' => 'Mobile', 'layout' => 'side', 'pw' => 118,
             'pad_l' => 9, 'text_r' => 60, 'valign' => 'mid', 'price_leads' => true,
             'hl' => ['size' => 13, 'weight' => 500, 'lh' => 1.14, 'lines' => 2],
-            'caps' => ['size' => 8, 'ls' => .05, 'gap' => 2, 'gap2' => 0], 'price' => ['size' => 9, 'gap' => 2],
+            'caps' => ['size' => 9, 'ls' => .05, 'gap' => 2, 'gap2' => 0], 'price' => ['size' => 10, 'gap' => 2],
             'lines' => ['headline' => [], 'price' => ['specs_short']],
             'logo' => ['h' => 34, 'pos' => 'mr', 'r' => 7],
             'agent' => ['label' => false, 'head_photo' => true, 'head' => 0, 'gap' => 0, 'name' => 13, 'nweight' => 500, 'tel' => 12.5, 'tel_ls' => .02, 'tel_gap' => 1, 'site' => 0],
@@ -109,6 +109,20 @@ function ads_sizes(): array {
     ];
 }
 function ads_size(string $k): array { return ads_sizes()[$k] ?? ads_sizes()['970x250']; }
+
+/**
+ * The small sizes: everything but the marquee and the Impact. At their own
+ * pixels a thin stroke is under a pixel wide and reads as fuzz, and the
+ * papers take a GIF at the ad's actual dimensions only, so in Classic their
+ * type is a step heavier and their small text a pixel larger (Nikki,
+ * 2026-11-29, "Option 3" of four samples at 728 x 90): the strips' headline
+ * 400 for 300, the capitals, the price and the phone 600 for 500 and a pixel
+ * up, the names a step up (the numbers are in ads_sizes(); the weights of
+ * the small text come from ads_small_weight()). Full Bleed's small sizes
+ * were already heavy (its serif at 600) and are as they were.
+ */
+function ads_is_small(array $S): bool { return $S['w'] < 900 || $S['h'] < 200; }
+function ads_small_weight(array $S): int { return ads_is_small($S) ? 600 : 500; }
 
 /**
  * The boxes of a size: [photo w, photo h, panel x, panel y, panel w, panel h,
@@ -388,6 +402,7 @@ function ads_render_frame(array $ad, int $i, ?string $base = null, bool $export 
     if (($f['line1'] ?? null) !== null) $tok['addr'] = $tok['addr0'] = trim((string)$f['line1']);
     if (($f['line2'] ?? null) !== null) { $tok['specs'] = $tok['specs_a'] = $tok['specs_short'] = trim((string)$f['line2']); $tok['specs_b'] = ''; }
     $Hc = $S['hl']; $Cc = $S['caps'];
+    $sw = ads_small_weight($S);   // the small text's weight: a step heavier on the small sizes
     $hLines = array_values(array_filter(array_map('trim', preg_split('/\n+/', $headline) ?: []), fn($x) => $x !== ''));
     if ((int)$Hc['lines'] === 1) $hLines = [implode(' ', $hLines)];
     $hLines = array_slice($hLines, 0, 2);
@@ -411,7 +426,7 @@ function ads_render_frame(array $ad, int $i, ?string $base = null, bool $export 
         $capsSize = round(social_fit_size($tok['addr'], (int)($Cc['size'] * 2), array_map(fn($v) => (int)($v * 2), $Cc['steps'])) / 2 * $k, 1);   // 12.5 → 11.5 → 10.5 for a long address
     } else {
         $capsSize = (float)$Cc['size'];
-        foreach ($rows as [$cls, $text]) if ($cls === 'caps') $capsSize = min($capsSize, ads_fit((float)$Cc['size'], mb_strlen($text), $textW, .54 + $Cc['ls'], .72));
+        foreach ($rows as [$cls, $text]) if ($cls === 'caps') $capsSize = min($capsSize, ads_fit((float)$Cc['size'], mb_strlen($text), $textW, .54 + ($sw > 500 ? .02 : 0) + $Cc['ls'], .72));   // a heavier capital is a little wider
     }
     $priceSize = round($S['price']['size'] * $k, 1);
 
@@ -526,16 +541,16 @@ function ads_render_frame(array $ad, int $i, ?string $base = null, bool $export 
          . ".veil{position:absolute;left:0;top:0;right:0;bottom:0;background:" . ads_veil($ad, $c['panel_rgb']) . "}\n"
          . ".words{position:absolute;left:{$pad}px;width:{$textW}px;" . $place([]) . "}\n"
          . ".h{margin:0;font-weight:{$Hc['weight']};font-size:{$hsize}px;line-height:{$Hc['lh']};letter-spacing:.004em;text-wrap:balance" . ((int)$Hc['lines'] === 1 ? ';white-space:nowrap' : '') . "}\n"
-         . ".caps{margin:" . round($Cc['gap'] * $k) . "px 0 0;font-size:{$capsSize}px;font-weight:500;letter-spacing:{$Cc['ls']}em;text-transform:uppercase;color:{$c['accent']};line-height:1.5" . (isset($Cc['steps']) ? '' : ';white-space:nowrap') . "}\n"
+         . ".caps{margin:" . round($Cc['gap'] * $k) . "px 0 0;font-size:{$capsSize}px;font-weight:{$sw};letter-spacing:{$Cc['ls']}em;text-transform:uppercase;color:{$c['accent']};line-height:1.5" . (isset($Cc['steps']) ? '' : ';white-space:nowrap') . "}\n"
          . ".caps+.caps{margin-top:{$Cc['gap2']}px}\n"
-         . ".price{margin:{$S['price']['gap']}px 0 0;font-size:{$priceSize}px;font-weight:500;letter-spacing:{$Cc['ls']}em;text-transform:uppercase;color:{$c['text']};line-height:1.4;white-space:nowrap}\n"
+         . ".price{margin:{$S['price']['gap']}px 0 0;font-size:{$priceSize}px;font-weight:{$sw};letter-spacing:{$Cc['ls']}em;text-transform:uppercase;color:{$c['text']};line-height:1.4;white-space:nowrap}\n"
          . $logoCss
          // The Presented by slide: the headshot, then the words beside it.
          . ".pres{position:absolute;left:{$pad}px;width:{$textW}px;" . $place($A) . ";display:flex;align-items:center;gap:" . round($A['gap'] * $k) . "px}\n"
          . ".head{flex:none;width:{$hp}px;height:{$hp}px;object-fit:cover;object-position:50% 18%;background:{$c['photo_bg']};border:1px solid rgba(255,255,255,.18);box-sizing:border-box}\n"
          . ".lbl{margin:0 0 " . round(6 * max(1, $capsBase / 12.5)) . "px;font-size:{$capsBase}px;font-weight:500;letter-spacing:{$Cc['ls']}em;text-transform:uppercase;color:{$c['accent']};line-height:1.5}\n"
          . ".name{margin:0;font-weight:{$A['nweight']};font-size:{$nameSize}px;line-height:1.15" . (empty($A['wrap']) ? ';white-space:nowrap' : '') . "}\n"
-         . ".tel{margin:" . ($A['tel_gap'] ?? 3) . "px 0 0;font-size:{$telSize}px;font-weight:500;letter-spacing:{$A['tel_ls']}em;color:{$c['text']};line-height:1.35;white-space:nowrap}\n"
+         . ".tel{margin:" . ($A['tel_gap'] ?? 3) . "px 0 0;font-size:{$telSize}px;font-weight:{$sw};letter-spacing:{$A['tel_ls']}em;color:{$c['text']};line-height:1.35;white-space:nowrap}\n"
          . ".name .tel{display:inline;margin:0 0 0 .5em;font-weight:400;color:{$c['accent']}}\n"
          . ".site{margin:" . round(4 * max(1, $siteSize / 12.5)) . "px 0 0;font-size:{$siteSize}px;font-weight:500;letter-spacing:.2em;color:{$c['accent']}}\n"
          // Two brokers (Nikki, 2026-11-09): an optional Presented by line, then a row per broker, headshot beside name and phone.
