@@ -122,6 +122,7 @@ $conn->close();
 <head>
 <meta charset="UTF-8">
 <title>Agent Roster — Mont Haus Marketing</title>
+<link rel="icon" href="/assets/images/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/core@1.0.0-beta17/dist/css/tabler.min.css">
 <style>
 .roster-card { border-radius: 8px; border: 1px solid #e6ebf1; background: #fff; margin-bottom: 12px; overflow: hidden; }

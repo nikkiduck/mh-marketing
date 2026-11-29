@@ -55,6 +55,7 @@ if ($state === 'invalid') http_response_code(404);
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mont Haus Hot Sheet</title>
+<link rel="icon" href="/assets/images/favicon.svg" type="image/svg+xml">
 <style>
   body { margin:0; background:#f4f4f4; font-family:Arial, Helvetica, sans-serif; color:#1a1a1a; }
   .box { max-width:440px; margin:12vh auto 0; background:#fff; padding:36px 32px; text-align:center; }

@@ -125,7 +125,7 @@ function require_allowlisted(): void {
     http_response_code(403);
     $shown = htmlspecialchars($email !== '' ? $email : '(unknown)', ENT_QUOTES);
     echo '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
-       . '<title>Not yet available</title>'
+       . '<title>Not yet available</title><link rel="icon" href="/assets/images/favicon.svg" type="image/svg+xml">'
        . '<style>body{font-family:system-ui,-apple-system,sans-serif;max-width:34rem;'
        . 'margin:18vh auto;padding:0 1.5rem;color:#111;line-height:1.6}'
        . 'h1{font-size:1.4rem;margin:0 0 .6rem}p{color:#444}'
@@ -174,7 +174,7 @@ function require_role(string $min_role): void {
         $email = htmlspecialchars($_SESSION['user_email'] ?? '', ENT_QUOTES);
         $role  = htmlspecialchars($_SESSION['user_role']  ?? '(none)', ENT_QUOTES);
         echo '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
-           . '<title>Not authorised</title>'
+           . '<title>Not authorised</title><link rel="icon" href="/assets/images/favicon.svg" type="image/svg+xml">'
            . '<style>body{font-family:system-ui,-apple-system,sans-serif;max-width:34rem;'
            . 'margin:18vh auto;padding:0 1.5rem;color:#111;line-height:1.6}'
            . 'h1{font-size:1.4rem;margin:0 0 .6rem}p{color:#444}'

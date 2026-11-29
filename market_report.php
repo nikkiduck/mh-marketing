@@ -21,6 +21,7 @@ $boot  = $data ? market_boot($data, ['post' => '/market_snapshot.php', 'self' =>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Market Report | Mont Haus Marketing</title>
+  <link rel="icon" href="/assets/images/favicon.svg" type="image/svg+xml">
   <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/assets/fonts/tabler-icons.min.css">
   <link rel="stylesheet" href="/assets/css/style.css" id="main-style-link">
