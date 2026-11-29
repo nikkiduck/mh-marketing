@@ -4719,15 +4719,18 @@ notes on the agent's portal, and the answer emailed back.
   those who have not answered; a take back and resend asks everyone afresh.
   The item's own `decided_*` columns hold the Not Approved, or the names of
   all who approved (the lists read them).
-- **Mark approved** (Nikki, 2026-11-29: agents "will email or call me to
-  discuss and then give me a verbal approval"): on approvals.php each person
-  still waiting has a Notes box and Mark approved (`ap_record()`). It is that
-  person's answer, counted like their own, kept with
-  `approval_events.for_intake_id` (sql/approvals_v2.sql) and "Recorded by
-  {admin}", which both sides show. No email is sent for it. Approval only: a
-  Not Approved is the agent's to give, and a recorded approval does not
-  replace an answer already given. SQL run 2026-11-29; hidden without it
-  (`ap_can_record()`).
+- **Record an answer** (Nikki, 2026-11-29: agents "will email or call me to
+  discuss and then give me a verbal approval"; then "so I can override a
+  previous not approved and so that I can mark something not approved"): on
+  approvals.php every person has Notes with Mark approved and Mark not
+  approved (`ap_record()`), open for someone still waiting and under "Change
+  this answer" for someone who has answered. A recorded answer is that
+  person's answer from then on, in place of anything said before (the LAST
+  recorded one stands; earlier answers stay in the History), kept with
+  `approval_events.for_intake_id` (sql/approvals_v2.sql, run 2026-11-29) and
+  "Recorded by {admin}", which both sides show. It may reopen an Approved
+  item; it is closed once a new version is started. No email is sent for
+  it. Hidden without the column (`ap_can_record()`).
 - **The email comes from the sender, by name, with their own phone and
   address** (Nikki: "this needs to come directly from me so that the agents
   don't feel like they're being automated"). The one exception to "agent copy

@@ -183,7 +183,7 @@ if ($want > 0 && !$one):
   });
   </script>
 
-  <?php elseif (!$several && $so['answers']): $a = $so['answers'][0]; // one person asked: their answer ?>
+  <?php elseif (!$several && !empty($so['people'][0]['answer'])): $a = $so['people'][0]['answer']; // one person asked: their answer ?>
   <div class="pt-card pt-ap-done <?= ph($a['kind']) ?>">
     <h2 class="pt-card-h"><?= $a['kind'] === 'approved' ? 'Approved' : 'Not approved: changes requested' ?></h2>
     <?php if (ap_was_recorded($a)): ?><p class="pt-card-sub"><?= ph($a['detail']) ?> for <?= ph($a['who']) ?> on <?= ph(ap_when($a['created_at'])) ?>.</p>

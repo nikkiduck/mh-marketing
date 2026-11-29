@@ -21,11 +21,15 @@
  *    makes it Changes requested at once, and the others can still add their
  *    answer until the next version is started. A team member who was not
  *    ticked sees it and the answers, and cannot answer.
- *  - The sender can record an approval FOR a person who has not answered
- *    (Nikki, 2026-11-29: agents "will email or call me to discuss and then
- *    give me a verbal approval"): ap_record(). It is that person's answer,
- *    kept with who recorded it (approval_events.for_intake_id,
- *    sql/approvals_v2.sql), and both sides say it was recorded.
+ *  - The sender can record an answer FOR a person, Approved or Not
+ *    Approved, with notes of the conversation (Nikki, 2026-11-29: agents
+ *    "will email or call me to discuss and then give me a verbal approval";
+ *    then "so I can override a previous not approved and so that I can mark
+ *    something not approved"): ap_record(). It is that person's answer from
+ *    then on, in place of anything they or the sender said before (the
+ *    earlier answers stay in the history), kept with who recorded it
+ *    (approval_events.for_intake_id, sql/approvals_v2.sql); both sides say
+ *    it was recorded.
  *  - The request email comes FROM THE SENDER, by name, with their phone and
  *    address (Nikki: "this needs to come directly from me so that the agents
  *    don't feel like they're being automated"). This is the one place agent
@@ -209,7 +213,8 @@ function ap_visible_round(array $ap, bool $preview): int {
  *   done      everyone has answered
  * An answer belongs to the person whose sign-in gave it (users.intake_id),
  * or the person it was recorded for (for_intake_id, ap_record()); an item
- * for one agent has one answer, whoever on that account gave it.
+ * for one agent has one answer, whoever on that account gave it. A person's
+ * answer is the LAST one recorded for them, else the one they gave.
  * Sending again after a take back starts the count afresh. $events saves
  * the query when the caller has them.
  */
@@ -230,8 +235,10 @@ function ap_signoffs(mysqli $conn, array $ap, ?array $events = null): array {
     }
     $by = [];
     foreach ($answers as $a) {
-        $k = !$team ? (int)$ap['intake_id'] : ((int)($a['for_intake_id'] ?? 0) ?: ($whose[(int)$a['user_id']] ?? 0));
-        $by[$k] ??= $a;
+        $for = (int)($a['for_intake_id'] ?? 0);
+        $k = !$team ? (int)$ap['intake_id'] : ($for ?: ($whose[(int)$a['user_id']] ?? 0));
+        if ($for > 0) $by[$k] = $a;                                   // recorded for them: the latest stands
+        else $by[$k] ??= $a;                                          // their own: the first, never over a recorded one
     }
     $left = []; $declined = false;
     foreach ($people as &$p) {
@@ -423,6 +430,8 @@ function ap_new_round(mysqli $conn, array $ap): bool {
  * $recorded_for (ap_record() only) is the name of the person an admin is
  * answering for: the answer is kept under that name with for_intake_id, the
  * detail says who recorded it, and no email goes to the sender (who did it).
+ * A recorded answer may follow an earlier one, and may reopen an item that
+ * was Approved.
  */
 function ap_decide(mysqli $conn, array $ap, array $user, bool $approved, string $notes, int $person_id, string $recorded_for = ''): string {
     $id = (int)$ap['id']; $uid = (int)$user['id'];
@@ -439,11 +448,12 @@ function ap_decide(mysqli $conn, array $ap, array $user, bool $approved, string 
         $st->execute();
         $now = $st->get_result()->fetch_assoc();
         $st->close();
-        if (!$now || !in_array($now['status'], ['sent', 'changes'], true) || (int)$now['round'] !== (int)$ap['round']) { $conn->rollback(); return 'closed'; }
+        $open = $recorded_for !== '' ? ['sent', 'changes', 'approved'] : ['sent', 'changes'];
+        if (!$now || !in_array($now['status'], $open, true) || (int)$now['round'] !== (int)$ap['round']) { $conn->rollback(); return 'closed'; }
         $ap['status'] = $now['status'];
         $mine = ap_signoff_of(ap_signoffs($conn, $ap), $ap, $person_id);
         if (!$mine)           { $conn->rollback(); return 'not_asked'; }
-        if ($mine['answer'])  { $conn->rollback(); return 'answered'; }
+        if ($mine['answer'] && $recorded_for === '') { $conn->rollback(); return 'answered'; }
 
         ap_event($conn, $ap, $kind, $uid, $who, $notes !== '' ? $notes : null, $recorded_for !== '' ? 'Recorded by ' . $by : '');
         $event_id = (int)$conn->insert_id;
@@ -457,7 +467,7 @@ function ap_decide(mysqli $conn, array $ap, array $user, bool $approved, string 
         $status = $so['declined'] ? 'changes' : ($so['done'] ? 'approved' : 'sent');
         // The item's own answer columns (the lists read them): the Not Approved that asked for changes, or everyone who approved.
         if (!$approved || $status === 'approved') {
-            $names = $approved ? mb_substr(implode(', ', array_map(fn($a) => (string)$a['who'], $so['answers'])), 0, 200) : $who;
+            $names = $approved ? mb_substr(implode(', ', array_map(fn($p) => (string)$p['name'], $so['people'])), 0, 200) : $who;
             $st = $conn->prepare("UPDATE approvals SET status = ?, decided_at = NOW(), decided_by = ?, decided_name = ?, decision_notes = ? WHERE id = ?");
             $st->bind_param('sissi', $status, $uid, $names, $notes, $id);
         } else {
@@ -490,16 +500,17 @@ function ap_decide(mysqli $conn, array $ap, array $user, bool $approved, string 
 }
 
 /**
- * Record an approval FOR a person who gave it by phone or email. $admin is
- * the signed-in admin's users row, $person_id the account it is recorded
- * for (the agent; on a team, one of the people it was sent to). Returns
- * what ap_decide() does, or 'not_ready' before sql/approvals_v2.sql.
+ * Record an answer FOR a person, as they gave it by phone or email. $admin
+ * is the signed-in admin's users row, $person_id the account it is recorded
+ * for (the agent; on a team, one of the people it was sent to). It stands in
+ * place of any earlier answer of theirs. Returns what ap_decide() does, or
+ * 'not_ready' before sql/approvals_v2.sql.
  */
-function ap_record(mysqli $conn, array $ap, array $admin, int $person_id, string $notes): string {
+function ap_record(mysqli $conn, array $ap, array $admin, int $person_id, bool $approved, string $notes): string {
     if (!ap_can_record($conn)) return 'not_ready';
     $p = ap_signoff_of(ap_signoffs($conn, $ap), $ap, $person_id);
     if (!$p) return 'not_asked';
-    return ap_decide($conn, $ap, $admin, true, $notes, ($ap['entity_type'] ?? 'agent') === 'team' ? $person_id : (int)$ap['intake_id'], (string)$p['name']);
+    return ap_decide($conn, $ap, $admin, $approved, $notes, ($ap['entity_type'] ?? 'agent') === 'team' ? $person_id : (int)$ap['intake_id'], (string)$p['name']);
 }
 
 /** True when an answer was recorded for the person by an admin rather than given on the portal. */
