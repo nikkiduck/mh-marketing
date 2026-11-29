@@ -4516,6 +4516,20 @@ sizes, InDesign for one-offs. The prototype, a card on social_media.php
   300 x 250, 728 x 90 and the two mobile sizes, 970 x 90 needs compression
   5, the marquee is 3.5 MB and not worth capping. Whether each paper's ad
   server takes a 2x file for a 1x slot is theirs to say: not yet asked.
+- **The GIF is sharpened as it is reduced (2026-11-29).** Aspen Daily News
+  and Vail Daily take a GIF at the ad's ACTUAL dimensions only (Nikki: "old-
+  school"), so 2x is no use for them (the tick stays, harmless). At actual
+  size ours measured as sharp as her InDesign leaderboard; what was left to
+  gain is an unsharp mask after the reduction, as Photoshop's Bicubic
+  Sharper: `ADS_SHARPEN` in inc/ads_export.php, applied by
+  `ads_scale_down()`. She chose from four samples: MEDIUM on every slide
+  but Presented by, which takes LIGHT ("the medium sharpening looks good on
+  everything except the last slide ... the names are fuzzier"). Strong
+  outlined the letters. It costs about 2 per cent in bytes: five slides
+  still fit uncompressed at every size but the Impact (marquee 982 KB). Not
+  applied to a 2x GIF (nothing is reduced) or to the JPG masters. Not yet
+  done, offered: larger, bolder small text on the strips (ours is about
+  10 px, her InDesign ads' 12).
 - **Listing Info (2026-11-29: "a Listing Info button that opens a modal with
   the details I can reference and copy as needed").** A button in the
   Listing card opens a window (`<dialog id="adInfo">`) with the address, the

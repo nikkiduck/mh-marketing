@@ -207,13 +207,27 @@ function ads_for_export(array $ad): array {
 /** The masters: every slide as a PNG at $scale (the JPGs' 4x unless told the GIF's 2x), in play order; null when any failed. */
 function ads_masters(array $ad, int $scale = ADS_SLIDE_SCALE): ?array { return ads_frame_pngs(ads_for_export($ad), $scale); }
 
-/** A master scaled down to $w x $h (Lanczos), as a PNG; null on failure. */
-function ads_scale_down(string $png, int $w, int $h): ?string {
+/**
+ * How much a slide is sharpened once it is reduced to the ad's own pixels
+ * (unsharp mask: radius, sigma, amount, threshold), as Photoshop's "Bicubic
+ * Sharper" does. The papers take a GIF at the ad's actual dimensions only, so
+ * this is what crispness is left to gain (Nikki, 2026-11-29, from samples of
+ * four strengths: "the medium sharpening looks good on everything except the
+ * last slide ... the names are fuzzier", so Presented by takes the light
+ * one). Strong (sigma .8, amount 1.4) outlined the letters.
+ */
+const ADS_SHARPEN = ['medium' => [0, 0.6, 0.9, 0.02], 'light' => [0, 0.5, 0.5, 0.02]];
+
+/** A master scaled down to $w x $h (Lanczos) and, when it was reduced, sharpened by $sharpen (a key of ADS_SHARPEN, '' = not), as a PNG; null on failure. */
+function ads_scale_down(string $png, int $w, int $h, string $sharpen = ''): ?string {
     if (!class_exists('Imagick')) return null;
     try {
         $im = new Imagick();
         $im->readImageBlob($png);
-        if ($im->getImageWidth() !== $w || $im->getImageHeight() !== $h) $im->resizeImage($w, $h, Imagick::FILTER_LANCZOS, 1);
+        if ($im->getImageWidth() !== $w || $im->getImageHeight() !== $h) {
+            $im->resizeImage($w, $h, Imagick::FILTER_LANCZOS, 1);
+            if (isset(ADS_SHARPEN[$sharpen])) $im->unsharpMaskImage(...ADS_SHARPEN[$sharpen]);
+        }
         $im->setImageFormat('png');
         $out = $im->getImageBlob();
         $im->clear();
@@ -333,7 +347,13 @@ function ads_export_gif(array $ad, ?array $masters = null): ?array {
     $masters ??= ads_masters($ad, max(ADS_GIF_SCALE, $gs));
     if ($masters === null) return null;
     $pngs = [];
-    foreach ($masters as $m) { $p = ads_scale_down($m, (int)$S['w'] * $gs, (int)$S['h'] * $gs); if ($p === null) return null; $pngs[] = $p; }
+    foreach (array_values($masters) as $i => $m) {
+        // Medium sharpening on the way down; the Presented by slide takes the light one (its serif names read worse at medium).
+        $kind = (string)(($ad['frames'][$i] ?? [])['kind'] ?? '');
+        $p = ads_scale_down($m, (int)$S['w'] * $gs, (int)$S['h'] * $gs, $kind === 'agent' ? 'light' : 'medium');
+        if ($p === null) return null;
+        $pngs[] = $p;
+    }
     $res = fn(string $gif, int $colors, int $lossy, bool $dither = true) => ['gif' => $gif, 'bytes' => strlen($gif), 'colors' => $colors, 'dither' => $dither, 'lossy' => $lossy,
         'how' => $colors . ' colors' . ($dither ? '' : ', no dither') . ($lossy > 0 ? ', compression ' . $lossy : ''), 'fits' => strlen($gif) <= ADS_GIF_MAX, 'frames' => count($pngs)];
 
