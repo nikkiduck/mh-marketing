@@ -13,7 +13,7 @@ cb8922862f6e9f15fa755bffd4807a61  anyprop_debug.php
 ff7f6a7531ce72989e7644e90d1e0e87  api/pipeline_webhook.php
 0bc6fc8e19aa1e0ab5ee419c5ea68b7a  api/roster.php
 e7696b4c0f1fc78d519667c874f05858  api/whats_new.php
-d09ce10bb653f92d51bf21700e33202f  approvals.php
+7fe3cf453356a0ef62c95d038a38aac5  approvals.php
 24ba7edcace4e458d8ea5b50303f629e  assets/css/elevation-print.css
 e21f7ff6086fdea2b3fec475c3bf1a73  assets/css/elevation.css
 53018e7d9820b6f905912f7b852221ee  assets/css/flyer.css
@@ -61,7 +61,7 @@ bf01157aa460391809a7b55f09142c0d  inc/ads_compress_body.php
 219eb72c983be2f00029efa8aa63048e  inc/ads_styles.php
 8473657b195294f793ca1a40e97e7fbb  inc/agent_lifecycle.php
 48abe9e2a29376911e0ede45deee6a3b  inc/agent_roster.php
-c03dd059eb5a1e2e28a8251091ca0556  inc/approvals.php
+9d38e110393f953d70119bbfdfa27cfd  inc/approvals.php
 33c795be92bd15301bdb1bd5cdb3e53c  inc/auth.php
 2bf7de454a89f9fcb0622a76786ed0f3  inc/boards.php
 5d342fa9a131350b281e46f52aa5480c  inc/brand_embed.php
