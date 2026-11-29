@@ -13,6 +13,7 @@ cb8922862f6e9f15fa755bffd4807a61  anyprop_debug.php
 ff7f6a7531ce72989e7644e90d1e0e87  api/pipeline_webhook.php
 a7abb6f939b9fed6aeb16a9a32bccfd2  api/roster.php
 e7696b4c0f1fc78d519667c874f05858  api/whats_new.php
+2602d8746da9d0e981de6afbb2a113df  approvals.php
 24ba7edcace4e458d8ea5b50303f629e  assets/css/elevation-print.css
 e21f7ff6086fdea2b3fec475c3bf1a73  assets/css/elevation.css
 53018e7d9820b6f905912f7b852221ee  assets/css/flyer.css
@@ -60,6 +61,7 @@ bf01157aa460391809a7b55f09142c0d  inc/ads_compress_body.php
 65f8e44447ec24971b7a5bb8422df47c  inc/ads_styles.php
 8473657b195294f793ca1a40e97e7fbb  inc/agent_lifecycle.php
 48abe9e2a29376911e0ede45deee6a3b  inc/agent_roster.php
+c03dd059eb5a1e2e28a8251091ca0556  inc/approvals.php
 33c795be92bd15301bdb1bd5cdb3e53c  inc/auth.php
 2bf7de454a89f9fcb0622a76786ed0f3  inc/boards.php
 5d342fa9a131350b281e46f52aa5480c  inc/brand_embed.php
@@ -133,6 +135,7 @@ f37370f551d61473964df818d1fe574a  plan_export.php
 be9db15841fca3e1bb424a51382e2bc1  plan_render.php
 9638ce777ee45bddc3f34e02cd7941db  plan_save.php
 dce6b022a8146453bb2054adcd6a5144  portal/advertising.php
+b01b38d0a35c995cc5b330ab0a079495  portal/approvals.php
 47f1aa006ad607189ec71caa5d80f621  portal/asset.php
 599716edc3a58f6759dc93e0e12fb5cb  portal/brand.php
 75944e2d3fcdebd213ccfd29d150b974  portal/brand_guidelines.php
