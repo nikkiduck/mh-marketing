@@ -195,16 +195,20 @@ function ads_from_request(mysqli $conn, array $ctx, array $in): array|string {
     $slots = array_slice($slots, 0, ADS_MAX_SLIDES, true);
 
     $heads = (array)($in['headline'] ?? []); $prices = (array)($in['price'] ?? []);
-    // The text under a headline (2026-11-29): each of the two can be left as the listing gives it (blank), typed over, or
-    // left out (its box unticked). The form posts lines_form with them; without it both are as the listing gives them.
-    $linesPosted = !empty($in['lines_form']);
+    // The text under a headline (2026-11-29). Each box arrives holding what the listing gives ("so I can just spell out
+    // Street instead of St"): left as it is = the listing's own text on every size, as designed (null); edited = her text;
+    // emptied = none (''). lines_form says how the boxes were posted: 2 = so; 1 = a page opened earlier that day (blank =
+    // the listing's, an unticked box = none); absent (a harness) = the listing's.
+    $linesForm = (int)($in['lines_form'] ?? 0);
     $l1on = (array)($in['l1on'] ?? []); $l2on = (array)($in['l2on'] ?? []); $line1s = (array)($in['line1'] ?? []); $line2s = (array)($in['line2'] ?? []);
-    $line = function (array $on, array $text, string $slot) use ($linesPosted): ?string {
-        if (!$linesPosted) return null;
-        if (empty($on[$slot])) return '';
-        $t = mb_substr(trim((string)($text[$slot] ?? '')), 0, 60);
-        return $t !== '' ? $t : null;
+    $same = fn(string $a, string $b) => mb_strtoupper(preg_replace('/\s+/u', ' ', trim($a))) === mb_strtoupper(preg_replace('/\s+/u', ' ', trim($b)));
+    $line = function (array $on, array $text, string $slot, string $given) use ($linesForm, $same): ?string {
+        if ($linesForm < 1) return null;
+        $t = mb_substr(trim((string)($text[$slot] ?? '')), 0, 80);
+        if ($linesForm === 1) return empty($on[$slot]) ? '' : ($t !== '' ? $t : null);
+        return ($t !== '' && $same($t, $given)) ? null : $t;
     };
+    $given1 = ads_address_caps($listing); $given2 = ads_specs_caps($listing);   // what the page put in the boxes
     $photos = (array)($in['photo'] ?? []); $zooms = (array)($in['zoom'] ?? []); $fxs = (array)($in['fx'] ?? []); $fys = (array)($in['fy'] ?? []);
     // The sizes with a photo either side of the panel (970 x 90, the Impact) take a second one per slide: photo2[slot] …
     $photos2 = (array)($in['photo2'] ?? []); $zooms2 = (array)($in['zoom2'] ?? []); $fxs2 = (array)($in['fx2'] ?? []); $fys2 = (array)($in['fy2'] ?? []);
@@ -226,8 +230,8 @@ function ads_from_request(mysqli $conn, array $ctx, array $in): array|string {
             'zoom2' => max(1.0, min(3.0, (float)($zooms2[$slot] ?? 1))), 'fx2' => max(0, min(100, (int)($fxs2[$slot] ?? 50))), 'fy2' => max(0, min(100, (int)($fys2[$slot] ?? 50))),
             'headline' => $text ? mb_substr(trim(str_replace("\r", '', (string)($heads[$slot] ?? ''))), 0, 90) : '',
             'price' => $price,
-            'line1' => $text ? $line($l1on, $line1s, $slot) : null,
-            'line2' => $kind === 'headline' ? $line($l2on, $line2s, $slot) : null,   // on a price slide the second text is the price
+            'line1' => $text ? $line($l1on, $line1s, $slot, $given1) : null,
+            'line2' => $kind === 'headline' ? $line($l2on, $line2s, $slot, $given2) : null,   // on a price slide the second text is the price
             'nophoto' => $kind === 'agent' && !empty($in['pb_nophoto']),   // Presented by on the slate alone, the brokers side by side
         ];
     }

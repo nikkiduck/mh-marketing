@@ -4402,15 +4402,21 @@ sizes, InDesign for one-offs. The prototype, a card on social_media.php
   the logo is in the middle of the ad, so on these slides it sits at the
   right instead and does move.
 - **The text under a headline is hers (2026-11-29: "the ability to edit the
-  lines below the headline").** Two boxes a slide, each with a tick:
-  `line1` stands in for the address, `line2` for the beds, baths and square
-  feet (on a price slide the second text is the price, which has its own
-  box). Blank = as the listing gives it (shown faintly: the option's
-  `data-addr` / `data-specs`), typed = that text on every size that shows
-  the line, unticked = none. A frame carries `line1` / `line2`: null = the
-  listing's, '' = none (both renderers; the hidden `lines_form` says the
-  boxes were posted). The sizes that show less of this text by design still
-  show less.
+  lines below the headline").** Two boxes a slide: `line1` stands in for the
+  address, `line2` for the beds, baths and square feet (on a price slide the
+  second text is the price, which has its own box). **Each box holds what
+  the listing gives, to edit** (the same day: "let me edit what is there by
+  default (i.e., if I want to just spell out Street instead of st)"): the
+  page fills them from the option's `data-addr` / `data-specs`
+  (`ads_address_caps()`, `ads_specs_caps()`) whenever the listing changes.
+  Left as it is = the listing's own text, each size showing what it is
+  designed to (the strips drop the town, the smallest shorten the details);
+  edited = her text on every size that shows it; emptied = none; Reset (on a
+  box she has changed) puts the listing's back. `ads_from_request()` tells
+  "left as it is" by comparing the posted text with those two functions, so
+  a frame carries `line1` / `line2` null = the listing's, '' = none, else
+  her text (both renderers). The hidden `lines_form` is 2 for this form
+  (1 = the few hours when the boxes started blank with a tick each).
 - **Presented by with no photo (2026-11-29: "if there are two brokers, the
   headshot etc are way too small as-is. Without a photo they can be spaced
   horizontally not vertically").** A tick on that slide (`pb_nophoto`, a

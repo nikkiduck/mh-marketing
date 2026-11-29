@@ -69,9 +69,8 @@ admin_tool_header([
     .ad-remove { margin-left:auto; background:none; border:0; padding:0; font:inherit; font-size:13px; color:#4a5569; text-decoration:underline; cursor:pointer; }
     .ad-remove:hover { color:#8f2424; }
     .ad-f-top.solo { grid-template-columns:1fr; }
-    .ad-line { display:grid; grid-template-columns:auto minmax(0, 1fr); gap:0 10px; align-items:end; }
-    .ad-line > input[type=checkbox] { margin:0 0 11px; width:16px; height:16px; accent-color:#4a5566; }
-    .ad-line input:disabled { background:#f3f4f6; color:#9aa3af; }
+    .ad-line { position:relative; }
+    .ad-line .ad-line-reset { position:absolute; right:0; top:0; margin:0; }
     .ad-add { display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; margin:0 0 16px; }
     .ad-add .sp-note { margin:0; }
     .ad-side .ad-grad .sp-ranges { grid-template-columns:1fr; }

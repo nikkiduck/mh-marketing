@@ -41,7 +41,7 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
     <?php foreach (array_merge(ADS_SLOTS, ['agent']) as $k): foreach (['', '2'] as $sfx): ?>
     <input type="hidden" name="photo<?= $sfx ?>[<?= $e($k) ?>]" value=""><input type="hidden" name="zoom<?= $sfx ?>[<?= $e($k) ?>]" value="1"><input type="hidden" name="fx<?= $sfx ?>[<?= $e($k) ?>]" value="50"><input type="hidden" name="fy<?= $sfx ?>[<?= $e($k) ?>]" value="50">
     <?php endforeach; endforeach; ?>
-    <input type="hidden" name="lines_form" value="1">
+    <input type="hidden" name="lines_form" value="2">
 
     <div class="ad-bar">
       <div class="ad-pills" id="adStyles">
@@ -111,20 +111,22 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
               </label>
             </div>
             <div class="sp-two">
+              <?php // Each box holds what the listing gives, to edit (Nikki, 2026-11-29: "let me edit what is there by default
+                    // (i.e., if I want to just spell out Street instead of st)"); emptied = no text; Reset puts the listing's back. ?>
               <div class="ad-line">
-                <input type="checkbox" name="l1on[<?= $e($slot) ?>]" value="1" checked aria-label="Show the text under the headline">
-                <label class="sp-field">Text under the headline (blank = the address)
-                  <input name="line1[<?= $e($slot) ?>]" maxlength="60">
+                <label class="sp-field">Text under the headline
+                  <input name="line1[<?= $e($slot) ?>]" maxlength="80">
                 </label>
+                <button type="button" class="ad-grad-reset ad-line-reset" data-for="line1[<?= $e($slot) ?>]" hidden>Reset</button>
               </div>
               <div class="ad-line ad-f-l2">
-                <input type="checkbox" name="l2on[<?= $e($slot) ?>]" value="1" checked aria-label="Show the second text">
-                <label class="sp-field">Second text (blank = beds, baths, square feet)
-                  <input name="line2[<?= $e($slot) ?>]" maxlength="60">
+                <label class="sp-field">Second text
+                  <input name="line2[<?= $e($slot) ?>]" maxlength="80">
                 </label>
+                <button type="button" class="ad-grad-reset ad-line-reset" data-for="line2[<?= $e($slot) ?>]" hidden>Reset</button>
               </div>
             </div>
-            <p class="sp-note" style="margin-top:10px">Untick a text to leave it out. The strips set the headline on one line, and the two smallest sizes have room for less of the text under it<span class="ad-f-price">; the 320 × 50 leads with the price</span>.</p>
+            <p class="sp-note" style="margin-top:10px">Edit either text, or empty its box to leave it out. Left as it is, each size shows what it has room for (the strips drop the town); once you edit it, every size shows your text. The strips set the headline on one line, and the two smallest sizes have room for less of the text under it<span class="ad-f-price">; the 320 × 50 leads with the price</span>.</p>
           </div>
           <p class="sp-note ad-f-image" hidden>The photo alone, across the whole ad, with the logo. Choose and frame it under Photos.</p>
         </section>
@@ -410,19 +412,26 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
   });
   slideCol.addEventListener('focusin', e => { const c = e.target.closest('.ad-slide'); if (c && c.dataset.slot !== act && on(c.dataset.slot)) setActive(c.dataset.slot); });
 
+  // ── The text under a headline: what the listing gives, in the boxes; Reset shows on a box she has changed ──
+  const given = () => { const d = (f('listing').selectedOptions[0] || {}).dataset || {}; return { addr: d.addr || '', specs: d.specs || '' }; };
+  const givenFor = n => /^line1\[/.test(n) ? given().addr : given().specs;
+  function lineResets() { form.querySelectorAll('.ad-line-reset').forEach(b => { b.hidden = f(b.dataset.for).value.trim() === givenFor(b.dataset.for); }); }
+  slideCol.addEventListener('click', e => {
+    const b = e.target.closest('.ad-line-reset'); if (!b) return;
+    f(b.dataset.for).value = givenFor(b.dataset.for); lineResets(); update(slotOf(b.dataset.for));
+  });
+
   // ── Adding and removing slides (Nikki, 2026-11-29: "the option to add more slides, up to 5 total") ──
   // What a content slide carries, by field name; a slot's fields are name[slot].
-  const TEXTS = ['headline', 'price', 'line1', 'line2'], TICKS = ['l1on', 'l2on'];
+  const TEXTS = ['headline', 'price', 'line1', 'line2'];
   const FRAMING = ['photo', 'zoom', 'fx', 'fy', 'photo2', 'zoom2', 'fx2', 'fy2'];
   function setKind(s, k) { form.querySelectorAll('input[name="kind[' + s + ']"]').forEach(r => { r.checked = r.value === k; }); }
   function copySlot(from, to) {
     setKind(to, kindOf(from));
     TEXTS.concat(FRAMING).forEach(n => { f(n + '[' + to + ']').value = f(n + '[' + from + ']').value; });
-    TICKS.forEach(n => { f(n + '[' + to + ']').checked = f(n + '[' + from + ']').checked; });
   }
   function clearSlot(s) {
-    TEXTS.forEach(n => { f(n + '[' + s + ']').value = ''; });
-    TICKS.forEach(n => { f(n + '[' + s + ']').checked = true; });
+    TEXTS.forEach(n => { f(n + '[' + s + ']').value = n === 'line1' ? given().addr : (n === 'line2' ? given().specs : ''); });
   }
   addBtn.addEventListener('click', () => {
     const s = CONTENT.find(x => !used(x)); if (!s || visible().length >= MAX) return;
@@ -438,7 +447,7 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
     f('use[' + CONTENT[last] + ']').value = '0'; clearSlot(CONTENT[last]);
     if (CONTENT.indexOf(act) >= n) act = CONTENT[Math.max(0, Math.min(n, last - 1))];
     SLOTS.forEach(s => { delete stagesOf(s).dataset.sig; });   // every card after it shows another slide now
-    syncSlides();
+    lineResets(); syncSlides();
   });
   // Each card shows what its kind of slide has, and its title says which kind it is.
   function syncCards() {
@@ -453,7 +462,6 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
       c.querySelectorAll('.ad-f-l2').forEach(el => el.hidden = k !== 'headline');
       c.querySelector('.ad-f-top').classList.toggle('solo', k !== 'price');
       c.querySelector('.ad-f-head-l').textContent = k === 'price' ? 'Headline (blank = the price leads)' : 'Headline (Enter for a second line; blank = the address)';
-      ['1', '2'].forEach(n => { f('line' + n + '[' + s + ']').disabled = !f('l' + n + 'on[' + s + ']').checked; });
     });
     const full = total >= MAX || contentCount() >= CONTENT.length;
     addBtn.disabled = full;
@@ -655,8 +663,9 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
       f(sel).value = f(sel).querySelector('option[value="' + want + '"]') ? want : '0';
     });
     if (!prefixTouched) f('prefix').value = d.prefix || '';   // ADN for an Aspen MLS listing, VD for a Vail MLS one, else none
-    // What the listing puts under a headline, shown faintly in the boxes that would replace it.
-    CONTENT.forEach(s => { f('line1[' + s + ']').placeholder = d.addr || 'The address'; f('line2[' + s + ']').placeholder = d.specs || 'Beds, baths, square feet'; });
+    // What the listing puts under a headline goes INTO the boxes, hers to edit; another listing starts them afresh.
+    CONTENT.forEach(s => { f('line1[' + s + ']').value = d.addr || ''; f('line2[' + s + ']').value = d.specs || ''; });
+    lineResets();
   }
   // The names and phones the brokers' profiles give, shown faintly in the boxes they would fill.
   function syncPb() {
@@ -685,7 +694,6 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
       if (/^kind\[/.test(n) || n === 'pb_nophoto') SLOTS.forEach(s => { delete stagesOf(s).dataset.sig; });
       syncSlides(); return;
     }
-    if (/^l[12]on\[/.test(n)) syncCards();
     if (n === 'prefix' || n === 'hold') return;   // the file's name and the GIF's pace: nothing a preview shows
     update(slotOf(n));
   });
@@ -694,6 +702,7 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
     if (n === 'scrim_size' || n === 'scrim_strength') { showGrad(); update(); return; }
     if (n === 'prefix') { prefixTouched = true; return; }
     if (n === 'pb_head_size') syncPb();
+    if (/^line[12]\[/.test(n)) lineResets();
     if (/^(headline|price|line1|line2)\[/.test(n) || /^pb_/.test(n)) update(slotOf(n));
   });
 
