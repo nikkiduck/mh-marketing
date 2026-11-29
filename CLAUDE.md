@@ -5017,7 +5017,8 @@ the Advertising editor open with the ad and its link in place.
 
 - **Add to placement** (the block under the downloads on template_ad.php,
   `inc/ads_body.php`; endpoint `ad_place.php`, super admin): Agent (follows
-  the ad's Broker until she picks), Placement (that agent's digital
+  the ad's Broker until she picks; the team accounts lead the list,
+  `ads_place_teams()`, since a team has placements of its own), Placement (that agent's digital
   placements, or New placement with Outlet and Name), then Add all sizes or
   Add this size. The server makes each GIF as a download does, stores it as
   a creative on the placement (`mk_store_creative_from_path()`, so the

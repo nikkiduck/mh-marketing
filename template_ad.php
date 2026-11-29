@@ -21,7 +21,7 @@ $ad_phones   = ads_agent_phones($conn);
 $csrf = (string)$_SESSION['csrf_token'];
 $render_url = 'ad_render.php'; $export_url = 'ad_export.php'; $photos_url = 'plan_photos.php';
 $info_url = 'ad_listing_info.php';   // Listing Info (2026-11-29)
-$place_url = 'ad_place.php';   // Add to placement (2026-11-29)
+$place_url = 'ad_place.php'; $ad_teams = ads_place_teams($conn);   // Add to placement (2026-11-29): the agents, then the team accounts
 $saved_url = 'ad_saved.php'; $ad_saved = ads_saved_list($conn, $ctx);   // saved ads (2026-11-29)
 $upload_url = social_url($ctx, '/portal/social_upload.php'); $delete_url = social_url($ctx, '/portal/social_delete.php');   // her own photos, the Instagram tools' uploads (2026-11-28)
 

@@ -227,9 +227,18 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
               <label class="sp-field">Agent
                 <select id="adPlaceAgent">
                   <option value="0">Choose an agent</option>
+                  <?php if (!empty($ad_teams)): ?>
+                  <optgroup label="Teams">
+                    <?php foreach ($ad_teams as $tid => $tname): ?>
+                    <option value="<?= (int)$tid ?>"><?= $e($tname) ?></option>
+                    <?php endforeach; ?>
+                  </optgroup>
+                  <optgroup label="Agents">
+                  <?php endif; ?>
                   <?php foreach ($ad_agents as $a): ?>
                   <option value="<?= (int)$a['id'] ?>"><?= $e($a['name']) ?></option>
                   <?php endforeach; ?>
+                  <?php if (!empty($ad_teams)): ?></optgroup><?php endif; ?>
                 </select>
               </label>
               <label class="sp-field">Placement

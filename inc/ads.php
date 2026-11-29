@@ -139,6 +139,21 @@ function ads_listing_info(array $l): array {
     ];
 }
 
+/**
+ * The team accounts an ad can be placed with ([id => name], by name): a team
+ * has an Advertising tab and placements of its own (Weber Boxer Group), and
+ * plan_agents() lists people only (Nikki, 2026-11-29: "we need Weber Boxer
+ * Group to show up in the drop down for Add to placement").
+ */
+function ads_place_teams(mysqli $conn): array {
+    if (!mk_column_exists($conn, 'marketing_intakes', 'entity_type')) return [];
+    $where = "entity_type = 'team' AND is_active = 1" . (mk_column_exists($conn, 'marketing_intakes', 'status') ? " AND COALESCE(status, '') <> 'archived'" : '');
+    $r = $conn->query("SELECT id, agent_name FROM marketing_intakes WHERE {$where} ORDER BY agent_name");
+    $out = [];
+    foreach ($r ? $r->fetch_all(MYSQLI_ASSOC) : [] as $t) if (trim((string)$t['agent_name']) !== '') $out[(int)$t['id']] = trim((string)$t['agent_name']);
+    return $out;
+}
+
 /** A short file-name slug from the listing's address: "1100-N-Frontage-Rd-W-1513". */
 function ads_slug(string $s): string {
     $s = social_short_address($s);
