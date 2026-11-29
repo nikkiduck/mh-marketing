@@ -4726,7 +4726,7 @@ notes on the agent's portal, and the answer emailed back.
   `approval_events.for_intake_id` (sql/approvals_v2.sql) and "Recorded by
   {admin}", which both sides show. No email is sent for it. Approval only: a
   Not Approved is the agent's to give, and a recorded approval does not
-  replace an answer already given. Hidden until the SQL has run
+  replace an answer already given. SQL run 2026-11-29; hidden without it
   (`ap_can_record()`).
 - **The email comes from the sender, by name, with their own phone and
   address** (Nikki: "this needs to come directly from me so that the agents

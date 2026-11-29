@@ -1,4 +1,4 @@
--- STATUS: not run yet
+-- STATUS: run (2026-11-29; for_intake_id confirmed on the live database)
 --
 -- approvals_v2.sql — an approval recorded FOR a person (Nikki, 2026-11-29:
 -- agents "will email or call me to discuss and then give me a verbal
