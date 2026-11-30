@@ -260,6 +260,7 @@ a.pt-card:hover { border-color: var(--gold); box-shadow: 0 2px 10px rgba(0,0,0,.
 /* An ad's card (portal/advertising.php, 2026-11-30): the whole ad in its own shape above the text, never a
    cropped square; a click on it opens the file large (portal_lightbox()). */
 .pt-ad { flex-direction: column; align-items: stretch; }
+.pt-ad .pt-card-h { font-size: 19px; line-height: 1.25; }   /* smaller than the other cards' 23px: easier to read under the ad (Nikki, 2026-11-30) */
 .pt-adpic { align-self: flex-start; display: block; max-width: 100%; line-height: 0; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; background: #f6f7f9; }
 .pt-adpic img { display: block; max-width: 100%; max-height: 200px; width: auto; height: auto; }
 .pt-adpic img[data-lb] { cursor: zoom-in; }
