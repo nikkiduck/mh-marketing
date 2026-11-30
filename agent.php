@@ -4481,7 +4481,7 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
           <?php endforeach; ?>
         </select>
       </label>
-      <label class="grow">Tracking URL <small style="font-weight:400;color:#9ca3af;text-transform:none;letter-spacing:0;">(made from the number when a carrier is picked)</small>
+      <label class="grow">Tracking URL
         <input type="url" name="tracking_url" class="form-input" value="<?= htmlspecialchars($o['tracking_url']??'') ?>" placeholder="https://…"></label>
       <label class="grow">Final Files URL <input type="url" name="file_url" class="form-input" value="<?= htmlspecialchars($o['file_url']??'') ?>" placeholder="Dropbox / Drive link…"></label>
     </div>
