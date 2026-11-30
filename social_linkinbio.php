@@ -13,10 +13,12 @@
  *   - From the Video tool (2026-11-30, Nikki: "from any post or reel I
  *     make, not just from the Weekly plan"): ?video=<saved video id>, from a
  *     saved video's menu, its editor's header or its line on the week page.
- *     The cover is the video's cover design drawn as a post (the listing's
- *     first photo with the cover text, video_property_form()), or a picture
- *     she chooses: a clip or a My Photos video has no listing to draw from,
- *     so its picture is asked for.
+ *     The cover is a FRAME OF THE FINISHED VIDEO (her yes, 2026-11-30):
+ *     the still kept beside the saved video the last time it was made
+ *     (video_saved_cover()). A video not made since then falls back to its
+ *     cover design drawn as a post (video_property_form(), a listing's
+ *     photos only), and she can always choose a picture of her own; a video
+ *     with neither is asked for one.
  *   - From a builder that is in no week (2026-11-30): the builders' Link in
  *     bio button posts the form to plan_save.php (then=bio), which keeps it
  *     in the session (bio_offer) and opens this page with ?offer=post. The
@@ -79,16 +81,16 @@ $form_png = function (string $kind, array $form, string $what) use ($plan_png): 
 };
 /**
  * One of the Video tool's saved videos, ready to become a cover: ['id',
- * 'name', 'form' (its cover design as a Property post, or null: a clip, a My
- * Photos video, or a listing that has left the feed), 'dest'], or words
- * saying why not.
+ * 'name', 'frame' (the still of the finished video, a file, or ''), 'form'
+ * (its cover design as a Property post, or null: a clip, a My Photos video,
+ * or a listing that has left the feed), 'dest'], or words saying why not.
  */
 $video_offer = function (string $id) use ($conn, $ctx): array|string {
     $s = video_saved_read($ctx, $id);
     if (!$s) return 'That video is not in your Saved videos any more.';
     $vf = video_property_form($s);
     $lid = is_string($s['data']['fields']['listing'] ?? null) && ($s['data']['fields']['kind'] ?? 'listing') === 'listing' ? (string)$s['data']['fields']['listing'] : '';
-    return ['id' => $id, 'name' => $s['name'], 'form' => ($vf && plan_listing($conn, (string)$vf['form']['listing'])) ? $vf['form'] : null,
+    return ['id' => $id, 'name' => $s['name'], 'frame' => video_saved_cover($ctx, $id), 'form' => ($vf && plan_listing($conn, (string)$vf['form']['listing'])) ? $vf['form'] : null,
             'dest' => $lid !== '' ? bio_plan_dest($conn, 'property', ['listing' => $lid]) : ''];
 };
 /** The builder post handed over by plan_save.php (then=bio), while it is fresh: ['kind', 'form', 'summary'], or null. */
@@ -131,15 +133,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             else $done = 'Added to the bio: ' . $p['day'] . '\'s ' . $p['words'] . '.';
         }
     } elseif ($action === 'add_video') {
-        // A saved video's cover (2026-11-30): the picture she chose, else its cover design drawn as a post.
+        // A saved video's cover (2026-11-30): the picture she chose, else a frame of the finished video, else its cover design drawn as a post.
         $o = $video_offer((string)($_POST['video'] ?? ''));
         $pic = $chosen_picture();
         if (is_string($o)) $err = $o;
         elseif (bio_find_video($o['id'])) $err = 'That video is already in the bio. Change its link in the list below.';
         elseif ($pic && isset($pic['error'])) $err = $pic['error'];
-        elseif (!$pic && !$o['form']) $err = 'This video has no listing to draw a cover from. Choose the picture for it.';
+        elseif (!$pic && $o['frame'] === '' && !$o['form']) $err = 'This video has not been made since covers were kept, and has no listing to draw one from. Make the video again, or choose the picture for it.';
         else {
-            $png = $pic ? $pic['bytes'] : $form_png('property', $o['form'], 'the video');
+            $png = $pic ? $pic['bytes'] : ($o['frame'] !== '' ? (string)file_get_contents($o['frame']) : $form_png('property', $o['form'], 'the video'));
             if (is_array($png)) $err = $png['error'];
             elseif (bio_add(['url' => $url, 'title' => $title !== '' ? $title : bio_clean_title($o['name']), 'source' => 'video', 'video' => $o['id']], $png, $pic ? $pic['exif'] : '') === '') $err = 'That picture could not be read, or the cover could not be saved on the server.';
             else $done = 'Added to the bio: the video ' . $o['name'] . '.';
@@ -169,8 +171,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!bio_remove($id)) $err = 'That cover could not be removed.'; else $done = 'Removed from the bio.';
     } elseif ($action === 'recover') {
         $it = null; foreach (bio_items() as $x) if ($x['id'] === $id) $it = $x;
-        $p = $it && ($it['source'] ?? '') === 'plan' ? $plan_piece((string)$it['week'], (int)$it['slot']) : 'That cover did not come from a Weekly Plans post.';
-        if (is_string($p)) $err = $p;
+        if ($it && ($it['source'] ?? '') === 'video') {   // a video's cover again: the frame of the video as it was last made
+            $fr = video_saved_cover($ctx, (string)($it['video'] ?? ''));
+            if ($fr === '') $err = 'There is no frame of that video to use: make the video again in the Video tool, then come back.';
+            elseif (!bio_recover($id, (string)file_get_contents($fr))) $err = 'The new cover could not be saved on the server.';
+            else $done = 'The cover was made again from the video as it was last made.';
+            $p = null;
+        } else $p = $it && ($it['source'] ?? '') === 'plan' ? $plan_piece((string)$it['week'], (int)$it['slot']) : 'That cover did not come from a Weekly Plans post or a video.';
+        if ($p === null) { /* done above */ }
+        elseif (is_string($p)) $err = $p;
         else {
             $png = $plan_png($p);
             if (is_array($png)) $err = $png['error'];
@@ -292,7 +301,16 @@ admin_tool_header([
     <form method="post" action="social_linkinbio.php" enctype="multipart/form-data" class="lb-box offer" onsubmit="var b=this.querySelector('button[type=submit]');b.disabled=true;b.textContent='Making the cover…';">
       <?= $hid ?><input type="hidden" name="bio_action" value="add_video"><input type="hidden" name="video" value="<?= $e($offerV['id']) ?>">
       <h2>Add this video</h2>
-      <p class="sub"><?= $e($offerV['name']) ?>. <?= $offerV['form'] ? 'The cover is the video\'s cover design, drawn as a post. To use the reel\'s own cover, choose that picture.' : 'This video has no listing to draw a cover from: choose the picture people will know it by.' ?></p>
+      <?php $vAuto = $offerV['frame'] !== '' || $offerV['form'];
+            // The frame, small, so she sees what the cover will be.
+            $vPrev = '';
+            if ($offerV['frame'] !== '' && ($im = @imagecreatefromjpeg($offerV['frame']))) {
+                $sm = imagescale($im, 180); ob_start(); imagejpeg($sm, null, 80); $vPrev = 'data:image/jpeg;base64,' . base64_encode((string)ob_get_clean());
+            } ?>
+      <p class="sub"><?= $e($offerV['name']) ?>. <?= $offerV['frame'] !== '' ? 'The cover is a frame of the finished video, as it was last made (' . $e(plan_when(date('c', (int)filemtime($offerV['frame'])))) . '). To use another picture, choose it below.'
+            : ($offerV['form'] ? 'This video has not been made since covers were kept, so the cover is its cover design drawn as a post. Make the video again for a frame of it, or choose a picture below.'
+                               : 'This video has not been made since covers were kept, and has no listing to draw a cover from: make it again, or choose the picture people will know it by.') ?></p>
+      <?php if ($vPrev !== ''): ?><img src="<?= $vPrev ?>" alt="The cover frame" style="display:block;width:96px;aspect-ratio:3/4;object-fit:cover;border-radius:6px;margin:0 0 14px"><?php endif; ?>
       <div class="lb-fields two">
         <div><label for="lbVidUrl">Where the cover goes</label>
           <input type="text" id="lbVidUrl" name="url" maxlength="<?= BIO_URL_MAX ?>" value="<?= $e($offerV['dest']) ?>" placeholder="https://monthaus.com/…" required>
@@ -300,7 +318,7 @@ admin_tool_header([
         <div><label for="lbVidTitle">Text for the picture</label>
           <input type="text" id="lbVidTitle" name="title" maxlength="<?= BIO_TITLE_MAX ?>" value="<?= $e(bio_clean_title($offerV['name'])) ?>">
           <small>Not shown on the page; read aloud by screen readers.</small></div>
-        <div><label for="lbVidCover"><?= $offerV['form'] ? 'Your own picture' : 'The picture' ?></label><input type="file" id="lbVidCover" name="cover" accept="image/jpeg,image/png,image/webp"<?= $offerV['form'] ? '' : ' required' ?>>
+        <div><label for="lbVidCover"><?= $vAuto ? 'Your own picture' : 'The picture' ?></label><input type="file" id="lbVidCover" name="cover" accept="image/jpeg,image/png,image/webp"<?= $vAuto ? '' : ' required' ?>>
           <small>JPG, PNG or WEBP. Shown as a 3:4 tile, cut from the middle.</small></div>
       </div>
       <div class="lb-go"><button type="submit" class="lb-btn">Add to link in bio</button><a class="lb-btn soft" href="template_video.php">Saved videos</a></div>
@@ -347,8 +365,8 @@ admin_tool_header([
               <?php foreach ([['top', 'To the top', $k === 0], ['up', '↑ Earlier', $k === 0], ['down', '↓ Later', $last]] as [$dir, $w, $dis]): ?>
               <form method="post" action="social_linkinbio.php"><?= $hid ?><input type="hidden" name="bio_action" value="move"><input type="hidden" name="id" value="<?= $e($it['id']) ?>"><input type="hidden" name="dir" value="<?= $dir ?>"><button type="submit" class="lb-btn soft"<?= $dis ? ' disabled' : '' ?>><?= $w ?></button></form>
               <?php endforeach; ?>
-              <?php if (($it['source'] ?? '') === 'plan'): ?>
-              <form method="post" action="social_linkinbio.php" onsubmit="var b=this.querySelector('button');b.disabled=true;b.textContent='Making the cover…';"><?= $hid ?><input type="hidden" name="bio_action" value="recover"><input type="hidden" name="id" value="<?= $e($it['id']) ?>"><button type="submit" class="lb-btn soft" title="Make the picture again from the post as it is saved to the week now">Remake cover</button></form>
+              <?php if (in_array(($it['source'] ?? ''), ['plan', 'video'], true)): ?>
+              <form method="post" action="social_linkinbio.php" onsubmit="var b=this.querySelector('button');b.disabled=true;b.textContent='Making the cover…';"><?= $hid ?><input type="hidden" name="bio_action" value="recover"><input type="hidden" name="id" value="<?= $e($it['id']) ?>"><button type="submit" class="lb-btn soft" title="<?= ($it['source'] ?? '') === 'video' ? 'Take the frame again from the video as it was last made' : 'Make the picture again from the post as it is saved to the week now' ?>">Remake cover</button></form>
               <?php endif; ?>
               <form method="post" action="social_linkinbio.php" onsubmit="return confirm('Take this cover off the link in bio page?')"><?= $hid ?><input type="hidden" name="bio_action" value="remove"><input type="hidden" name="id" value="<?= $e($it['id']) ?>"><button type="submit" class="lb-btn soft">Remove</button></form>
             </div>

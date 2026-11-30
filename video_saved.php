@@ -7,7 +7,10 @@
  *   GET                                        → JSON {saved: [{id, name, saved}]}, newest first
  *   GET ?id=<id>                               → JSON {id, name, saved, data}
  *   POST data=<JSON> [+ id] [+ name] + csrf_token → saved (a new one, or over
- *        the one named); JSON {id, saved: [...]}
+ *        the one named); JSON {id, saved: [...]}. With job=<id> (the save
+ *        the page makes as a video starts), on the admin side, the job is
+ *        tied to this saved video so its cover frame is kept
+ *        (video_job_bind(), 2026-11-30)
  *   POST delete=<id> + csrf_token              → JSON {saved: [...]}
  *
  * What is saved is the form as the page holds it (its boxes, the photos
@@ -34,6 +37,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!is_array($data)) $json(['error' => 'That could not be saved. Please try again.'], 400);
     $id = video_saved_write($ctx, (string)($_POST['id'] ?? ''), (string)($_POST['name'] ?? ''), $data);
     if ($id === null) $json(['error' => 'That could not be saved. Please try again.'], 500);
+    if (!video_portal() && isset($_POST['job'])) video_job_bind($ctx, (string)$_POST['job'], $id);   // the cover frame, when this video finishes
     $json(['id' => $id, 'saved' => video_saved_list($ctx)]);
 }
 

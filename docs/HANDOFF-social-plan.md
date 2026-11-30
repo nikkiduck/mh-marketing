@@ -579,14 +579,26 @@ with a day, and only a week's post could become a cover.
 - **Link in bio from anywhere.** `then=bio` on plan_save.php (see its
   header); `social_linkinbio.php?video=<id>` and `?offer=post`; actions
   `add_video` and `add_post`; sources `video` and `post` in the store.
-  A video's cover is its cover design drawn as a post
-  (`video_property_form()`, so a listing's photos only) or a picture she
-  chooses. It is not a frame of the MP4: that would need the job to know
-  its saved video, which means a change in files the agents share.
-- **Not changed:** inc/plan_body.php, inc/video_body.php,
-  inc/video_list.php, video_saved.php (all shared with the agents). The
-  admin pages inject their links with a few lines of script after the
-  include, as the Video button's listing choice already did.
+- **A video's cover is a frame of the finished video** (asked the same
+  afternoon, her "Yes, build it"). The page already saved the video right
+  after starting the job; it now sends the job's id with that save. On the
+  admin side the save endpoint ties the two (`video_job_bind()`:
+  `saved.txt` in the job's folder), and the worker, after it writes "done",
+  takes the frame at `video_cover_time()` (the cover's text and logo are
+  whole by 1.1 s; 1.8 s, or just before the cover text leaves) and keeps it
+  as `saved/{id}.jpg`. Tied after the video finished, the endpoint takes
+  the frame itself, so neither order loses it. The Link in Bio box shows
+  the frame small and says when the video was last made; a video not made
+  since falls back to its cover design drawn as a post
+  (`video_property_form()`), and her own picture always wins. Remake cover
+  on a video's cover takes the frame again. The three videos saved before
+  this got their frames from the jobs still on the server (matched by
+  name, length and time).
+- **Not changed:** inc/plan_body.php and inc/video_list.php (shared with
+  the agents): the admin pages inject their links with a few lines of
+  script after the include, as the Video button's listing choice already
+  did. The shared video files changed only for the cover frame, and the
+  agents' side keeps no cover (`video_portal()` binds nothing).
 
 ## The set, second pass (2026-11-02, evening)
 

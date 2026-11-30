@@ -28,6 +28,7 @@ $raw = (string)$_POST['data'];
 $data = strlen($raw) <= VIDEO_SAVED_MAX_BYTES ? json_decode($raw, true) : null;
 $id = is_array($data) ? video_saved_write($ctx, (string)($_POST['id'] ?? ''), (string)($_POST['name'] ?? ''), $data) : null;
 if ($id === null) { http_response_code(is_array($data) ? 500 : 400); echo json_encode(['error' => 'That could not be saved. Please try again.']); exit; }
+if (isset($_POST['job'])) video_job_bind($ctx, (string)$_POST['job'], $id);   // the cover frame, when this video finishes (as video_saved.php)
 $week = (string)($_GET['week'] ?? ''); $slot = (int)($_GET['slot'] ?? -1);
 if (plan_store_key_ok($week) && ($s = video_saved_read($ctx, $id))) {
     plan_video_set($week, $slot, ['id' => $id, 'name' => $s['name'], 'secs' => (float)($s['data']['secs'] ?? 0), 'uid' => (int)$ctx['user']['id']]);   // a day that cannot take it (Market Stats, gone) leaves the video saved and unfiled

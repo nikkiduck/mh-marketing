@@ -287,13 +287,41 @@ function video_saved_write(array $ctx, string $id, string $name, array $data): ?
     $tmp = "{$dir}/{$id}.tmp";
     if (file_put_contents($tmp, $json) === false || !rename($tmp, "{$dir}/{$id}.json")) { @unlink($tmp); return null; }
     @chmod("{$dir}/{$id}.json", 0664);
-    foreach (array_slice(video_saved_list($ctx), VIDEO_SAVED_MAX) as $old) @unlink("{$dir}/{$old['id']}.json");
+    foreach (array_slice(video_saved_list($ctx), VIDEO_SAVED_MAX) as $old) { @unlink("{$dir}/{$old['id']}.json"); @unlink("{$dir}/{$old['id']}.jpg"); }
     return $id;
 }
 
 function video_saved_delete(array $ctx, string $id): bool {
     if (!video_saved_id_ok($id) || ($dir = video_root($ctx, 'saved')) === '') return false;
+    @unlink("{$dir}/{$id}.jpg");   // its cover frame, when it has one
     return @unlink("{$dir}/{$id}.json");
+}
+
+/**
+ * A saved video's COVER FRAME (Nikki, 2026-11-30: a reel's cover on the link
+ * in bio page should be "a frame of the finished video"): saved/{id}.jpg, a
+ * still of the video as it was last MADE (video_cover_grab()), kept on the
+ * admin side only. The file's path, or '' when the video has not been made
+ * since then.
+ */
+function video_saved_cover(array $ctx, string $id): string {
+    if (!video_saved_id_ok($id) || ($dir = video_root($ctx, 'saved')) === '') return '';
+    return is_file("{$dir}/{$id}.jpg") ? "{$dir}/{$id}.jpg" : '';
+}
+
+/**
+ * Tie a video being made to the saved video it is (the page saves right
+ * after it starts the job, and sends the job's id with that save): the job's
+ * folder gets saved.txt, which the worker reads when it finishes, to keep
+ * the cover frame. A video that finished first gets its cover here. Both the
+ * job and the saved video must be this person's.
+ */
+function video_job_bind(array $ctx, string $job, string $saved): void {
+    if (!video_saved_id_ok($saved) || ($dir = video_job_dir($ctx, $job)) === '' || ($sd = video_root($ctx, 'saved')) === '' || !is_file("{$sd}/{$saved}.json")) return;
+    @file_put_contents("{$dir}/saved.txt", $saved);
+    $s = json_decode((string)@file_get_contents("{$dir}/status.json"), true);
+    $v = json_decode((string)@file_get_contents("{$dir}/job.json"), true);
+    if (is_array($s) && ($s['state'] ?? '') === 'done' && is_array($v) && is_file("{$dir}/out.mp4")) video_cover_grab("{$dir}/out.mp4", $v, "{$sd}/{$saved}.jpg");
 }
 
 // ── Uploaded clips ───────────────────────────────────────────────────────────

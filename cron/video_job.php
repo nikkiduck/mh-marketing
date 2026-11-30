@@ -53,3 +53,9 @@ if ($lock) { flock($lock, LOCK_UN); fclose($lock); }
 if (empty($r['ok'])) { video_tidy($dir); $write(['state' => 'failed', 'error' => (string)$r['error']]); exit(1); }
 @chmod($r['file'], 0664);
 $write(['state' => 'done', 'step' => 'Ready', 'pct' => 100, 'name' => (string)($job['name'] ?? 'MH_video'), 'seconds' => $r['seconds'], 'took' => time() - $t1]);
+// The cover (2026-11-30): when the page tied this job to a saved video (saved.txt, video_job_bind() in inc/video.php; the
+// admin side only), a frame of the finished video is kept beside that saved video, for the link in bio page. After
+// the status, so a tie that arrives as the video finishes is seen by one side or the other.
+$sid = trim((string)@file_get_contents("{$dir}/saved.txt"));
+$own = dirname($dir, 2);   // the person's video folder: jobs/<id> is two below it
+if (preg_match('/^[a-f0-9]{12}$/', $sid) && is_file("{$own}/saved/{$sid}.json")) video_cover_grab($r['file'], $job, "{$own}/saved/{$sid}.jpg");

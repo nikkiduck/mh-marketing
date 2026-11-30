@@ -798,7 +798,7 @@ $vd_label = fn(array $l) => $l['closed'] ? 'Just Sold' : ($l['new'] ? 'New Listi
       const j = await (await fetch(EXPORT, { method: 'POST', body: new FormData(form), credentials: 'same-origin' })).json();
       if (j.error) return run.stopped ? null : stop(j.error, true);
       job = run.job = j.job;
-      saveVideo(true);   // every video made can be opened again later
+      saveVideo(true, job);   // every video made can be opened again later; the job goes with the save, so the server can keep the finished video's cover frame with it
       if (run.stopped) { stopJob(job); return; }   // Stop was pressed before the server had answered
     } catch (err) { return run.stopped ? null : stop('The video could not be started. Please try again.', true); }
     let misses = 0;
@@ -849,10 +849,11 @@ $vd_label = fn(array $l) => $l['closed'] ? 'Just Sold' : ($l['new'] ? 'New Listi
   const firstRow = t => String(t || '').split('\n')[0].trim();
   const savedName = () => firstRow(f('end_address').value) || firstRow(f('headline').value) || firstRow(f('line1').value) || 'Video';
   function openSay(t, bad) { openMsg.hidden = !t; openMsg.textContent = t; openMsg.classList.toggle('bad', !!bad); }
-  async function saveVideo(quiet) {
+  async function saveVideo(quiet, job) {
     if (!SAVED) return false;
     const fd = new FormData(); fd.append('csrf_token', CSRF); fd.append('data', JSON.stringify(snapshot())); fd.append('name', savedName());
     if (savedId) fd.append('id', savedId);
+    if (job) fd.append('job', job);
     let j;
     try { j = await (await fetch(SAVED, { method: 'POST', body: fd, credentials: 'same-origin' })).json(); } catch (e) { j = { error: 'That could not be saved. Please try again.' }; }
     if (!j || j.error || !j.id) { if (!quiet) say((j && j.error) || 'That could not be saved. Please try again.', true); return false; }

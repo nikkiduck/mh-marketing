@@ -252,6 +252,28 @@ function video_build(array $v, string $dir, ?callable $say = null): array {
     return ['ok' => true, 'file' => $out, 'frames' => $total, 'seconds' => round($secs, 1)];
 }
 
+/**
+ * The moment of a video its COVER is taken at (Nikki, 2026-11-30: a reel's
+ * cover on the link in bio page is "a frame of the finished video"): once the
+ * cover's text and logo have faded in (they are whole by 1.1 s), and before
+ * the cover text leaves. Seconds from the start.
+ */
+function video_cover_time(array $v): float {
+    $T = video_timeline($v);
+    $leaves = $T['layers']['words'][1] ?? null;   // null: the text stays for the whole video
+    return round(max(0.4, min(1.8, ($leaves ?? 99.0) - 0.25, $T['total'] / VIDEO_FPS - 0.2)), 2);
+}
+
+/** That frame of a finished video, as a JPEG at $to (the whole 1080 x 1920 picture). True when it was written. */
+function video_cover_grab(string $mp4, array $v, string $to): bool {
+    $tmp = $to . '.' . getmypid() . '.jpg';
+    $ok = video_ffmpeg(['-ss', sprintf('%.2f', video_cover_time($v)), '-i', $mp4, '-frames:v', '1', '-q:v', '3', $tmp], dirname($mp4) . '/ffmpeg.log', 60)
+          && is_file($tmp) && filesize($tmp) > 1000;
+    if ($ok) { @chmod($tmp, 0664); $ok = @rename($tmp, $to); }
+    if (!$ok) @unlink($tmp);
+    return $ok;
+}
+
 /** The working files gone: everything in the folder but the video, its record and its log. */
 function video_tidy(string $dir): void {
     foreach (glob($dir . '/{seg-*.mkv,x-*.mkv,layer-*.png,photo-*.img,end-bg.img,list.txt,shot-*.html}', GLOB_BRACE) ?: [] as $f) @unlink($f);

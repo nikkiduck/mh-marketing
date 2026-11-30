@@ -3290,14 +3290,25 @@ webroot/linkinbio.php); the list behind it lives here.
     plan_save.php: opened from a week, the post is saved first and the
     cover is the week's; on its own, the form is kept in the session as
     `bio_offer` and added as `post`), in each saved video's menu and
-    editor header, and on a filed video's line (`?video=<id>`: the cover is
-    the video's cover design drawn as a post through
-    `video_property_form()`, or a picture she chooses, which a clip or My
-    Photos video needs).
-  - **Nothing the agents share was changed:** inc/plan_body.php,
-    inc/video_body.php, inc/video_list.php and video_saved.php are as they
-    were; the admin pages add their own bar, links and endpoint around
-    them. Keep it that way.
+    editor header, and on a filed video's line (`?video=<id>`).
+  - **A video's cover is a frame of the finished video** (her yes,
+    2026-11-30): when Make video is pressed the page saves the video and
+    sends the job's id with that save (`saveVideo(true, job)` in
+    inc/video_body.php); on the ADMIN side video_saved.php /
+    plan_video_save.php call `video_job_bind()`, which leaves `saved.txt`
+    in the job's folder; cron/video_job.php, once the video is done, keeps
+    the frame at `video_cover_time()` as `saved/{id}.jpg`
+    (`video_cover_grab()`, the whole 1080 x 1920 picture;
+    `video_saved_cover()` reads it; it goes when the saved video is
+    deleted). The agents' side sends the job too and the server ignores it:
+    no cover is kept for them. A video not made since then falls back to
+    its cover design drawn as a post (`video_property_form()`); she can
+    always choose her own picture; Remake cover takes the frame again.
+  - **What the agents share:** inc/plan_body.php and inc/video_list.php
+    were not changed; the admin pages add their own bar, links and endpoint
+    around them. The cover frame is the one change in the shared video
+    files (inc/video_body.php, video_saved.php, inc/video.php,
+    inc/video_export.php, cron/video_job.php), made with her OK.
 
 ### Suggested Captions (admin tools 2026-11-12, agents the same evening)
 
