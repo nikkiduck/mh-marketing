@@ -1,7 +1,7 @@
 <?php
 /**
  * portal/advertising.php — the agent's advertising: one card per placement
- * with a picture of the creative, and ?id= opens one placement with every
+ * with the whole ad small (a click opens it large), and ?id= opens one placement with every
  * creative shown large. docs/AGENT_PORTAL_PLAN.md sections 3 to 5 (2026-10-06).
  *
  * Scope: the portal's scopes (portal_context()['scopes']): the person's own
@@ -15,8 +15,8 @@
  *
  * Shown: outlet, name, print or digital (and the ad size), when it ran, its
  * state in plain words, the creatives (uploaded pictures first; the original
- * file link as "Open original"), and what it cost from the same
- * mh_agent_financials() pass as Spend. NOT shown: budget, notes, UTM fields,
+ * file link as "Open original"), and what it costs as it was set up
+ * (portal_campaign_cost_words(): "$750/mo"; the totals paid are on Spend). NOT shown: budget, notes, UTM fields,
  * the receipt, the "sent" flag, or anything about invoices.
  */
 require_once __DIR__ . '/../inc/portal.php';
@@ -94,10 +94,10 @@ if ($want > 0 && !$one):
 ?>
   <p class="pt-back"><a href="<?= ph(portal_url($ctx, '/portal/advertising.php')) ?>">← All advertising</a></p>
   <h1 class="pt-h1"><?= ph(portal_campaign_title($c)) ?></h1>
-  <?php // One line under the title (Nikki, 2026-10-09): ENDED  August 13-31, 2026  Digital  $400 spent
+  <?php // One line under the title (Nikki, 2026-10-09): ENDED  August 13-31, 2026  Digital  $400
         $meta = [portal_run_words($c['start_date'] ?? null, $c['end_date'] ?? null)];
         if ($medium !== '') $meta[] = $medium;
-        if (($spent = portal_spend_total_words($sp)) !== '') $meta[] = $spent;
+        if (($cost = portal_campaign_cost_words($c, $sp)) !== '') $meta[] = $cost;   // the rate, not a running total (Nikki, 2026-11-30)
   ?>
   <p class="pt-lead" style="margin-bottom:18px">
     <span class="pt-state"><?= ph(portal_campaign_state($c)) ?></span>
@@ -175,16 +175,28 @@ if ($want > 0 && !$one):
         $sp     = portal_item_spend($fin, 'Advertising', (int)$c['id']);
         $medium = portal_campaign_medium($c, $has_med);
         $n      = count($c['assets']);
+        $cost   = portal_campaign_cost_words($c, $sp);   // in line with the dates; no "You paid" total (Nikki, 2026-11-30)
     ?>
-      <?php $pic = $lead ? portal_picture($ctx, ['asset' => (int)$lead['id']], $lead['image_file'] ?? null, $lead['image_thumb'] ?? null, '') : ''; ?>
-      <a class="pt-card pt-item" href="<?= ph(portal_url($ctx, '/portal/advertising.php', ['id' => (int)$c['id']])) ?>">
+      <?php // The whole ad in its own shape, small, never a cropped square; a click on it opens the file
+            // itself over the page (Nikki, 2026-11-30). A PDF's picture is its first page and opens the ad's page.
+            $pic = '';
+            $lf  = (string)($lead['image_file'] ?? '');
+            $lt  = (string)($lead['image_thumb'] ?? '');
+            $lpdf = $lf !== '' && strtolower(pathinfo($lf, PATHINFO_EXTENSION)) === 'pdf';
+            if ($lf !== '' && ($lt !== '' || !$lpdf)) {
+                $full = portal_url($ctx, '/portal/asset.php', ['asset' => (int)$lead['id']]);
+                $pic  = '<span class="pt-adpic"><img src="' . ph($lt !== '' ? portal_url($ctx, '/portal/asset.php', ['asset' => (int)$lead['id'], 'thumb' => 1]) : $full) . '" alt="' . ph(portal_campaign_title($c)) . '" loading="lazy"'
+                      . ($lpdf ? '' : ' data-lb="' . ph($full) . '" title="See it larger"') . '></span>';
+            } elseif ($lead) {
+                $pic = portal_picture($ctx, ['asset' => (int)$lead['id']], $lf, $lt, '');
+            } ?>
+      <a class="pt-card pt-item pt-ad" href="<?= ph(portal_url($ctx, '/portal/advertising.php', ['id' => (int)$c['id']])) ?>">
         <?= $pic ?>
         <span class="pt-item-body">
           <span class="pt-state"><?= ph(portal_campaign_state($c)) ?></span>
           <h2 class="pt-card-h"><?= ph(portal_campaign_title($c)) ?></h2>
-          <p class="pt-card-sub"><?= ph(portal_run_words($c['start_date'] ?? null, $c['end_date'] ?? null)) ?><?= $medium !== '' ? ' · ' . ph($medium) : '' ?><?= $n > 1 ? " · {$n} creatives" : '' ?></p>
+          <p class="pt-card-sub"><?= ph(portal_run_words($c['start_date'] ?? null, $c['end_date'] ?? null)) ?><?= $medium !== '' ? ' · ' . ph($medium) : '' ?><?= $n > 1 ? " · {$n} creatives" : '' ?><?= $cost !== '' ? ' · ' . ph($cost) : '' ?></p>
           <?php if ($pic === ''): ?><p class="pt-card-sub" style="margin-top:6px"><?= portal_no_creative_html(false) ?></p><?php endif; ?>
-          <?php if ($sp['lines'] > 0): ?><p class="pt-card-sub pt-line-f" style="margin-top:6px"><?= portal_item_spend_html($sp, portal_scope_you($scope)) ?></p><?php endif; ?>
           <span class="pt-card-go">See it ›</span>
         </span>
       </a>
@@ -194,4 +206,5 @@ if ($want > 0 && !$one):
   <?php if ($scope['team']): ?></section><?php endif; ?>
   <?php endforeach; ?>
 <?php endif;
+portal_lightbox();
 portal_footer();

@@ -870,6 +870,8 @@ echo "\nADVERTISING\n";
 ok('Jackson: advertising renders', $c === 200 && no_fatal($b), $b);
 ok('his placement, in plain words: outlet, print, size, running now', has($b, 'Aspen Times: JH Ad') && has($b, 'Print, Half page') && has($b, 'Running now') && has($b, 'From March 5, 2026'), $b);
 ok('the card pictures his creative by its thumbnail', has($b, 'asset.php?asset=31&amp;thumb=1'), $b);
+ok('…the whole ad, small, and a click opens the file itself over the page (Nikki, 2026-11-30)', has($b, 'class="pt-adpic"') && has($b, 'data-lb="/portal/asset.php?asset=31"') && has($b, 'id="ptLb"') && !has($b, 'class="pt-pic"'), $b);
+ok('…what it costs in line with the dates, and no "paid" total on the card (Nikki, 2026-11-30)', has($b, 'From March 5, 2026 · Print, Half page · 2 creatives · $1,234</p>') && !has($b, 'paid <b>'), $b);
 ok('NOTHING of Kim\'s or Weber Boxer\'s advertising', !has($b, 'KC Ad') && !has($b, 'asset=32') && !has($b, 'KC Secret') && !has($b, 'WB Ad'), $b);
 ok('his membership is not an ad: it is left off this page (memberships have their own)', !has($b, 'Ridgway'), $b);
 ok('the creatives were asked for by HIS campaign ids only', (writes()[0][0] ?? '') === 'assets_in' && (writes()[0][1] ?? []) === [21], json_encode(writes()));
@@ -878,8 +880,8 @@ ok('no budget, notes or billing words', !has($b, 'SECRET NOTE') && !has($b, '1,2
 ok('his placement opens with every creative', $c === 200 && no_fatal($b) && has($b, 'Half page') && has($b, 'asset.php?asset=31&amp;thumb=1') && has($b, 'asset.php?asset=31&amp;dl=1'), $b);
 ok('…the PDF creative gets a PDF tile and Open PDF, not a broken picture', has($b, '>PDF<') && has($b, 'Open PDF') && !has($b, 'asset=33&amp;thumb=1'), $b);
 ok('…the Dropbox original is a secondary link', has($b, 'https://www.dropbox.com/jh-ad-original') && has($b, 'Open original'), $b);
-ok('…one line under the title: state, dates, medium, the figure spent; no cost card (Nikki, 2026-10-09)',
-   has($b, '<span class="pt-state">Running now</span>') && has($b, 'From March 5, 2026<span class="pt-sep"></span>Print, Half page<span class="pt-sep"></span>$1,234 spent')
+ok('…one line under the title: state, dates, medium, what it costs, not a running total (Nikki, 2026-11-30); no cost card (Nikki, 2026-10-09)',
+   has($b, '<span class="pt-state">Running now</span>') && has($b, 'From March 5, 2026<span class="pt-sep"></span>Print, Half page<span class="pt-sep"></span>$1,234') && !has($b, '$1,234 spent')
    && !has($b, 'What it cost') && !has($b, 'Mont Haus paid') && !has($b, 'SECRET NOTE'), $b);
 [$c, , $b] = req('jackson', '/portal/advertising.php?id=22');
 ok('Kim\'s placement id is not found for Jackson, with none of her data', $c === 404 && has($b, 'could not be found') && !has($b, 'KC Ad') && !has($b, 'asset=32') && !has($b, 'SECRET'), "{$c} {$b}");

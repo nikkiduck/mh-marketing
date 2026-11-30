@@ -428,6 +428,34 @@ function portal_spend_total_words(array $sp): string {
     return '';
 }
 
+/**
+ * What an ad costs, as it was set up: "$750/mo", "$400", "$125 per Saturday"
+ * (Nikki, 2026-11-30: the running total confused, so the Advertising pages
+ * show the rate; what was paid month by month stays on Spend). Read from the
+ * ad's own billing mode and amount, never worked out from its months; an ad
+ * with no amount recorded shows nothing. $sp is portal_item_spend()'s.
+ */
+function portal_campaign_cost_words(array $c, array $sp): string {
+    if (($sp['billed_with'] ?? '') !== '') return 'Included in ' . $sp['billed_with'];
+    $mode   = (string)($c['billing_mode'] ?? 'one_time');
+    $budget = (float)($c['budget'] ?? 0);
+    if ($mode === 'per_unit') {
+        $rate = (float)($c['unit_rate'] ?? 0);
+        if ($rate <= 0) return '';
+        $unit = trim((string)($c['unit_label'] ?? ''));
+        $w = portal_money($rate) . ($unit !== '' ? ' per ' . $unit : ' each');
+    } elseif ($budget <= 0) {
+        return '';
+    } elseif ($mode === 'monthly' || $mode === 'monthly_flat') {
+        $w = portal_money($budget) . '/mo';
+    } elseif ($mode === 'annual') {
+        $w = portal_money($budget) . '/yr';
+    } else {
+        $w = portal_money($budget);
+    }
+    return $w;
+}
+
 /** A placement's state in the agent's words: Running now / Starts 5 March 2026 / Planned / Ended. */
 function portal_campaign_state(array $c): string {
     $today  = date('Y-m-d');
@@ -893,7 +921,8 @@ function portal_footer(): void {
     <?php
 }
 
-/** A picture tapped in a gallery opens large (the Brand pages, 2026-10-18); Esc or a tap outside closes it. Call before portal_footer(). */
+/** A picture tapped in a gallery opens large (the Brand pages, 2026-10-18); Esc or a tap outside closes it. Call before portal_footer().
+ *  data-lb="url" opens that file instead of the picture's own (an ad's card shows a thumbnail, 2026-11-30); a picture inside a link does not follow it. */
 function portal_lightbox(): void {
     ?>
 <div class="pt-lb" id="ptLb" role="dialog" aria-modal="true" hidden><button type="button" class="pt-lb-x" aria-label="Close">&times;</button><img src="" alt=""></div>
@@ -901,7 +930,7 @@ function portal_lightbox(): void {
 (function () {
   var lb = document.getElementById('ptLb'), im = lb.querySelector('img');
   function close() { lb.hidden = true; im.src = ''; }
-  document.querySelectorAll('img[data-lb]').forEach(function (i) { i.addEventListener('click', function () { im.src = i.src; im.alt = i.alt; lb.hidden = false; }); });
+  document.querySelectorAll('img[data-lb]').forEach(function (i) { i.addEventListener('click', function (e) { e.preventDefault(); im.src = i.getAttribute('data-lb') || i.src; im.alt = i.alt; lb.hidden = false; }); });
   lb.addEventListener('click', function (e) { if (e.target === lb || e.target.classList.contains('pt-lb-x')) close(); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
 })();

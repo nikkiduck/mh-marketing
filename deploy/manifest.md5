@@ -20,7 +20,7 @@ e21f7ff6086fdea2b3fec475c3bf1a73  assets/css/elevation.css
 53018e7d9820b6f905912f7b852221ee  assets/css/flyer.css
 bc3a09f0c1d9434b199705a14369bc95  assets/css/market.css
 8a2a74ec355f843cd6a3cbd028ef31b6  assets/css/mh-theme.css
-d62b59eece05dcaa17b82fe79df7d405  assets/css/portal.css
+23a580fb3bca43dae0b1a086a2b0e3ca  assets/css/portal.css
 6f303530315bf59e233af52cad4b70e5  assets/css/social.css
 95da7276160a3d0c1d095d7c681311a8  assets/images/email/header-aspen-slate.jpg
 e539e5bb247a1ef82888690dd966de01  assets/js/market-report.js
@@ -102,7 +102,7 @@ d741fec25850f0da5208d55ba77b08c5  inc/plan_agent_render.php
 251630d5426c1f19e47c6c62de087108  inc/plan_body.php
 a2299b1b7c24795c470eac1d77a03df7  inc/plan_render.php
 6906c7e7906d185e23cc994df8881471  inc/plan_store.php
-27fd810f620b022b121141d878943003  inc/portal.php
+aac88aa47564ee0999a96fd12c57139e  inc/portal.php
 46c31499e8af5f928e0b9ec282966570  inc/portal_hotsheets.php
 e95a776269b03da9987c013db93112dc  inc/qr.php
 68873098d2d9819e61c4891917b4275d  inc/receipts.php
@@ -137,7 +137,7 @@ f37370f551d61473964df818d1fe574a  plan_export.php
 6e64ed5365e46601a611fb46b172d583  plan_photos.php
 be9db15841fca3e1bb424a51382e2bc1  plan_render.php
 9638ce777ee45bddc3f34e02cd7941db  plan_save.php
-dce6b022a8146453bb2054adcd6a5144  portal/advertising.php
+3eba9ded79a1aad4b93759bccd18334a  portal/advertising.php
 836766eda1db1f6670ec37bec16a6881  portal/approvals.php
 47f1aa006ad607189ec71caa5d80f621  portal/asset.php
 599716edc3a58f6759dc93e0e12fb5cb  portal/brand.php

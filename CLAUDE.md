@@ -2508,7 +2508,11 @@ Plan and status: `docs/AGENT_PORTAL_PLAN.md`. Built so far: Phases 0, 1, 2
   ("You are a member of Ridgway Chamber of Commerce, renewing soon.",
   ended ones not counted). On Spend the line is the organization's name
   with the kind "Membership".
-- `portal/advertising.php` and `portal/orders.php`: cards (picture, title,
+- `portal/advertising.php` and `portal/orders.php`: cards (picture: an ad's
+  is the whole ad small in its own shape, `.pt-adpic`, never a cropped
+  square, and a click on it opens the file in `portal_lightbox()`; title,
+  what an ad costs as it was set up, `portal_campaign_cost_words()`:
+  "$750/mo", in line with the dates and never a running total (2026-11-30),
   plain-word state, when, spend from the same `mh_agent_financials()` lines
   by `ref_id`), `?id=` opens one; an id from another account is a 404 with
   nothing in it (the detail is picked from the already-scoped list). Shown:
