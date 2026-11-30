@@ -10,8 +10,20 @@
  *     this page with ?week=&slot=; the Add this post box has the destination
  *     prefilled (bio_plan_dest()) and makes the cover from the post's first
  *     picture, the way Download makes it.
- *   - Add one by hand: any picture and any address (a reel, a repost, a post
- *     made outside the plan).
+ *   - From the Video tool (2026-11-30, Nikki: "from any post or reel I
+ *     make, not just from the Weekly plan"): ?video=<saved video id>, from a
+ *     saved video's menu, its editor's header or its line on the week page.
+ *     The cover is the video's cover design drawn as a post (the listing's
+ *     first photo with the cover text, video_property_form()), or a picture
+ *     she chooses: a clip or a My Photos video has no listing to draw from,
+ *     so its picture is asked for.
+ *   - From a builder that is in no week (2026-11-30): the builders' Link in
+ *     bio button posts the form to plan_save.php (then=bio), which keeps it
+ *     in the session (bio_offer) and opens this page with ?offer=post. The
+ *     cover is that post's first picture. Opened from a week, the same
+ *     button saves the post to its day and lands on the first case above.
+ *   - Add one by hand: any picture and any address (a repost, anything made
+ *     outside these tools).
  *   - The list: change the words or the address, move a cover, remake a plan
  *     cover after the post changed, remove one. The website shows the first
  *     BIO_MAX; the rest stay here, greyed.
@@ -19,9 +31,11 @@
  * Every change is sent to the website straight away (mk_site_sync(), the
  * roster's Sync to Website); the hourly sync is the backstop. The store is
  * inc/linkinbio.php. POSTs come back here: csrf_token + bio_action = add_plan
- * | add_manual | set | move | recover | remove. Super admin only.
+ * | add_video | add_post | add_manual | set | move | recover | remove. Super
+ * admin only.
  */
 require_once __DIR__ . '/inc/plan.php';
+require_once __DIR__ . '/inc/video.php';          // the saved videos (2026-11-30)
 require_once __DIR__ . '/inc/admin_tool_shell.php';
 require_once __DIR__ . '/inc/site_sync.php';      // mk_site_sync()
 $ctx = plan_gate($conn);
@@ -58,6 +72,42 @@ $plan_png = function (array $p) use ($conn, $ctx): string|array {
     return $png === null ? ['error' => 'The picture could not be made. Please try again in a minute.'] : $png;
 };
 
+/** A picture drawn from a builder's form (its first frame), as PNG bytes, or ['error' => words]. */
+$form_png = function (string $kind, array $form, string $what) use ($plan_png): string|array {
+    $png = $plan_png(['kind' => $kind, 'piece' => ['form' => $form]]);
+    return is_array($png) ? ['error' => 'The cover could not be drawn from ' . $what . '. Choose a picture for it instead, or use Add one by hand below.'] : $png;
+};
+/**
+ * One of the Video tool's saved videos, ready to become a cover: ['id',
+ * 'name', 'form' (its cover design as a Property post, or null: a clip, a My
+ * Photos video, or a listing that has left the feed), 'dest'], or words
+ * saying why not.
+ */
+$video_offer = function (string $id) use ($conn, $ctx): array|string {
+    $s = video_saved_read($ctx, $id);
+    if (!$s) return 'That video is not in your Saved videos any more.';
+    $vf = video_property_form($s);
+    $lid = is_string($s['data']['fields']['listing'] ?? null) && ($s['data']['fields']['kind'] ?? 'listing') === 'listing' ? (string)$s['data']['fields']['listing'] : '';
+    return ['id' => $id, 'name' => $s['name'], 'form' => ($vf && plan_listing($conn, (string)$vf['form']['listing'])) ? $vf['form'] : null,
+            'dest' => $lid !== '' ? bio_plan_dest($conn, 'property', ['listing' => $lid]) : ''];
+};
+/** The builder post handed over by plan_save.php (then=bio), while it is fresh: ['kind', 'form', 'summary'], or null. */
+$post_offer = function (): ?array {
+    $o = $_SESSION['bio_offer'] ?? null;
+    return is_array($o) && is_array($o['form'] ?? null) && (int)($o['at'] ?? 0) > time() - 6 * 3600 ? $o : null;
+};
+/** The picture chosen in a form's `cover` box: ['bytes', 'exif'], ['error' => words], or null when none was chosen. */
+$chosen_picture = function (): ?array {
+    $f = $_FILES['cover'] ?? null;
+    if (!$f || (int)($f['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) return null;
+    $tmp = (string)($f['tmp_name'] ?? '');
+    $mime = $tmp !== '' && is_uploaded_file($tmp) ? (string)@mime_content_type($tmp) : '';
+    if ((int)$f['error'] !== UPLOAD_ERR_OK || $mime === '') return ['error' => 'The picture did not arrive. Please choose it again.'];
+    if ((int)$f['size'] > 20 * 1024 * 1024) return ['error' => 'That picture is over 20 MB. Please use a smaller one.'];
+    if (!in_array($mime, ['image/jpeg', 'image/png', 'image/webp'], true)) return ['error' => 'Please use a JPG, PNG or WEBP picture' . (in_array($mime, ['image/heic', 'image/heif'], true) ? ' (this one is HEIC; your phone can export it as JPG)' : '') . '.'];
+    return ['bytes' => (string)file_get_contents($tmp), 'exif' => $mime === 'image/jpeg' ? $tmp : ''];
+};
+
 // ── Changes ──────────────────────────────────────────────────────────────────
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!portal_csrf_ok()) portal_stop('Please try again', 'That page had been open too long. Go back, reload it, and try again.');
@@ -66,7 +116,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $err = ''; $done = '';
     $url = bio_clean_url((string)($_POST['url'] ?? ''));
     $title = bio_clean_title((string)($_POST['title'] ?? ''));
-    $needs_url = in_array($action, ['add_plan', 'add_manual', 'set'], true);
+    $needs_url = in_array($action, ['add_plan', 'add_video', 'add_post', 'add_manual', 'set'], true);
     if ($needs_url && $url === '') {
         $err = 'That link is not a web address the page can open. It has to start with https:// (or just monthaus.com/...).';
     } elseif ($action === 'add_plan') {
@@ -80,13 +130,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             elseif (bio_add(['url' => $url, 'title' => $title !== '' ? $title : bio_clean_title((string)($p['piece']['summary'] ?? '')), 'source' => 'plan', 'week' => $week, 'slot' => $slot], $png) === '') $err = 'The cover could not be saved on the server.';
             else $done = 'Added to the bio: ' . $p['day'] . '\'s ' . $p['words'] . '.';
         }
+    } elseif ($action === 'add_video') {
+        // A saved video's cover (2026-11-30): the picture she chose, else its cover design drawn as a post.
+        $o = $video_offer((string)($_POST['video'] ?? ''));
+        $pic = $chosen_picture();
+        if (is_string($o)) $err = $o;
+        elseif (bio_find_video($o['id'])) $err = 'That video is already in the bio. Change its link in the list below.';
+        elseif ($pic && isset($pic['error'])) $err = $pic['error'];
+        elseif (!$pic && !$o['form']) $err = 'This video has no listing to draw a cover from. Choose the picture for it.';
+        else {
+            $png = $pic ? $pic['bytes'] : $form_png('property', $o['form'], 'the video');
+            if (is_array($png)) $err = $png['error'];
+            elseif (bio_add(['url' => $url, 'title' => $title !== '' ? $title : bio_clean_title($o['name']), 'source' => 'video', 'video' => $o['id']], $png, $pic ? $pic['exif'] : '') === '') $err = 'That picture could not be read, or the cover could not be saved on the server.';
+            else $done = 'Added to the bio: the video ' . $o['name'] . '.';
+        }
+    } elseif ($action === 'add_post') {
+        // A builder's post that is in no week (2026-11-30): the form plan_save.php kept in the session.
+        $o = $post_offer();
+        if (!$o) $err = 'That post is no longer waiting here. Go back to its page and press Link in bio again.';
+        else {
+            $png = $form_png((string)$o['kind'], $o['form'], 'the post');
+            if (is_array($png)) $err = $png['error'];
+            elseif (bio_add(['url' => $url, 'title' => $title !== '' ? $title : bio_clean_title((string)($o['summary'] ?? '')), 'source' => 'post'], $png) === '') $err = 'The cover could not be saved on the server.';
+            else { $done = 'Added to the bio.'; unset($_SESSION['bio_offer']); }
+        }
     } elseif ($action === 'add_manual') {
-        $f = $_FILES['cover'] ?? null; $tmp = (string)($f['tmp_name'] ?? '');
-        $mime = $tmp !== '' && is_uploaded_file($tmp) ? (string)@mime_content_type($tmp) : '';
-        if (!$f || (int)($f['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || $mime === '') $err = 'The picture did not arrive. Please choose it again.';
-        elseif ((int)$f['size'] > 20 * 1024 * 1024) $err = 'That picture is over 20 MB. Please use a smaller one.';
-        elseif (!in_array($mime, ['image/jpeg', 'image/png', 'image/webp'], true)) $err = 'Please use a JPG, PNG or WEBP picture' . (in_array($mime, ['image/heic', 'image/heif'], true) ? ' (this one is HEIC; your phone can export it as JPG)' : '') . '.';
-        elseif (bio_add(['url' => $url, 'title' => $title, 'source' => 'manual'], (string)file_get_contents($tmp), $mime === 'image/jpeg' ? $tmp : '') === '') $err = 'That file could not be read as a picture, or could not be saved.';
+        $pic = $chosen_picture();
+        if (!$pic) $err = 'The picture did not arrive. Please choose it again.';
+        elseif (isset($pic['error'])) $err = $pic['error'];
+        elseif (bio_add(['url' => $url, 'title' => $title, 'source' => 'manual'], $pic['bytes'], $pic['exif']) === '') $err = 'That file could not be read as a picture, or could not be saved.';
         else $done = 'Added to the bio.';
     } elseif ($action === 'set') {
         if (!bio_id_ok($id) || !bio_set($id, $url, $title)) $err = 'That cover could not be changed.'; else $done = 'Saved.';
@@ -117,6 +189,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $_SESSION['bio_flash'] = $flash;
     $back = 'social_linkinbio.php';
     if ($err !== '' && $action === 'add_plan') $back .= '?week=' . rawurlencode((string)($_POST['week'] ?? '')) . '&slot=' . (int)($_POST['slot'] ?? 0);
+    if ($err !== '' && $action === 'add_video') $back .= '?video=' . rawurlencode((string)($_POST['video'] ?? ''));
+    if ($err !== '' && $action === 'add_post') $back .= '?offer=post';
     header('Location: ' . $back);
     exit;
 }
@@ -135,6 +209,18 @@ if (isset($_GET['week'], $_GET['slot'])) {
     if (is_string($p)) $offer_note = $p;
     elseif ($has = bio_find_plan($ow, $os, $items)) $offer_note = 'That post is already in the bio: it is marked below.';
     else $offer = $p + ['week' => $ow, 'slot' => $os, 'dest' => bio_plan_dest($conn, $p['kind'], $p['piece']['form'])];
+}
+// A saved video (?video=<id>) or a builder's post that is in no week (?offer=post), 2026-11-30: the same box, with its own words.
+$offerV = null; $offerP = null;
+if (isset($_GET['video'])) {
+    $o = $video_offer((string)$_GET['video']);
+    if (is_string($o)) $offer_note = $o;
+    elseif ($has = bio_find_video($o['id'], $items)) $offer_note = 'That video is already in the bio: it is marked below.';
+    else $offerV = $o;
+} elseif (($_GET['offer'] ?? '') === 'post') {
+    $offerP = $post_offer();
+    if (!$offerP) $offer_note = 'That post is no longer waiting here. Go back to its page and press Link in bio again.';
+    else $offerP['dest'] = bio_plan_dest($conn, (string)$offerP['kind'], $offerP['form']);
 }
 $marked = isset($has) && $has ? $has['id'] : '';
 
@@ -202,9 +288,45 @@ admin_tool_header([
     </form>
     <?php endif; ?>
 
+    <?php if ($offerV): ?>
+    <form method="post" action="social_linkinbio.php" enctype="multipart/form-data" class="lb-box offer" onsubmit="var b=this.querySelector('button[type=submit]');b.disabled=true;b.textContent='Making the cover…';">
+      <?= $hid ?><input type="hidden" name="bio_action" value="add_video"><input type="hidden" name="video" value="<?= $e($offerV['id']) ?>">
+      <h2>Add this video</h2>
+      <p class="sub"><?= $e($offerV['name']) ?>. <?= $offerV['form'] ? 'The cover is the video\'s cover design, drawn as a post. To use the reel\'s own cover, choose that picture.' : 'This video has no listing to draw a cover from: choose the picture people will know it by.' ?></p>
+      <div class="lb-fields two">
+        <div><label for="lbVidUrl">Where the cover goes</label>
+          <input type="text" id="lbVidUrl" name="url" maxlength="<?= BIO_URL_MAX ?>" value="<?= $e($offerV['dest']) ?>" placeholder="https://monthaus.com/…" required>
+          <small><?= $offerV['dest'] !== '' ? 'The listing\'s page on monthaus.com. Change it to anything else.' : 'Paste the page this video should open.' ?></small></div>
+        <div><label for="lbVidTitle">Text for the picture</label>
+          <input type="text" id="lbVidTitle" name="title" maxlength="<?= BIO_TITLE_MAX ?>" value="<?= $e(bio_clean_title($offerV['name'])) ?>">
+          <small>Not shown on the page; read aloud by screen readers.</small></div>
+        <div><label for="lbVidCover"><?= $offerV['form'] ? 'Your own picture' : 'The picture' ?></label><input type="file" id="lbVidCover" name="cover" accept="image/jpeg,image/png,image/webp"<?= $offerV['form'] ? '' : ' required' ?>>
+          <small>JPG, PNG or WEBP. Shown as a 3:4 tile, cut from the middle.</small></div>
+      </div>
+      <div class="lb-go"><button type="submit" class="lb-btn">Add to link in bio</button><a class="lb-btn soft" href="template_video.php">Saved videos</a></div>
+    </form>
+    <?php endif; ?>
+
+    <?php if ($offerP): ?>
+    <form method="post" action="social_linkinbio.php" class="lb-box offer" onsubmit="var b=this.querySelector('button[type=submit]');b.disabled=true;b.textContent='Making the cover…';">
+      <?= $hid ?><input type="hidden" name="bio_action" value="add_post">
+      <h2>Add this post</h2>
+      <p class="sub"><?= $e((string)($offerP['summary'] ?? '')) ?>. The cover is the post's first picture, as it was when you pressed Link in bio. It is not saved to a week.</p>
+      <div class="lb-fields two">
+        <div><label for="lbPostUrl">Where the cover goes</label>
+          <input type="text" id="lbPostUrl" name="url" maxlength="<?= BIO_URL_MAX ?>" value="<?= $e($offerP['dest']) ?>" placeholder="https://monthaus.com/…" required>
+          <small><?= $offerP['dest'] !== '' ? 'Filled in from the post. Change it to anything else.' : 'Paste the page this post should open.' ?></small></div>
+        <div><label for="lbPostTitle">Text for the picture</label>
+          <input type="text" id="lbPostTitle" name="title" maxlength="<?= BIO_TITLE_MAX ?>" value="<?= $e(bio_clean_title((string)($offerP['summary'] ?? ''))) ?>">
+          <small>Not shown on the page; read aloud by screen readers.</small></div>
+      </div>
+      <div class="lb-go"><button type="submit" class="lb-btn">Add to link in bio</button></div>
+    </form>
+    <?php endif; ?>
+
     <div class="lb-box">
       <h2>On the page</h2>
-      <p class="sub"><?= count($items) ?> <?= count($items) === 1 ? 'cover' : 'covers' ?>, in the page's order. To add a post from the plan, use its Link in bio button on <a href="social_plan.php">Weekly Plans</a>.</p>
+      <p class="sub"><?= count($items) ?> <?= count($items) === 1 ? 'cover' : 'covers' ?>, in the page's order. Add a post with the Link in bio button on its own page or on <a href="social_plan.php">Weekly Plans</a>, a video from <a href="template_video.php">Saved videos</a>.</p>
       <?php if (!$items): ?>
       <p class="lb-empty">Nothing yet. The page shows the logo and its three buttons until the first cover is added.</p>
       <?php else: ?>
@@ -213,7 +335,7 @@ admin_tool_header([
         <li class="lb-row<?= $on ? '' : ' off' ?><?= $it['id'] === $marked ? ' marked' : '' ?>">
           <a href="<?= $e($it['url']) ?>" target="_blank" rel="noopener"><img src="<?= $e(bio_cover_url($it)) ?>" alt="<?= $e($it['title'] ?? '') ?>" loading="lazy"></a>
           <div>
-            <p class="lb-n"><b><?= $on ? 'No. ' . ($k + 1) : 'Not on the page (over ' . BIO_MAX . ')' ?></b> · <?= ($it['source'] ?? '') === 'plan' ? 'from Weekly Plans, ' . $e((string)($it['week'] ?? '')) : 'added by hand' ?> · <?= $e(plan_when((string)($it['added_at'] ?? ''))) ?></p>
+            <p class="lb-n"><b><?= $on ? 'No. ' . ($k + 1) : 'Not on the page (over ' . BIO_MAX . ')' ?></b> · <?= match ((string)($it['source'] ?? '')) { 'plan' => 'from Weekly Plans, ' . $e((string)($it['week'] ?? '')), 'video' => 'from a video', 'post' => 'from a post', default => 'added by hand' } ?> · <?= $e(plan_when((string)($it['added_at'] ?? ''))) ?></p>
             <form method="post" action="social_linkinbio.php"><?= $hid ?><input type="hidden" name="bio_action" value="set"><input type="hidden" name="id" value="<?= $e($it['id']) ?>">
               <div class="lb-fields two">
                 <div><label>Where the cover goes</label><input type="text" name="url" maxlength="<?= BIO_URL_MAX ?>" value="<?= $e($it['url']) ?>" required></div>
@@ -240,7 +362,7 @@ admin_tool_header([
     <form method="post" action="social_linkinbio.php" enctype="multipart/form-data" class="lb-box">
       <?= $hid ?><input type="hidden" name="bio_action" value="add_manual">
       <h2>Add one by hand</h2>
-      <p class="sub">For a reel, a repost or anything made outside the plan: the picture people will recognise from the Instagram grid, and the page it should open. It goes to the top.</p>
+      <p class="sub">For a repost or anything made outside these tools: the picture people will recognise from the Instagram grid, and the page it should open. It goes to the top.</p>
       <div class="lb-fields two">
         <div><label for="lbCover">The picture</label><input type="file" id="lbCover" name="cover" accept="image/jpeg,image/png,image/webp" required>
           <small>JPG, PNG or WEBP. Shown as a 3:4 tile like the Instagram grid, cut from the middle.</small></div>

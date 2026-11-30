@@ -50,7 +50,9 @@
  * LISTING: "picks": { "<slot>": "market|listing_key" }, chosen in the week
  * table and used by the row's Post, Story and Video buttons in place of the
  * suggestion (plan_slot_set_pick(); no record = the suggestion; a pick that
- * has left the feed reads as the suggestion). An Other slot is not a plan
+ * has left the feed reads as the suggestion). Since 2026-11-30 a day can
+ * also hold a VIDEO, a pointer to one of the Video tool's saved videos:
+ * "video" on the item (plan_item_video()). An Other slot is not a plan
  * builder's, so it only carries a Done tick. The market slot is a LIST OF
  * SLIDES since 2026-11-09 (Nikki: "today I'm going to do 4 story slides,
  * 2 for Aspen and 2 for Snowmass Village; next week Basalt and
@@ -294,11 +296,92 @@ function plan_item_pieces(?array $item): array {
     return $out;
 }
 
+/**
+ * A slot's VIDEO (Nikki, 2026-11-30: "the Weekly plan isn't accounting for
+ * my posts and stories created directly from the Video tool"): one of the
+ * Video tool's saved videos filed with the day, beside the post and the
+ * story: "video": { "id": the saved video's id, "name", "secs", "uid": whose
+ * Saved videos it is in, "saved_at" }. Only a pointer: the video itself stays
+ * in the Video tool (video/admin-{uid}/saved), where it is edited and made.
+ * Any day but a Market Stats one can hold one, and it counts as ready.
+ */
+function plan_item_video(?array $item): ?array {
+    $v = $item['video'] ?? null;
+    return is_array($v) && preg_match('/^[a-f0-9]{12}$/', (string)($v['id'] ?? '')) ? $v : null;
+}
+
+/** File a saved video with a day. A video sits on ONE day of a week: filed again in the same week, it moves. */
+function plan_video_set(string $key, int $slot, array $video): bool {
+    if (!preg_match('/^[a-f0-9]{12}$/', (string)($video['id'] ?? ''))) return false;
+    $p = plan_week_load($key);
+    $def = plan_week_slots($p)[$slot] ?? null;
+    if (!$def || $def['type'] === 'market') return false;
+    foreach ($p['items'] as $i => $x) {
+        if ($i === $slot || (plan_item_video($x)['id'] ?? '') !== $video['id']) continue;
+        unset($p['items'][$i]['video']);
+        if (!plan_item_pieces($p['items'][$i]) && empty($p['items'][$i]['done'])) unset($p['items'][$i]);
+    }
+    $it = $p['items'][$slot] ?? [];
+    if (($it['kind'] ?? '') === '') $it['kind'] = $def['type'];
+    $it['video'] = ['id' => (string)$video['id'], 'name' => mb_substr(trim((string)($video['name'] ?? 'Video')), 0, 80), 'secs' => round((float)($video['secs'] ?? 0), 1),
+                    'uid' => (int)($video['uid'] ?? 0), 'saved_at' => date('c')];
+    $it['saved_at'] = $it['video']['saved_at'];
+    $p['items'][$slot] = $it;
+    return plan_week_store($p);
+}
+
+/** Take the video off a day (the video stays in Saved videos); the item goes when nothing else is left. */
+function plan_video_clear(string $key, int $slot): bool {
+    $p = plan_week_load($key);
+    if (!isset($p['items'][$slot]['video'])) return true;
+    unset($p['items'][$slot]['video']);
+    if (!plan_item_pieces($p['items'][$slot]) && empty($p['items'][$slot]['done']) && !isset($p['items'][$slot]['slides'])) unset($p['items'][$slot]);
+    return plan_week_store($p);
+}
+
+/** Where a saved video is filed, newest week first: [['week' => key, 'slot', 'day', 'words', 'type'], …]. Reads every week's file (a few dozen small ones). */
+function plan_video_places(string $id): array {
+    $out = [];
+    foreach (glob(plan_store_dir() . '/*.json') ?: [] as $f) {
+        $key = basename($f, '.json');
+        if (!plan_store_key_ok($key) || !str_contains((string)@file_get_contents($f), $id)) continue;
+        $p = plan_week_load($key); $slots = plan_week_slots($p);
+        foreach ($p['items'] as $i => $it) if ((plan_item_video($it)['id'] ?? '') === $id && isset($slots[$i])) $out[] = ['week' => $key, 'slot' => (int)$i, 'day' => $slots[$i]['day'], 'words' => $slots[$i]['words'], 'type' => $slots[$i]['type']];
+    }
+    usort($out, fn($a, $b) => strcmp($b['week'], $a['week']));
+    return $out;
+}
+
+/** "this week", "next week" or "the week of Dec 14", for a week key seen from today. */
+function plan_week_words(string $key): string {
+    $w = plan_week($key);
+    return $key === $w['this'] ? 'this week' : ($w['prev'] === $w['this'] ? 'next week' : 'the week of ' . $w['monday']->format('M j'));
+}
+
+/**
+ * The days a builder's piece can be saved to when the page was not opened
+ * from a week (the Save to the week picker, 2026-11-30): this week's and the
+ * next PLAN_WEEKS_AHEAD weeks' slots of the tool's kind, in order:
+ * ["2026-W49|0" => "This week · Monday · Property · Featured Listing", …];
+ * a day that already holds a post or a story says so.
+ */
+function plan_targets(string $kind): array {
+    $out = [];
+    foreach (plan_week_strip(plan_week('')) as $w) {
+        foreach (plan_week_slots($w['plan']) as $i => $s) {
+            if ($s['type'] !== $kind) continue;
+            $has = array_keys(plan_item_pieces($w['plan']['items'][$i] ?? null));
+            $out[$w['key'] . '|' . $i] = ucfirst(plan_week_words($w['key'])) . ' · ' . $s['day'] . ' · ' . $s['words'] . ($has ? ' (has a ' . implode(' and a ', $has) . ')' : '');
+        }
+    }
+    return $out;
+}
+
 /** Keep one piece of a builder slot (the other piece, if any, stays). $piece: form, caption, summary, frames, saved_at. */
 function plan_piece_save(string $key, int $slot, string $kind, string $bucket, array $piece): bool {
     $p = plan_week_load($key);
     $it = $p['items'][$slot] ?? [];
-    if (($it['kind'] ?? '') !== $kind) $it = ['kind' => $kind];   // another kind's record (a Done tick, slides) makes way
+    if (($it['kind'] ?? '') !== $kind) $it = ['kind' => $kind] + array_intersect_key($it, ['video' => 1]);   // another kind's record (a Done tick, slides) makes way; a video filed with the day stays
     $it['kind'] = $kind; $it[$bucket] = $piece; $it['saved_at'] = (string)($piece['saved_at'] ?? date('c'));
     $p['items'][$slot] = $it;
     return plan_week_store($p);
@@ -309,7 +392,7 @@ function plan_piece_clear(string $key, int $slot, string $bucket): bool {
     $p = plan_week_load($key);
     if (!isset($p['items'][$slot])) return true;
     unset($p['items'][$slot][$bucket]);
-    if (!plan_item_pieces($p['items'][$slot])) unset($p['items'][$slot]);
+    if (!plan_item_pieces($p['items'][$slot]) && !plan_item_video($p['items'][$slot])) unset($p['items'][$slot]);
     return plan_week_store($p);
 }
 
@@ -334,7 +417,10 @@ function plan_slot_set_kind(string $key, int $slot, string $option, string $word
         $p['slots'][$slot] = $c;
     }
     $after = plan_week_slots($p)[$slot];
-    if (plan_slot_option_key($after) !== plan_slot_option_key($before) && isset($p['items'][$slot])) unset($p['items'][$slot]);
+    if (plan_slot_option_key($after) !== plan_slot_option_key($before) && isset($p['items'][$slot])) {
+        $vid = plan_item_video($p['items'][$slot]);   // a video filed with the day is not a tool's form: it stays with the day (2026-11-30)
+        if ($vid) $p['items'][$slot] = ['kind' => $after['type'], 'video' => $vid, 'saved_at' => (string)$vid['saved_at']]; else unset($p['items'][$slot]);
+    }
     if ($after['type'] !== 'property') unset($p['picks'][$slot]);   // a listing chosen for the day belongs to a Property piece
     return plan_week_store($p);
 }
@@ -406,7 +492,7 @@ function plan_week_set_status(string $key, string $status): bool {
 /** How many of the week's slots are ready: a slot with a saved piece (post or story), the market slot when every slide is ticked, an Other slot when ticked. */
 function plan_week_ready(array $plan): int {
     $n = 0;
-    foreach ($plan['items'] as $it) if (plan_item_pieces($it) || (isset($it['slides']) ? plan_market_item_ready($it) : !empty($it['done']))) $n++;
+    foreach ($plan['items'] as $it) if (plan_item_pieces($it) || plan_item_video($it) || (isset($it['slides']) ? plan_market_item_ready($it) : !empty($it['done']))) $n++;
     return $n;
 }
 
@@ -433,7 +519,7 @@ function plan_week_strip(array $week): array {
 
 /** The builder's POST as the form to keep: every field but the token, the plan fields and the preview-only ones. */
 function plan_form_from_post(array $in): array {
-    $drop = ['csrf_token', 'plan_week', 'plan_slot', 'plan_action', '_pill', '_flogo', 'frame', 'preview', 'caption'];
+    $drop = ['csrf_token', 'plan_week', 'plan_slot', 'plan_action', 'plan_target', 'then', '_pill', '_flogo', 'frame', 'preview', 'caption'];
     $out = [];
     foreach ($in as $k => $v) {
         if (in_array($k, $drop, true)) continue;

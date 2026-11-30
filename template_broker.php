@@ -39,5 +39,6 @@ if (!$pk_agents) {
     echo '<div class="note">No approved agents are on the roster yet.</div>';
 } else {
     include __DIR__ . '/inc/plan_body.php';
+    include __DIR__ . '/inc/plan_admin_extras.php';   // Save to the week on a page opened on its own, and Link in bio (2026-11-30)
 }
 admin_tool_footer();

@@ -547,6 +547,47 @@ plan_save.php, which calls `plan_slot_set_day()` (inc/plan_store.php).
 - Moving a piece does not swap: Monday is left empty and the new day has
   two rows until the other piece is moved or changed.
 
+## Video, Weekly Plans and Link in Bio together (2026-11-30)
+
+Nikki: "I need to be able to add to our Link in bio page from any post or
+reel I make, not just from the Weekly plan. The Weekly plan isn't accounting
+for my posts and stories created directly from the Video tool. They all need
+to work together." That morning she had made a reel of 6493 Vedder Dr in the
+Video tool and its post through Create Post version: neither could be filed
+with a day, and only a week's post could become a cover.
+
+- **A day's video.** An item in a week's JSON may hold `"video": { id, name,
+  secs, uid, saved_at }`: a pointer to a saved video in the Video tool
+  (video/admin-{uid}/saved). `plan_item_video()`, `plan_video_set()` (one day
+  a week: filed again in the same week, it moves), `plan_video_clear()`,
+  `plan_video_places()`. Any day but Market Stats; it counts as ready, stays
+  through a content change, a post's Reset and an Other day's Done tick. The
+  row reads the video's name and length as they are now when it is hers.
+- **How it gets there.** The week page's Video button carries
+  `&week=&slot=`; template_video.php then points the page's saves at
+  `plan_video_save.php`, which saves as video_saved.php does and files the
+  video with the day. From the Video tool: Add to Weekly Plan in a card's
+  menu or the editor's header opens `social_plan.php?video=<id>`, the week
+  page in placing mode (a bar, and Put it here on every day; the week links
+  keep the video until a day is chosen).
+- **A post made outside a week.** `inc/plan_admin_extras.php`, included by
+  the four template pages after the body, adds a bar under the builder's
+  buttons: a day picker (`plan_targets()`: this week's and the next four
+  weeks' days of the tool's kind) with Save to the week, and Link in bio.
+  plan_save.php reads `plan_target` when no week was posted. A post opened
+  from a video starts on the day that video is filed with.
+- **Link in bio from anywhere.** `then=bio` on plan_save.php (see its
+  header); `social_linkinbio.php?video=<id>` and `?offer=post`; actions
+  `add_video` and `add_post`; sources `video` and `post` in the store.
+  A video's cover is its cover design drawn as a post
+  (`video_property_form()`, so a listing's photos only) or a picture she
+  chooses. It is not a frame of the MP4: that would need the job to know
+  its saved video, which means a change in files the agents share.
+- **Not changed:** inc/plan_body.php, inc/video_body.php,
+  inc/video_list.php, video_saved.php (all shared with the agents). The
+  admin pages inject their links with a few lines of script after the
+  include, as the Video button's listing choice already did.
+
 ## The set, second pass (2026-11-02, evening)
 
 Nikki: "Love this make a set option." Changes: the set is offered at the

@@ -11,8 +11,13 @@
  * post's own shape). No table: one super admin, a few dozen covers.
  *
  *   { "items": [ { "id": "16 hex", "url": "https://…", "title": "words for
- *       the picture", "source": "plan" | "manual", "week": "2026-W46",
- *       "slot": 0, "added_at": "…", "v": 1731450000 }, … ] }
+ *       the picture", "source": "plan" | "video" | "post" | "manual",
+ *       "week": "2026-W46", "slot": 0, "video": "12 hex", "added_at": "…",
+ *       "v": 1731450000 }, … ] }
+ *
+ * Sources (2026-11-30): plan = a week's saved post (week + slot); video = one
+ * of the Video tool's saved videos (its id); post = a builder's post that is
+ * in no week; manual = a picture added by hand.
  *
  * The order of the list is the order on the page. `v` changes when the cover
  * picture is remade, so the website fetches it again. A cover made from a
@@ -108,13 +113,15 @@ function bio_write_cover(string $id, string $bytes, string $exif_from = ''): boo
     return $ok;
 }
 
-/** Add a cover at the top. $it: url, title, source, and week + slot for a plan post. The new id, or '' when it failed. */
+/** Add a cover at the top. $it: url, title, source (plan: + week and slot; video: + the saved video's id; post: a builder's post that is in no week; else manual). The new id, or '' when it failed. */
 function bio_add(array $it, string $bytes, string $exif_from = ''): string {
     $id = bin2hex(random_bytes(8));
     if (!bio_write_cover($id, $bytes, $exif_from)) return '';
-    $row = ['id' => $id, 'url' => (string)$it['url'], 'title' => (string)($it['title'] ?? ''), 'source' => ($it['source'] ?? '') === 'plan' ? 'plan' : 'manual',
+    $src = (string)($it['source'] ?? '');
+    $row = ['id' => $id, 'url' => (string)$it['url'], 'title' => (string)($it['title'] ?? ''), 'source' => in_array($src, ['plan', 'video', 'post'], true) ? $src : 'manual',
             'added_at' => date('c'), 'v' => time()];
     if ($row['source'] === 'plan') { $row['week'] = (string)$it['week']; $row['slot'] = (int)$it['slot']; }
+    if ($row['source'] === 'video') $row['video'] = (string)$it['video'];   // the saved video's id (2026-11-30)
     $ok = bio_update(function (array &$items) use ($row) { array_unshift($items, $row); });
     if (!$ok) { @unlink(bio_cover_file($id)); return ''; }
     return $id;
@@ -155,6 +162,12 @@ function bio_recover(string $id, string $bytes): bool {
 /** The cover made from a Weekly Plans post, or null: how the week page knows the post is in the bio. */
 function bio_find_plan(string $week, int $slot, ?array $items = null): ?array {
     foreach ($items ?? bio_items() as $x) if (($x['source'] ?? '') === 'plan' && ($x['week'] ?? '') === $week && (int)($x['slot'] ?? -1) === $slot) return $x;
+    return null;
+}
+
+/** The cover made from one of the Video tool's saved videos, or null (2026-11-30): how the week page and the Video page know it is in the bio. */
+function bio_find_video(string $video, ?array $items = null): ?array {
+    foreach ($items ?? bio_items() as $x) if (($x['source'] ?? '') === 'video' && ($x['video'] ?? '') === $video && $video !== '') return $x;
     return null;
 }
 

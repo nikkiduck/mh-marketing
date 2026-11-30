@@ -3268,6 +3268,36 @@ webroot/linkinbio.php); the list behind it lives here.
   served by `api/linkinbio_cover.php` (public on purpose, 16-hex ids
   only). Every change on the page calls `mk_site_sync()`, so it is live
   in about a second; the hourly sync is the backstop.
+- **From any post or video, and all three tools together (Nikki,
+  2026-11-30: "from any post or reel I make, not just from the Weekly
+  plan ... They all need to work together").** A cover's `source` is plan,
+  `video` (+ the saved video's id: `bio_find_video()`), `post` (a builder's
+  post that is in no week) or manual.
+  - **A day holds a video:** a Weekly Plans item may carry `video`, a
+    pointer to one of the Video tool's saved videos (`plan_item_video()`,
+    `plan_video_set()` / `plan_video_clear()`, `plan_video_places()`), on
+    any day but Market Stats; it counts as ready and survives a content
+    change. It gets there from the week page's Video button
+    (`template_video.php?new=1&week=&slot=`: that page then saves through
+    `plan_video_save.php`, which files it) or from the Video tool's Add to
+    Weekly Plan (`social_plan.php?video=<id>`, PLACING mode: Put it here on
+    a day). Its line has Edit video, Link in bio and Reset.
+  - **A builder opened on its own** (Create Post version, or from the
+    tool's card) has a day picker and Save to the week
+    (`inc/plan_admin_extras.php`, `plan_targets()`, posted as
+    `plan_target`), starting on the day its video is filed with.
+  - **Link in bio** is a button in every builder (`then=bio` to
+    plan_save.php: opened from a week, the post is saved first and the
+    cover is the week's; on its own, the form is kept in the session as
+    `bio_offer` and added as `post`), in each saved video's menu and
+    editor header, and on a filed video's line (`?video=<id>`: the cover is
+    the video's cover design drawn as a post through
+    `video_property_form()`, or a picture she chooses, which a clip or My
+    Photos video needs).
+  - **Nothing the agents share was changed:** inc/plan_body.php,
+    inc/video_body.php, inc/video_list.php and video_saved.php are as they
+    were; the admin pages add their own bar, links and endpoint around
+    them. Keep it that way.
 
 ### Suggested Captions (admin tools 2026-11-12, agents the same evening)
 

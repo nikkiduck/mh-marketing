@@ -35,9 +35,15 @@
  * (plan_slot_set_pick()) and the row's buttons open with it; a Video button
  * beside Post and Story opens the Video tool on a new video of that listing
  * (template_video.php?new=1&listing=); and the buttons are small and in one
- * row.
+ * row. The same day a day became able to hold a VIDEO, one of the Video
+ * tool's saved videos (plan_item_video()): the Video button names the day
+ * (&week=&slot=), so the video is filed with it when saved; ?video=<saved
+ * video id> is this page in PLACING mode (the Video tool's Add to Weekly
+ * Plan): a bar names the video and every day but Market Stats has a Put it
+ * here button. A filed video has Edit video, Link in bio and Reset.
  */
 require_once __DIR__ . '/inc/plan.php';
+require_once __DIR__ . '/inc/video.php';   // the saved videos (2026-11-30)
 require_once __DIR__ . '/inc/admin_tool_shell.php';
 $ctx = plan_gate($conn);
 $e = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
@@ -128,6 +134,9 @@ foreach ($slots as $i => $slot) {
     $rows[$i] = [$slot['day'], $slot['words'], $pick, $buttons, $n];
 }
 $slotOpts = plan_slot_options();
+// Placing a saved video (?video=<id>, 2026-11-30): the week's links keep it until a day is chosen.
+$place = isset($_GET['video']) ? video_saved_read($ctx, (string)$_GET['video']) : null;
+$pq = $place ? '&video=' . rawurlencode($place['id']) : '';
 $bioItems = bio_items();   // the Link in Bio covers (inc/linkinbio.php, 2026-11-12): a saved post's row says whether it is in the bio
 
 admin_tool_header([
@@ -156,6 +165,10 @@ admin_tool_header([
     .pl-brand label:hover { border-color:#4a5566; }
     .pl-brand label input { margin:0; }
     .pl-brand-n { margin-left:auto; color:#6b7a8f; font-size:13px; }
+    .pl-flash.pl-place { background:#eceff3; border-color:#c9d0d9; color:#1f242c; }
+    .pl-flash.pl-place a { margin-left:10px; color:#4a5569; }
+    .pl-table td.go button.pl-put { background:#1f5a35; }
+    .pl-table td.go button.pl-put:hover { background:#17462a; }
     .pl-flash { background:#e9f3ec; border:1px solid #bfe0c9; color:#1f5a35; border-radius:10px; padding:9px 14px; font-size:13.5px; margin:0 0 14px; }
     .pl-table { width:100%; border-collapse:collapse; background:#fff; border:1px solid #dfe3e8; border-radius:14px; overflow:hidden; }
     .pl-table th, .pl-table td { text-align:left; padding:12px 14px; border-top:1px solid #dfe3e8; vertical-align:top; font-size:14px; }
@@ -284,7 +297,7 @@ $dayWords = fn(int $i) => isset($slots[$i]) ? $slots[$i]['day'] . '\'s ' . $slot
 ?>
     <div class="pl-strip">
       <?php foreach ($strip as $w): $n = plan_week_ready($w['plan']); ?>
-      <a href="social_plan.php?week=<?= $e($w['key']) ?>" class="<?= $w['key'] === $week['key'] ? 'cur' : '' ?>">
+      <a href="social_plan.php?week=<?= $e($w['key']) ?><?= $e($pq) ?>" class="<?= $w['key'] === $week['key'] ? 'cur' : '' ?>">
         <b><?= $w['is_this'] ? 'This week' : ($w['ahead'] === 1 ? 'Next week' : ($w['ahead'] < 0 ? 'Past' : 'In ' . $w['ahead'] . ' weeks')) ?></b>
         <small><?= $e($w['short']) ?></small>
         <small class="<?= $w['plan']['status'] === 'planned' ? 'done' : '' ?>"><?= $w['plan']['status'] === 'planned' ? 'Planned ✓' : ($n ? $n . ' of ' . count(plan_week_slots($w['plan'])) . ' ready' : 'Nothing saved') ?></small>
@@ -292,10 +305,10 @@ $dayWords = fn(int $i) => isset($slots[$i]) ? $slots[$i]['day'] . '\'s ' . $slot
       <?php endforeach; ?>
     </div>
     <div class="pl-week">
-      <a href="social_plan.php?week=<?= $e($week['prev']) ?>">‹ Previous week</a>
+      <a href="social_plan.php?week=<?= $e($week['prev']) ?><?= $e($pq) ?>">‹ Previous week</a>
       <h2>Week of <?= $e($week['label']) ?></h2>
-      <a href="social_plan.php?week=<?= $e($week['next']) ?>">Next week ›</a>
-      <?php if ($week['key'] !== $week['this']): ?><a href="social_plan.php">This week</a><?php else: ?><span class="pl-this">This week · <?= $e($season['name']) ?> season</span><?php endif; ?>
+      <a href="social_plan.php?week=<?= $e($week['next']) ?><?= $e($pq) ?>">Next week ›</a>
+      <?php if ($week['key'] !== $week['this']): ?><a href="social_plan.php<?= $pq !== '' ? '?' . $e(ltrim($pq, '&')) : '' ?>">This week</a><?php else: ?><span class="pl-this">This week · <?= $e($season['name']) ?> season</span><?php endif; ?>
     </div>
     <?php $bdays = plan_branding_days($plan); $bsaved = []; foreach ($bdays as $d) { $bi = plan_branding_slot_id($d); $bsaved[$d] = isset($plan['items'][$bi]) && (!empty($plan['items'][$bi]['form']) || !empty($plan['items'][$bi]['done'])); } ?>
     <form method="post" action="plan_save.php" class="pl-brand" id="plBrand"><input type="hidden" name="csrf_token" value="<?= $e($csrf) ?>"><input type="hidden" name="plan_week" value="<?= $e($week['key']) ?>"><input type="hidden" name="plan_action" value="branding_days">
@@ -308,12 +321,31 @@ $dayWords = fn(int $i) => isset($slots[$i]) ? $slots[$i]['day'] . '\'s ' . $slot
     <?php if ($flashSlot >= 0 && isset($slots[$flashSlot])): ?>
     <p class="pl-flash"><?= $sv !== '' ? 'Saved to the week: ' . $e($dayWords($flashSlot)) . '.' : ($mv !== '' ? 'Moved to ' . $e($slots[$flashSlot]['day']) . ': ' . $e($slots[$flashSlot]['words']) . '.' : 'Back to the suggestion: ' . $e($dayWords($flashSlot)) . '.') ?></p>
     <?php endif; ?>
+    <?php if ($place): ?>
+    <p class="pl-flash pl-place">Choose the day for the video <b><?= $e($place['name']) ?></b>: press Put it here on its day. <a href="social_plan.php?week=<?= $e(rawurlencode($week['key'])) ?>">Cancel</a></p>
+    <?php elseif (isset($_GET['video'])): ?>
+    <p class="pl-flash pl-place">That video is not in your Saved videos any more.</p>
+    <?php endif; ?>
     <table class="pl-table">
       <thead><tr><th>Day</th><th>Content</th><th>Suggestion, or what is saved</th><th>Status</th><th></th></tr></thead>
       <tbody>
-      <?php $prevDay = ''; foreach ($rows as $i => [$day, $piece, $pick, $buttons, $nth]):
+      <?php $hid0 = fn(int $i) => '<input type="hidden" name="csrf_token" value="' . $e($csrf) . '"><input type="hidden" name="plan_week" value="' . $e($week['key']) . '"><input type="hidden" name="plan_slot" value="' . $i . '">';
+      $prevDay = ''; foreach ($rows as $i => [$day, $piece, $pick, $buttons, $nth]):
         $slot = $slots[$i]; $item = $plan['items'][$i] ?? null; $tool = plan_slot_tool($slot);
-        $pieces = plan_item_pieces($item); $saved = (bool)$pieces; $done = $item && !empty($item['done']);   // a post and a story piece per slot (2026-11-09)
+        $pieces = plan_item_pieces($item); $video = plan_item_video($item); $done = $item && !empty($item['done']);   // a post and a story piece per slot (2026-11-09), and a video (2026-11-30)
+        $saved = $pieces || $video;
+        if ($video && (int)$video['uid'] === (int)$ctx['user']['id'] && ($vnow = video_saved_read($ctx, $video['id']))) { $video['name'] = $vnow['name']; $video['secs'] = (float)($vnow['data']['secs'] ?? $video['secs']); }   // as the video is now
+        $videoLine = $video ? '<div class="pl-piece"><b>Video:</b> ' . $e($video['name']) . ((float)$video['secs'] > 0 ? ' · ' . $e(video_seconds_text((float)$video['secs'])) : '') . '</div>' : '';
+        // The video's own buttons, and in placing mode the day's Put it here.
+        $videoRow = '';
+        if ($video) {
+            $vbio = bio_find_video($video['id'], $bioItems);
+            $videoRow = '<div class="pl-go-row"><a href="template_video.php?open=' . $e(rawurlencode($video['id'])) . '">Edit video ›</a>'
+                      . '<a class="soft' . ($vbio ? ' pl-inbio' : '') . '" href="social_linkinbio.php?video=' . $e(rawurlencode($video['id'])) . '">' . ($vbio ? 'In bio ✓' : 'Link in bio ›') . '</a>'
+                      . '<form method="post" action="plan_save.php" onsubmit="return confirm(\'Take the video off this day? It stays in Saved videos.\')">' . $hid0($i) . '<input type="hidden" name="plan_action" value="clear"><input type="hidden" name="plan_piece" value="video"><button type="submit" class="soft">Reset</button></form></div>';
+        }
+        $putRow = ($place && $slot['type'] !== 'market' && ($video['id'] ?? '') !== $place['id'])
+            ? '<div class="pl-go-row"><form method="post" action="plan_save.php"' . ($video ? ' onsubmit="return confirm(\'This day has another video. Put this one here instead?\')"' : '') . '>' . $hid0($i) . '<input type="hidden" name="plan_action" value="video"><input type="hidden" name="video" value="' . $e($place['id']) . '"><button type="submit" class="pl-put">Put it here</button></form></div>' : '';
         $isMarket = $slot['type'] === 'market';
         $mslides = $isMarket ? plan_market_slides($item, $idx, $nth) : []; $msaved = $isMarket && $item && isset($item['slides']);
         $mdone = count(array_filter($mslides, fn($x) => !empty($x['done'])));
@@ -331,8 +363,11 @@ $dayWords = fn(int $i) => isset($slots[$i]) ? $slots[$i]['day'] . '\'s ' . $slot
                 $pickSel .= '</optgroup>';
             }
             $pickSel .= '</select></form>';
-            if ($pl) $videoHref = 'template_video.php?' . http_build_query(['new' => 1, 'listing' => $pl['id']]);   // a reel or video story of the day's listing
-        } ?>
+            if ($pl) $videoHref = 'template_video.php?' . http_build_query(['new' => 1, 'listing' => $pl['id'], 'week' => $week['key'], 'slot' => $i]);   // a reel or video story of the day's listing, filed with the day when it is saved (2026-11-30)
+        } elseif ($tool === '') {
+            $videoHref = 'template_video.php?' . http_build_query(['new' => 1, 'week' => $week['key'], 'slot' => $i]);   // an Other day's piece may be a video too
+        }
+        if ($video) $videoHref = '';   // the day has its video ?>
         <tr<?= $day === $prevDay ? ' class="alt"' : '' ?>>
           <td class="day">
             <form method="post" action="plan_save.php" class="pl-day"><?= $hid ?><input type="hidden" name="plan_action" value="day">
@@ -381,7 +416,8 @@ $dayWords = fn(int $i) => isset($slots[$i]) ? $slots[$i]['day'] . '\'s ' . $slot
                 <span class="pl-stk">Sticker link: <a href="<?= $e($stk) ?>" target="_blank" rel="noopener"><?= $e(preg_replace('~^https://~', '', $stk)) ?></a> <button type="button" class="pl-stk-copy" data-link="<?= $e($stk) ?>" onclick="plCopyLink(this)">Copy</button></span>
                 <?php endif; ?></div>
               <?php endforeach; ?>
-              <?php if ($isProp): ?><?= $pickSel ?><?php else: ?><span class="sug"><b>Suggestion was:</b> <?= $e($pick) ?></span><?php endif; ?>
+              <?= $videoLine ?>
+              <?php if ($isProp): ?><?= $pickSel ?><?php elseif ($tool !== ''): ?><span class="sug"><b>Suggestion was:</b> <?= $e($pick) ?></span><?php endif; ?>
             <?php elseif ($isProp): ?>
               <?= $pickSel ?>
             <?php else: ?>
@@ -400,10 +436,13 @@ $dayWords = fn(int $i) => isset($slots[$i]) ? $slots[$i]['day'] . '\'s ' . $slot
             <?php if ($isMarket): ?>
               <?php if ($msaved): ?><form method="post" action="plan_save.php" onsubmit="return confirm('Drop this week\'s slides and go back to the suggestion?')"><?= $hid ?><input type="hidden" name="plan_action" value="clear"><button type="submit" class="soft">Reset</button></form><?php endif; ?>
             <?php elseif ($tool === ''): ?>
+              <?= $putRow ?><?= $videoRow ?>
               <?php foreach ($buttons as [$w, $href]): ?><a href="<?= $e($href) ?>"><?= $e($w) ?> ›</a><?php endforeach; ?>
+              <?php if ($videoHref !== ''): ?><a href="<?= $e($videoHref) ?>">Video ›</a><?php endif; ?>
               <form method="post" action="plan_save.php"><input type="hidden" name="csrf_token" value="<?= $e($csrf) ?>"><input type="hidden" name="plan_week" value="<?= $e($week['key']) ?>"><input type="hidden" name="plan_slot" value="<?= $i ?>"><input type="hidden" name="plan_action" value="done"><input type="hidden" name="done" value="<?= $done ? 0 : 1 ?>">
                 <label class="tick"><input type="checkbox" onchange="this.form.submit()"<?= $done ? ' checked' : '' ?>> Done</label></form>
             <?php else: ?>
+              <?= $putRow ?>
               <?php // One line per piece: a saved post or story has Edit, Download and Reset of its own; an unsaved one its suggestion button (2026-11-09)
               $byBucket = []; foreach ($buttons as [$w, $href]) $byBucket[$w === 'Story' ? 'story' : 'post'] = [$w, $href];
               foreach (['post', 'story'] as $b): $pc = $pieces[$b] ?? null; ?>
@@ -418,6 +457,7 @@ $dayWords = fn(int $i) => isset($slots[$i]) ? $slots[$i]['day'] . '\'s ' . $slot
                 <?php endif; ?>
                 <?php endif; ?>
               <?php endforeach; ?>
+              <?= $videoRow ?>
               <?php // What is still to make, in one row: Post and Story until each is saved, and Video for a Property day (2026-11-30)
               $make = []; foreach (['post', 'story'] as $b) if (empty($pieces[$b]) && isset($byBucket[$b])) $make[] = [$byBucket[$b][0], $byBucket[$b][1] . $wq . $i];
               if ($videoHref !== '') $make[] = ['Video', $videoHref];
