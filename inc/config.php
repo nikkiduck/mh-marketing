@@ -111,6 +111,10 @@ define('SITE_AGENT_SYNC_URL', 'https://monthaus.com/api/sync_agents.php');
 // Cleared 2026-10-20 (Nikki): Hot Sheets go to every active subscriber.
 define('HOT_SHEET_ALLOWED_RECIPIENTS', '');
 
+// The preview (2026-11-30): an hour before the real send, cron/send_hot_sheet.php --preview mails
+// this one address every area email going out that day, subject "PREVIEW: …".
+define('HOT_SHEET_PREVIEW_TO', 'nikki.boxer@monthaus.com');
+
 // Sender, and where the email's images are served from (public, no sign-in).
 define('HOT_SHEET_FROM_EMAIL', 'hotsheet@monthaus.com');
 define('HOT_SHEET_FROM_NAME',  'Mont Haus Hot Sheet');

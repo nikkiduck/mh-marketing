@@ -125,15 +125,25 @@ if ($b = bad_lines($s['text'])) {
     $issues['listings'] = trim(($issues['listings'] ?? '') . "\nThe last listing sync reported:\n  " . implode("\n  ", $b));
 }
 
-// The Hot Sheet send (daily 13:00 UTC; one email per area since 2026-10-07).
+// The Hot Sheet send (daily at 9:00 Mountain since 2026-11-30, was 13:00 UTC; one email per area since 2026-10-07).
 // A missing migration or a SendGrid failure writes a ✗ line; a day without
 // its closing ✓ means the cron did not finish.
 $s = log_state(LOG_DIR . '/hot_sheet_send.log', '/✓ (Done|DRY RUN):/u');
-if ($s['done_at'] && $now - $s['done_at'] > 26 * 3600) {
+if ($s['done_at'] && $now - $s['done_at'] > 28 * 3600) {   // 24 h apart, 25 across a clock change
     $issues['hotsheets'] = 'The Hot Sheet send has not completed since ' . $ago($s['done_at']) . '.';
 }
 if ($b = bad_lines($s['text'])) {
     $issues['hotsheets'] = trim(($issues['hotsheets'] ?? '') . "\nThe last Hot Sheet send reported:\n  " . implode("\n  ", $b));
+}
+
+// The 8:00 Mountain preview to Nikki alone (2026-11-30), in its own log so a preview that ran
+// cannot hide a real send that did not. No log yet = not switched on yet, which is not an alert.
+$s = log_state(LOG_DIR . '/hot_sheet_preview.log', '/✓ (Done|DRY RUN):/u');
+if ($s['done_at'] && $now - $s['done_at'] > 28 * 3600) {   // 24 h apart, 25 across a clock change
+    $issues['hotsheet_preview'] = 'The Hot Sheet preview has not completed since ' . $ago($s['done_at']) . '.';
+}
+if ($b = bad_lines($s['text'])) {
+    $issues['hotsheet_preview'] = trim(($issues['hotsheet_preview'] ?? '') . "\nThe last Hot Sheet preview reported:\n  " . implode("\n  ", $b));
 }
 
 $s = log_state(LOG_DIR . '/pipeline_parse.log', '/\] Done: \d+ parsed, \d+ errors/u');
