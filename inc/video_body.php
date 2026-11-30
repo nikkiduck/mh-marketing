@@ -508,17 +508,25 @@ $vd_label = fn(array $l) => $l['closed'] ? 'Just Sold' : ($l['new'] ? 'New Listi
     if (asked !== gridFor) return;   // the source changed while this was on its way
     const tiles = j.photos || [];
     if (!tiles.length) { order = []; photosEl.innerHTML = '<div class="sp-wait">' + (mine ? 'No photos yet.' : 'No photos for this listing.') + '</div>'; paint(); update(); return; }
-    if (!mine && !keep) order = tiles.filter(p => !p.own).slice(0, 5).map(p => p.id);   // a fresh listing starts with its first five photos
+    if (!mine && !keep) order = tiles.filter(p => !p.own && !p.stock).slice(0, 5).map(p => p.id);   // a fresh listing starts with its first five photos
     order = order.filter(id => tiles.some(p => p.id === id));
     const tile = (p, extra) => '<label class="sp-photo"' + (extra || '') + ' data-id="' + esc(p.id) + '" title="' + esc(p.own ? 'Your upload' : (p.caption || '')) + '"><img src="' + esc(p.thumb) + '" alt="" loading="lazy"><span class="vd-n"></span>'
       + (mine && p.own ? '<button type="button" class="sp-del" data-id="' + esc(p.id) + '" title="Remove this photo" aria-label="Remove this photo">×</button>' : '') + '</label>';
     if (!mine) {
       // A listing: its own photos, then the person's uploads apart under a folding header, shut unless one of them is picked
       // (Nikki, 2026-11-27: "my random uploads are being blended into the end of the Listing photos").
+      // The stock library, where the list carries it (the admin's, plan_photos.php), comes last, one folding group an area,
+      // each shut unless one of its photos is picked (Nikki, 2026-11-30: "listing photos need to be separated from stock
+      // photography and previously uploaded photos").
       const own = tiles.filter(p => p.own), openOwn = own.some(p => order.includes(p.id));
-      photosEl.innerHTML = tiles.filter(p => !p.own).map(p => tile(p)).join('')
+      const stock = [];
+      for (const p of tiles) { if (!p.stock || p.own) continue; const g = stock.find(x => x[0] === (p.group || 'Stock Library')); if (g) g[1].push(p); else stock.push([p.group || 'Stock Library', [p]]); }
+      photosEl.innerHTML = tiles.filter(p => !p.own && !p.stock).map(p => tile(p)).join('')
         + (own.length ? '<button type="button" class="sp-group sp-grp" data-grp="own" aria-expanded="' + openOwn + '">Your photos <b>' + own.length + '</b></button>'
-          + own.map(p => tile(p, ' data-grp="own"' + (openOwn ? '' : ' hidden'))).join('') : '');
+          + own.map(p => tile(p, ' data-grp="own"' + (openOwn ? '' : ' hidden'))).join('') : '')
+        + stock.map(([name, list], gi) => { const open = list.some(p => order.includes(p.id));
+            return '<button type="button" class="sp-group sp-grp" data-grp="s' + gi + '" aria-expanded="' + open + '">' + esc(name) + ' <b>' + list.length + '</b></button>'
+              + list.map(p => tile(p, ' data-grp="s' + gi + '"' + (open ? '' : ' hidden'))).join(''); }).join('');
     } else {
       const groups = [];
       for (const p of tiles) { const g = groups.find(x => x[0] === p.group); if (g) g[1].push(p); else groups.push([p.group || 'Photos', [p]]); }

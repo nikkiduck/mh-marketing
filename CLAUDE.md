@@ -3969,7 +3969,11 @@ licensed track cannot be baked in; it is added in Instagram.
   mine | clip; the first two are both the `photos` kind of video). In
   **Listing** the grid is the listing's photos, then the person's own
   uploads apart under a folding "Your photos" header, shut unless one of
-  them is picked. **My
+  them is picked, then (where the list carries tiles marked `stock`:
+  the admin's plan_photos.php does, for Property Post + Set) the stock
+  library, one folding header an area, each shut unless one of its photos
+  is picked. A list that gains a kind of tile is checked on every page
+  that reads it. **My
   Photos** needs no listing: its card sits ABOVE Cover Design with the
   uploader first (several photos at once, through the social tools'
   portal/social_upload.php into the same uploads folder), then the
