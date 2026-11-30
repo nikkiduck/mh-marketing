@@ -20,6 +20,9 @@
  *   day     show the slot's piece under another day of the week (the Day
  *           picker, 2026-11-12): day (a PLAN_DAYS name); nothing saved is
  *           lost; a Branding story cannot go to a day that has one
+ *   pick    the listing a Property slot uses this week (the listing
+ *           dropdown, 2026-11-30): listing (a plan_listings() id, or
+ *           nothing for the suggestion); nothing saved is touched
  *   branding_days  the week's Branding Story days (2026-11-09): days[] of
  *           PLAN_DAYS names; an unticked day's Branding slot goes, with
  *           anything saved in it
@@ -61,6 +64,13 @@ if ($action === 'day') {
     $to = plan_slot_set_day($week, $slot, (string)($_POST['day'] ?? ''));
     if ($to < 0) portal_stop('That day cannot take it', 'A Branding story is already on that day. Go back to Weekly Plans and choose another day.');
     header('Location: ' . $back . '&moved=' . $to); exit;
+}
+if ($action === 'pick') {
+    $lid = (string)($_POST['listing'] ?? '');
+    if ($def['type'] !== 'property' || ($lid !== '' && !plan_listing($conn, $lid)) || !plan_slot_set_pick($week, $slot, $lid)) {
+        portal_stop('That listing cannot be chosen', 'It is no longer in the feed, or the day is not a Property piece. Go back to Weekly Plans and choose again.');
+    }
+    header('Location: ' . $back); exit;
 }
 if ($action === 'clear') {
     $pc = (string)($_POST['plan_piece'] ?? '');

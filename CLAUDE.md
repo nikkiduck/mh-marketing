@@ -3410,6 +3410,22 @@ now Social Media, and they mark that link current (`'active' => 'social'`).**
   suggestions count "the nth of a kind" in the plan's own order
   (`$nthOf` in social_plan.php), so moving a piece changes no other
   day's suggestion.
+- **A Property day's listing is chosen on the week page (Nikki,
+  2026-11-30: "a dropdown of listings ... so I can pick what I want in the
+  planner before building"):** the row's listing dropdown (the suggestion
+  first, then every listing in `plan_listings()` by group) saves the week's
+  own choice as `picks: { slot: listing id }` (`plan_action=pick`,
+  `plan_slot_set_pick()`); the row's buttons open with it, the status reads
+  Picked, and a pick that has left the feed reads as the suggestion. It
+  touches nothing saved and does not count as ready; a content change to
+  another kind drops it. The builder's variant for a chosen listing follows
+  the listing first (closed = sold, a rental = rental), else the slot. **A
+  Video button** beside Post and Story opens
+  `template_video.php?new=1&listing=<id>`: a new video on that listing
+  (the admin page chooses it in the editor's own dropdown after it loads;
+  inc/video_body.php, shared with the agents, is not changed). A video is
+  not saved to the week. The row's buttons are small (12px) and what is
+  still to make sits in one row.
 - **A post and a story per slot (Nikki, 2026-11-09: "one save cannot
   overwrite the other"):** a builder slot's item holds `post` and `story`
   pieces (each form, caption, summary, frames, saved_at), filed by the

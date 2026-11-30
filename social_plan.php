@@ -30,7 +30,12 @@
  * under the table. Since 2026-11-12 a saved post has a Link in bio button
  * (social_linkinbio.php: its cover on monthaus.com/linkinbio) and a saved
  * story shows its sticker link (bio_plan_dest()). Admins only; the tools are
- * in inc/plan.php.
+ * in inc/plan.php. Since 2026-11-30 a Property row has a dropdown of every
+ * listing in the feed: the one chosen is the week's own for that day
+ * (plan_slot_set_pick()) and the row's buttons open with it; a Video button
+ * beside Post and Story opens the Video tool on a new video of that listing
+ * (template_video.php?new=1&listing=); and the buttons are small and in one
+ * row.
  */
 require_once __DIR__ . '/inc/plan.php';
 require_once __DIR__ . '/inc/admin_tool_shell.php';
@@ -67,17 +72,23 @@ $pickOf = function (array $keys, int $n) use ($groups): ?array {
     foreach ($keys as $g) foreach ($groups[$g] ?? [] as $l) if (!isset($pool[$l['id']])) $pool[$l['id']] = $l;
     return array_values($pool)[$n] ?? null;
 };
-$suggest = function (array $slot, int $n) use ($idx, $cards, $pickOf, $lwords, $lq, $season, $week, $withPhoto, $agents, $locPool, $angles, $e): array {
+// A Property slot's suggested listing: [the listing or null, the variant its builder opens with, the words].
+$propSug = function (array $slot, int $n) use ($pickOf, $lwords): array {
+    $v = (string)($slot['variant'] ?? 'featured');
+    if ($v === 'new') { $l = $pickOf(['New Listings', 'Listings'], $n); return [$l, 'new', $lwords($l)]; }
+    if ($v === 'sold') {
+        $l = $pickOf(['Just Sold'], $n); $r = $l ? null : $pickOf(['Rentals'], $n);
+        return [$l ?: $r, $l ? 'sold' : 'rental', $l ? 'Just Sold: ' . $lwords($l) : ($r ? 'Rental: ' . $lwords($r) : 'No closing in the last ' . PLAN_CLOSED_DAYS . ' days and no rental in the feed')];
+    }
+    $l = $pickOf(['Listings', 'New Listings'], $n); return [$l, 'featured', $lwords($l)];
+};
+// The variant for a listing chosen by hand (the listing dropdown, 2026-11-30): what the listing is decides before the slot does.
+$pickVariant = fn(array $l, string $v): string => $l['closed'] ? 'sold' : ((int)$l['is_rental'] ? 'rental' : ($v === 'sold' || $v === 'rental' ? ($l['new'] ? 'new' : 'featured') : $v));
+$suggest = function (array $slot, int $n) use ($propSug, $idx, $cards, $pickOf, $lwords, $lq, $season, $week, $withPhoto, $agents, $locPool, $angles, $e): array {
     switch ($slot['type']) {
         case 'property':
-            $v = (string)($slot['variant'] ?? 'featured');
-            if ($v === 'new') { $l = $pickOf(['New Listings', 'Listings'], $n); return [$lwords($l), $l ? [['Post', $lq($l, 'new', 'post')], ['Story', $lq($l, 'new', 'story')]] : []]; }   // the story size starts with the set ticked
-            if ($v === 'sold') {
-                $l = $pickOf(['Just Sold'], $n); $r = $l ? null : $pickOf(['Rentals'], $n);
-                $words = $l ? 'Just Sold: ' . $lwords($l) : ($r ? 'Rental: ' . $lwords($r) : 'No closing in the last ' . PLAN_CLOSED_DAYS . ' days and no rental in the feed');
-                return [$words, $l ? [['Post', $lq($l, 'sold', 'post')], ['Story', $lq($l, 'sold', 'story')]] : ($r ? [['Post', $lq($r, 'rental', 'post')], ['Story', $lq($r, 'rental', 'story')]] : [])];
-            }
-            $l = $pickOf(['Listings', 'New Listings'], $n); return [$lwords($l), $l ? [['Post', $lq($l, 'featured', 'post')], ['Story', $lq($l, 'featured', 'story')]] : []];
+            [$l, $v, $words] = $propSug($slot, $n);
+            return [$words, $l ? [['Post', $lq($l, $v, 'post')], ['Story', $lq($l, $v, 'story')]] : []];   // the story size starts with the set ticked
         case 'market':
             return ['', []];   // a list of slides, drawn by the row (plan_market_slides(), 2026-11-09)
         case 'branding':
@@ -103,10 +114,17 @@ $homeOrder = array_keys($slots);
 usort($homeOrder, fn($a, $b) => [array_search(plan_slot_base($a)['day'], PLAN_DAYS, true), $a >= PLAN_BRANDING_BASE ? 1 : 0, $a] <=> [array_search(plan_slot_base($b)['day'], PLAN_DAYS, true), $b >= PLAN_BRANDING_BASE ? 1 : 0, $b]);
 $nthOf = []; $seen = [];
 foreach ($homeOrder as $i) { $t = $slots[$i]['type']; $nthOf[$i] = $seen[$t] ?? 0; $seen[$t] = $nthOf[$i] + 1; }
-$rows = [];
+$rows = []; $prop = [];
 foreach ($slots as $i => $slot) {
     $n = $nthOf[$i];
     [$pick, $buttons] = $suggest($slot, $n);
+    if ($slot['type'] === 'property') {
+        // The listing the row works with: the week's own choice while it is in the feed, else the suggestion. $prop[$i] = [listing or null, chosen by hand?, the suggestion's words].
+        [$sl] = $propSug($slot, $n);
+        $own = plan_listing($conn, (string)($plan['picks'][$i] ?? ''));
+        $prop[$i] = [$own ?: $sl, (bool)$own, $pick];
+        if ($own) { $v = $pickVariant($own, (string)($slot['variant'] ?? 'featured')); $buttons = [['Post', $lq($own, $v, 'post')], ['Story', $lq($own, $v, 'story')]]; }
+    }
     $rows[$i] = [$slot['day'], $slot['words'], $pick, $buttons, $n];
 }
 $slotOpts = plan_slot_options();
@@ -187,14 +205,18 @@ admin_tool_header([
     .pl-sl-add button:hover { border-color:#4a5566; }
     .pl-table td.pick .pl-slides + .pl-sl-add + .sug { display:block; margin-top:8px; }
     .pl-table td.go { white-space:nowrap; text-align:right; }
-    .pl-table td.go a, .pl-table td.go button { display:inline-block; font-size:13px; font-weight:600; color:#fff; background:#4a5566; border:0; border-radius:999px; padding:7px 14px; text-decoration:none; margin-left:6px; cursor:pointer; font-family:inherit; }
-    .pl-table td.go a:hover, .pl-table td.go button:hover { background:#353e4b; }
+    .pl-table td.go a, .pl-table td.go button { display:inline-block; font-size:12px; font-weight:600; line-height:1.3; color:#fff; background:#4a5566; border:1px solid #4a5566; border-radius:999px; padding:3px 10px; text-decoration:none; margin-left:6px; cursor:pointer; font-family:inherit; }   /* small, one row for a day (Nikki, 2026-11-30) */
+    .pl-table td.go a:hover, .pl-table td.go button:hover { background:#353e4b; border-color:#353e4b; }
     .pl-table td.go a.soft, .pl-table td.go button.soft { background:#fff; color:#4a5569; border:1px solid #dfe3e8; }
     .pl-table td.go a.soft:hover, .pl-table td.go button.soft:hover { border-color:#4a5566; background:#fff; }
     .pl-table td.go form { display:inline; }
     .pl-go-row { display:flex; justify-content:flex-end; align-items:center; gap:6px; }
     .pl-go-row + .pl-go-row { margin-top:6px; }
     .pl-go-row a, .pl-go-row button { margin-left:0 !important; }
+    .pl-pick { margin:0; }
+    .pl-pick select { font:inherit; font-size:13.5px; color:#1f242c; background-color:#fff; border:1px solid #dfe3e8; border-radius:8px; padding:5px 8px; width:100%; max-width:520px; cursor:pointer; }
+    .pl-pick select:hover, .pl-pick select:focus { border-color:#4a5566; outline:0; }
+    .pl-table td.pick .pl-piece + .pl-pick { margin-top:8px; }
     .pl-table td.pick .pl-piece + .pl-piece { margin-top:6px; }
     .pl-table td.pick .pl-piece b { color:#434b57; font-weight:600; }
     .pl-table td.pick .pl-piece + .sug { display:block; margin-top:6px; }
@@ -296,7 +318,21 @@ $dayWords = fn(int $i) => isset($slots[$i]) ? $slots[$i]['day'] . '\'s ' . $slot
         $mslides = $isMarket ? plan_market_slides($item, $idx, $nth) : []; $msaved = $isMarket && $item && isset($item['slides']);
         $mdone = count(array_filter($mslides, fn($x) => !empty($x['done'])));
         if ($isMarket) { $done = $mslides && $mdone === count($mslides); }
-        $hid = '<input type="hidden" name="csrf_token" value="' . $e($csrf) . '"><input type="hidden" name="plan_week" value="' . $e($week['key']) . '"><input type="hidden" name="plan_slot" value="' . $i . '">'; ?>
+        $hid = '<input type="hidden" name="csrf_token" value="' . $e($csrf) . '"><input type="hidden" name="plan_week" value="' . $e($week['key']) . '"><input type="hidden" name="plan_slot" value="' . $i . '">';
+        // A Property day's listing (2026-11-30): the suggestion first, then every listing in the feed by group; the choice is the week's own and the buttons open with it.
+        $isProp = $slot['type'] === 'property'; $pickSel = ''; $videoHref = '';
+        if ($isProp) {
+            [$pl, $picked, $sugWords] = $prop[$i];
+            $pickSel = '<form method="post" action="plan_save.php" class="pl-pick">' . $hid . '<input type="hidden" name="plan_action" value="pick"><select name="listing" onchange="this.form.submit()" aria-label="' . $e($day) . ' listing">'
+                     . '<option value="">Suggested: ' . $e($sugWords) . '</option>';
+            foreach ($groups as $gname => $group) {
+                $pickSel .= '<optgroup label="' . $e($gname) . '">';
+                foreach ($group as $gl) $pickSel .= '<option value="' . $e($gl['id']) . '"' . ($picked && $gl['id'] === $pl['id'] ? ' selected' : '') . '>' . $e($lwords($gl)) . '</option>';
+                $pickSel .= '</optgroup>';
+            }
+            $pickSel .= '</select></form>';
+            if ($pl) $videoHref = 'template_video.php?' . http_build_query(['new' => 1, 'listing' => $pl['id']]);   // a reel or video story of the day's listing
+        } ?>
         <tr<?= $day === $prevDay ? ' class="alt"' : '' ?>>
           <td class="day">
             <form method="post" action="plan_save.php" class="pl-day"><?= $hid ?><input type="hidden" name="plan_action" value="day">
@@ -345,7 +381,9 @@ $dayWords = fn(int $i) => isset($slots[$i]) ? $slots[$i]['day'] . '\'s ' . $slot
                 <span class="pl-stk">Sticker link: <a href="<?= $e($stk) ?>" target="_blank" rel="noopener"><?= $e(preg_replace('~^https://~', '', $stk)) ?></a> <button type="button" class="pl-stk-copy" data-link="<?= $e($stk) ?>" onclick="plCopyLink(this)">Copy</button></span>
                 <?php endif; ?></div>
               <?php endforeach; ?>
-              <span class="sug"><b>Suggestion was:</b> <?= $e($pick) ?></span>
+              <?php if ($isProp): ?><?= $pickSel ?><?php else: ?><span class="sug"><b>Suggestion was:</b> <?= $e($pick) ?></span><?php endif; ?>
+            <?php elseif ($isProp): ?>
+              <?= $pickSel ?>
             <?php else: ?>
               <?= $e($pick) ?>
             <?php endif; ?>
@@ -355,6 +393,7 @@ $dayWords = fn(int $i) => isset($slots[$i]) ? $slots[$i]['day'] . '\'s ' . $slot
               <?php if ($done): ?><span class="pl-st saved">Done</span><?php elseif ($mdone): ?><span class="pl-st part"><?= $mdone ?> of <?= count($mslides) ?> done</span><?php else: ?><span class="pl-st sug"><?= $msaved ? count($mslides) . ' slides' : 'Suggested' ?></span><?php endif; ?>
               <?php if ($msaved): ?><small><?= $e(plan_when((string)($item['saved_at'] ?? ''))) ?></small><?php endif; ?>
             <?php elseif ($saved || $done): ?><span class="pl-st saved"><?= $done && !$saved ? 'Done' : 'Saved' ?></span><small><?= $e(plan_when((string)($item['saved_at'] ?? ''))) ?></small>
+            <?php elseif ($isProp && $prop[$i][1]): ?><span class="pl-st part">Picked</span>
             <?php else: ?><span class="pl-st sug">Suggested</span><?php endif; ?>
           </td>
           <td class="go">
@@ -377,10 +416,14 @@ $dayWords = fn(int $i) => isset($slots[$i]) ? $slots[$i]['day'] . '\'s ' . $slot
                 <?php if ($b === 'post'): $inBio = bio_find_plan($week['key'], $i, $bioItems); // the post's cover on monthaus.com/linkinbio (2026-11-12); stories have their sticker ?>
                 <div class="pl-go-row"><a class="soft<?= $inBio ? ' pl-inbio' : '' ?>" href="social_linkinbio.php?week=<?= $e(rawurlencode($week['key'])) ?>&amp;slot=<?= $i ?>"><?= $inBio ? 'In bio ✓' : 'Link in bio ›' ?></a></div>
                 <?php endif; ?>
-                <?php elseif (isset($byBucket[$b])): ?>
-                <div class="pl-go-row"><a href="<?= $e($byBucket[$b][1] . $wq . $i) ?>"><?= $e($byBucket[$b][0]) ?> ›</a></div>
                 <?php endif; ?>
               <?php endforeach; ?>
+              <?php // What is still to make, in one row: Post and Story until each is saved, and Video for a Property day (2026-11-30)
+              $make = []; foreach (['post', 'story'] as $b) if (empty($pieces[$b]) && isset($byBucket[$b])) $make[] = [$byBucket[$b][0], $byBucket[$b][1] . $wq . $i];
+              if ($videoHref !== '') $make[] = ['Video', $videoHref];
+              if ($make): ?>
+              <div class="pl-go-row"><?php foreach ($make as [$w, $href]): ?><a href="<?= $e($href) ?>"><?= $e($w) ?> ›</a><?php endforeach; ?></div>
+              <?php endif; ?>
               <?php if (!$buttons && !$pieces): ?><a href="<?= $e($tool . '?week=' . rawurlencode($week['key']) . '&slot=' . $i) ?>" class="soft">Choose ›</a><?php endif; ?>
             <?php endif; ?>
           </td>

@@ -44,7 +44,13 @@
  * show a piece under another DAY (Nikki: a post planned for Monday went up
  * on Thursday): "days": { "<slot>": "Thursday" } for the six regular slots
  * (the id stays, so everything saved stays with it); a Branding story's day
- * is its id, so moving one moves its record (plan_slot_set_day()). An Other slot is not a plan
+ * is its id, so moving one moves its record (plan_slot_set_day()). Since
+ * 2026-11-30 (Nikki: "a dropdown of listings ... so I can pick what I want
+ * in the planner before building") a Property slot may carry the week's own
+ * LISTING: "picks": { "<slot>": "market|listing_key" }, chosen in the week
+ * table and used by the row's Post, Story and Video buttons in place of the
+ * suggestion (plan_slot_set_pick(); no record = the suggestion; a pick that
+ * has left the feed reads as the suggestion). An Other slot is not a plan
  * builder's, so it only carries a Done tick. The market slot is a LIST OF
  * SLIDES since 2026-11-09 (Nikki: "today I'm going to do 4 story slides,
  * 2 for Aspen and 2 for Snowmass Village; next week Basalt and
@@ -247,6 +253,7 @@ function plan_week_load(string $key): array {
     $out = ['week' => $key, 'status' => ($j['status'] ?? '') === 'planned' ? 'planned' : 'open', 'updated_at' => (string)($j['updated_at'] ?? ''), 'items' => $items, 'slots' => $slots];
     if (array_key_exists('branding_days', $j) && is_array($j['branding_days'])) $out['branding_days'] = array_values(array_intersect(PLAN_DAYS, array_map('strval', $j['branding_days'])));
     foreach ((array)($j['days'] ?? []) as $k => $d) if ((int)$k < PLAN_BRANDING_BASE && in_array($d, PLAN_DAYS, true)) $out['days'][(int)$k] = (string)$d;   // a piece moved to another day (2026-11-12)
+    foreach ((array)($j['picks'] ?? []) as $k => $id) if (is_string($id) && $id !== '') $out['picks'][$legacy[(int)$k] ?? (int)$k] = $id;   // the listing chosen for a Property slot (2026-11-30)
     return $out;
 }
 
@@ -256,6 +263,7 @@ function plan_week_store(array $plan): bool {
     ksort($plan['items']);
     if (empty($plan['slots'])) unset($plan['slots']); else ksort($plan['slots']);
     if (empty($plan['days'])) unset($plan['days']); else ksort($plan['days']);
+    if (empty($plan['picks'])) unset($plan['picks']); else ksort($plan['picks']);
     $f = plan_store_dir() . '/' . $plan['week'] . '.json';
     $ok = @file_put_contents($f, json_encode($plan, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), LOCK_EX) !== false;
     if ($ok) @chmod($f, 0664);
@@ -327,6 +335,21 @@ function plan_slot_set_kind(string $key, int $slot, string $option, string $word
     }
     $after = plan_week_slots($p)[$slot];
     if (plan_slot_option_key($after) !== plan_slot_option_key($before) && isset($p['items'][$slot])) unset($p['items'][$slot]);
+    if ($after['type'] !== 'property') unset($p['picks'][$slot]);   // a listing chosen for the day belongs to a Property piece
+    return plan_week_store($p);
+}
+
+/**
+ * The listing a Property slot uses this week (the week table's listing
+ * dropdown, Nikki, 2026-11-30): $listing is a plan_listings() id, '' = back
+ * to the suggestion. Nothing saved is touched: the choice only says which
+ * listing the row's Post, Story and Video buttons open with.
+ */
+function plan_slot_set_pick(string $key, int $slot, string $listing): bool {
+    $p = plan_week_load($key);
+    $def = plan_week_slots($p)[$slot] ?? null;
+    if (!$def || $def['type'] !== 'property') return false;
+    if ($listing === '') unset($p['picks'][$slot]); else $p['picks'][$slot] = $listing;
     return plan_week_store($p);
 }
 
@@ -353,7 +376,7 @@ function plan_slot_set_day(string $key, int $slot, string $day): int {
     $to = plan_branding_slot_id($day);
     if ($to < 0 || isset($slots[$to])) return -1;
     $p['branding_days'] = array_values(array_diff(array_merge(plan_branding_days($p), [$day]), [PLAN_DAYS[$slot - PLAN_BRANDING_BASE]]));
-    foreach (['items', 'slots'] as $part) if (isset($p[$part][$slot])) { $p[$part][$to] = $p[$part][$slot]; unset($p[$part][$slot]); }
+    foreach (['items', 'slots', 'picks'] as $part) if (isset($p[$part][$slot])) { $p[$part][$to] = $p[$part][$slot]; unset($p[$part][$slot]); }
     if (!plan_week_store($p)) return -1;
     if (function_exists('bio_update')) bio_update(function (array &$items) use ($key, $slot, $to) {
         foreach ($items as &$x) if (($x['source'] ?? '') === 'plan' && ($x['week'] ?? '') === $key && (int)($x['slot'] ?? -1) === $slot) $x['slot'] = $to;
@@ -372,6 +395,7 @@ function plan_week_set_branding_days(string $key, array $days): bool {
     $keep = plan_week_slots($p);
     foreach (array_keys($p['items']) as $i) if ($i >= PLAN_BRANDING_BASE && !isset($keep[$i])) unset($p['items'][$i]);
     foreach (array_keys($p['slots']) as $i) if ($i >= PLAN_BRANDING_BASE && !isset($keep[$i])) unset($p['slots'][$i]);
+    foreach (array_keys((array)($p['picks'] ?? [])) as $i) if ($i >= PLAN_BRANDING_BASE && !isset($keep[$i])) unset($p['picks'][$i]);
     return plan_week_store($p);
 }
 

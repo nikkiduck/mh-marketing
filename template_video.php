@@ -22,6 +22,8 @@ if (isset($_GET['open']) || isset($_GET['copy'])) {
     if (!$vd_open) { header('Location: template_video.php'); exit; }
 }
 $vd_listings = video_listings($conn, $ctx);
+// ?new=1&listing=<id> (the Weekly Plans' Video button, 2026-11-30): the new video starts on that listing.
+$vd_pick = isset($_GET['new']) && isset($vd_listings[(string)($_GET['listing'] ?? '')]) ? (string)$_GET['listing'] : '';
 $vd_agents   = video_agents($conn, $ctx);
 $vd_href     = fn(array $q) => 'template_video.php?' . http_build_query($q);   // this page with a query (the agents' is portal/video.php)
 $vd_clips    = video_clips($ctx);
@@ -41,4 +43,14 @@ admin_tool_header([
     'css'     => video_page_css(),
 ]);
 include __DIR__ . ($vd_edit ? '/inc/video_body.php' : '/inc/video_list.php');
+if ($vd_pick !== ''): // the editor has started on its first listing: choosing this one is the same as choosing it by hand ?>
+<script>
+(function () {
+  var s = document.getElementById('vdListing'), id = <?= json_encode($vd_pick, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES) ?>;
+  if (!s || s.value === id) return;
+  s.value = id;
+  if (s.value === id) s.dispatchEvent(new Event('change', { bubbles: true }));
+})();
+</script>
+<?php endif;
 admin_tool_footer();
