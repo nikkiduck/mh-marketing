@@ -2708,12 +2708,14 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
 
     /* Each ad/creative inside a placement */
     .ad-item { padding:6px 0; border-bottom:1px solid #f1f2f4; }
-    /* The uploaded creative / proof, as the agent portal shows it (sql/creatives_v1.sql) */
-    .ad-thumb { flex:none; width:56px; height:56px; border:1px solid #e5e7eb; border-radius:4px; background:#fff;
-                display:flex; align-items:center; justify-content:center; overflow:hidden; color:#6b7280; font-size:22px; }
-    .ad-thumb img { width:100%; height:100%; object-fit:cover; display:block; }
-    /* The ad's art at the head of its card (one per ad, 2026-11-29) */
-    .ad-thumb-lg { width:84px; height:84px; }
+    /* The art is looked at in a window over the page (View on its row), never as a cropped square (Nikki, 2026-11-29) */
+    .art-modal { border:0; border-radius:6px; padding:0; max-width:92vw; max-height:92vh; background:#fff; box-shadow:0 20px 60px rgba(0,0,0,.35); }
+    .art-modal::backdrop { background:rgba(17,24,39,.6); }
+    .art-modal-head { display:flex; align-items:center; gap:10px; padding:10px 14px; border-bottom:1px solid #e5e7eb; font-size:13px; font-weight:600; color:#374151; }
+    .art-modal-head span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .art-modal-body { padding:14px; background:#f3f4f6; text-align:center; overflow:auto; max-height:calc(92vh - 50px); }
+    .art-modal-body img { max-width:100%; max-height:calc(92vh - 80px); display:block; margin:0 auto; background:#fff; }
+    .art-modal-body iframe { width:min(86vw,900px); height:calc(92vh - 90px); border:0; background:#fff; display:block; }
     .ad-many { margin:6px 0; }
     /* Active / Planned / Ended above the ads */
     .camp-group { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.08em; color:#6b7280; margin:22px 0 10px; }
@@ -4255,6 +4257,14 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
    * shows, a link to the file and a label (mk_save_ad_art() saves them).
    * $art is the row as the card built it, or null when the ad has none.
    */
+  // View on an art row: the uploaded file in a window over the page (#art-modal, artView() below).
+  function mk_art_view_btn(array $a): void {
+      $lbl = trim((string)($a['label'] ?? ''));
+      $ttl = $lbl !== '' && $lbl !== 'Ad file' ? $lbl : ((string)($a['iname'] ?? '') ?: 'Art');
+      $pdf = strtolower(pathinfo((string)($a['iname'] ?? ''), PATHINFO_EXTENSION)) === 'pdf' || (string)($a['thumb'] ?? '') === ''; ?>
+      <button type="button" class="btn btn-outline btn-xs" onclick="artView(this)" data-src="creative.php?asset=<?= (int)$a['id'] ?>"
+              data-title="<?= htmlspecialchars($ttl) ?>" data-kind="<?= $pdf ? 'pdf' : 'img' ?>"><i class="ti ti-eye"></i> View</button>
+  <?php }
   function mk_art_fields(?array $art, string $medium): void {
       global $has_creatives;
       $h = fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
@@ -4999,12 +5009,6 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
               $_is_mem = $_medium === 'membership';   // a membership (2026-10-14): no outlet, creatives or Sent; renewal chip ?>
         <div class="campaign-card" id="camp-<?= (int)$c['id'] ?>" data-medium="<?= $_medium ?>" data-group="<?= $_grp ?>">
           <div class="campaign-header">
-            <?php if ($art && $art['image'] !== ''): // the art itself, opening the file ?>
-            <a class="ad-thumb ad-thumb-lg" href="creative.php?asset=<?= (int)$art['id'] ?>" target="_blank" title="Open the art">
-              <?php if ($art['thumb'] !== ''): ?><img src="creative.php?asset=<?= (int)$art['id'] ?>&amp;thumb=1" alt="">
-              <?php else: ?><i class="ti ti-file-type-pdf"></i><?php endif; ?>
-            </a>
-            <?php endif; ?>
             <div style="flex:1;min-width:0;">
               <?php // A membership leads with the organization (its name); an ad with the outlet, the name under it. ?>
               <div class="campaign-platform"><?= htmlspecialchars($_is_mem ? ($c['name'] ?: 'Membership') : ($platform_labels[$c['platform']] ?? $c['platform'])) ?><?php if ($has_medium): ?> <span class="camp-medium-chip <?= $_medium ?>"><?= ['print' => 'Print', 'membership' => 'Membership'][$_medium] ?? 'Digital' ?></span><?php endif; ?><?php if ($_medium === 'print' && !empty($c['ad_size'])): ?> <span class="camp-adsize"><?= htmlspecialchars($c['ad_size']) ?></span><?php endif; ?><?php if ($_is_mem && ($_rn = mk_membership_renewal($c))): ?> <span class="camp-renew <?= $_rn['cls'] ?>"><i class="ti ti-calendar-event"></i> <?= htmlspecialchars($_rn['text']) ?></span><?php endif; ?></div>
@@ -5122,10 +5126,9 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
                 <?php if ($art['url'] !== ''): ?>
                   <a class="btn btn-outline btn-xs" href="<?= htmlspecialchars($art['url']) ?>" target="_blank"><i class="ti ti-external-link"></i> Open</a>
                   <button type="button" class="btn btn-outline btn-xs copy-btn" data-copy="<?= htmlspecialchars($art['url']) ?>"><i class="ti ti-copy"></i> Copy</button>
-                <?php elseif ($art['image'] !== ''): ?>
-                  <a class="btn btn-outline btn-xs" href="creative.php?asset=<?= (int)$art['id'] ?>" target="_blank"><i class="ti ti-external-link"></i> Open</a>
                 <?php endif; ?>
                 <?php if ($art['image'] !== ''): ?>
+                  <?php mk_art_view_btn($art); ?>
                   <a class="btn btn-outline btn-xs" href="creative.php?asset=<?= (int)$art['id'] ?>&amp;dl=1"><i class="ti ti-download"></i> Download</a>
                 <?php elseif ($has_creatives): ?>
                   <span class="asset-none">no image for the portal</span>
@@ -5161,12 +5164,6 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
               <?php foreach ($ad_files as $ci => $af): ?>
                 <div class="ad-item">
                   <div class="link-row">
-                    <?php if ($af['image'] !== ''): // the uploaded creative: thumbnail (or a PDF tile), opening the file ?>
-                      <a class="ad-thumb" href="creative.php?asset=<?= (int)$af['id'] ?>" target="_blank" title="Open the art">
-                        <?php if ($af['thumb'] !== ''): ?><img src="creative.php?asset=<?= (int)$af['id'] ?>&amp;thumb=1" alt="">
-                        <?php else: ?><i class="ti ti-file-type-pdf"></i><?php endif; ?>
-                      </a>
-                    <?php endif; ?>
                     <span class="link-row-label">
                       <i class="ti ti-photo"></i> Art <?= $ci + 1 ?>
                       <?php
@@ -5190,6 +5187,7 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
                       <span class="asset-none">no file</span>
                     <?php endif; ?>
                     <?php if ($af['image'] !== ''): ?>
+                      <?php mk_art_view_btn($af); ?>
                       <a class="btn btn-outline btn-xs" href="creative.php?asset=<?= (int)$af['id'] ?>&amp;dl=1" title="Download the art"><i class="ti ti-download"></i></a>
                     <?php elseif ($has_creatives && !$af['legacy']): ?>
                       <span class="asset-none" title="Upload an image under Edit so the agent sees it on the portal">no image for the portal</span>
@@ -6359,6 +6357,19 @@ function acctConfirm(form, hasReceipt, sentOn) {
   return true;
 }
 
+// View on an art row (mk_art_view_btn): the file at its own shape, over the page. Esc, the X or a click outside shuts it.
+function artView(btn) {
+  const d = document.getElementById('art-modal');
+  const body = d.querySelector('.art-modal-body');
+  d.querySelector('.art-modal-head span').textContent = btn.dataset.title || 'Art';
+  d.querySelector('.art-modal-head a').href = btn.dataset.src;
+  body.innerHTML = '';
+  const el = document.createElement(btn.dataset.kind === 'pdf' ? 'iframe' : 'img');
+  el.src = btn.dataset.src;
+  body.appendChild(el);
+  d.showModal();
+}
+
 function toggleInline(id) {
   const el = document.getElementById(id);
   if (!el) return;
@@ -6836,6 +6847,15 @@ mkCropTool({ input: 'faceInput', wrap: 'faceCropWrap', img: 'faceCropImg', butto
   buildUrl();
 })();
 </script>
+
+<dialog id="art-modal" class="art-modal" onclick="if (event.target === this) this.close()" onclose="this.querySelector('.art-modal-body').innerHTML = ''">
+  <div class="art-modal-head">
+    <span></span>
+    <a class="btn btn-outline btn-xs" href="#" target="_blank"><i class="ti ti-external-link"></i> Open</a>
+    <button type="button" class="btn-ghost" title="Close" onclick="this.closest('dialog').close()"><i class="ti ti-x"></i></button>
+  </div>
+  <div class="art-modal-body"></div>
+</dialog>
 
 </body>
 </html>

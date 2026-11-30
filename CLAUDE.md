@@ -544,7 +544,9 @@ normal case. The exception is a Run of Site buy, one ad in several sizes
 (Nikki, 2026-11-29: "The Vail Run of Site ads are the exception"): "Add
 another size" on the Art row adds a piece, and ad_place.php's "all sizes"
 does too. An ad with several (`$_many`) lists each as a row (Art 1, Art 2)
-with its own link, counts and Edit, and no box or second tier. The rules below were written for the old layout and still
+with its own link, counts and Edit, and no box or second tier. The art is
+never a thumbnail on the card: View on its row (`mk_art_view_btn()`) opens
+the uploaded file in the `#art-modal` dialog. The rules below were written for the old layout and still
 hold where they apply. Rollback: tag `before-ads-overhaul-2026-11-29`.
 
 Three rules that came from the page getting unusable rather than from taste:
