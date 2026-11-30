@@ -1512,7 +1512,8 @@ www-data have no crontab; `/etc/cron.d/` holds only the Debian defaults
 
 ```
 40 * * * *  cron/sync_hot_sheet_listings.php  >> hot_sheet_sync.log      hourly (agent pages' listings)
-0 13 * * *  cron/send_hot_sheet.php           >> hot_sheet_send.log      07:00 MDT
+0 14,15 * * * cron/send_hot_sheet.php --preview --at=8 >> hot_sheet_preview.log  8:00 Mountain: the preview, to Nikki only
+0 15,16 * * * cron/send_hot_sheet.php --at=9           >> hot_sheet_send.log     9:00 Mountain: the real send (2026-11-30, Nikki's yes; was 0 13, 6 or 7am)
 20 * * * *  cron/sync_anyprop_roster.php      >> anyprop_roster.log      hourly
 10 15 5-25 * * cron/refresh_market_data.php     >> market_refresh.log     daily 5th-25th: the Market Report's month (added 2026-11-05, Nikki's yes)
 */15 * * * * cron/parse_pipeline_events.php   >> pipeline_parse.log      every 15 min
@@ -2036,6 +2037,17 @@ only sections with content), Latest Updates (sale changes AND new rentals
 since Monday, newest first), MLS Listings, Pocket Listings, Buyer
 Representation, Rentals. **An area with nothing in it is not sent at all**
 (`hs_area_has_content()`); subscribers.php and the portal say so.
+- **Send at 9:00 Mountain, preview at 8:00 (Nikki, 2026-11-30).** The server's
+  cron is UTC and cannot follow daylight saving (Debian cron has no CRON_TZ),
+  so each line fires at both UTC hours that can be that Mountain hour and
+  `--at=H` makes the script do nothing, silently, unless the Mountain clock
+  reads H. `--preview` mails `HOT_SHEET_PREVIEW_TO` (config.php) alone every
+  area email going out to someone that day, subject "PREVIEW: …", so a wrong
+  card can be dismissed on Pipeline Review before agents see it; the real
+  send builds its content fresh at 9. A preview is logged in hs_sends as
+  `test` with detail "preview …", never `sent`, or it would stop her own 9am
+  copy; its unsubscribe link is the placeholder. It has its own log
+  (hot_sheet_preview.log) so check_health can tell a preview from a send.
 - A listing's area comes stamped from the site's feed (`area_key`, `area`:
   `listing_area()` there, the town's Communities area else the board's),
   stored on `hs_listing_state` by the sync; `hs_listing_area()` falls back to
