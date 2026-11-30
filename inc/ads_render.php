@@ -484,6 +484,26 @@ function ads_render_frame(array $ad, int $i, ?string $base = null, bool $export 
     $brLogo = $kind === 'agent' && $twoLogo === 'full' && $L['pos'] === 'br';
     $logoTop = $brLogo ? $panH - $L['b'] - $L['h'] - $panH * .02 : 0;   // with a little air above it
     $clearW = $brLogo ? min($textW, $panW - $L['r'] - $L['h'] * 1.328 - $pad - 10) : $textW;   // the stack is 1.328 wide to 1 high
+    // A long Text 2 under a two-line headline comes down beside the logo at the bottom right (the Marquee, the Impact):
+    // since it took the price's larger type (2026-11-29) the beds and baths ran into the logo. A row that reaches the
+    // logo's band is fitted to the room left of it.
+    if ($kind !== 'agent' && $L['pos'] === 'br' && $S['valign'] === 'top' && $rows) {
+        $hN = count($hLines) > 1 ? 2 : (((int)$Hc['lines'] === 2 && mb_strlen($hLines[0] ?? '') * $hsize * $per((int)$Hc['weight']) > $textW) ? 2 : 1);
+        $y = round(($S['top'] - 2) * $k + 2) + ($hLines ? $hN * $hsize * $Hc['lh'] : 0);
+        $band = $panH - $L['b'] - $L['h'] - 4;
+        $room = min($textW, $panW - $L['r'] - $L['h'] * 1.328 - $pad - 12);
+        $prev = $hLines ? 'h' : '';
+        foreach ($rows as [$cls, $text]) {
+            if ($cls === 'caps') $y += ($prev === 'caps' ? $Cc['gap2'] : round($Cc['gap'] * $k)) + $capsSize * 1.5;
+            else {
+                $y += ($prev === 'h' ? round($Cc['gap'] * $k) : ($prev === 'price' ? $Cc['gap2'] : $S['price']['gap'])) + $priceSize * 1.4;
+                // Counted as it is drawn (runs of spaces are one) at .68 em a character, spacing included: 28 characters of beds
+                // and baths measured .64 em each on the marquee.
+                if ($y > $band) $priceSize = min($priceSize, ads_fit($priceSize, mb_strlen(preg_replace('/\s+/u', ' ', $text)), $room, .52 + ($sw > 500 ? .02 : 0) + $Cc['ls'], .6));
+            }
+            $prev = $cls;
+        }
+    }
     $presRoom = function (int $hp) use ($A, $S, $k, $two, $panH, $textW, $clearW, $brLogo, $logoTop, $gapPx, $lblOn, $siteOn, &$nameSize, $nameBase, $telSize, $siteSize, $capsBase, $telN, $nameN, $per, $pb): array {
         $side = $hp > 0 ? $hp + $gapPx : 0;
         $col = $textW - $side; $clear = $clearW - $side;

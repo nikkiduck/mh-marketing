@@ -205,10 +205,11 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
             <button type="button" class="sp-btn sp-btn-soft" id="adSaveNew" hidden>Save as new</button>
           </div>
           <p class="ad-save-msg" id="adSaveMsg"></p>
-          <?php // The GIF's own options (2026-11-29): twice the pixels for a high-density screen, and the 1 MB cap on or off. ?>
+          <?php // The GIF's own options (2026-11-29): twice the pixels for a high-density screen, and the 1 MB cap on or off.
+                // Both ticked to start since 2026-11-30: the papers take a 2x file, and it still has to be under 1 MB. ?>
           <input type="hidden" name="gif_form" value="1">
           <div class="ad-opts">
-            <label class="sp-check"><input type="checkbox" name="gif_scale" value="2"> GIF at 2x</label>
+            <label class="sp-check"><input type="checkbox" name="gif_scale" value="2" checked> GIF at 2x</label>
             <label class="sp-check"><input type="checkbox" name="gif_cap" value="1" checked> Keep under 1 MB</label>
           </div>
           <div class="sp-actions">
@@ -921,7 +922,7 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
       if (el.type === 'checkbox') checks[el.name] = el.checked; else fields[el.name] = el.value;
     });
     const first = tiles.find(p => p.id === f('photo[c1]').value);
-    return { v: 1, fields: fields, checks: checks, own: ownDefaults(), style: style, mode: mode, agentTouched: agentTouched, prefixTouched: prefixTouched,
+    return { v: 2, fields: fields, checks: checks, own: ownDefaults(), style: style, mode: mode, agentTouched: agentTouched, prefixTouched: prefixTouched,
              label: listingLabel(), slides: visible().length, thumb: first ? first.thumb : '' };
   }
   async function restore(d) {
@@ -929,6 +930,7 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
     if (!f('listing').querySelector('option[value="' + CSS.escape(fields.listing || '') + '"]')) return false;
     Array.from(form.elements).forEach(el => {
       if (!el.name || el.name === 'csrf_token' || el.name === '_side') return;
+      if ((el.name === 'gif_scale' || el.name === 'gif_cap') && (d.v || 1) < 2) return;   // saved before 2x under 1 MB was the default (2026-11-30), some with the limit off from the experiments: it takes the defaults
       if (el.type === 'checkbox') { if (el.name in checks) el.checked = !!checks[el.name]; }
       else if (el.name in fields && el.type !== 'file') el.value = fields[el.name];
     });

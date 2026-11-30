@@ -4576,9 +4576,27 @@ sizes, InDesign for one-offs. The prototype, a card on social_media.php
   300 x 250, 728 x 90 and the two mobile sizes, 970 x 90 needs compression
   5, the marquee is 3.5 MB and not worth capping. Whether each paper's ad
   server takes a 2x file for a 1x slot is theirs to say: not yet asked.
+  **2x UNDER 1 MB IS THE DEFAULT since 2026-11-30** ("Vail Daily and Aspen
+  Daily have both confirmed they can accommodate 2x sizes. So, let's build
+  this as the default. Of course, it still needs to stay under 1MB"). Vail's
+  spec sheet lists the 2x files by their pixels (Marquee 1940x500, Big Box
+  600x500, Leaderboard 1456x180, mobile 640x100; Sticky TBD), each exactly
+  twice ours. Both ticks start ON; a post without `gif_form` is 2x under the
+  cap (`ads_from_request()`); the Impact is still made at its own size. A
+  saved ad from before (snapshot `v` 1) opens with both ticks at the
+  default, whatever it was saved with (one of hers had the cap off from the
+  experiments); `v` 2 keeps what was saved. Measured again at 2x under the
+  cap, three to five slides, both layouts: every size is 256 colors with no
+  compression, or a trace (970 x 90 at five slides: 5 to 13), except the
+  Marquee, which takes compression 50 to 70 at three slides, 85 to 140 at
+  four, and fewer colors at five (128 or 64). Looked at closely the type
+  stays sharp and the grain shows only in dark areas, so there is no
+  falling back to 1x. Five slides at 2x take about 10 s a size, the Marquee
+  up to 70 s.
 - **The GIF is sharpened as it is reduced (2026-11-29).** Aspen Daily News
   and Vail Daily take a GIF at the ad's ACTUAL dimensions only (Nikki: "old-
-  school"), so 2x is no use for them (the tick stays, harmless). At actual
+  school"), so 2x is no use for them (the tick stays, harmless; BOTH PAPERS
+  SAID YES TO 2x on 2026-11-30, see the bullet above). At actual
   size ours measured as sharp as her InDesign leaderboard; what was left to
   gain is an unsharp mask after the reduction, as Photoshop's Bicubic
   Sharper: `ADS_SHARPEN` in inc/ads_export.php, applied by
@@ -4680,7 +4698,11 @@ sizes, InDesign for one-offs. The prototype, a card on social_media.php
   the column like the capitals; Full Bleed: `$last` is always class `p` in
   `ads_content()`). Text 1 stays the quieter capitals. A slide she adds is
   still kind `headline` underneath (only the second slot's Text 2 STARTS as
-  the list price); the look no longer depends on that.
+  the list price); the look no longer depends on that. On the Marquee and
+  the Impact (logo at the bottom right, text from the top) a long Text 2
+  under a two-line headline comes down beside the logo and, in the larger
+  type, ran into it: a row that reaches the logo's band is fitted to the
+  room left of it (2026-11-30, `ads_render_frame()` after `$clearW`).
 - **Text 1 shows as it reads in its box, on every size (2026-11-29: "why
   won't my address line actually show the city?").** The strips and the
   rectangle used to show an untouched address WITHOUT its town (`addr0` in

@@ -307,8 +307,10 @@ function ads_from_request(mysqli $conn, array $ctx, array $in): array|string {
     // The GIF's own options (Nikki, 2026-11-29: the leaderboard "still fuzzy ... what if we removed that 1MB limit just for
     // experimenting"): `gif_scale` 2 = twice the ad's pixels, for sharp type on a high-density screen (at its own size the
     // GIF already matched the true-color slide: the softness was the 728 x 90 pixels themselves); `gif_cap` off = never
-    // compressed, whatever it weighs. The form posts gif_form with them; without it the GIF is 1x and kept under the cap.
-    $gifScale = (int)($in['gif_scale'] ?? 1) === 2 ? 2 : 1;
+    // compressed, whatever it weighs. 2x IS THE DEFAULT since 2026-11-30 (both papers take a 2x file for a 1x spot:
+    // "Vail Daily and Aspen Daily have both confirmed they can accommodate 2x sizes. So, let's build this as the
+    // default"), still under the cap. The form posts gif_form with its two ticks; without it the GIF is 2x under the cap.
+    $gifScale = empty($in['gif_form']) ? 2 : ((int)($in['gif_scale'] ?? 1) === 2 ? 2 : 1);
     $gifCap = empty($in['gif_form']) ? true : !empty($in['gif_cap']);
     // The file name's prefix is the outlet (ADN, VD); the page starts it from the listing's board, and left blank the
     // name has none (Nikki, 2026-11-28: "any Aspen MLS listing = ADN; any Vail MLS listing = VD; other = blank").

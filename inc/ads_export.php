@@ -326,7 +326,8 @@ function ads_build_gif(array $pngs, float $hold, int $colors, bool $dither = tru
 }
 
 /**
- * The GIF's pixels for this ad: 2 when she asked for 2x, except on the Impact,
+ * The GIF's pixels for this ad: 2 unless the 2x tick is off (2x is the default
+ * since 2026-11-30, when both papers said they take it), except on the Impact,
  * which is always made at its own size (at 3840 x 800 it is many megabytes and
  * minutes of work; she makes that one by hand or as one slide).
  */
@@ -348,8 +349,11 @@ function ads_gif_scale(array $ad): int {
  */
 function ads_export_gif(array $ad, ?array $masters = null): ?array {
     $S = ads_size($ad['size']);
-    // Her two options (2026-11-29): the GIF at twice the ad's pixels (`gif_scale` 2: drawn at 2x and kept so), and the
-    // cap off (`gif_cap` false: all 256 colors and no compression, whatever it weighs).
+    // Her two options (2026-11-29): the GIF at twice the ad's pixels (`gif_scale` 2: drawn at 2x and kept so; the default
+    // since 2026-11-30), and the cap off (`gif_cap` false: all 256 colors and no compression, whatever it weighs).
+    // Measured at 2x under the cap, three to five slides, both layouts: every size fits at 256 colors with little or no
+    // compression except the Marquee (1940 x 500), which takes compression 50 to 70 at three slides and fewer colors
+    // at five; the type stays sharp and the grain shows in dark areas only.
     $gs = ads_gif_scale($ad);
     $cap = ($ad['gif_cap'] ?? true) !== false;
     $masters ??= ads_masters($ad, max(ADS_GIF_SCALE, $gs));
