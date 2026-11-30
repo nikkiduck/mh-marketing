@@ -45,7 +45,7 @@ d86ae4ad5815939257c1bc445e77079b  cron/parse_pipeline_events.php
 4e14395dff4a22eb66c4d0b771d0312a  cron/split_team.php
 60b8d7f4d05cc05a9836eb1ec7880f02  cron/sync_anyprop_roster.php
 9dddab8687cd2f97f513702b9a7f0a7d  cron/sync_hot_sheet_listings.php
-f4402343512986014d4ebfd0d0fd9b73  cron/video_job.php
+5d9e2d5f48ab17d4e0acc7b4cad22bec  cron/video_job.php
 991b45d026b4d15c998eda9117c8da04  digital_print.php
 f32e288def93742e583d55fb02ab9b18  forgot-password.php
 4e248c3304ab97d08b5ec507f8b6b9e0  hot_sheet_preview.php
@@ -115,10 +115,10 @@ a4344439c0eca5af174a5edf377f95db  inc/social.php
 33b12d2ba947bebd26ff8d0a114a8853  inc/social_render.php
 b3e1949ec8c009c7f17380f820e86130  inc/sso.php
 68a7becde8f05eefe2e578d677c659db  inc/team_pages.php
-7b4ac0f711a478dd23b345d064ef0b9d  inc/video.php
+0677c55b4b3401f0a9889d3718e746d7  inc/video.php
 c49834591e100a83289c777201f61858  inc/video_ai.php
-82504bc07897206523d30fb79172efac  inc/video_body.php
-c6942120ff3d2d94060c6d298734d88c  inc/video_export.php
+792e1cb764079f2bf9de9cd550d7d2d9  inc/video_body.php
+99901e918407882b67c67f697b8ef208  inc/video_export.php
 ccd91626c0d74a121f910a6dddcda324  inc/video_list.php
 49eb5be5e635e0d121381f370f67f103  inc/video_render.php
 7a36f2831fc80bb7153aae9c63aad9f8  inc/whats_new.php
@@ -138,7 +138,7 @@ f37370f551d61473964df818d1fe574a  plan_export.php
 6e64ed5365e46601a611fb46b172d583  plan_photos.php
 be9db15841fca3e1bb424a51382e2bc1  plan_render.php
 9b37b86b23e49500ba46f0e4809a6a5b  plan_save.php
-015e25b94d7007bb6e14fd0386910ce6  plan_video_save.php
+b944f7c7c209cc061be3287b2404f712  plan_video_save.php
 3eba9ded79a1aad4b93759bccd18334a  portal/advertising.php
 836766eda1db1f6670ec37bec16a6881  portal/approvals.php
 47f1aa006ad607189ec71caa5d80f621  portal/asset.php
@@ -197,7 +197,7 @@ e154338096723d27e76e2b7dc979fe70  receipt.php
 52da55d4193c201d6fcbc800474c5113  roster.php
 a6006bb26d9e73578f7b6858d32eea8f  set_password.php
 9f3409ddf90983d0274162d1ad62d639  social_captions.php
-6f3f5cedc5c69ae611c1d455d6a54ad3  social_linkinbio.php
+4702a97433ff76078e78d52ec0016e93  social_linkinbio.php
 f1cd0368bc051fc2bbeeb9bc5b415894  social_media.php
 cec7de31c9cea8a9a5ba4f790fa76b11  social_plan.php
 c9202493f2fb27ab99b920d1d5f9428c  sql/collateral_accounting_v1.sql
@@ -220,7 +220,7 @@ ab2a380c4a10f461bceed81bbf41dfe8  video_clip.php
 9eaead97df1757d6d225b736e8384e78  video_export.php
 3ca04d175fc715a5fa1b41b61d5f84fd  video_photos.php
 853e849cd45dd9fc7682b9739c2ad00f  video_render.php
-ac7253d3d26d489738de25cc9a67cfc6  video_saved.php
+cc4adbd509af875f6c3c9fab6996dcf9  video_saved.php
 98c4f72c2cb5fb888ddff0dc451ff83f  video_suggest.php
 e97d98a2d1250298deb0074605c7731f  video_team_logo.php
 2fbe5bfbd7ccc2372e40932a5fe83c15  website_order.php
