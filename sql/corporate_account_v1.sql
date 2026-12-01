@@ -1,4 +1,4 @@
--- STATUS: proposed (2026-11-30)
+-- STATUS: already run (2026-12-01, by Nikki in TablePlus; the account is id 41; checked from the server the same day)
 --
 -- ============================================================
 -- corporate_account_v1.sql
