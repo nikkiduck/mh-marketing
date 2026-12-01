@@ -96,7 +96,7 @@ if ($has_portal) {
     $res = $conn->query("SELECT id, agent_name" . ($has_et ? ', entity_type' : '') . "
                            FROM marketing_intakes
                           WHERE is_active = 1 AND status <> 'archived'"
-                        . ($has_et ? " AND entity_type <> 'staff' AND entity_type <> 'team'" : '') . "
+                        . ($has_et ? " AND entity_type NOT IN ('staff', 'team', 'corporate')" : '') . "
                           ORDER BY agent_name");
     if ($res) {
         while ($a = $res->fetch_assoc()) {

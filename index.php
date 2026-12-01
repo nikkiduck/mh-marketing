@@ -25,6 +25,7 @@ require_once __DIR__ . '/inc/auth.php';
 require_once __DIR__ . '/inc/config.php';
 require_once __DIR__ . '/inc/db.php';
 require_once __DIR__ . '/inc/schema.php';             // mk_table_exists()
+require_once __DIR__ . '/inc/agent_roster.php';       // mk_corporate_account_id()
 require_once __DIR__ . '/inc/admin_tool_shell.php';
 require_login();
 // Agents land in their portal instead of this admin page's 403 (2026-10-01).
@@ -52,11 +53,15 @@ $super = is_super_admin();
 $e = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
 
 // title, href, icon, what it is, opens a new tab, shown
+// The company's own account (sql/corporate_account_v1.sql): its card appears once the account exists.
+$has_corp = mk_enum_has($conn, 'marketing_intakes', 'entity_type', 'corporate') && mk_corporate_account_id($conn) > 0;
+
 $cards = [
     ['Agent Roster',     'agents.php',                 'users',           'Every agent: profiles, onboarding, website approval, leadership and staff.', false, true],
     ['Approvals',        'approvals.php',              'checkbox',        'Send creative to an agent for approval, and see what is waiting and what came back.', false, true],   // Nikki, 2026-11-29
     ['Social Media',     'social_media.php',           'brand-instagram', 'Every post, story and video tool: the weekly plans, the pieces they call for, and the agents\' post tool for any agent.', false, true],   // Templates folded in (Nikki, 2026-11-28); a card on it is drawn only for a role that can open it
     ['Digital + Print',  'digital_print.php',          'ad-2',            'Property ads for the Vail Daily and Aspen Daily News sites, and the printed listing flyer and one-page brochure.', false, true],   // Digital Ads + the Print Templates (Nikki, 2026-11-28)
+    ['Corporate Marketing', 'corporate.php',          'building',        'The company\'s own ads and collateral: tagged links, art, clicks and costs.', false, $has_corp],   // Nikki, 2026-11-30; drawn once sql/corporate_account_v1.sql has been run
     ['MH Send',          'https://send.monthaus.com/', 'send',            'B2Bs, Client Emails and mailing lists. Same Microsoft sign-in.', true, $super],
     ['Blog',             'https://send.monthaus.com/blog.php', 'news',      'Every blog on monthaus.com, the company\'s and each agent\'s: write, publish and manage posts. Opens in MH Send.', true, $super],   // straight to MH Send's Blog page (Nikki, 2026-11-28: "so I don't have to go through MH Send first")
     ['Market Reports',   'market_report.php',          'chart-bar',       'The monthly market report and the snapshot cards.', false, true],

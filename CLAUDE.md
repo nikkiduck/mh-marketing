@@ -931,6 +931,38 @@ The guard is scaffolding for the deploy window, not a permanent abstraction —
 once a migration has been applied everywhere, the guard around it can be
 removed.
 
+## Corporate Marketing: the company's own account (2026-11-30)
+
+Nikki: "Do I have a spot in my Admin Marketing Portal to manage Corporate ads
+and collateral? ... especially for creating UTM target URLs for Corporate
+digital ads and managing creative." Until then every ad, order and tagged
+link belonged to an agent or a team.
+
+- **One `marketing_intakes` row of type `corporate`**
+  (`sql/corporate_account_v1.sql`: the enum value and the row, "Mont Haus
+  Corporate"). `mk_account_type()` and `mk_corporate_account_id()` are in
+  `inc/agent_roster.php`. Admin Home's **Corporate Marketing** card
+  (`corporate.php`, drawn once the row exists) opens it on `agent.php`.
+- **`agent.php` with `$is_corp`:** the tabs are Ads, Collateral, Costs (the
+  Financials panel), Assets and Notes. No Profile, Tasks or Approvals, no
+  checklist seeded, no View portal, no listings or pocket listings, no ad
+  shared with an agent, no "Agent Listing" in the Target URL Builder. The
+  same Ads and Collateral forms otherwise, so a change to either reaches the
+  company's account too.
+- **Mont Haus always pays.** `mk_who_pays_fields()` posts `mont_haus` in a
+  hidden field instead of the choice, and the POST handler forces it (on the
+  ad, the order and each month, and drops split amounts, paid directly and
+  shares), so nothing on this account can be billed to anybody.
+- **It is not an agent anywhere else.** `mk_agents_only_sql()` already keeps
+  it out of the roster feed, MLS matching, Hot Sheets, the Pipeline and the
+  crons. The places that name staff to leave them out name it too: the
+  roster (`agents.php`), Billing, the invoice split picker, Portal Users, the
+  share-an-ad pickers, the agent portal (refused). The QR Codes account list
+  leaves it out. A new list of accounts must decide the same way.
+- Not built: the company's account in the Digital + Print tool's "Add to
+  placement" (its picker lists agents), in a split invoice, or as a QR code's
+  owner; a report across agents and the company.
+
 ## Linked collateral orders are one shipment (2026-11-16)
 
 Nikki: "If two pieces of collateral are linked ... I shouldn't have to update

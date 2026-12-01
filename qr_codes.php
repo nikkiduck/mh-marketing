@@ -312,8 +312,8 @@ $filter = (int) ($_GET['intake'] ?? 0);
 
 $bcols   = 'id, agent_name, slug, is_active, status' . ($has_team ? ', entity_type' : '');
 $brokers = $conn->query("SELECT {$bcols} FROM marketing_intakes
-                          WHERE is_active = 1 AND status <> 'archived'
-                          ORDER BY agent_name")->fetch_all(MYSQLI_ASSOC);
+                          WHERE is_active = 1 AND status <> 'archived'" . ($has_team ? " AND entity_type <> 'corporate'" : '') . "
+                          ORDER BY agent_name")->fetch_all(MYSQLI_ASSOC);   // not the company's own account: a code is a person's or a team's
 $teams   = qr_admin_teams($conn, $brokers);   // members and the listings page of each team, for the Opens choices (before the connection closes)
 
 $codes = $changes = $recent = $shares = [];

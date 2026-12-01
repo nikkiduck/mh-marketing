@@ -176,7 +176,7 @@ $has_team = mk_column_exists($conn, 'marketing_intakes', 'entity_type');
 $col_web .= $has_team ? ", mi.entity_type" : ", 'agent' AS entity_type";
 // Staff (leadership_v1.sql) are not agents and are not on this roster: they are
 // managed on leadership.php. Teams stay (they are marketed and billed).
-$no_staff = $has_team ? " AND mi.entity_type <> 'staff'" : '';
+$no_staff = $has_team ? " AND mi.entity_type NOT IN ('staff', 'corporate')" : '';   // nor the company's own account (corporate_account_v1.sql)
 
 $agents = [];
 $res = $conn->query("

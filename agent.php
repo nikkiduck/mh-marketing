@@ -127,6 +127,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['_action'] ?? '';
     $rtab   = $_POST['redirect_tab'] ?? 'tasks';
 
+    // The company's own account (sql/corporate_account_v1.sql): everything on it is paid by Mont Haus.
+    // Its forms carry no Who Pays choice (mk_who_pays_fields() posts mont_haus), and a posted value
+    // is never saved as anything else, on the ad or on one of its months.
+    if (mk_account_type($conn, $id) === 'corporate') {
+        if (array_key_exists('paid_by', $_POST)
+            || in_array($action, ['add_campaign', 'update_campaign', 'add_collateral_order', 'update_collateral_order'], true)) $_POST['paid_by'] = 'mont_haus';
+        unset($_POST['paid_broker_amount'], $_POST['paid_mh_amount'], $_POST['paid_direct'],
+              $_POST['share_agent'], $_POST['share_amount'], $_POST['share_total'], $_POST['share_seen']);   // nor an ad shared with an agent
+        if (isset($_POST['months']) && is_array($_POST['months'])) {
+            foreach ($_POST['months'] as $mk => $mv) {
+                if (!is_array($mv)) continue;
+                $_POST['months'][$mk]['paid_by'] = 'mont_haus';
+                unset($_POST['months'][$mk]['paid_broker_amount'], $_POST['months'][$mk]['paid_mh_amount']);
+            }
+        }
+    }
+
     // Bump the intake's updated_at for ANY change made on this page.
     // marketing_intakes.updated_at is ON UPDATE CURRENT_TIMESTAMP, but almost
     // everything here writes to a child table — marketing_tasks for checklist
@@ -812,7 +829,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             // Someone already sharing may stay whatever their status is now.
             $new = array_values(array_diff(array_keys($shares), array_keys($members)));
             if ($new) {
-                $staff = mk_column_exists($conn, 'marketing_intakes', 'entity_type') ? " AND entity_type <> 'staff'" : '';
+                $staff = mk_column_exists($conn, 'marketing_intakes', 'entity_type') ? " AND entity_type NOT IN ('staff', 'corporate')" : '';
                 $r = $conn->query("SELECT id FROM marketing_intakes WHERE id IN (" . implode(',', array_map('intval', $new)) . ")
                                       AND is_active = 1 AND status <> 'archived'{$staff}");
                 $valid = $r ? array_map('intval', array_column($r->fetch_all(MYSQLI_ASSOC), 'id')) : [];
@@ -1658,6 +1675,10 @@ if (!$agent) { header('Location: agents.php'); exit; }
 // agent. The page shows only what applies to them: contact, headshots, QR
 // codes and the Leadership settings. No tasks, billing, MLS or website tabs.
 $is_staff = ($agent['entity_type'] ?? 'agent') === 'staff';
+// The company's own account (Nikki, 2026-11-30; sql/corporate_account_v1.sql): Mont Haus's own ads and
+// collateral, opened from Admin Home's Corporate Marketing card. Not a person: no profile, no checklist,
+// no portal, no Who Pays (Mont Haus pays), no ad shared with an agent. The same Ads and Collateral tabs.
+$is_corp = ($agent['entity_type'] ?? 'agent') === 'corporate';
 // Asked HERE, not in the template: the connection is closed before the page
 // renders, and a query after that is a fatal that cuts the page off mid-way
 // (it took the crop tool with it on 2026-10-02).
@@ -1665,7 +1686,7 @@ $has_leadership = mk_column_exists($conn, 'marketing_intakes', 'leadership_show'
 
 // ── Auto-seed onboarding tasks if none exist yet ──────────────────────────────
 // Not for staff: the checklist is agent onboarding.
-if (!$is_staff) mkt_seed_onboarding_tasks($conn, $id);
+if (!$is_staff && !$is_corp) mkt_seed_onboarding_tasks($conn, $id);
 
 // ── Load tasks — build parent/child tree ─────────────────────────────────────
 $all_tasks    = [];
@@ -1770,8 +1791,8 @@ $has_proofs    = mk_column_exists($conn, 'marketing_collateral_orders', 'proof_f
 $has_share = mk_column_exists($conn, 'marketing_campaigns', 'split_group');
 if ($has_share) require_once __DIR__ . '/inc/campaign_share.php';
 $share_agents = []; $share_groups = [];
-if ($has_share && !$is_staff) {
-    $staff_sql = mk_column_exists($conn, 'marketing_intakes', 'entity_type') ? " AND entity_type <> 'staff'" : '';
+if ($has_share && !$is_staff && !$is_corp) {
+    $staff_sql = mk_column_exists($conn, 'marketing_intakes', 'entity_type') ? " AND entity_type NOT IN ('staff', 'corporate')" : '';
     $r = $conn->query("SELECT id, agent_name FROM marketing_intakes
                          WHERE is_active = 1 AND status <> 'archived' AND id <> {$id}{$staff_sql}
                            AND TRIM(COALESCE(agent_name, '')) <> '' ORDER BY agent_name");
@@ -1936,6 +1957,7 @@ foreach ($nav_agents as $i => $n) {
 }
 if ($active_tab === 'overview') $active_tab = 'profile';
 if ($is_staff) $active_tab = 'profile';
+if ($is_corp && !in_array($active_tab, ['advertising', 'collateral', 'financials', 'assets', 'notes'], true)) $active_tab = 'advertising';
 
 
 
@@ -2912,16 +2934,16 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
 </head>
 <body class="layout-extended" data-pc-preset="preset-1" data-pc-direction="ltr" data-pc-theme="light">
 
-<?php $nav_active = 'roster'; include __DIR__ . '/inc/_nav.php'; ?>
+<?php $nav_active = $is_corp ? '' : 'roster'; include __DIR__ . '/inc/_nav.php'; ?>
 
 <div class="pc-container">
 <div class="wrap">
 
   <div class="crumb-row">
     <div class="breadcrumb">
-      <a href="agents.php">Agent Roster</a>
+      <?php if ($is_corp): ?><a href="index.php">Admin Home</a><?php else: ?><a href="agents.php">Agent Roster</a><?php endif; ?>
       <i class="ti ti-chevron-right" style="font-size:11px;"></i>
-      <span><?= val($agent,'agent_name') ?></span>
+      <span><?= $is_corp ? 'Corporate Marketing' : val($agent,'agent_name') ?></span>
     </div>
 
     <?php if ($nav_pos !== null && count($nav_agents) > 1): ?>
@@ -2974,7 +2996,9 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
         <?php if ($agent['mh_email']): ?>
           <span class="meta-item"><i class="ti ti-mail"></i> <a href="mailto:<?= val($agent,'mh_email') ?>" style="color:inherit;"><?= val($agent,'mh_email') ?></a></span>
         <?php endif; ?>
-        <?php if ($open_tasks > 0): ?>
+        <?php if ($is_corp): ?>
+          <span class="meta-item"><i class="ti ti-building"></i> The company's own ads and collateral. Paid by Mont Haus.</span>
+        <?php elseif ($open_tasks > 0): ?>
           <span class="tasks-summary has"><i class="ti ti-list-check"></i> <?= $open_tasks ?> open task<?= $open_tasks!==1?'s':'' ?></span>
         <?php else: ?>
           <span class="tasks-summary clear"><i class="ti ti-check"></i> All tasks done</span>
@@ -2982,7 +3006,7 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
       </div>
     </div>
     <div class="agent-header-actions">
-      <?php if (!$is_staff && $status !== 'archived'): // their portal as they see it (admin preview; Nikki, 2026-10-09) ?>
+      <?php if (!$is_staff && !$is_corp && $status !== 'archived'): // their portal as they see it (admin preview; Nikki, 2026-10-09) ?>
         <a class="btn btn-outline btn-sm" href="/portal/?preview=<?= (int)$id ?>" target="_blank" rel="noopener" title="Their agent portal, seen as they see it"><i class="ti ti-eye"></i> View portal</a>
       <?php endif; ?>
       <?php if (isset($_GET['saved'])): ?>
@@ -3013,6 +3037,19 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
 
   <!-- Tab bar -->
   <div class="tab-bar">
+    <?php if ($is_corp): // the company's own account: ads first, then collateral; no Profile, Tasks or Approvals ?>
+    <button class="tab-btn <?= $active_tab==='advertising'?'active':'' ?>" data-tab="advertising">
+      <i class="ti ti-speakerphone"></i> Ads
+      <?php if ($campaigns): ?><span class="badge" style="background:#6b7280;"><?= count($campaigns) ?></span><?php endif; ?>
+    </button>
+    <button class="tab-btn <?= $active_tab==='collateral'?'active':'' ?>" data-tab="collateral"><i class="ti ti-layout-cards"></i> Collateral</button>
+    <button class="tab-btn <?= $active_tab==='financials'?'active':'' ?>" data-tab="financials"><i class="ti ti-receipt-2"></i> Costs</button>
+    <button class="tab-btn <?= $active_tab==='assets'?'active':'' ?>" data-tab="assets"><i class="ti ti-folder"></i> Assets</button>
+    <button class="tab-btn <?= $active_tab==='notes'?'active':'' ?>" data-tab="notes">
+      <i class="ti ti-notes"></i> Notes
+      <?php if ($notes): ?><span class="badge" style="background:#6b7280;"><?= count($notes) ?></span><?php endif; ?>
+    </button>
+    <?php else: ?>
     <button class="tab-btn <?= $active_tab==='profile'?'active':'' ?>"   data-tab="profile"><i class="ti ti-user"></i> Profile</button>
     <?php if (!$is_staff): ?>
     <button class="tab-btn <?= $active_tab==='assets'?'active':'' ?>"    data-tab="assets"><i class="ti ti-folder"></i> Assets</button>
@@ -3039,6 +3076,7 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
     <?php else: ?>
     <span class="hint" style="align-self:center;margin-left:10px;">Staff: not an agent. Shown on the Leadership page only.</span>
     <?php endif; ?>
+    <?php endif; // $is_corp ?>
   </div>
 
   <?php // Mobile tab menu. Empty on purpose — the list is cloned from the
@@ -4375,6 +4413,8 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
 
   /** $direct: also offer "Paid directly by agent" (collateral orders, once the column exists). */
   function mk_who_pays_fields(array $row, string $key, string $total_field = 'cost', bool $direct = false): void {
+      global $is_corp;
+      if (!empty($is_corp)) { echo '<input type="hidden" name="paid_by" value="mont_haus">'; return; }   // the company's own account: Mont Haus pays, no choice to make
       $paid_by = $row['paid_by'] ?? '';
       $grp = $key !== '' ? $key : ('new' . substr(md5(uniqid('', true)), 0, 6));
   ?>
@@ -4425,6 +4465,8 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
 
   /** Read-only "who paid" summary for a card. $total_field names the column to reconcile against. */
   function mk_who_pays_summary(array $row, string $total_col = 'cost'): void {
+      global $is_corp;
+      if (!empty($is_corp)) return;   // the company's own account: always Mont Haus, so nothing to say
       $pb = $row['paid_by'] ?? '';
       if ($pb === '' || $pb === null) return;
       $labels = ['broker' => 'Broker', 'mont_haus' => 'Mont Haus', 'split' => 'Split'];
@@ -4906,7 +4948,7 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
               <label>Destination
                 <select id="urlPathType" class="form-input" style="min-width:130px;">
                   <option value="home">Homepage</option>
-                  <option value="listing">Agent Listing</option>
+                  <?php if (!$is_corp): ?><option value="listing">Agent Listing</option><?php endif; ?>
                   <option value="custom">Custom path</option>
                 </select>
               </label>
@@ -5777,10 +5819,12 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
             <div class="fin-grand-label">Total Paid by Mont Haus</div>
             <div class="fin-grand-num mh"><?= money2((float)$fin_grand['mh']) ?></div>
           </div>
+          <?php if (!$is_corp): // the company's own account bills nobody ?>
           <div class="fin-grand-box">
             <div class="fin-grand-label">Total Billed to Broker</div>
             <div class="fin-grand-num broker"><?= money2((float)$fin_grand['broker']) ?></div>
           </div>
+          <?php endif; ?>
           <?php if (($fin_grand['direct'] ?? 0) > 0): // collateral the agent paid for on their own card: spend, never billed ?>
           <div class="fin-grand-box">
             <div class="fin-grand-label">Paid Directly by Agent</div>
@@ -5965,7 +6009,7 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
 
         <div class="fin-month-summary">
           <span><strong>Total Paid by Mont Haus:</strong> <span class="mh"><?= money2((float)$m['mh']) ?></span></span>
-          <span><strong>Total Due from Broker:</strong> <span class="broker"><?= money2((float)$m['broker']) ?></span></span>
+          <?php if (!$is_corp): ?><span><strong>Total Due from Broker:</strong> <span class="broker"><?= money2((float)$m['broker']) ?></span></span><?php endif; ?>
           <?php if (($m['direct'] ?? 0) > 0): ?>
           <span><strong>Paid Directly by Agent:</strong> <?= money2((float)$m['direct']) ?></span>
           <?php endif; ?>
@@ -6016,6 +6060,7 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
     </div>
   </div>
 
+  <?php if (!$is_corp): // listings and pocket listings are an agent's; the company's own account has neither ?>
   <!-- ══════════════════════════════════════════════ LISTINGS ══ -->
   <div class="section-title"><i class="ti ti-building-estate" style="margin-right:6px;color:#9ca3af;"></i>Current Listings</div>
   <?php if (empty($listings)): ?>
@@ -6117,6 +6162,7 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
     <?php endforeach; ?>
   <?php endif; ?>
   <?php endif; ?>
+  <?php endif; // !$is_corp ?>
 
 </div><!-- /wrap -->
 </div><!-- /pc-container -->

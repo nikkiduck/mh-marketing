@@ -37,6 +37,29 @@ function mk_agents_only_sql(mysqli $conn, string $alias = ''): string {
     }
     return $has ? ' AND ' . ($alias !== '' ? $alias . '.' : '') . "entity_type = 'agent'" : '';
 }
+/**
+ * What kind of account a marketing_intakes row is: 'agent', 'team', 'staff'
+ * (a person on the Leadership page who is not an agent) or 'corporate' (the
+ * company's own account, sql/corporate_account_v1.sql: its ads and collateral,
+ * never an agent). 'agent' when the column is not there or the row is not found.
+ */
+function mk_account_type(mysqli $conn, int $id): string {
+    static $has = null;
+    if ($has === null) {
+        $r = $conn->query("SHOW COLUMNS FROM marketing_intakes LIKE 'entity_type'");
+        $has = $r && $r->num_rows > 0;
+    }
+    if (!$has || $id <= 0) return 'agent';
+    $r = $conn->query("SELECT entity_type FROM marketing_intakes WHERE id = " . (int)$id);
+    return (string)(($r ? $r->fetch_row() : null)[0] ?? 'agent');
+}
+
+/** The id of the company's own account, or 0 when there is none yet (or the type does not exist yet). */
+function mk_corporate_account_id(mysqli $conn): int {
+    $r = @$conn->query("SELECT id FROM marketing_intakes WHERE entity_type = 'corporate' ORDER BY id LIMIT 1");
+    return (int)(($r ? $r->fetch_row() : null)[0] ?? 0);
+}
+
 /** Old name of mk_agents_only_sql(); kept so nothing breaks. */
 function mk_team_sql(mysqli $conn, string $alias = ''): string { return mk_agents_only_sql($conn, $alias); }
 

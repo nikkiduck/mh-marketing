@@ -132,7 +132,7 @@ if ($r) while ($row = $r->fetch_assoc()) $states[(int)$row['intake_id']][$row['y
 $intakes = [];
 // Staff (leadership_v1.sql) are not agents and are never billed.
 $no_staff = (($c = $conn->query("SHOW COLUMNS FROM marketing_intakes LIKE 'entity_type'")) && $c->fetch_row())
-          ? "WHERE entity_type <> 'staff'" : '';
+          ? "WHERE entity_type NOT IN ('staff', 'corporate')" : '';   // the company's own account is Mont Haus spend, billed to nobody
 $r = $conn->query("
     SELECT id, agent_name, roster_id, is_active
       FROM marketing_intakes

@@ -270,7 +270,7 @@ function portal_context(mysqli $conn): array {
     if (!$acct || !(int)$acct['is_active'] || ($acct['status'] ?? '') === 'archived') {
         portal_stop('No access', 'This marketing account is no longer active. Please email ' . PORTAL_MARKETING_EMAIL . '.');
     }
-    if (($acct['entity_type'] ?? 'agent') === 'staff') {
+    if (in_array($acct['entity_type'] ?? 'agent', ['staff', 'corporate'], true)) {   // corporate: the company's own account, admin side only
         portal_stop('No access', 'The agent portal is for agents.');
     }
     // A login is linked to a PERSON (Nikki, 2026-10-08): team marketing is shown
