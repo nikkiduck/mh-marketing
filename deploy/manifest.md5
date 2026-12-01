@@ -88,13 +88,13 @@ e2475866b1e99360f59246920a5eff56  inc/hs_helpers.php
 1a9f68e4d4b5b6382912e7748666e26a  inc/invoice_split.php
 60faf7d3b18757c98bf97444388dd415  inc/linkinbio.php
 78c3a4e157cff752778a59810cd4aaaa  inc/mailer.php
-62449008ee7a431533d43a6d08fc26d2  inc/market.php
+4ed2d961d55c70a349d5fed6b91ae3ae  inc/market.php
 ea0157ed3088c193eaa5a6c26bc6ee88  inc/market_card_render.php
 cd150c0f63e16e48d683bc55d6779d13  inc/market_data.php
 b83c819a5863ec1048f88c857ed3675e  inc/market_feed.php
 dd828c19260e7fae118a7a8c281f2ec0  inc/market_flyer_render.php
 a0bb1b42388bd0a60acd9eb694130b0a  inc/market_page.php
-e93ace997471006276a2a82a81ca1be0  inc/market_post_body.php
+48940ac67c0da33ca718f44110376d01  inc/market_post_body.php
 5d461821bd57dfba63e198c4244d2eed  inc/market_report_body.php
 d5901571211e70f8128ab96893c8bc5e  inc/photos.php
 600643feb5c7758e5152774fa64b5b63  inc/pipeline.php
@@ -129,7 +129,7 @@ f552430a6ab8ffd3e0f6882d1a4ad808  index.php
 1d44947a95310027842c984a8020ac42  login.php
 48345dd02111e4387cc3305d1c677d13  logout.php
 d3a97cf55e48d7f6f483063f45b163cc  market_report.php
-0928e1d71bf6be5c3cea95eda2e5dd30  market_snapshot.php
+03a930444facbc94ea6912af25cc236d  market_snapshot.php
 6683f180b4529f9babd695a19ef51db7  oauth_callback.php
 b6b13d82e0f8adb87cc9ba58ce1f748d  oauth_start.php
 716a66142f47b5edb3d442aec6213439  order_split.php
