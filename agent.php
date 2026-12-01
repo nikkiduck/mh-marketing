@@ -36,8 +36,9 @@ function mk_medium_value(mysqli $conn, string $v): string {
  * An ad's art, saved with the ad itself (Nikki, 2026-11-29: "The creative is
  * the actual art and there is only one per ad slot"). The Add and Edit forms
  * post it beside the ad's own fields: `image` (the uploaded JPG, PNG, GIF or
- * PDF the agent's portal shows), `art_file_url` (a Dropbox or Drive link) and
- * `art_label`. It is still a row of marketing_campaign_assets, so the portal,
+ * PDF the agent's portal shows), and `art_file_url` and `art_label`, which
+ * the form no longer asks for (2026-12-01) and only carries in hidden fields
+ * so an older ad keeps what it has. It is still a row of marketing_campaign_assets, so the portal,
  * the click counts, Duplicate and Share read it as before.
  *
  * $aid is the art's row, 0 when the ad has none yet (one is made once a file
@@ -4312,12 +4313,10 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
         <input type="hidden" name="art_id" value="<?= (int)($art['id'] ?? 0) ?>">
         <?php if ($has_creatives) mk_file_field('Art', 'JPG, PNG, GIF or PDF', 'image', 'image/jpeg,image/png,image/gif,application/pdf',
                   $art && $art['image'] !== '' ? (string)($art['iname'] ?: 'View') : '', $art && $art['image'] !== '' ? 'creative.php?asset=' . (int)$art['id'] : '', 'photo'); ?>
-        <label class="grow">Art file link
-          <input type="text" name="art_file_url" class="form-input" value="<?= $h($art['url'] ?? '') ?>" placeholder="https://…">
-        </label>
-        <label style="max-width:190px;">Art label
-          <input type="text" name="art_label" class="form-input" value="<?= $h($label) ?>" placeholder="e.g. 970x250">
-        </label>
+        <?php // Art file link and Art label are not asked for (Nikki, 2026-12-01: "I think these are unnecessary fields"): the art is the
+              // uploaded file. What an older ad has in them travels in hidden fields, so saving the ad does not wipe it. ?>
+        <input type="hidden" name="art_file_url" value="<?= $h($art['url'] ?? '') ?>">
+        <input type="hidden" name="art_label" value="<?= $h($label) ?>">
       </div>
   <?php }
 
@@ -4949,14 +4948,16 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
                 <select id="urlPathType" class="form-input" style="min-width:130px;">
                   <option value="home">Homepage</option>
                   <?php if (!$is_corp): ?><option value="listing">Agent Listing</option><?php endif; ?>
-                  <option value="custom">Custom path</option>
+                  <option value="custom">Any URL</option>
                 </select>
               </label>
               <label class="grow" id="listingSelectWrap" style="display:none;">Listing
                 <select id="urlListingSelect" class="form-input"></select>
               </label>
-              <label class="grow" id="customPathWrap" style="display:none;">Path after monthaus.com/
-                <input type="text" id="urlCustomPath" class="form-input" placeholder="e.g. our-agents">
+              <?php // Any address at all (Nikki, 2026-12-01: "Remove this limiter. I should be able to put any URL I want."):
+                    // a full https:// address is used as it is, on any site; anything else is a page on monthaus.com. ?>
+              <label class="grow" id="customPathWrap" style="display:none;">URL
+                <input type="text" id="urlCustomPath" class="form-input" placeholder="https://… or a monthaus.com page, e.g. our-agents">
               </label>
             </div>
             <div class="form-row" style="margin-bottom:8px;">
@@ -5307,10 +5308,8 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
               <input type="hidden" name="campaign_id" value="<?= $c['id'] ?>">
               <div class="form-row">
                 <?php if ($has_creatives) mk_file_field('Art', 'JPG, PNG, GIF or PDF', 'image', 'image/jpeg,image/png,image/gif,application/pdf'); ?>
-                <label class="grow">Art file link
-                  <input type="text" name="file_url" class="form-input" placeholder="https://…">
-                </label>
-                <label style="max-width:190px;">Art label
+                <?php // No Art file link here either (2026-12-01). The label stays on another size: it is what tells the sizes of one ad apart. ?>
+                <label style="max-width:190px;">Size
                   <input type="text" name="label" class="form-input" placeholder="e.g. 300x250">
                 </label>
               </div>
@@ -6856,18 +6855,27 @@ mkCropTool({ input: 'faceInput', wrap: 'faceCropWrap', img: 'faceCropImg', butto
     if (type === 'listing' && listSel.value) {
       base = listSel.value;   // the listing's full page address
     } else if (type === 'custom' && custPath.value.trim()) {
-      base += custPath.value.trim().replace(/^\/+/, '');
+      // Any URL: a full address (http:// or https://) is used as typed, whatever the site;
+      // anything else is a page on monthaus.com.
+      const v = custPath.value.trim();
+      base = /^https?:\/\//i.test(v) ? v : base + v.replace(/^\/+/, '');
     }
-    const params = [];
-    const src  = document.getElementById('utm_source')?.value.trim();
-    const med  = document.getElementById('utm_medium')?.value.trim();
-    const cam  = document.getElementById('utm_campaign')?.value.trim();
-    const con  = document.getElementById('utm_content')?.value.trim();
-    if (src) params.push('utm_source='   + encodeURIComponent(src));
-    if (med) params.push('utm_medium='   + encodeURIComponent(med));
-    if (cam) params.push('utm_campaign=' + encodeURIComponent(cam));
-    if (con) params.push('utm_content='  + encodeURIComponent(con));
-    const url = base + (params.length ? (base.includes('?') ? '&' : '?') + params.join('&') : '');
+    const tags = [
+      ['utm_source',   document.getElementById('utm_source')?.value.trim()],
+      ['utm_medium',   document.getElementById('utm_medium')?.value.trim()],
+      ['utm_campaign', document.getElementById('utm_campaign')?.value.trim()],
+      ['utm_content',  document.getElementById('utm_content')?.value.trim()],
+    ].filter(t => t[1]);
+    // A pasted address may already carry a query, tags of its own or a #section: the tags set here
+    // replace the same tags in it, the rest of its query stays, and the #section stays last.
+    let hash = '', query = '';
+    const hi = base.indexOf('#'); if (hi !== -1) { hash = base.slice(hi); base = base.slice(0, hi); }
+    const qi = base.indexOf('?'); if (qi !== -1) { query = base.slice(qi + 1); base = base.slice(0, qi); }
+    const setting = tags.map(t => t[0]);
+    const keyOf = p => { const k = p.split('=')[0]; try { return decodeURIComponent(k).toLowerCase(); } catch (e) { return k.toLowerCase(); } };
+    const kept = query.split('&').filter(p => p !== '' && setting.indexOf(keyOf(p)) === -1);
+    const all = kept.concat(tags.map(t => t[0] + '=' + encodeURIComponent(t[1])));
+    const url = base + (all.length ? '?' + all.join('&') : '') + hash;
     if (preview) preview.textContent = url;   // preview only — see useBtn above
   }
 

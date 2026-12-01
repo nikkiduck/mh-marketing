@@ -959,6 +959,17 @@ link belonged to an agent or a team.
   roster (`agents.php`), Billing, the invoice split picker, Portal Users, the
   share-an-ad pickers, the agent portal (refused). The QR Codes account list
   leaves it out. A new list of accounts must decide the same way.
+- **The Target URL Builder takes any address (2026-12-01).** Nikki: "Remove
+  this limiter. I should be able to put any URL I want." Its second
+  destination is "Any URL": a full `http(s)://` address is used as typed,
+  on any site; anything else is a page on monthaus.com. Tags set in the
+  builder replace the same tags already in the address, the rest of its
+  query stays and a `#section` stays last. (Every ad form, not only the
+  company's.) The site can only count clicks that land on monthaus.com.
+- **No Art file link or Art label on an ad's form (2026-12-01)**, "unnecessary
+  fields": the art is the uploaded file. `mk_art_fields()` carries what an
+  older ad has in hidden fields so a save does not wipe it. "Add another
+  size" keeps one text box, Size, which tells the sizes of one ad apart.
 - Not built: the company's account in the Digital + Print tool's "Add to
   placement" (its picker lists agents), in a split invoice, or as a QR code's
   owner; a report across agents and the company.
