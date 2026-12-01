@@ -18,7 +18,9 @@ require_once __DIR__ . '/boards.php';              // mk_areas(): the Communitie
  * Who may call the render and export endpoints: any portal login (the usual
  * portal_context() gate, with its ?preview= rules) or an admin, who needs no
  * linked account because a snapshot post holds no account data. Returns the
- * portal context, or null for an admin without one. Makes sure a CSRF token
+ * portal context, the admin's own social context for ?preview=admin (the
+ * admin page's calls since 2026-12-01: the uploads are the person's), or
+ * null for an admin without either. Makes sure a CSRF token
  * exists either way (the admin pages set none of their own).
  */
 /** The Market Report PDF flyer (portal/market_flyer.php): false = admins only, no button for agents, until Nikki has reviewed the style (2026-11-08). */
@@ -27,7 +29,8 @@ const MARKET_FLYER_LIVE = true;   // live for agents since 2026-11-09 (Nikki app
 function market_gate(mysqli $conn): ?array {
     require_login();
     $ctx = null;
-    if (!is_elevated_admin() || isset($_GET['preview'])) $ctx = portal_context($conn);
+    if (($_GET['preview'] ?? '') === 'admin') $ctx = social_context($conn);   // the admin's own context, for their own photos (market_snapshot.php, 2026-12-01)
+    elseif (!is_elevated_admin() || isset($_GET['preview'])) $ctx = portal_context($conn);
     if (empty($_SESSION['csrf_token'])) $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
     return $ctx;
 }

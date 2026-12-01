@@ -8,20 +8,25 @@
  * report, for the way back), $csrf, $months (market_months()), $month (the
  * one preselected), $market (preselected card), $stock (social_stock():
  * name => caption; empty on a Mac, where the photos are not on disk),
- * $board_names (market id => name, the picker's groups); and, on the portal
- * only, $uploads (social_uploads(): the person's own photos), $upload_url,
- * $delete_url and $upload_thumb (2026-10-19; the admin page has no account,
- * so it shows neither the photos nor the drop box). $market is a card
+ * $board_names (market id => name, the picker's groups); and $uploads
+ * (social_uploads(): the person's own photos), $upload_url, $delete_url and
+ * $upload_thumb (the portal since 2026-10-19; the admin page since
+ * 2026-12-01, with the admin's own social context; without $upload_url,
+ * the test harness, the library is drawn alone). $market is a card
  * key (market_card_key() turns the report's market ids into one). The places
  * are a dropdown grouped by board (the counties, the towns, Denver Metro);
  * three Figures pickers choose the rows under the average from
  * market_stat_catalog(), each location greying out what its source lacks
  * (data-sf / data-tc on its option); the background photos are thumbnails
- * with the location under each (market_stock_location()), None first, then
- * a heading per region (social_stock_region(), 2026-10-19), then the
- * person's own under Your photos with the Instagram tool's drop box and x
- * (the same uploads, portal/social_upload.php and social_delete.php). No
- * logo on the card (Nikki, 2026-10-18).
+ * with the location under each (market_stock_location()) under a heading
+ * per region (social_stock_region(), 2026-10-19), and the person's own
+ * (the same uploads as the Instagram tool, portal/social_upload.php and
+ * social_delete.php). Since 2026-12-01 the Background photo step is the
+ * Instagram tool's tabs, Upload Your Own (shown first) and Stock Library,
+ * with None as a pill beside the step's name: the drop box used to sit
+ * under the folded library, where nobody found it, and the admin page had
+ * none (Nikki: "Only getting Stock Library right now. Agent and Admin").
+ * No logo on the card (Nikki, 2026-10-18).
  *
  * Like the Instagram tool: the form on the left, a live preview on the right
  * (an iframe whose srcdoc is what portal/market_render.php returns for the
@@ -80,6 +85,11 @@ foreach ($defs as $k => $d) if (!empty($d['photo']) && isset($stock[$d['photo']]
   .mp-note { color: var(--muted, #6b7a8f); font-size: 14px; margin: 12px 0 0; }
   .mp-note a { color: var(--gold-deep, #4a5569); }
   .sp-stage.story { max-width: 300px; }
+  .sp-pane .mp-photos { margin-top: 0; }
+  .sp-pane .sp-drop + .mp-photos { margin-top: 14px; }
+  .sp-pane .mp-photos:has(.mp-grp) { row-gap: 0; }
+  .sp-pane .mp-photos:has(.mp-grp) .mp-photo { margin-top: 10px; }
+  .mp-own-h { margin-top: 0; }
 </style>
   <div class="sp-grid">
     <form id="mpForm" class="sp-form" method="post" action="<?= $e($export_url) ?>" autocomplete="off">
@@ -157,28 +167,48 @@ foreach ($defs as $k => $d) if (!empty($d['photo']) && isset($stock[$d['photo']]
           <label class="sp-pillopt"><input type="radio" name="mark" value="<?= $e($k) ?>"<?= $k === 'triangle' ? ' checked' : '' ?>><span><?= $e($t) ?></span></label>
           <?php endforeach; ?>
         </div>
-        <div class="sp-look"><span class="sp-look-l">Background photo</span></div>
-        <div class="mp-photos" id="mpPhotos">
-          <label class="mp-photo"><input type="radio" name="backdrop" value=""<?= ($suggest[$market] ?? '') === '' ? ' checked' : '' ?>><span class="mp-none"></span><small>None</small></label>
-          <?php // Each region folds under its header (Nikki, 2026-11-24: too much to scroll through) and every one starts shut, the
-          // one holding the suggested photo too (Nikki, 2026-11-28: the library is "collapsed by default" everywhere).
-          $gi = 0; foreach ($stock_groups as $region => $list): $gi++; $open = false; ?>
-          <button type="button" class="mp-group mp-grp" data-grp="<?= $gi ?>" aria-expanded="<?= $open ? 'true' : 'false' ?>"><?= $e($region) ?> <b><?= count($list) ?></b></button>
-          <?php foreach ($list as $name => $caption): ?>
-          <label class="mp-photo" data-grp="<?= $gi ?>"<?= $open ? '' : ' hidden' ?> title=""<?= $e($caption) ?>"><input type="radio" name="backdrop" value="<?= $e($name) ?>"<?= ($suggest[$market] ?? '') === $name ? ' checked' : '' ?>><img src="<?= $e($stock_thumb($name)) ?>" alt="<?= $e($caption) ?>" loading="lazy"><small><?= $e(market_stock_location($name, $caption)) ?></small></label>
-          <?php endforeach; endforeach; ?>
-          <div class="mp-group mp-own-h"<?= $uploads ? '' : ' hidden' ?>>Your photos</div>
-          <?php foreach ($uploads as $id): ?>
-          <label class="mp-photo own"><input type="radio" name="backdrop" value="upload:<?= $e($id) ?>"><img src="<?= $e($upload_thumb($id)) ?>" alt="" loading="lazy"><button type="button" class="sp-del" data-id="upload:<?= $e($id) ?>" title="Remove this photo" aria-label="Remove this photo">×</button><small>Your photo</small></label>
+        <?php // None is a pill beside the step's name; the photos are two tabs, as on the Instagram tool (2026-12-01).
+        $mp_tabs = $upload_url !== '' ? ['own' => 'Upload Your Own', 'stock' => 'Stock Library'] : ['stock' => 'Stock Library']; ?>
+        <div class="sp-look">
+          <span class="sp-look-l">Background photo</span>
+          <label class="sp-pillopt"><input type="radio" name="backdrop" value=""<?= ($suggest[$market] ?? '') === '' ? ' checked' : '' ?>><span>None</span></label>
+        </div>
+        <?php if (count($mp_tabs) > 1): ?>
+        <div class="sp-tabs" id="mpTabs" role="tablist">
+          <?php foreach ($mp_tabs as $k => $t): ?>
+          <button type="button" class="sp-tab<?= $k === array_key_first($mp_tabs) ? ' on' : '' ?>" role="tab" data-tab="<?= $e($k) ?>" aria-selected="<?= $k === array_key_first($mp_tabs) ? 'true' : 'false' ?>"><?= $e($t) ?></button>
           <?php endforeach; ?>
         </div>
-        <?php if ($upload_url !== ''): ?>
-        <div class="sp-drop" id="mpDrop">
-          <span id="mpDropMsg">Or use your own: drop a photo here, or <label class="sp-link" for="mpFile">choose one</label>.</span>
-          <small>JPG, PNG or WEBP, up to 20 MB.</small>
-          <input type="file" id="mpFile" accept="image/jpeg,image/png,image/webp,image/*" hidden>
-        </div>
         <?php endif; ?>
+        <div id="mpPhotos">
+          <?php if ($upload_url !== ''): ?>
+          <div class="sp-pane" data-pane="own">
+            <div class="sp-drop" id="mpDrop">
+              <label class="sp-btn sp-btn-sm sp-upbtn" for="mpFile">Choose a Photo</label>
+              <span id="mpDropMsg" data-idle="From your phone or computer. On a computer you can also drop a photo here.">From your phone or computer. On a computer you can also drop a photo here.</span>
+              <small>JPG, PNG or WEBP, up to 20 MB.</small>
+              <input type="file" id="mpFile" accept="image/jpeg,image/png,image/webp,image/*" hidden>
+            </div>
+            <div class="mp-photos" id="mpOwn">
+              <div class="mp-group mp-own-h"<?= $uploads ? '' : ' hidden' ?>>Your photos</div>
+              <?php foreach ($uploads as $id): ?>
+              <label class="mp-photo own"><input type="radio" name="backdrop" value="upload:<?= $e($id) ?>"><img src="<?= $e($upload_thumb($id)) ?>" alt="" loading="lazy"><button type="button" class="sp-del" data-id="upload:<?= $e($id) ?>" title="Remove this photo" aria-label="Remove this photo">×</button><small>Your photo</small></label>
+              <?php endforeach; ?>
+            </div>
+          </div>
+          <?php endif; ?>
+          <div class="sp-pane" data-pane="stock"<?= $upload_url !== '' ? ' hidden' : '' ?>>
+            <div class="mp-photos">
+              <?php // Each region folds under its header (Nikki, 2026-11-24: too much to scroll through) and every one starts shut, the
+              // one holding the suggested photo too (Nikki, 2026-11-28: the library is "collapsed by default" everywhere).
+              $gi = 0; foreach ($stock_groups as $region => $list): $gi++; $open = false; ?>
+              <button type="button" class="mp-group mp-grp" data-grp="<?= $gi ?>" aria-expanded="<?= $open ? 'true' : 'false' ?>"><?= $e($region) ?> <b><?= count($list) ?></b></button>
+              <?php foreach ($list as $name => $caption): ?>
+              <label class="mp-photo" data-grp="<?= $gi ?>"<?= $open ? '' : ' hidden' ?> title="<?= $e($caption) ?>"><input type="radio" name="backdrop" value="<?= $e($name) ?>"<?= ($suggest[$market] ?? '') === $name ? ' checked' : '' ?>><img src="<?= $e($stock_thumb($name)) ?>" alt="<?= $e($caption) ?>" loading="lazy"><small><?= $e(market_stock_location($name, $caption)) ?></small></label>
+              <?php endforeach; endforeach; ?>
+            </div>
+          </div>
+        </div>
         <?php if (!$stock): ?><p class="mp-note">The Mont Haus stock photos are on the server; on this copy the ground is plain.</p><?php endif; ?>
       </section>
 
@@ -204,7 +234,7 @@ foreach ($defs as $k => $d) if (!empty($d['photo']) && isset($stock[$d['photo']]
   const RENDER = <?= json_encode($render_url) ?>;
   const form = document.getElementById('mpForm'), frame = document.getElementById('mpFrame'),
         stage = document.getElementById('mpStage'), busy = document.getElementById('mpBusy'),
-        photos = document.getElementById('mpPhotos');
+        photos = document.getElementById('mpPhotos'), tabs = document.getElementById('mpTabs');
   const f = n => form.elements[n];
   const height = () => f('format').value === 'story' ? 1920 : 1350;
   let timer, seq = 0, backdropTouched = false;
@@ -258,6 +288,12 @@ foreach ($defs as $k => $d) if (!empty($d['photo']) && isset($stock[$d['photo']]
     photos.querySelectorAll('.mp-photo[data-grp="' + g + '"]').forEach(t => t.hidden = !open);
   }
   photos.addEventListener('click', e => { const h = e.target.closest('.mp-grp'); if (h) fold(h.dataset.grp, h.getAttribute('aria-expanded') !== 'true'); });
+  // The tabs (2026-12-01): Upload Your Own, Stock Library. Both panes' tiles and the None pill are one radio group, so the choice holds across them.
+  function showTab(k) {
+    tabs.querySelectorAll('.sp-tab').forEach(b => { const on = b.dataset.tab === k; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
+    photos.querySelectorAll('.sp-pane').forEach(p => p.hidden = p.dataset.pane !== k);
+  }
+  if (tabs) tabs.addEventListener('click', e => { const b = e.target.closest('.sp-tab'); if (b) showTab(b.dataset.tab); });
   // ── Your own photos (2026-10-19): the Instagram tool's uploads, shared. A new one lands under Your photos and is chosen;
   //    the x removes it (a confirm first) and falls back to None when it was the one in use. ──
   const UPLOAD = <?= json_encode($upload_url) ?>, DELETE_URL = <?= json_encode($delete_url) ?>;
@@ -278,7 +314,7 @@ foreach ($defs as $k => $d) if (!empty($d['photo']) && isset($stock[$d['photo']]
     catch (e) { j = { error: 'The upload did not go through. Please try again.' }; }
     drop.classList.remove('busy'); fileIn.value = '';
     if (j.error) { dropMsg.textContent = j.error; return; }
-    dropMsg.innerHTML = 'Added. Drop another, or <label class="sp-link" for="mpFile">choose one</label>.';
+    dropMsg.textContent = 'Added, and chosen for your post. ' + dropMsg.dataset.idle;
     const h = photos.querySelector('.mp-own-h'); h.hidden = false;
     const tile = ownTile(j.id, j.thumb); h.after(tile);   // newest first, as the Instagram grid orders them
     tile.querySelector('input').checked = true; backdropTouched = true; update();
@@ -299,7 +335,7 @@ foreach ($defs as $k => $d) if (!empty($d['photo']) && isset($stock[$d['photo']]
       const tile = b.closest('.mp-photo'), was = tile.querySelector('input').checked;
       tile.remove();
       if (!photos.querySelector('.mp-photo.own')) photos.querySelector('.mp-own-h').hidden = true;
-      if (was) { photos.querySelector('input[name="backdrop"][value=""]').checked = true; update(); }
+      if (was) { form.querySelector('input[name="backdrop"][value=""]').checked = true; update(); }
     });
   }
   form.addEventListener('input', e => {

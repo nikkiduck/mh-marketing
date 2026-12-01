@@ -4,7 +4,8 @@
  * (2026-10-18), for admins whose login has no linked agent account. The same
  * body as the portal's Templates > Market Snapshot (inc/market_post_body.php)
  * under the admin header; the preview and the PNG come from the portal's
- * endpoints, which admit an admin without an account (market_gate()).
+ * endpoints, called with ?preview=admin (market_gate(): the admin's own
+ * social context, so a background can be one of the admin's own photos).
  * ?market=aspen&month=2026-09 preselects, and ?ptype=TC the property type
  * (the Weekly Plans slide links, 2026-11-09). See inc/market.php. Reached from
  * templates.php (the admin Templates page) and the Market Report.
@@ -22,11 +23,20 @@ if ($data) market_attach_feed($data);   // the feed towns join the Location list
 $market = market_card_key((string)($_GET['market'] ?? ''), $data ?? []);   // a card key, or a market id from the report's links
 $ptype  = (string)($_GET['ptype'] ?? 'SF') === 'TC' ? 'TC' : 'SF';          // Weekly Plans' slide links carry the property type (2026-11-09)
 $stock  = social_stock();
+// The admin's own photos (2026-12-01; Nikki: "the ability to upload our own photo for the market stats background"): the
+// uploads of the plan tools and the Instagram tool, through the admin's own social context (?preview=admin on each call).
+$_GET['preview'] = 'admin';
+$ctx = social_context($conn);
+unset($_GET['preview']);
+$uploads      = social_uploads($ctx);
+$upload_url   = social_url($ctx, '/portal/social_upload.php');
+$delete_url   = social_url($ctx, '/portal/social_delete.php');
+$upload_thumb = fn(string $id) => social_upload_url($ctx, $id, 400);
 $board_names = [];   // the picker's groups, from the month's boards.json
 foreach (($data['boards'] ?? []) as $b) $board_names[(string)$b['market']] = (string)$b['name'];
 $csrf   = (string)$_SESSION['csrf_token'];
-$render_url = '/portal/market_render.php';
-$export_url = '/portal/market_export.php';
+$render_url = social_url($ctx, '/portal/market_render.php');
+$export_url = social_url($ctx, '/portal/market_export.php');
 $report_url = '/market_report.php' . ($month !== '' ? '?m=' . rawurlencode($month) : '');
 
 admin_tool_header([

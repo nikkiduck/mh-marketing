@@ -3159,8 +3159,20 @@ a feature of the Instagram template area "dressed up a little".
   `upload:<id>` is accepted by `market_card_options_from_request()` only
   when the portal context owns the file, so market_render.php and
   market_export.php now pass `$ctx` through, and the export hands Chromium
-  the file:// path; the admin-side market_snapshot.php has no account and
-  shows neither). **No year-to-date switch (Nikki, 2026-10-19):** a town
+  the file:// path). **Since 2026-12-01 the Background photo step is the
+  Instagram tool's tabs, on both sides** (Nikki: "We need the ability to
+  upload our own photo for the market stats background. Only getting Stock
+  Library right now. Agent and Admin"): Upload Your Own, shown first (the
+  Choose a Photo box, then Your photos), and Stock Library (the folded
+  areas), with None as a pill beside the step's name; one radio group
+  across all three. The drop box used to sit under the folded library where
+  nobody found it, and the admin page had none: market_snapshot.php now
+  takes the admin's own social context (`social_context()` with
+  `?preview=admin`, as the plan tools do, so the photos are the same ones)
+  and calls the render, export, upload and delete endpoints with
+  `?preview=admin`, which `market_gate()` answers with that context. An
+  admin's downloads are kept in social/admin-{user id}/ like the plan
+  tools'. **No year-to-date switch (Nikki, 2026-10-19):** a town
   with under ten sales in the month used to flip the card to YTD figures,
   whose longer labels wrapped and pushed the third row off the card
   (Snowmass Village, September 2026); now every card shows the month's own
