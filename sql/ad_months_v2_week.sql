@@ -1,5 +1,5 @@
 -- ad_months_v2_week.sql
--- STATUS: not yet run
+-- STATUS: run 2026-12-02 (Nikki, TablePlus; checked: sold_by has week, Impact $500 per week, Sticky Anchor $750)
 --
 -- Advertising by month: a position can be sold PER WEEK (Nikki, 2026-12-02:
 -- "the Impact space is billed weekly, so let's add a per week option and I
