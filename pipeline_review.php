@@ -129,9 +129,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $city       = trim($_POST['city']        ?? '') ?: null;
             $agents     = trim($_POST['agent_names'] ?? '') ?: null;
             $status     = pl_map_status($row['status_category'], $row['status_label']);
+            // The Status chosen on the card wins over what Paperless last sent (Nikki, 2026-12-02:
+            // Paperless can lag a closing, and the Hot Sheet should not wait for it). When Paperless
+            // catches up the deal comes back to the queue with its own status preselected.
+            $pp_status  = $status;
+            if (in_array($_POST['status'] ?? '', ['Active', 'Pending', 'Closed', 'Fell Through'], true)) $status = $_POST['status'];
             $notes      = trim($_POST['notes'] ?? '') ?: null;
             $area_key   = $pick_area($_POST['area_key'] ?? '');   // blank = take the MLS match's area below
             $success_extra = '';   // appended to the flash by the branches below
+            $success_extra_status = '';   // set when the card's Status differs from Paperless's
 
             // Price rules: a pending deal publishes no figure — the contract
             // price stays confidential until closing. On close, the sale price
@@ -141,6 +147,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($status === 'Closed') {
                 $close_price = ($row['sale_price'] !== null && $row['sale_price'] !== '')
                              ? (float)$row['sale_price'] : null;
+                // The Sold price box, when filled, is the figure (it opens with Paperless's contract price).
+                $typed = preg_replace('/[^0-9.]/', '', (string)($_POST['close_price'] ?? ''));
+                if ($typed !== '' && (float)$typed > 0) $close_price = (float)$typed;
+            }
+            if ($status !== null && $status !== $pp_status) {
+                $success_extra_status = ' Status set here to ' . $status . ' (Paperless says ' . ($row['status_label'] ?: $row['status_category'] ?: 'nothing') . ').';
             }
 
             if ($status === null) {
@@ -282,7 +294,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     }
                     $success = 'Added to the hot sheet as '
                              . ($entry_type === 'buyer_rep' ? 'Buyer Representation' : 'a Pocket Listing')
-                             . '. (' . implode('; ', $bits) . ')' . $success_extra;
+                             . '. (' . implode('; ', $bits) . ')' . $success_extra . $success_extra_status;
                 }
             }
         }
@@ -591,6 +603,19 @@ sort($mh_cities);
         <?php endif; ?>
       </div>
       <div class="frow">
+        <?php // Status is Paperless's unless changed here; Sold price shows only for Closed (2026-12-02). ?>
+        <div class="f1" style="flex:0 0 220px;"><label>Status</label>
+          <select name="status" onchange="var p=this.form.querySelector('.sold-price'); if (p) p.style.display = this.value === 'Closed' ? '' : 'none';">
+            <?php if ($status === null): ?><option value="">Paperless: <?= h($t['status_label'] ?: $t['status_category'] ?: 'no status') ?></option><?php endif; ?>
+            <?php foreach (['Active', 'Pending', 'Closed', 'Fell Through'] as $st): ?>
+              <option value="<?= h($st) ?>" <?= $st === $status ? 'selected' : '' ?>><?= h($st) ?></option>
+            <?php endforeach; ?>
+          </select></div>
+        <div class="f1 sold-price" style="flex:0 0 220px;<?= $status === 'Closed' ? '' : 'display:none;' ?>"><label>Sold price</label>
+          <input type="text" name="close_price" inputmode="decimal"
+                 value="<?= ($t['sale_price'] !== null && $t['sale_price'] !== '') ? h(number_format((float)$t['sale_price'], 0)) : '' ?>"></div>
+      </div>
+      <div class="frow">
         <div class="f1"><label>Agents</label>
           <input type="text" name="agent_names" id="agents-<?= (int)$t['id'] ?>" value="<?= h($t['agent_names']) ?>">
           <?php $hint = pr_conditional_hint($t['payload'] ?? null, $conditional);
@@ -624,11 +649,9 @@ sort($mh_cities);
       </div>
       <?php endif; ?>
       <div class="frow">
-        <?php if ($status !== null): ?>
         <button class="pbtn btn-go" type="submit">
           <?= $is_repromote ? 'Update hot sheet entry' : 'Add to hot sheet' ?>
         </button>
-        <?php endif; ?>
         <?php // Say which of the two things Dismiss will do — a promoted entry
               // is coming off the hot sheet, which is not obvious from "Dismiss" ?>
         <button class="pbtn btn-no" type="submit" name="_action" value="reject" formnovalidate
