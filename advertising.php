@@ -85,8 +85,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($rate === false)            $flash(false, 'The rate is a number.', $to);
             if ($sold === 'week' && !mk_enum_has($conn, 'marketing_ad_buys', 'sold_by', 'week')) $flash(false, 'Per week needs sql/ad_months_v2_week.sql, which has not been run yet.', $to);
             if ($imp !== null && $imp <= 0) $imp = null;
+            $has_qty = mk_column_exists($conn, 'marketing_ad_buys', 'qty');        // sql/ad_months_v3_qty.sql
+            if ($has_qty && !preg_match('/^\d{0,2}$/', $p('qty')))                $flash(false, 'How many is a number.', $to);
             $f = ['name' => $name, 'sold_by' => $sold, 'weekdays' => $days !== '' ? $days : null, 'rate' => $rate, 'impressions' => $sold === 'month' ? $imp : null,
                   'sizes' => $sizes !== '' ? mb_substr($sizes, 0, 255) : null];
+            if ($has_qty) $f['qty'] = max(1, (int)$p('qty'));
             if ($action === 'buy_add') {
                 $r = $conn->query("SELECT COALESCE(MAX(sort_order), 0) + 10 FROM marketing_ad_buys WHERE platform = '" . $conn->real_escape_string($plat) . "'");
                 mkad_insert($conn, 'marketing_ad_buys', $f + ['platform' => $plat, 'sort_order' => (int)($r ? $r->fetch_row()[0] : 10)]);
@@ -254,7 +257,7 @@ $buys  = $ready ? mkad_buys($conn) : [];
 $prev  = mkad_ym_shift($ym, -1); $next = mkad_ym_shift($ym, 1);
 $day_names = mkad_weekday_names();
 
-/** How a position is sold, in a few words: "Wednesday and Saturday · $150 per day", "80,000 impressions per month · $1,360 per month". */
+/** How a position is sold, in a few words: "Wednesday and Saturday · $150 per day", "80,000 impressions per month · $1,360 per month", "$750 per month x 2". */
 $buy_terms = function (array $b) use ($day_names): string {
     $bits = [];
     if ($b['sold_by'] === 'day') {
@@ -269,7 +272,7 @@ $buy_terms = function (array $b) use ($day_names): string {
         if ($b['rate'] !== null) $bits[] = mkad_money((float)$b['rate']) . ' per month';
         if (!$bits) $bits[] = 'Sold per month';
     }
-    return implode(' · ', $bits);
+    return implode(' · ', $bits) . (mkad_qty($b) > 1 ? ' x ' . mkad_qty($b) : '');
 };
 /** The sizes a position's ad needs, as a list. */
 $buy_sizes = fn(array $b): array => array_values(array_filter(array_map('trim', explode(',', (string)($b['sizes'] ?? ''))), 'strlen'));
@@ -362,7 +365,8 @@ if ($view === 'buys') {
 
     /** A buy's form fields. $b: the row, or [] for a new one. */
     $week_ok = mk_enum_has($conn, 'marketing_ad_buys', 'sold_by', 'week');      // sql/ad_months_v2_week.sql
-    $buy_fields = function (array $b, string $n) use ($e, $outlets, $day_names, $week_ok): string {
+    $qty_ok  = mk_column_exists($conn, 'marketing_ad_buys', 'qty');           // sql/ad_months_v3_qty.sql
+    $buy_fields = function (array $b, string $n) use ($e, $outlets, $day_names, $week_ok, $qty_ok): string {
         $sold = (string)($b['sold_by'] ?? 'day');
         $on   = mkad_weekdays($b['weekdays'] ?? '');
         ob_start(); ?>
@@ -381,6 +385,7 @@ if ($view === 'buys') {
               <option value="month"<?= $sold === 'month' ? ' selected' : '' ?>>Per month</option>
             </select></label>
           <label>Rate <input type="text" name="rate" class="num" inputmode="decimal" value="<?= $e(isset($b['rate']) ? rtrim(rtrim((string)$b['rate'], '0'), '.') : '') ?>" autocomplete="off"></label>
+          <?php if ($qty_ok): ?><label>How many <input type="text" name="qty" class="num" inputmode="numeric" maxlength="2" value="<?= mkad_qty($b) ?>" autocomplete="off"></label><?php endif; ?>
           <label class="js-month-only">Impressions <input type="text" name="impressions" class="num" inputmode="numeric" value="<?= $e($b['impressions'] ?? '') ?>" autocomplete="off"></label>
         </div>
         <div class="av-row av-days js-day-only">
@@ -779,7 +784,7 @@ $money_fields = function (array $buy, ?array $s, ?float $left = null) use ($e, $
       <details class="av-add"><summary class="av-btn soft"><i class="ti ti-plus"></i> Add</summary>
         <form method="post" action="advertising.php?m=<?= $e($ym) ?>" enctype="multipart/form-data" class="av-form">
           <?= $hid ?><input type="hidden" name="ad_action" value="slot_add"><input type="hidden" name="buy_id" value="<?= (int)$bid ?>">
-          <?= $money_fields($buy, null, ($buy['sold_by'] === 'month' && $buy['rate'] !== null && (float)$buy['rate'] - $sum > 0.004) ? (float)$buy['rate'] - $sum : null) ?>
+          <?= $money_fields($buy, null, mkad_left($buy, $sum)) ?>
           <?= $art_fields($buy) ?>
           <div class="av-go"><button type="submit" class="av-btn">Add</button></div>
         </form>

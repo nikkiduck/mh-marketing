@@ -761,6 +761,25 @@ function mkad_creative_links(array $creative): array {
 }
 
 /**
+ * How many of a position are bought (Nikki, 2026-12-02: "x 2" for the footer, which has two rotations): 1
+ * unless marketing_ad_buys.qty (sql/ad_months_v3_qty.sql) says more. The rate and impressions are for ONE.
+ */
+function mkad_qty(array $buy): int {
+    return max(1, (int)($buy['qty'] ?? 1));
+}
+
+/**
+ * The amount a new ad in a per-month position opens with, given what its ads already add up to: one of the
+ * position, or what is left of them all when that is less. Null when there is no rate or nothing is left.
+ */
+function mkad_left(array $buy, float $sum): ?float {
+    if (($buy['sold_by'] ?? '') !== 'month' || ($buy['rate'] ?? null) === null) return null;
+    $rate = (float)$buy['rate'];
+    $left = $rate * mkad_qty($buy) - $sum;
+    return $left > 0.004 ? min($rate, $left) : null;
+}
+
+/**
  * A month ad's part of its position, for a by-month position: its share of the dollars, 0 to 1, or null when
  * there are none. The whole is the position's monthly rate when it has one and the ads do not go over it (so
  * $965 of a $1,360 position is 71% before the other ad is added), else what the ads add up to.

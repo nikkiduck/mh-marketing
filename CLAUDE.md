@@ -641,6 +641,13 @@ of Site, Parallax and Aspen Daily News Impact, Leaderboard, Sticky Anchor.
   name of one piece of art.
   The company's account is forced to Mont Haus pays; anyone else needs a
   choice (Agent, Mont Haus, Split with both amounts).
+- **A position bought more than once** (2026-12-02, "x 2" for the footer's
+  two rotations; `sql/ad_months_v3_qty.sql`): the "How many" box on Buys
+  writes `marketing_ad_buys.qty` (`mkad_qty()`, 1 without the column), and
+  the position reads "$750 per month x 2". The rate and impressions stay
+  those of ONE. It moves no money: it only changes what a new ad's Amount
+  opens with (`mkad_left()`: one of the position, or what is left of them
+  all when that is less).
 - **A position may change how it is sold; its ads keep their cost until each
   is edited.** Every ad is shown by how IT is charged (`mkad_ad_terms()`:
   day, week or month, read from the row). Its Edit form asks in the
@@ -696,7 +703,7 @@ of Site, Parallax and Aspen Daily News Impact, Leaderboard, Sticky Anchor.
   months; print and other ads are not on the month page; the agent portal
   lists one row per month (no grouping); no report across months.
 
-Before changing any of it: `php tests/test_ad_months.php` (137 assertions,
+Before changing any of it: `php tests/test_ad_months.php` (149 assertions,
 loads the real functions) and `php tests/test_campaign_billing.php`. To try
 the pages without touching live data (how it was tested, uploads included):
 on the server, a private MariaDB under /tmp (`mariadbd --no-defaults
