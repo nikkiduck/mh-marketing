@@ -1,5 +1,5 @@
 -- ad_months_v1.sql
--- STATUS: not yet run
+-- STATUS: run 2026-12-02 (Nikki, TablePlus; tables created 16:53 UTC)
 --
 -- Advertising by month (Nikki, 2026-12-02: "How can we overhaul the
 -- advertising tracking in Marketing to make it easy and clear, both for
