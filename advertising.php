@@ -74,7 +74,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $id   = (int)$p('id');
             $name = mb_substr((string)preg_replace('/\s+/', ' ', $p('name')), 0, 120);
             $plat = $p('platform');
-            $sold = $p('sold_by') === 'day' ? 'day' : 'month';
+            $sold = in_array($p('sold_by'), ['day', 'week'], true) ? $p('sold_by') : 'month';
             $rate = mkad_num($p('rate')); $imp = $p('impressions') === '' ? null : (int)str_replace(',', '', $p('impressions'));
             $days = $sold === 'day' ? implode(',', mkad_weekdays(implode(',', array_map('strval', (array)($_POST['weekdays'] ?? []))))) : '';
             $sizes = implode(', ', array_filter(array_map(fn($s) => mb_substr(trim((string)preg_replace('/[^A-Za-z0-9 ._-]+/', ' ', $s)), 0, 40), explode(',', $p('sizes'))), 'strlen'));
@@ -83,6 +83,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($name === '')               $flash(false, 'Give the position a name.', $to);
             if (!isset($outlets[$plat]))    $flash(false, 'Choose the paper.', $to);
             if ($rate === false)            $flash(false, 'The rate is a number.', $to);
+            if ($sold === 'week' && !mk_enum_has($conn, 'marketing_ad_buys', 'sold_by', 'week')) $flash(false, 'Per week needs sql/ad_months_v2_week.sql, which has not been run yet.', $to);
             if ($imp !== null && $imp <= 0) $imp = null;
             $f = ['name' => $name, 'sold_by' => $sold, 'weekdays' => $days !== '' ? $days : null, 'rate' => $rate, 'impressions' => $sold === 'month' ? $imp : null,
                   'sizes' => $sizes !== '' ? mb_substr($sizes, 0, 255) : null];
@@ -91,13 +92,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 mkad_insert($conn, 'marketing_ad_buys', $f + ['platform' => $plat, 'sort_order' => (int)($r ? $r->fetch_row()[0] : 10)]);
                 $flash(true, $outlets[$plat] . ' ' . $name . ' was added.', $to);
             }
-            // How it is sold stays as it is once ads hang off it: their money is kept in that shape.
+            // How it is sold may change (2026-12-02: Impact went from by the month to per week). Each ad keeps its
+            // own cost as it is; Edit on an ad in this month or a later one then asks for the new numbers.
             $r = $conn->query("SELECT COUNT(*) FROM marketing_campaigns WHERE buy_id = {$id}");
-            if ((int)($r ? $r->fetch_row()[0] : 0) > 0 && $sold !== (string)$buys[$id]['sold_by']) {
-                $flash(false, 'This position already has ads, so how it is sold stays as it is. Add a new position for the new terms.', $to);
-            }
+            $has_ads = (int)($r ? $r->fetch_row()[0] : 0) > 0 && $sold !== (string)$buys[$id]['sold_by'];
             mkad_update($conn, 'marketing_ad_buys', $id, $f + ['is_active' => isset($_POST['is_active']) ? 1 : 0]);
-            $flash(true, $name . ' was saved.', $to);
+            $flash(true, $name . ' was saved.' . ($has_ads ? ' The ads already in it keep their cost until you edit them.' : ''), $to);
         }
 
         // ── The paper's page ──
@@ -113,7 +113,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($action === 'copy') {
             $n = mkad_copy_month($conn, $ym, $buys);
             $next = mkad_ym_shift($ym, 1);
-            $flash($n > 0, $n > 0 ? ($n === 1 ? '1 ad was' : $n . ' ads were') . ' copied from ' . mkad_month_label($ym) . '. Change what differs.'
+            $flash($n > 0, $n > 0 ? ($n === 1 ? '1 ad was' : $n . ' ads were') . ' copied from ' . mkad_month_label($ym) . '. Edit what differs.'
                                   : 'Nothing was left to copy from ' . mkad_month_label($ym) . '.', 'advertising.php?m=' . $next);
         }
 
@@ -130,6 +130,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $buy = $buys[(int)$p('buy_id')] ?? null;
             if (!$buy) $flash(false, 'That position was not found.', $back);
             $files = $action === 'slot_add' ? array_merge(mkad_posted_files('art'), mkad_posted_files('more')) : [];
+            if ($action === 'slot_set' && ($cur = mkad_slots($conn, 'c.id = ' . (int)$p('cid'))[(int)$p('cid')] ?? null)) $buy = mkad_form_terms($buy, $cur);
             $conn->begin_transaction();
             [$cid, $why] = mkad_slot_save($conn, $buy, $ym, $_POST, mkad_accounts($conn), $action === 'slot_set' ? (int)$p('cid') : 0);
             if ($why === '' && $action === 'slot_add' && ($files || $p('cr_name') !== '')) {
@@ -253,18 +254,20 @@ $buys  = $ready ? mkad_buys($conn) : [];
 $prev  = mkad_ym_shift($ym, -1); $next = mkad_ym_shift($ym, 1);
 $day_names = mkad_weekday_names();
 
-/** How a position is sold, in a few words: "Wednesday and Saturday · $150 a day", "80,000 impressions a month · $1,360 a month". */
+/** How a position is sold, in a few words: "Wednesday and Saturday · $150 per day", "80,000 impressions per month · $1,360 per month". */
 $buy_terms = function (array $b) use ($day_names): string {
     $bits = [];
     if ($b['sold_by'] === 'day') {
         $d = array_map(fn($i) => $day_names[$i], mkad_weekdays($b['weekdays'] ?? ''));
         if ($d) $bits[] = count($d) > 1 ? implode(', ', array_slice($d, 0, -1)) . ' and ' . end($d) : $d[0];
-        if ($b['rate'] !== null) $bits[] = mkad_money((float)$b['rate']) . ' a day';
+        if ($b['rate'] !== null) $bits[] = mkad_money((float)$b['rate']) . ' per day';
         if (!$bits) $bits[] = 'Sold per day';
+    } elseif ($b['sold_by'] === 'week') {
+        $bits[] = $b['rate'] !== null ? mkad_money((float)$b['rate']) . ' per week' : 'Sold per week';
     } else {
-        if (!empty($b['impressions'])) $bits[] = number_format((int)$b['impressions']) . ' impressions a month';
-        if ($b['rate'] !== null) $bits[] = mkad_money((float)$b['rate']) . ' a month';
-        if (!$bits) $bits[] = 'Sold by the month';
+        if (!empty($b['impressions'])) $bits[] = number_format((int)$b['impressions']) . ' impressions per month';
+        if ($b['rate'] !== null) $bits[] = mkad_money((float)$b['rate']) . ' per month';
+        if (!$bits) $bits[] = 'Sold per month';
     }
     return implode(' · ', $bits);
 };
@@ -358,7 +361,8 @@ if ($view === 'buys') {
     if (!$ready) { echo '<p class="av-flash err">Not set up yet. Run <code>sql/ad_months_v1.sql</code> in TablePlus, then open this page again.</p>'; admin_tool_footer(); exit; }
 
     /** A buy's form fields. $b: the row, or [] for a new one. */
-    $buy_fields = function (array $b, string $n) use ($e, $outlets, $day_names): string {
+    $week_ok = mk_enum_has($conn, 'marketing_ad_buys', 'sold_by', 'week');      // sql/ad_months_v2_week.sql
+    $buy_fields = function (array $b, string $n) use ($e, $outlets, $day_names, $week_ok): string {
         $sold = (string)($b['sold_by'] ?? 'day');
         $on   = mkad_weekdays($b['weekdays'] ?? '');
         ob_start(); ?>
@@ -373,7 +377,8 @@ if ($view === 'buys') {
           <label>Sold
             <select name="sold_by" class="js-sold">
               <option value="day"<?= $sold === 'day' ? ' selected' : '' ?>>Per day</option>
-              <option value="month"<?= $sold === 'month' ? ' selected' : '' ?>>By the month</option>
+              <?php if ($week_ok || $sold === 'week'): ?><option value="week"<?= $sold === 'week' ? ' selected' : '' ?>>Per week</option><?php endif; ?>
+              <option value="month"<?= $sold === 'month' ? ' selected' : '' ?>>Per month</option>
             </select></label>
           <label>Rate <input type="text" name="rate" class="num" inputmode="decimal" value="<?= $e(isset($b['rate']) ? rtrim(rtrim((string)$b['rate'], '0'), '.') : '') ?>" autocomplete="off"></label>
           <label class="js-month-only">Impressions <input type="text" name="impressions" class="num" inputmode="numeric" value="<?= $e($b['impressions'] ?? '') ?>" autocomplete="off"></label>
@@ -406,7 +411,7 @@ if ($view === 'buys') {
         <div class="av-head"><h4><?= $e($b['name']) ?></h4><span class="terms"><?= $e($buy_terms($b)) ?><?= $buy_sizes($b) ? ' · ' . $e(implode(', ', $buy_sizes($b))) : '' ?></span>
           <?php if (empty($b['is_active'])): ?><span class="av-off">Not buying</span><?php endif; ?></div>
         <div class="av-tools">
-          <details><summary class="av-btn soft">Change</summary>
+          <details><summary class="av-btn soft">Edit</summary>
             <form method="post" action="advertising.php?view=buys&amp;m=<?= $e($ym) ?>" class="av-form">
               <?= $hid ?><input type="hidden" name="ad_action" value="buy_set"><input type="hidden" name="id" value="<?= (int)$b['id'] ?>">
               <?= $buy_fields($b, (string)$b['id']) ?>
@@ -422,9 +427,9 @@ if ($view === 'buys') {
     (function () {
       // Per day shows the days; by the month shows Impressions.
       function sync(form) {
-        var day = form.querySelector('.js-sold').value === 'day';
-        form.querySelectorAll('.js-day-only').forEach(function (x) { x.style.display = day ? '' : 'none'; });
-        form.querySelectorAll('.js-month-only').forEach(function (x) { x.style.display = day ? 'none' : ''; });
+        var sold = form.querySelector('.js-sold').value;
+        form.querySelectorAll('.js-day-only').forEach(function (x) { x.style.display = sold === 'day' ? '' : 'none'; });
+        form.querySelectorAll('.js-month-only').forEach(function (x) { x.style.display = sold === 'month' ? '' : 'none'; });
       }
       document.querySelectorAll('form').forEach(function (f) {
         var s = f.querySelector('.js-sold');
@@ -509,7 +514,7 @@ $pays_words = function (array $s): string {
 $art_fields = function (array $buy, string $name = '', string $link = '', bool $need = false) use ($e, $buy_sizes): string {
     ob_start(); ?>
       <div class="av-row">
-        <label class="grow">Ad name <input type="text" name="cr_name" maxlength="160" value="<?= $e($name) ?>" autocomplete="off"></label>
+        <label class="grow">Art name <input type="text" name="cr_name" maxlength="160" value="<?= $e($name) ?>" autocomplete="off"></label>
         <label class="grow">Link <input type="text" name="cr_link" maxlength="500" value="<?= $e($link) ?>" placeholder="https://monthaus.com/…" autocomplete="off" spellcheck="false"></label>
       </div>
       <div class="av-row">
@@ -531,7 +536,12 @@ $money_fields = function (array $buy, ?array $s, ?float $left = null) use ($e, $
     $paid = (string)($s['paid_by'] ?? '');
     $num  = fn($v) => $v === null || $v === '' ? '' : rtrim(rtrim(number_format((float)$v, 2, '.', ''), '0'), '.');
     $corp = $s && ($s['who_type'] ?? '') === 'corporate';
+    $buy  = mkad_form_terms($buy, $s);                      // the position's terms today (a past month keeps its own)
+    $own  = $s ? mkad_ad_terms($s) : '';                    // how this ad is charged now
     ob_start(); ?>
+      <?php if ($s): /* the ad's own name: what the agent's Advertising tab and their portal call it */ ?>
+      <div class="av-row"><label class="grow">Ad name <input type="text" name="name" maxlength="160" value="<?= $e($s['name'] ?? '') ?>" autocomplete="off"></label></div>
+      <?php endif; ?>
       <div class="av-row">
         <label class="grow">Who
           <select name="intake_id" class="js-who" required>
@@ -547,10 +557,18 @@ $money_fields = function (array $buy, ?array $s, ?float $left = null) use ($e, $
             <?php if ($s && ($wd === null || $wd === '')): ?><option value="" selected>By number of days</option><?php endif; ?>
           </select></label>
         <?php endif; ?>
-        <label>Rate <input type="text" name="rate" class="num" inputmode="decimal" value="<?= $e($num($s ? $s['unit_rate'] : $buy['rate'])) ?>" autocomplete="off"></label>
-        <label>Days <input type="text" name="days" class="num" inputmode="decimal" value="<?= $e($num($s['row']['units'] ?? null)) ?>" placeholder="<?= $days ? 'calendar' : '' ?>" autocomplete="off"></label>
+        <label>Per day <input type="text" name="rate" class="num" inputmode="decimal" value="<?= $e($num($own === 'day' ? $s['unit_rate'] : $buy['rate'])) ?>" autocomplete="off"></label>
+        <label>Days <input type="text" name="days" class="num" inputmode="decimal" value="<?= $e($num($own === 'day' ? ($s['row']['units'] ?? null) : null)) ?>" placeholder="<?= $days ? 'calendar' : '' ?>" autocomplete="off"></label>
+        <?php elseif ($buy['sold_by'] === 'week'):
+            // Weeks: what was typed. An ad still charged by the month whose amount is a whole number of weeks at
+            // the position's rate ($2,000 at $500 a week) opens as that many weeks, to be checked and saved.
+            $wk = $own === 'week' ? ($s['row']['units'] ?? null) : null;
+            $wr = (float)($buy['rate'] ?? 0); $wa = (float)($s['row']['amount'] ?? 0);
+            if ($own === 'month' && $wr > 0 && $wa > 0 && abs($wa / $wr - round($wa / $wr)) < 0.0001) $wk = round($wa / $wr); ?>
+        <label>Per week <input type="text" name="rate" class="num" inputmode="decimal" value="<?= $e($num($own === 'week' ? $s['unit_rate'] : $buy['rate'])) ?>" autocomplete="off"></label>
+        <label>Weeks <input type="text" name="weeks" class="num" inputmode="decimal" value="<?= $e($num($wk)) ?>" autocomplete="off"></label>
         <?php else: ?>
-        <label>Amount <input type="text" name="amount" class="num" inputmode="decimal" value="<?= $e($num($s ? ($s['row']['amount'] ?? null) : $left)) ?>"<?= $buy['rate'] !== null ? ' placeholder="' . $e($num($buy['rate'])) . '"' : '' ?> autocomplete="off"></label>
+        <label>Amount <input type="text" name="amount" class="num" inputmode="decimal" value="<?= $e($num($s ? ($own === 'month' ? ($s['row']['amount'] ?? null) : null) : $left)) ?>"<?= $buy['rate'] !== null ? ' placeholder="' . $e($num($buy['rate'])) . '"' : '' ?> autocomplete="off"></label>
         <?php endif; ?>
         <label class="js-pays"<?= $corp ? ' style="display:none"' : '' ?>>Who pays
           <select name="paid_by" class="js-paid">
@@ -657,11 +675,13 @@ $money_fields = function (array $buy, ?array $s, ?float $left = null) use ($e, $
       <?php foreach ($rows as $cid => $s):
           $c = $s['cost'];
           // What it has of the position: its days, or its share of the dollars.
-          if ($buy['sold_by'] === 'day') {
+          if (($own = mkad_ad_terms($s)) !== 'month') {
               $n = $c ? (float)$c['units'] : 0.0;
               $nd = rtrim(rtrim(number_format($n, 2, '.', ''), '0'), '.');
               $part = (($s['unit_weekday'] ?? '') !== '' && $s['unit_weekday'] !== null ? $day_names[(int)$s['unit_weekday']] . ' · ' : '')
-                    . ($c ? $nd . ($n == 1.0 ? ' day' : ' days') . ' at ' . mkad_money((float)$c['rate']) : 'No days this month');
+                    . (!$c ? 'No days this month'
+                       : (!$c['set'] ? mkad_money((float)$c['rate']) . ' per ' . $own
+                                     : $nd . ' ' . $own . ($n == 1.0 ? '' : 's') . ' at ' . mkad_money((float)$c['rate'])));
           } else {
               // A share is shown only for a position bought as a number of impressions, which its ads divide.
               $sh = !empty($buy['impressions']) ? mkad_share($s, $rows, $buy['rate'] !== null ? (float)$buy['rate'] : null) : null;
@@ -700,7 +720,7 @@ $money_fields = function (array $buy, ?array $s, ?float $left = null) use ($e, $
         </div>
         <div class="av-cost">
           <?php if (!$c): ?><b>$0</b>
-          <?php elseif (!$c['set']): ?><span class="av-chip amber">Amount not set</span>
+          <?php elseif (!$c['set']): ?><span class="av-chip amber"><?= ['week' => 'Weeks not set', 'day' => 'Days not set'][mkad_ad_terms($s)] ?? 'Amount not set' ?></span>
           <?php else: ?><b><?= $e(mkad_money((float)$c['amount'])) ?></b><?php endif; ?>
           <?php if ($c && ($pw = $pays_words($s)) !== ''): ?><div class="pays"><?= $e($pw) ?></div><?php endif; ?>
           <?php if ($c && ($s['who_type'] ?? '') !== 'corporate' && empty($c['paid_by'])): ?><div><span class="av-chip amber">Who pays not chosen</span></div><?php endif; ?>
@@ -709,7 +729,7 @@ $money_fields = function (array $buy, ?array $s, ?float $left = null) use ($e, $
           <?php if ($slot_has && count($s['creatives']) > 1): ?><div class="pays"><?= $e(mk_ad_stats_text($slot_n)) ?> in all</div><?php endif; ?>
         </div>
         <div class="av-tools">
-          <details><summary class="av-btn soft">Change</summary>
+          <details><summary class="av-btn soft">Edit</summary>
             <form method="post" action="advertising.php?m=<?= $e($ym) ?>" class="av-form">
               <?= $hid ?><input type="hidden" name="ad_action" value="slot_set"><input type="hidden" name="cid" value="<?= (int)$cid ?>"><input type="hidden" name="buy_id" value="<?= (int)$bid ?>">
               <?= $money_fields($buy, $s) ?>
@@ -731,7 +751,7 @@ $money_fields = function (array $buy, ?array $s, ?float $left = null) use ($e, $
             </form>
           </details>
           <?php foreach ($s['creatives'] as $cr): $crn = trim((string)($cr['name'] ?? '')) !== '' ? (string)$cr['name'] : 'art'; ?>
-          <details><summary class="av-btn soft">Edit <?= $e($crn) ?></summary>
+          <details><summary class="av-btn soft">Edit art<?= count($s['creatives']) > 1 ? ': ' . $e($crn) : '' ?></summary>
             <form method="post" action="advertising.php?m=<?= $e($ym) ?>" enctype="multipart/form-data" class="av-form">
               <?= $hid ?><input type="hidden" name="ad_action" value="cr_set"><input type="hidden" name="cid" value="<?= (int)$cid ?>"><input type="hidden" name="crid" value="<?= (int)$cr['id'] ?>">
               <?= $art_fields($buy, (string)($cr['name'] ?? ''), (string)($cr['link'] ?? '')) ?>
@@ -759,7 +779,7 @@ $money_fields = function (array $buy, ?array $s, ?float $left = null) use ($e, $
       <details class="av-add"><summary class="av-btn soft"><i class="ti ti-plus"></i> Add</summary>
         <form method="post" action="advertising.php?m=<?= $e($ym) ?>" enctype="multipart/form-data" class="av-form">
           <?= $hid ?><input type="hidden" name="ad_action" value="slot_add"><input type="hidden" name="buy_id" value="<?= (int)$bid ?>">
-          <?= $money_fields($buy, null, ($buy['sold_by'] !== 'day' && $buy['rate'] !== null && (float)$buy['rate'] - $sum > 0.004) ? (float)$buy['rate'] - $sum : null) ?>
+          <?= $money_fields($buy, null, ($buy['sold_by'] === 'month' && $buy['rate'] !== null && (float)$buy['rate'] - $sum > 0.004) ? (float)$buy['rate'] - $sum : null) ?>
           <?= $art_fields($buy) ?>
           <div class="av-go"><button type="submit" class="av-btn">Add</button></div>
         </form>

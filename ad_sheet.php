@@ -127,12 +127,12 @@ $self = 'ad_sheet.php?k=' . $key;
     <h2><?= $e($buy['name']) ?></h2>
     <?php if ($sizes): ?><p class="terms"><?= $e(implode(', ', $sizes)) ?></p><?php endif; ?>
     <?php foreach ($rows as $cid => $s):
-        if ($buy['sold_by'] === 'day') {
-            $days = mkad_run_days($s);
+        if (($own = mkad_ad_terms($s)) !== 'month') {
+            $days = $own === 'day' ? mkad_run_days($s) : [];
             $n    = $s['cost'] ? (float)$s['cost']['units'] : 0.0;
             $nd   = rtrim(rtrim(number_format($n, 2, '.', ''), '0'), '.');
             $part = $days ? $day_names[(int)$s['unit_weekday']] . 's: ' . implode(', ', $days)
-                          : ($n > 0 ? $nd . ($n == 1.0 ? ' day' : ' days') : '');
+                          : ($n > 0 ? $nd . ' ' . $own . ($n == 1.0 ? '' : 's') : '');
             if ($days && $n > 0 && abs($n - count($days)) > 0.001) $part = $nd . ($n == 1.0 ? ' day' : ' days') . ' on a ' . $day_names[(int)$s['unit_weekday']];
         } else {
             // A share is shown only for a position bought as a number of impressions, which its ads divide.

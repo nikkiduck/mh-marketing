@@ -615,23 +615,41 @@ of Site, Parallax and Aspen Daily News Impact, Leaderboard, Sticky Anchor.
   once `sql/ad_months_v1.sql` has run). `?m=YYYY-MM` is a month: each paper,
   each position, who has it, the art, cost, who pays, clicks and leads.
   `?view=buys` lists the positions (`marketing_ad_buys`: paper, name, sold per
-  day with its weekdays or by the month, rate, impressions, art sizes). All
-  helpers are `mkad_*` in `inc/ad_months.php`.
+  day with its weekdays, per week or per month, rate, impressions, art
+  sizes). All helpers are `mkad_*` in `inc/ad_months.php`. On screen it is
+  always "per day", "per week", "per month" (Nikki, 2026-12-02: not "a
+  day" or "by the month"), and the button that opens a form says Edit
+  ("Edit art" for the art).
 - **A month ad is an ordinary `marketing_campaigns` row** with `buy_id` and
   `ym` set and its dates inside that month. So `mh_agent_financials()`,
   Billing, the agent's Advertising tab and the agent portal read it with no
   change, and the one money function was not touched. Only
-  `mkad_slot_save()` writes one, in one of two shapes: per day =
-  `per_unit` + `unit_rate` + `unit_weekday` (a typed day count goes in the
-  month row's `units`; blank = the calendar's count); by the month =
-  `monthly` with the dollars in its `marketing_campaign_months` row (`budget`
-  mirrors it for the portal's "$750/mo"). No amount = not set = bills
-  nothing, amber on the page. A mid-month start is the amount she types.
+  `mkad_slot_save()` writes one, in one of three shapes: per day =
+  `per_unit` + `unit_rate` + `unit_weekday` + `unit_label` day (a typed day
+  count goes in the month row's `units`; blank = the calendar's count); per
+  week (2026-12-02, `sql/ad_months_v2_week.sql`; Aspen Daily News Impact,
+  $500) = `per_unit` + `unit_rate` + `unit_label` week, no weekday, with the
+  number of weeks TYPED in the month row's `units` (no calendar counts
+  weeks, and Copy does not carry them: the copy shows "Weeks not set" and
+  bills nothing until she types them); per month = `monthly` with the
+  dollars in its `marketing_campaign_months` row (`budget` mirrors it for
+  the portal's "$750/mo"). No amount = not set = bills nothing, amber on
+  the page. A mid-month start is the amount she types.
+  The Edit form also holds the **Ad name** (what the agent's Advertising tab
+  and portal call the ad; cleared = the position's own name, and a per-day
+  ad's automatic name still follows its day) and the Note. "Art name" is the
+  name of one piece of art.
   The company's account is forced to Mont Haus pays; anyone else needs a
   choice (Agent, Mont Haus, Split with both amounts).
-- **A position cannot change how it is sold, or its paper, once it has ads**
-  (their money is kept in that shape): add a new position for new terms.
-  "Still buying" unticked keeps its history and leaves it out of Copy.
+- **A position may change how it is sold; its ads keep their cost until each
+  is edited.** Every ad is shown by how IT is charged (`mkad_ad_terms()`:
+  day, week or month, read from the row). Its Edit form asks in the
+  position's terms today (`mkad_form_terms()`), except an ad in a past month
+  charged another way, which keeps its own: history is edited as it was
+  billed. An ad per month whose amount is a whole number of weeks at the
+  position's rate opens as that many weeks, to check and save. A position
+  cannot change its paper once it has ads. "Still buying" unticked keeps its
+  history and leaves it out of Copy.
 - **Art** is a `marketing_ad_creatives` row on the month ad (name, link, run
   from/to) with its files in `marketing_campaign_assets.creative_id`.
   "Replace art" ends what is running the day before and starts the new art
@@ -678,7 +696,7 @@ of Site, Parallax and Aspen Daily News Impact, Leaderboard, Sticky Anchor.
   months; print and other ads are not on the month page; the agent portal
   lists one row per month (no grouping); no report across months.
 
-Before changing any of it: `php tests/test_ad_months.php` (126 assertions,
+Before changing any of it: `php tests/test_ad_months.php` (137 assertions,
 loads the real functions) and `php tests/test_campaign_billing.php`. To try
 the pages without touching live data (how it was tested, uploads included):
 on the server, a private MariaDB under /tmp (`mariadbd --no-defaults

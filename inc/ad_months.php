@@ -98,6 +98,23 @@ function mkad_money(float $n): string {
 /** The papers a buy can be at: [key => name]. */
 function mkad_outlets(): array { return mk_ad_outlets(); }
 
+/** How one ad is charged, read from its own row: 'day', 'week' or 'month'. */
+function mkad_ad_terms(array $slot): string {
+    if (($slot['billing_mode'] ?? '') !== 'per_unit') return 'month';
+    return strtolower(trim((string)($slot['unit_label'] ?? ''))) === 'week' ? 'week' : 'day';
+}
+/**
+ * The terms an ad's form uses: the position's, as it is sold today. So when a position changes (Impact, by the
+ * month, then by the week) an ad keeps its cost until it is edited, and Edit asks for the new numbers. An ad in
+ * a month already past that was charged another way keeps its own terms: history is edited as it was billed.
+ */
+function mkad_form_terms(array $buy, ?array $slot, ?string $today_ym = null): array {
+    if (!$slot) return $buy;
+    $own = mkad_ad_terms($slot);
+    if ($own === (string)($buy['sold_by'] ?? 'month') || (string)($slot['ym'] ?? '') >= ($today_ym ?? date('Y-m'))) return $buy;
+    return ['sold_by' => $own] + $buy;
+}
+
 /** A month ad's name on the agent's tab and portal: the position, and the day for a per-day one. */
 function mkad_slot_name(array $buy, $weekday): string {
     $n = trim((string)$buy['name']);
@@ -224,7 +241,7 @@ function mkad_move_plan(array $c, string $ym, array $ov, array $buy): array {
     if ($mode === 'annual')                        return ['error' => 'It is billed by the year.'];
     if ((string)$buy['platform'] !== (string)$c['platform']) return ['error' => 'That position is at another paper.'];
     $by_day = ($buy['sold_by'] ?? 'month') === 'day';
-    if ($by_day !== ($mode === 'per_unit'))        return ['error' => $by_day ? 'That position is sold per day and this ad is not.' : 'That position is sold by the month and this ad is billed per day.'];
+    if ($by_day !== ($mode === 'per_unit'))        return ['error' => $by_day ? 'That position is sold per day and this ad is not.' : 'That position is sold per month and this ad is billed per day.'];
     $in_place = substr($start, 0, 7) === $ym;
     if ($mode === 'one_time' && !$in_place)        return ['error' => 'It was billed once, in the month it started.'];
     foreach ($ov as $m => $r) {
@@ -455,7 +472,7 @@ function mkad_slot_save(mysqli $conn, array $buy, string $ym, array $in, array $
     $row = ['amount' => null, 'units' => null, 'note' => trim((string)($in['note'] ?? ''))];
     if (($buy['sold_by'] ?? 'month') === 'day') {
         $rate = mkad_num($in['rate'] ?? ''); $days = mkad_num($in['days'] ?? '');
-        if ($rate === false || $rate === null) return [0, 'Type the rate for a day.'];
+        if ($rate === false || $rate === null) return [0, 'Type the amount per day.'];
         if ($days === false) return [0, 'Days is a number.'];
         $allowed = mkad_weekdays($buy['weekdays'] ?? '');
         $wd = ($in['weekday'] ?? '') === '' ? null : (int)$in['weekday'];
@@ -464,6 +481,17 @@ function mkad_slot_save(mysqli $conn, array $buy, string $ym, array $in, array $
         $f += ['billing_mode' => 'per_unit', 'budget' => null, 'unit_rate' => $rate, 'unit_weekday' => $wd, 'unit_label' => 'day',
                'name' => mkad_slot_name($buy, $wd)];
         $row['units'] = $days;
+    } elseif (($buy['sold_by'] ?? 'month') === 'week') {
+        // Per week (Nikki, 2026-12-02: "the Impact space is billed weekly ... I put in the amount per week"):
+        // the rate for a week and how many weeks, both typed. No calendar counts weeks: papers count them
+        // their own way, so the number is hers.
+        $rate = mkad_num($in['rate'] ?? ''); $weeks = mkad_num($in['weeks'] ?? '');
+        if ($rate === false || $rate === null) return [0, 'Type the amount per week.'];
+        if ($weeks === false) return [0, 'Weeks is a number.'];
+        if ($weeks === null) return [0, 'Type how many weeks.'];
+        $f += ['billing_mode' => 'per_unit', 'budget' => null, 'unit_rate' => $rate, 'unit_weekday' => null, 'unit_label' => 'week',
+               'name' => mkad_slot_name($buy, null)];
+        $row['units'] = $weeks;
     } else {
         $amount = mkad_num($in['amount'] ?? '');
         if ($amount === false) return [0, 'The amount is a number.'];
@@ -478,8 +506,13 @@ function mkad_slot_save(mysqli $conn, array $buy, string $ym, array $in, array $
         if (mk_column_exists($conn, 'marketing_campaigns', 'medium')) $f['medium'] = 'digital';
         $cid = mkad_insert($conn, 'marketing_campaigns', $f);
     } else {
-        // A moved ad keeps the name it was given; one made here follows its position and day.
-        if (trim((string)$old['name']) !== '' && (string)$old['name'] !== mkad_slot_name($buy, $old['unit_weekday'])) unset($f['name']);
+        // The name: one made here follows its position and day; a moved ad keeps the name it was given; a name
+        // typed in Edit is used as typed. A typed name that is only the old automatic one still follows the day.
+        $was_auto = trim((string)$old['name']) === '' || (string)$old['name'] === mkad_slot_name($buy, $old['unit_weekday']);
+        $typed    = array_key_exists('name', $in) ? mb_substr(trim((string)preg_replace('/\s+/', ' ', (string)$in['name'])), 0, 160) : null;
+        if ($typed !== null && $typed !== '' && $typed !== (string)$old['name']) $f['name'] = $typed;
+        elseif ($typed === '') { /* cleared: back to the position's own name */ }
+        elseif (!$was_auto) unset($f['name']);
         mkad_update($conn, 'marketing_campaigns', $cid, $f);
     }
     mkad_set_month_row($conn, $cid, $ym, $row);

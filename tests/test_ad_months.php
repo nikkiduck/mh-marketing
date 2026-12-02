@@ -139,6 +139,24 @@ ok('$960 of $1,360 is 71%', round(mkad_share($siblings[0], $siblings) * 100), 71
 ok('$400 of $1,360 is 29%', round(mkad_share($siblings[1], $siblings) * 100), 29.0);
 ok('$965 alone in a $1,360 position is 71%', round(mkad_share(['cost' => ['amount' => 965.0]], [['cost' => ['amount' => 965.0]]], 1360.0) * 100), 71.0);
 ok('ads that go over the rate share what they add up to', round(mkad_share(['cost' => ['amount' => 1000.0]], [['cost' => ['amount' => 1000.0]], ['cost' => ['amount' => 1000.0]]], 1360.0) * 100), 50.0);
+// Per week: the rate for a week times the weeks typed; no weeks typed bills nothing and says so.
+$wk = ['billing_mode' => 'per_unit', 'unit_rate' => '500.00', 'unit_weekday' => null, 'unit_label' => 'week', 'budget' => null,
+       'start_date' => '2026-12-01', 'end_date' => '2026-12-31', 'ym' => '2026-12', 'paid_by' => 'broker', 'paid_broker_amount' => null, 'paid_mh_amount' => null];
+$cw = mkad_slot_cost($wk, ['units' => '4', 'amount' => null]);
+ok('4 weeks at $500 is $2,000', $cw['amount'], 2000.0);
+ok('all of it the agent\'s', $cw['parts']['broker'], 2000.0);
+$cw0 = mkad_slot_cost($wk, null);
+ok('no weeks typed bills nothing', $cw0['amount'], 0.0);
+ok('and is flagged as not set', $cw0['set'], false);
+ok('an ad per week reads as week', mkad_ad_terms($wk), 'week');
+ok('an ad per day reads as day', mkad_ad_terms(['billing_mode' => 'per_unit', 'unit_label' => 'day']), 'day');
+ok('an ad by the month reads as month', mkad_ad_terms(['billing_mode' => 'monthly']), 'month');
+$impact = ['id' => 4, 'name' => 'Impact', 'sold_by' => 'week', 'rate' => '500.00', 'weekdays' => null];
+$old_m  = ['billing_mode' => 'monthly', 'ym' => '2026-12'];
+ok('this month: the form asks for the position\'s new terms', mkad_form_terms($impact, $old_m, '2026-12')['sold_by'], 'week');
+ok('a later month too', mkad_form_terms($impact, ['billing_mode' => 'monthly', 'ym' => '2027-01'], '2026-12')['sold_by'], 'week');
+ok('a month already past keeps its own terms', mkad_form_terms($impact, ['billing_mode' => 'monthly', 'ym' => '2026-11'], '2026-12')['sold_by'], 'month');
+ok('a new ad follows the position', mkad_form_terms($impact, null)['sold_by'], 'week');
 ok('nothing given out has no share', mkad_share(['cost' => ['amount' => 0.0]], [['cost' => ['amount' => 0.0]]]), null);
 ok('the Saturdays of December 2026', mkad_run_days($sat), ['Dec 5', 'Dec 12', 'Dec 19', 'Dec 26']);
 
@@ -207,7 +225,7 @@ ok('an ad with no dates', $why(camp(['start_date' => null]), [], buy(), '2026-12
 ok('an ad that ended in November', $why(camp(['start_date' => '2026-09-01', 'end_date' => '2026-11-30']), [], buy(), '2026-12'), 'It does not run in this month.');
 ok('a position at another paper', $why(camp(), [], buy(['platform' => 'aspen_daily']), '2026-12'), 'That position is at another paper.');
 ok('a by-month ad on a per-day position', $why(camp(), [], $marquee, '2026-12'), 'That position is sold per day and this ad is not.');
-ok('a per-day ad on a by-month position', $why(camp(['billing_mode' => 'per_unit', 'unit_rate' => '150.00', 'unit_weekday' => '3']), [], buy(), '2026-12'), 'That position is sold by the month and this ad is billed per day.');
+ok('a per-day ad on a by-month position', $why(camp(['billing_mode' => 'per_unit', 'unit_rate' => '150.00', 'unit_weekday' => '3']), [], buy(), '2026-12'), 'That position is sold per month and this ad is billed per day.');
 ok('a one-time ad after its first month', $why(camp(['billing_mode' => 'one_time', 'budget' => '1000.00', 'start_date' => '2026-11-15', 'end_date' => '2027-03-15']), [], buy(), '2026-12'), 'It was billed once, in the month it started.');
 ok('yearly dues', $why(camp(['billing_mode' => 'annual', 'budget' => '325.00']), [], buy(), '2026-12'), 'It is billed by the year.');
 ok('an ad with a later month already entered', $why(camp(['start_date' => '2026-11-01', 'end_date' => '2027-01-31']), ['2027-01' => mrow('2027-01', ['amount' => '750.00'])], buy(), '2026-12'), 'It has amounts entered after this month.');
