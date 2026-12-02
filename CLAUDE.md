@@ -2186,6 +2186,12 @@ lookup and overwrites photo and link. Deals waiting for review show as a red
 count (`.hdr-badge`, mh-theme.css) on the roster's Hot Sheets button and on
 the Hot Sheets page's Pipeline Review button, as well as the roster chip and
 the email (Nikki, 2026-10-29: the email alone was missed one week).
+Each review card has a Status choice (Active, Pending, Closed, Fell Through;
+Sold price for Closed) that opens on Paperless's status and WINS over it when
+changed (Nikki, 2026-12-02: Paperless can lag a closing). It is written like
+any promote: status, close_price and an hs_manual_listing_changes row. When
+Paperless catches up, the deal returns to the queue with its own status
+preselected. An entry already on the sheet is changed through Re-review.
 pipeline_review.php and pipeline_events.php carry the shared header
 (inc/_nav.php) since 2026-11-12; the review page's own rules sit under
 `.pl-page` (the payloads page's under `.pe-page`) and its clashing class names were renamed
