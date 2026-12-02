@@ -18,6 +18,7 @@ require_once __DIR__ . '/inc/receipts.php';         // receipt files: collateral
 require_once __DIR__ . '/inc/accounting_mail.php';  // Send to Accounting on a collateral order (sql/collateral_accounting_v1.sql)
 require_once __DIR__ . '/inc/creatives.php';        // creative files shown on the agent portal (sql/creatives_v1.sql)
 require_once __DIR__ . '/inc/ad_clicks.php';        // a tagged link's clicks and leads, counted by the website (2026-11-29)
+require_once __DIR__ . '/inc/ad_months.php';        // month ads (advertising.php, 2026-12-02): mkad_slot_status(), mkad_month_label()
 require_once __DIR__ . '/inc/collateral_shipping.php';   // linked orders share one shipment; the tracking link from a picked carrier (2026-11-16)
 
 /**
@@ -1775,8 +1776,18 @@ if ($r) {
         $cid = $row['id'];
         $ar  = $conn->query("SELECT * FROM marketing_campaign_assets WHERE campaign_id={$cid} ORDER BY uploaded_at ASC");
         $row['assets'] = $ar ? $ar->fetch_all(MYSQLI_ASSOC) : [];
+        // A month ad (advertising.php, 2026-12-02: this account's part of a position in one month) is
+        // Active, Planned or Ended by its month, whatever the row was last saved as.
+        if (!empty($row['buy_id']) && !empty($row['ym'])) {
+            $row['_month_ad'] = true;
+            $row['status']    = mkad_slot_status((string)$row['ym']);
+        }
         $campaigns[] = $row;
     }
+    // Back into Active, Planned, Ended once the month ads have their real state; the order within each is kept.
+    $_rank = ['active' => 0, 'planned' => 1, 'ended' => 2];
+    $_i = 0; foreach ($campaigns as &$_c) $_c['_ord'] = $_i++; unset($_c);
+    usort($campaigns, fn($a, $b) => [($_rank[$a['status']] ?? 3), $a['_ord']] <=> [($_rank[$b['status']] ?? 3), $b['_ord']]);
 }
 // Sharing a placement among agents (sql/campaign_share_v1.sql). Loaded here,
 // above the early close: the people a placement can be shared with (live
@@ -5056,6 +5067,9 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
               <?php // A membership leads with the organization (its name); an ad with the outlet, the name under it. ?>
               <div class="campaign-platform"><?= htmlspecialchars($_is_mem ? ($c['name'] ?: 'Membership') : ($platform_labels[$c['platform']] ?? $c['platform'])) ?><?php if ($has_medium): ?> <span class="camp-medium-chip <?= $_medium ?>"><?= ['print' => 'Print', 'membership' => 'Membership'][$_medium] ?? 'Digital' ?></span><?php endif; ?><?php if ($_medium === 'print' && !empty($c['ad_size'])): ?> <span class="camp-adsize"><?= htmlspecialchars($c['ad_size']) ?></span><?php endif; ?><?php if ($_is_mem && ($_rn = mk_membership_renewal($c))): ?> <span class="camp-renew <?= $_rn['cls'] ?>"><i class="ti ti-calendar-event"></i> <?= htmlspecialchars($_rn['text']) ?></span><?php endif; ?></div>
               <?php if ($c['name'] && !$_is_mem): ?><div class="campaign-name"><?= htmlspecialchars($c['name']) ?></div><?php endif; ?>
+              <?php if (!empty($c['_month_ad'])): // its part of a position for one month: kept on the Advertising page ?>
+              <div class="campaign-name"><a href="advertising.php?m=<?= htmlspecialchars((string)$c['ym']) ?>#slot-<?= (int)$c['id'] ?>" style="color:#4a5569;font-weight:600;"><i class="ti ti-calendar-month"></i> <?= htmlspecialchars(mkad_month_label((string)$c['ym'])) ?> on Advertising</a></div>
+              <?php endif; ?>
               <?php // Shared among agents: every copy shows the full amount and who pays
                     // what (this page's agent first), each other name linked to their copy.
                     $_sh_members = $has_share ? mk_share_members($c, !empty($c['split_group']) ? ($share_groups[(int)$c['split_group']] ?? []) : []) : [];
@@ -5327,6 +5341,12 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
           <?php endif; ?>
 
           <div class="camp-actions">
+            <?php // A month ad's state is its month, and it is changed on the Advertising page, where its position,
+                  // its days or dollars and its art are kept together: no status, Edit, Duplicate or Share here.
+                  $_month_ad = !empty($c['_month_ad']); ?>
+            <?php if ($_month_ad): ?>
+            <a class="btn btn-outline btn-xs" href="advertising.php?m=<?= htmlspecialchars((string)$c['ym']) ?>#slot-<?= (int)$c['id'] ?>"><i class="ti ti-pencil"></i> Edit on Advertising</a>
+            <?php else: ?>
             <form method="POST" style="margin:0;display:flex;gap:6px;align-items:center;">
               <input type="hidden" name="_action" value="update_campaign_status">
               <input type="hidden" name="campaign_id" value="<?= $c['id'] ?>">
@@ -5336,6 +5356,7 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
                 <?php endforeach; ?>
               </select>
             </form>
+            <?php endif; ?>
             <?php if (!$_is_mem): // nothing is sent to media for a membership ?>
             <form method="POST" style="margin:0;">
               <input type="hidden" name="_action" value="toggle_campaign_sent">
@@ -5346,6 +5367,7 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
               </button>
             </form>
             <?php endif; ?>
+            <?php if (!$_month_ad): ?>
             <button type="button" class="btn btn-outline btn-xs" onclick="toggleInline('edit-camp-<?= $c['id'] ?>')">
               <i class="ti ti-pencil"></i> Edit
             </button>
@@ -5364,6 +5386,7 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
               <i class="ti ti-users"></i> Share
             </button>
             <?php endif; ?>
+            <?php endif; // !$_month_ad ?>
             <?php if ($has_receipt): ?>
             <button type="button" class="btn btn-outline btn-xs" onclick="toggleInline('rcpt-camp-<?= $c['id'] ?>')">
               <i class="ti ti-receipt"></i> <?= empty($c['receipt_file']) ? 'Add Receipt' : 'Replace Receipt' ?>

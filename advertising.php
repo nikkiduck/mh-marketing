@@ -1,0 +1,801 @@
+<?php
+/**
+ * advertising.php — advertising by month, for the company and the agents
+ * alike (Nikki, 2026-12-02: "How can we overhaul the advertising tracking in
+ * Marketing to make it easy and clear ... December advertising: Vail Daily
+ * Marquee, Wed = this ad; Sat = another ad"). Admin only.
+ *
+ *   advertising.php?m=2026-12   one month: each paper, each position, who has
+ *                               it, what is running, what it costs, its
+ *                               clicks and leads. Copy to next month. The
+ *                               paper's own page for each paper.
+ *   advertising.php?view=buys   the positions bought: set up once.
+ *
+ * Everything it keeps and why is in inc/ad_months.php. In one line: a
+ * position given to an account for a month is an ordinary ad row with buy_id
+ * and ym, so Financials, Billing, the agent's Advertising tab and the portal
+ * read it with no code of their own; the cost shown here is
+ * mk_camp_resolve()'s, the one Financials bills.
+ *
+ * POSTs come back here: csrf_token + ad_action =
+ *   buy_add | buy_set          a position
+ *   slot_add | slot_set | slot_del   who has a position this month
+ *   cr_add | cr_set | cr_del   the art: add or replace, change, remove
+ *   copy                       this month's ads to the next month
+ *   move                       an ad made the old way, onto this month
+ *   sheet                      open the paper's page (makes its key once)
+ *
+ * Until sql/ad_months_v1.sql has been run the page says so and does nothing.
+ */
+require_once __DIR__ . '/inc/auth.php';
+require_once __DIR__ . '/inc/db.php';
+require_once __DIR__ . '/inc/config.php';
+require_once __DIR__ . '/inc/schema.php';
+require_once __DIR__ . '/inc/agent_roster.php';     // mk_account_type()
+require_once __DIR__ . '/inc/financials.php';       // mk_camp_resolve(): the money
+require_once __DIR__ . '/inc/receipts.php';         // a removed ad's receipt file goes with it
+require_once __DIR__ . '/inc/creatives.php';
+require_once __DIR__ . '/inc/ad_clicks.php';
+require_once __DIR__ . '/inc/ad_months.php';
+require_once __DIR__ . '/inc/admin_tool_shell.php';
+require_role('admin');          // calls require_login() itself
+
+if (empty($_SESSION['csrf_token'])) $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+$csrf  = (string)$_SESSION['csrf_token'];
+$e     = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
+$ready = mkad_ready($conn);
+$view  = ($_GET['view'] ?? '') === 'buys' ? 'buys' : 'month';
+$ym    = mkad_ym_ok((string)($_GET['m'] ?? '')) ? (string)$_GET['m'] : date('Y-m');
+$outlets = mkad_outlets();
+
+// ── Changes ────────────────────────────────────────────────────────────────
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $back = 'advertising.php?m=' . $ym;
+    $flash = function (bool $ok, string $text, string $to) { $_SESSION['ad_flash'] = ['ok' => $ok, 'text' => $text]; header('Location: ' . $to); exit; };
+    // A post larger than PHP accepts arrives with nothing in it at all.
+    if (!$_POST && (int)($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) $flash(false, 'Those files are larger than this server accepts in one go (' . ini_get('post_max_size') . '). Add them a few at a time.', $back);
+    if (!hash_equals($csrf, (string)($_POST['csrf_token'] ?? ''))) $flash(false, 'That page had been open too long. Nothing was changed: please try again.', $back);
+    if (!$ready) $flash(false, 'sql/ad_months_v1.sql has not been run yet.', $back);
+
+    $action = (string)($_POST['ad_action'] ?? '');
+    $p      = fn(string $k): string => trim((string)($_POST[$k] ?? ''));
+    $buys   = mkad_buys($conn);
+    $date_in = function (string $v, array $slot): ?string {      // a posted date inside the month ad, or null
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $v)) return null;
+        [$first, $last] = mkad_month_bounds((string)$slot['ym']);
+        $lo = max($first, (string)($slot['start_date'] ?: $first)); $hi = min($last, (string)($slot['end_date'] ?: $last));
+        return ($v >= $lo && $v <= $hi) ? $v : null;
+    };
+
+    try {
+        // ── A position ──
+        if ($action === 'buy_add' || $action === 'buy_set') {
+            $to   = 'advertising.php?view=buys&m=' . $ym;
+            $id   = (int)$p('id');
+            $name = mb_substr((string)preg_replace('/\s+/', ' ', $p('name')), 0, 120);
+            $plat = $p('platform');
+            $sold = $p('sold_by') === 'day' ? 'day' : 'month';
+            $rate = mkad_num($p('rate')); $imp = $p('impressions') === '' ? null : (int)str_replace(',', '', $p('impressions'));
+            $days = $sold === 'day' ? implode(',', mkad_weekdays(implode(',', array_map('strval', (array)($_POST['weekdays'] ?? []))))) : '';
+            $sizes = implode(', ', array_filter(array_map(fn($s) => mb_substr(trim((string)preg_replace('/[^A-Za-z0-9 ._-]+/', ' ', $s)), 0, 40), explode(',', $p('sizes'))), 'strlen'));
+            if ($action === 'buy_set' && !isset($buys[$id])) $flash(false, 'That position was not found.', $to);
+            if ($action === 'buy_set') $plat = (string)$buys[$id]['platform'];        // a position does not change papers: its ads carry the paper too
+            if ($name === '')               $flash(false, 'Give the position a name.', $to);
+            if (!isset($outlets[$plat]))    $flash(false, 'Choose the paper.', $to);
+            if ($rate === false)            $flash(false, 'The rate is a number.', $to);
+            if ($imp !== null && $imp <= 0) $imp = null;
+            $f = ['name' => $name, 'sold_by' => $sold, 'weekdays' => $days !== '' ? $days : null, 'rate' => $rate, 'impressions' => $sold === 'month' ? $imp : null,
+                  'sizes' => $sizes !== '' ? mb_substr($sizes, 0, 255) : null];
+            if ($action === 'buy_add') {
+                $r = $conn->query("SELECT COALESCE(MAX(sort_order), 0) + 10 FROM marketing_ad_buys WHERE platform = '" . $conn->real_escape_string($plat) . "'");
+                mkad_insert($conn, 'marketing_ad_buys', $f + ['platform' => $plat, 'sort_order' => (int)($r ? $r->fetch_row()[0] : 10)]);
+                $flash(true, $outlets[$plat] . ' ' . $name . ' was added.', $to);
+            }
+            // How it is sold stays as it is once ads hang off it: their money is kept in that shape.
+            $r = $conn->query("SELECT COUNT(*) FROM marketing_campaigns WHERE buy_id = {$id}");
+            if ((int)($r ? $r->fetch_row()[0] : 0) > 0 && $sold !== (string)$buys[$id]['sold_by']) {
+                $flash(false, 'This position already has ads, so how it is sold stays as it is. Add a new position for the new terms.', $to);
+            }
+            mkad_update($conn, 'marketing_ad_buys', $id, $f + ['is_active' => isset($_POST['is_active']) ? 1 : 0]);
+            $flash(true, $name . ' was saved.', $to);
+        }
+
+        // ── The paper's page ──
+        if ($action === 'sheet') {
+            $plat = $p('platform');
+            if (!isset($outlets[$plat])) $flash(false, 'That paper was not found.', $back);
+            $t = mkad_sheet_token($conn, $plat, true);
+            if ($t === '') $flash(false, 'The page could not be opened.', $back);
+            header('Location: ad_sheet.php?k=' . $t . '&m=' . $ym); exit;
+        }
+
+        // ── Copy to next month ──
+        if ($action === 'copy') {
+            $n = mkad_copy_month($conn, $ym, $buys);
+            $next = mkad_ym_shift($ym, 1);
+            $flash($n > 0, $n > 0 ? ($n === 1 ? '1 ad was' : $n . ' ads were') . ' copied from ' . mkad_month_label($ym) . '. Change what differs.'
+                                  : 'Nothing was left to copy from ' . mkad_month_label($ym) . '.', 'advertising.php?m=' . $next);
+        }
+
+        // ── An ad made the old way, onto this month ──
+        if ($action === 'move') {
+            $buy = $buys[(int)$p('buy_id')] ?? null;
+            if (!$buy) $flash(false, 'Choose the position.', $back);
+            [$new, $why] = mkad_move_in($conn, (int)$p('cid'), $buy, $ym);
+            $flash($why === '', $why === '' ? 'Moved to ' . mkad_month_label($ym) . '. Its cost for the month did not change.' : $why, $back . ($new ? '#slot-' . $new : ''));
+        }
+
+        // ── Who has a position this month ──
+        if ($action === 'slot_add' || $action === 'slot_set') {
+            $buy = $buys[(int)$p('buy_id')] ?? null;
+            if (!$buy) $flash(false, 'That position was not found.', $back);
+            $files = $action === 'slot_add' ? array_merge(mkad_posted_files('art'), mkad_posted_files('more')) : [];
+            $conn->begin_transaction();
+            [$cid, $why] = mkad_slot_save($conn, $buy, $ym, $_POST, mkad_accounts($conn), $action === 'slot_set' ? (int)$p('cid') : 0);
+            if ($why === '' && $action === 'slot_add' && ($files || $p('cr_name') !== '')) {
+                $crid = mkad_insert($conn, 'marketing_ad_creatives', ['campaign_id' => $cid, 'name' => mb_substr($p('cr_name'), 0, 160) ?: null,
+                                                                       'link' => mb_substr(mkad_whole_link($p('cr_link')), 0, 500) ?: null]);
+                $slot = mkad_slots($conn, "c.id = {$cid}")[$cid];
+                $why  = mkad_add_art($conn, $slot, $buy, $crid, $p('cr_name'), $p('cr_link'), $files);
+            }
+            if ($why !== '') { $conn->rollback(); $flash(false, $why, $back . '#buy-' . (int)$buy['id']); }
+            $conn->commit();
+            $flash(true, $action === 'slot_add' ? 'Added.' : 'Saved.', $back . '#slot-' . $cid);
+        }
+
+        // Everything below acts on one month ad.
+        $cid  = (int)$p('cid');
+        $slot = $cid > 0 ? (mkad_slots($conn, "c.id = {$cid}")[$cid] ?? null) : null;
+        if (!$slot) $flash(false, 'That ad was not found.', $back);
+        $buy  = $buys[(int)$slot['buy_id']] ?? ['id' => 0, 'name' => (string)$slot['name'], 'platform' => (string)$slot['platform'], 'sold_by' => 'month'];
+        $back = 'advertising.php?m=' . $slot['ym'];
+        $here = $back . '#slot-' . $cid;
+        [$first, $last] = mkad_month_bounds((string)$slot['ym']);
+
+        if ($action === 'slot_del') {
+            mkad_delete_slot($conn, $cid);
+            $flash(true, 'Removed.', $back . '#buy-' . (int)$slot['buy_id']);
+        }
+
+        // ── Art: add it, or replace what is running from a day on ──
+        if ($action === 'cr_add') {
+            $files = array_merge(mkad_posted_files('art'), mkad_posted_files('more'));
+            $name  = mb_substr($p('cr_name'), 0, 160);
+            if (!$files) $flash(false, 'Choose the art files.', $here);
+            $replace = isset($_POST['replace']);
+            $from    = null; $kept = 0; $gone = 0;
+            $conn->begin_transaction();
+            if ($replace) {
+                $from = $date_in($p('from'), $slot);
+                if ($from === null) { $conn->rollback(); $flash(false, 'Choose the day the new art starts, inside ' . mkad_month_label((string)$slot['ym']) . '.', $here); }
+                mkad_adopt_loose_art($conn, $cid);
+                $slot = mkad_slots($conn, "c.id = {$cid}")[$cid];
+                foreach ($slot['creatives'] as $cr) {
+                    $w = mkad_creative_window($cr, $slot);
+                    if (!$w || $w[1] < $from) continue;                      // never ran here, or already ended before that day
+                    if ($w[0] >= $from) {
+                        // The new art starts on or before this art's first day. In a month that has not begun the
+                        // art has not run here at all (it is a copy from the month before), so it simply goes.
+                        if ((string)$slot['ym'] > date('Y-m')) { mkad_delete_creative($conn, $cid, (int)$cr['id']); $gone++; continue; }
+                        $conn->rollback();
+                        $flash(false, 'The art there now starts on ' . date('F j', strtotime($w[0])) . '. Pick a later day, or use Remove on that art if it never ran.', $here);
+                    }
+                    mkad_update($conn, 'marketing_ad_creatives', (int)$cr['id'], ['run_to' => date('Y-m-d', strtotime($from . ' -1 day'))]); $kept++;
+                }
+            }
+            $lo   = max($first, (string)($slot['start_date'] ?: $first));
+            $crid = mkad_insert($conn, 'marketing_ad_creatives', ['campaign_id' => $cid, 'name' => $name ?: null, 'link' => mb_substr(mkad_whole_link($p('cr_link')), 0, 500) ?: null,
+                                                                   'run_from' => ($from !== null && $from > $lo) ? $from : null]);
+            $why = mkad_add_art($conn, $slot, $buy, $crid, $name, $p('cr_link'), $files);
+            if ($why !== '') { $conn->rollback(); $flash(false, $why, $here); }
+            $conn->commit();
+            $flash(true, !$replace ? 'The art was added.' : 'The new art starts ' . date('F j', strtotime((string)$from)) . '.'
+                . ($kept ? ' The art before it is kept, with its own clicks.' : ($gone ? ' It takes the place of the art copied from the month before.' : '')), $here);
+        }
+
+        if ($action === 'cr_set' || $action === 'cr_del') {
+            $crid = (int)$p('crid');
+            $conn->begin_transaction();
+            if ($crid === 0) $crid = mkad_adopt_loose_art($conn, $cid);            // files that had no creative yet
+            $slot = mkad_slots($conn, "c.id = {$cid}")[$cid];
+            $cr = null;
+            foreach ($slot['creatives'] as $x) if ((int)$x['id'] === $crid && $crid > 0) $cr = $x;
+            if (!$cr) { $conn->rollback(); $flash(false, 'That art was not found.', $here); }
+
+            if ($action === 'cr_del') {
+                mkad_delete_creative($conn, $cid, $crid);
+                $conn->commit();
+                $flash(true, 'The art was removed.', $here);
+            }
+
+            $name = mb_substr($p('cr_name'), 0, 160);
+            $link = mb_substr(mkad_whole_link($p('cr_link')), 0, 500);
+            $rf = $p('run_from') === '' ? null : $date_in($p('run_from'), $slot);
+            $rt = $p('run_to')   === '' ? null : $date_in($p('run_to'), $slot);
+            if (($p('run_from') !== '' && $rf === null) || ($p('run_to') !== '' && $rt === null) || ($rf !== null && $rt !== null && $rf > $rt)) {
+                $conn->rollback(); $flash(false, 'The dates must be inside ' . mkad_month_label((string)$slot['ym']) . ', the first before the last.', $here);
+            }
+            mkad_update($conn, 'marketing_ad_creatives', $crid, ['name' => $name ?: null, 'link' => $link ?: null, 'run_from' => $rf, 'run_to' => $rt, 'updated_at' => date('Y-m-d H:i:s')]);
+            $drop = array_map('intval', (array)($_POST['drop'] ?? []));
+            foreach ($cr['assets'] as $a) {
+                $aid = (int)$a['id'];
+                if (in_array($aid, $drop, true)) {
+                    $conn->query("DELETE FROM marketing_campaign_assets WHERE id = {$aid} AND campaign_id = {$cid}");
+                    mk_delete_creative_files($a['image_file'] ?? null, $a['image_thumb'] ?? null);
+                } elseif ($link !== (string)($cr['link'] ?? '')) {
+                    // The link changed: every file gets the new one, tagged with its own id. An unchanged link is
+                    // left exactly as the paper has it.
+                    $url = mkad_art_link($link, (string)$slot['platform'], trim((string)($a['label'] ?? '')) !== '' ? (string)$a['label'] : (string)$buy['name'], $name, $aid);
+                    if (strlen($url) > 500) { $conn->rollback(); $flash(false, 'That link is too long (500 characters at most).', $here); }
+                    mkad_update($conn, 'marketing_campaign_assets', $aid, ['target_url' => $url !== '' ? $url : null]);
+                }
+            }
+            $files = array_merge(mkad_posted_files('art'), mkad_posted_files('more'));
+            $why = $files ? mkad_add_art($conn, $slot, $buy, $crid, $name, $link, $files) : '';
+            if ($why !== '') { $conn->rollback(); $flash(false, $why, $here); }
+            $conn->commit();
+            $flash(true, 'Saved.', $here);
+        }
+
+        $flash(false, 'Nothing was changed.', $back);
+    } catch (Throwable $ex) {
+        @$conn->rollback();
+        error_log('advertising.php: ' . $ex->getMessage());
+        $flash(false, 'That could not be saved. Nothing was changed.', $back);
+    }
+}
+
+// ── The page ───────────────────────────────────────────────────────────────
+$flash = $_SESSION['ad_flash'] ?? null;
+unset($_SESSION['ad_flash']);
+$hid   = '<input type="hidden" name="csrf_token" value="' . $e($csrf) . '">';
+$buys  = $ready ? mkad_buys($conn) : [];
+$prev  = mkad_ym_shift($ym, -1); $next = mkad_ym_shift($ym, 1);
+$day_names = mkad_weekday_names();
+
+/** How a position is sold, in a few words: "Wednesday and Saturday · $150 a day", "80,000 impressions a month · $1,360 a month". */
+$buy_terms = function (array $b) use ($day_names): string {
+    $bits = [];
+    if ($b['sold_by'] === 'day') {
+        $d = array_map(fn($i) => $day_names[$i], mkad_weekdays($b['weekdays'] ?? ''));
+        if ($d) $bits[] = count($d) > 1 ? implode(', ', array_slice($d, 0, -1)) . ' and ' . end($d) : $d[0];
+        if ($b['rate'] !== null) $bits[] = mkad_money((float)$b['rate']) . ' a day';
+        if (!$bits) $bits[] = 'Sold per day';
+    } else {
+        if (!empty($b['impressions'])) $bits[] = number_format((int)$b['impressions']) . ' impressions a month';
+        if ($b['rate'] !== null) $bits[] = mkad_money((float)$b['rate']) . ' a month';
+        if (!$bits) $bits[] = 'Sold by the month';
+    }
+    return implode(' · ', $bits);
+};
+/** The sizes a position's ad needs, as a list. */
+$buy_sizes = fn(array $b): array => array_values(array_filter(array_map('trim', explode(',', (string)($b['sizes'] ?? ''))), 'strlen'));
+
+$css = '
+    .av-flash { border-radius:10px; padding:10px 14px; font-size:14px; margin:0 0 16px; background:#e9f3ec; border:1px solid #bfe0c9; color:#1f5a35; }
+    .av-flash.err { background:#fbeaea; border-color:#f0c9c9; color:#8f2424; }
+    .av-bar { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:0 0 14px; }
+    .av-bar h2 { font-family:"Cormorant Garamond",Georgia,serif; font-weight:500; font-size:30px; margin:0 6px; color:#1f242c; }
+    .av-bar .sp { flex:1; }
+    .av-btn { display:inline-block; font:inherit; font-size:13px; font-weight:600; color:#fff; background:#4a5566; border:1px solid #4a5566; border-radius:999px; padding:7px 15px; cursor:pointer; text-decoration:none; white-space:nowrap; }
+    .av-btn:hover { background:#353e4b; border-color:#353e4b; color:#fff; text-decoration:none; }
+    .av-btn.soft { background:#fff; color:#4a5569; border-color:#dfe3e8; padding:5px 12px; }
+    .av-btn.soft:hover { border-color:#4a5566; background:#fff; color:#4a5569; }
+    .av-btn.danger { background:#fff; color:#8f2424; border-color:#f0c9c9; padding:5px 12px; }
+    .av-totals { display:flex; gap:22px; flex-wrap:wrap; background:#fff; border:1px solid #dfe3e8; border-radius:14px; padding:14px 20px; margin:0 0 22px; font-size:14px; color:#434b57; }
+    .av-totals b { display:block; font-size:20px; font-weight:600; color:#1f242c; }
+    .av-totals .warn b { color:#9a6700; }
+    .av-paper { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:28px 0 10px; }
+    .av-paper h3 { font-family:"Cormorant Garamond",Georgia,serif; font-weight:500; font-size:26px; margin:0; color:#1f242c; flex:1; }
+    .av-paper form { margin:0; }
+    .av-box { background:#fff; border:1px solid #dfe3e8; border-radius:14px; padding:16px 20px; margin:0 0 14px; }
+    .av-head { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; margin:0 0 4px; }
+    .av-head h4 { font-size:17px; font-weight:600; margin:0; color:#1f242c; }
+    .av-head .terms { font-size:13px; color:#6b7a8f; flex:1; }
+    .av-head .tot { font-size:15px; font-weight:600; color:#1f242c; }
+    .av-off { font-size:11px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:#6b7280; background:#eceff3; border-radius:4px; padding:2px 6px; }
+    .av-slot { display:grid; grid-template-columns:minmax(150px,1.1fr) minmax(220px,2.2fr) minmax(130px,1fr); gap:6px 18px; padding:14px 0; border-top:1px solid #e6e9ee; align-items:start; scroll-margin-top:90px; }
+    .av-slot:target { background:#fafbe9; box-shadow:0 0 0 8px #fafbe9; }
+    .av-who a { font-size:15px; font-weight:600; color:#1f242c; text-decoration:none; }
+    .av-who a:hover { text-decoration:underline; }
+    .av-sub { font-size:13px; color:#6b7a8f; margin-top:2px; }
+    .av-cr { margin:0 0 8px; }
+    .av-cr:last-child { margin-bottom:0; }
+    .av-cr .nm { font-size:14px; font-weight:600; color:#1f242c; }
+    .av-cr .when { font-size:12px; color:#6b7a8f; margin-left:6px; }
+    .av-cr.past .nm, .av-cr.past .when { color:#8a94a3; font-weight:500; }
+    .av-files { display:flex; gap:6px; flex-wrap:wrap; margin-top:4px; align-items:center; }
+    .av-file { font-size:12px; color:#4a5569; border:1px solid #dfe3e8; border-radius:6px; padding:2px 8px; text-decoration:none; background:#f6f7f9; }
+    .av-file:hover { border-color:#4a5566; color:#1f242c; text-decoration:none; }
+    .av-clicks { font-size:12px; font-weight:600; color:#1f5a35; background:#e9f3ec; border-radius:999px; padding:2px 9px; }
+    .av-none { font-size:13px; color:#9a6700; }
+    .av-cost { text-align:right; }
+    .av-cost b { font-size:17px; font-weight:600; color:#1f242c; }
+    .av-cost .pays { font-size:12px; color:#6b7a8f; margin-top:2px; }
+    .av-chip { display:inline-block; font-size:11px; font-weight:700; border-radius:4px; padding:2px 6px; margin-top:4px; }
+    .av-chip.amber { background:#fdf3d6; color:#7a5200; }
+    .av-chip.grey { background:#eceff3; color:#555f6d; }
+    .av-tools { grid-column:1 / -1; display:flex; gap:6px; flex-wrap:wrap; align-items:flex-start; }
+    .av-tools details[open] { flex-basis:100%; order:9; }
+    .av-tools details > summary, .av-add > summary { display:inline-block; list-style:none; cursor:pointer; }
+    .av-tools details > summary::-webkit-details-marker, .av-add > summary::-webkit-details-marker { display:none; }
+    .av-tools details[open] > summary, .av-add[open] > summary { margin-bottom:10px; }
+    .av-form { background:#f6f7f9; border:1px solid #e6e9ee; border-radius:10px; padding:14px; }
+    .av-add { border-top:1px solid #e6e9ee; padding-top:12px; margin-top:2px; }
+    .av-box > .av-add:nth-child(2) { border-top:0; padding-top:6px; }
+    .av-row { display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end; margin:0 0 12px; }
+    .av-row label { display:block; font-size:12px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:#6b7a8f; margin:0; }
+    .av-row label.grow { flex:1; min-width:220px; }
+    .av-row input[type=text], .av-row input[type=url], .av-row input[type=date], .av-row select {
+        display:block; width:100%; margin-top:4px; font:inherit; font-size:14px; font-weight:400; letter-spacing:0; text-transform:none; color:#1f242c;
+        border:1px solid #c9d0d9; border-radius:8px; padding:7px 10px; background:#fff; }
+    .av-row input.num { width:110px; }
+    .av-row input[type=file] { display:block; margin-top:4px; font-size:13px; font-weight:400; letter-spacing:0; text-transform:none; max-width:240px; }
+    .av-row label.tick { display:flex; align-items:center; gap:7px; font-size:14px; font-weight:400; letter-spacing:0; text-transform:none; color:#1f242c; padding-bottom:8px; }
+    .av-row label.tick input { accent-color:#4a5566; margin:0; }
+    .av-go { display:flex; gap:10px; align-items:center; }
+    .av-empty { font-size:14px; color:#6b7a8f; margin:10px 0 0; }
+    .av-loose { background:#fffaf0; border:1px solid #f0dfb8; border-radius:14px; padding:14px 20px; margin:0 0 22px; }
+    .av-loose > summary { font-size:15px; font-weight:600; color:#1f242c; cursor:pointer; }
+    .av-loose-row { display:flex; gap:12px; flex-wrap:wrap; align-items:center; padding:10px 0; border-top:1px solid #f0e6cc; font-size:14px; color:#1f242c; }
+    .av-loose-row:first-of-type { margin-top:10px; }
+    .av-loose-row .what { flex:1; min-width:240px; }
+    .av-loose-row .what small { display:block; font-size:12px; color:#6b7a8f; }
+    .av-loose-row form { display:flex; gap:8px; align-items:center; margin:0; }
+    .av-loose-row select { font:inherit; font-size:14px; border:1px solid #c9d0d9; border-radius:8px; padding:6px 10px; background:#fff; }
+    .av-days label.tick { padding-bottom:0; }
+    @media (max-width:760px) { .av-slot { grid-template-columns:1fr; } .av-cost { text-align:left; } }
+';
+
+if ($view === 'buys') {
+    admin_tool_header([
+        'title'   => 'Buys',
+        'hint'    => 'The positions you buy at each paper. Set up once; each month gives them out.',
+        'actions' => '<a class="av-btn soft" href="advertising.php?m=' . $e($ym) . '"><i class="ti ti-arrow-left"></i> Advertising</a>',
+        'css'     => $css,
+    ]);
+    if ($flash) echo '<p class="av-flash' . ($flash['ok'] ? '' : ' err') . '">' . $e($flash['text']) . '</p>';
+    if (!$ready) { echo '<p class="av-flash err">Not set up yet. Run <code>sql/ad_months_v1.sql</code> in TablePlus, then open this page again.</p>'; admin_tool_footer(); exit; }
+
+    /** A buy's form fields. $b: the row, or [] for a new one. */
+    $buy_fields = function (array $b, string $n) use ($e, $outlets, $day_names): string {
+        $sold = (string)($b['sold_by'] ?? 'day');
+        $on   = mkad_weekdays($b['weekdays'] ?? '');
+        ob_start(); ?>
+        <div class="av-row">
+          <?php if (!$b): ?>
+          <label>Paper
+            <select name="platform" required><option value="">Choose</option>
+              <?php foreach ($outlets as $k => $l): ?><option value="<?= $e($k) ?>"><?= $e($l) ?></option><?php endforeach; ?>
+            </select></label>
+          <?php endif; ?>
+          <label class="grow">Position <input type="text" name="name" maxlength="120" value="<?= $e($b['name'] ?? '') ?>" required autocomplete="off"></label>
+          <label>Sold
+            <select name="sold_by" class="js-sold">
+              <option value="day"<?= $sold === 'day' ? ' selected' : '' ?>>Per day</option>
+              <option value="month"<?= $sold === 'month' ? ' selected' : '' ?>>By the month</option>
+            </select></label>
+          <label>Rate <input type="text" name="rate" class="num" inputmode="decimal" value="<?= $e(isset($b['rate']) ? rtrim(rtrim((string)$b['rate'], '0'), '.') : '') ?>" autocomplete="off"></label>
+          <label class="js-month-only">Impressions <input type="text" name="impressions" class="num" inputmode="numeric" value="<?= $e($b['impressions'] ?? '') ?>" autocomplete="off"></label>
+        </div>
+        <div class="av-row av-days js-day-only">
+          <?php foreach ($day_names as $i => $d): ?>
+          <label class="tick"><input type="checkbox" name="weekdays[]" value="<?= $i ?>"<?= in_array($i, $on, true) ? ' checked' : '' ?>> <?= $e($d) ?></label>
+          <?php endforeach; ?>
+        </div>
+        <div class="av-row">
+          <label class="grow">Art sizes <input type="text" name="sizes" maxlength="255" value="<?= $e($b['sizes'] ?? '') ?>" placeholder="970x250, 320x50" autocomplete="off"></label>
+          <?php if ($b): ?><label class="tick"><input type="checkbox" name="is_active" value="1"<?= !empty($b['is_active']) ? ' checked' : '' ?>> Still buying</label><?php endif; ?>
+        </div>
+        <?php return (string)ob_get_clean();
+    };
+    ?>
+    <form method="post" action="advertising.php?view=buys&amp;m=<?= $e($ym) ?>" class="av-box">
+      <?= $hid ?><input type="hidden" name="ad_action" value="buy_add">
+      <div class="av-head"><h4>Add a position</h4></div>
+      <?= $buy_fields([], 'new') ?>
+      <div class="av-go"><button type="submit" class="av-btn">Add</button></div>
+    </form>
+    <?php foreach ($outlets as $plat => $label):
+        $mine = array_filter($buys, fn($b) => $b['platform'] === $plat);
+        if (!$mine) continue; ?>
+    <div class="av-paper"><h3><?= $e($label) ?></h3></div>
+    <div class="av-box">
+      <?php $i = 0; foreach ($mine as $b): ?>
+      <div class="av-slot" style="grid-template-columns:1fr;<?= $i++ ? '' : 'border-top:0;padding-top:0;' ?>">
+        <div class="av-head"><h4><?= $e($b['name']) ?></h4><span class="terms"><?= $e($buy_terms($b)) ?><?= $buy_sizes($b) ? ' · ' . $e(implode(', ', $buy_sizes($b))) : '' ?></span>
+          <?php if (empty($b['is_active'])): ?><span class="av-off">Not buying</span><?php endif; ?></div>
+        <div class="av-tools">
+          <details><summary class="av-btn soft">Change</summary>
+            <form method="post" action="advertising.php?view=buys&amp;m=<?= $e($ym) ?>" class="av-form">
+              <?= $hid ?><input type="hidden" name="ad_action" value="buy_set"><input type="hidden" name="id" value="<?= (int)$b['id'] ?>">
+              <?= $buy_fields($b, (string)$b['id']) ?>
+              <div class="av-go"><button type="submit" class="av-btn">Save</button></div>
+            </form>
+          </details>
+        </div>
+      </div>
+      <?php endforeach; ?>
+    </div>
+    <?php endforeach; ?>
+    <script>
+    (function () {
+      // Per day shows the days; by the month shows Impressions.
+      function sync(form) {
+        var day = form.querySelector('.js-sold').value === 'day';
+        form.querySelectorAll('.js-day-only').forEach(function (x) { x.style.display = day ? '' : 'none'; });
+        form.querySelectorAll('.js-month-only').forEach(function (x) { x.style.display = day ? 'none' : ''; });
+      }
+      document.querySelectorAll('form').forEach(function (f) {
+        var s = f.querySelector('.js-sold');
+        if (!s) return;
+        s.addEventListener('change', function () { sync(f); });
+        sync(f);
+      });
+    })();
+    </script>
+    <?php
+    admin_tool_footer();
+    exit;
+}
+
+// ── A month ────────────────────────────────────────────────────────────────
+admin_tool_header([
+    'title'   => 'Advertising',
+    'hint'    => 'Each month by paper and position: who has it, what is running, what it costs and how it did.',
+    'actions' => '<a class="av-btn soft" href="advertising.php?view=buys&amp;m=' . $e($ym) . '"><i class="ti ti-settings"></i> Buys</a>',
+    'css'     => $css,
+]);
+if ($flash) echo '<p class="av-flash' . ($flash['ok'] ? '' : ' err') . '">' . $e($flash['text']) . '</p>';
+if (!$ready) { echo '<p class="av-flash err">Not set up yet. Run <code>sql/ad_months_v1.sql</code> in TablePlus, then open this page again.</p>'; admin_tool_footer(); exit; }
+
+$slots    = mkad_month($conn, $ym);
+$accounts = mkad_accounts($conn);
+$loose    = mkad_loose_ads($conn, $ym, $buys);
+[$first, $last] = mkad_month_bounds($ym);
+$today    = date('Y-m-d');
+
+$by_buy = [];
+foreach ($slots as $cid => $s) $by_buy[(int)$s['buy_id']][$cid] = $s;
+
+// Months already invoiced, per account: a change here will show on Billing as a changed invoice.
+$invoiced = [];
+if ($slots && mk_table_exists($conn, 'marketing_billing_months')) {
+    $r = $conn->query("SELECT intake_id FROM marketing_billing_months WHERE ym = '" . $conn->real_escape_string($ym) . "' AND billed_at IS NOT NULL");
+    foreach ($r ? $r->fetch_all(MYSQLI_ASSOC) : [] as $x) $invoiced[(int)$x['intake_id']] = true;
+}
+
+// The month in figures, and each creative's clicks inside the days it ran.
+$tot = ['all' => 0.0, 'mh' => 0.0, 'broker' => 0.0, 'unassigned' => 0.0, 'unset' => 0];
+$clicks = ['clicks' => 0, 'leads' => 0]; $any_clicks = false; $seen_links = [];
+$stats = [];                                    // [cid][creative id] => ['clicks', 'leads'] or null
+foreach ($slots as $cid => $s) {
+    if ($s['cost']) {
+        $tot['all'] += (float)$s['cost']['amount'];
+        foreach (['mh', 'broker', 'unassigned'] as $k) $tot[$k] += (float)$s['cost']['parts'][$k];
+        if (!$s['cost']['set']) $tot['unset']++;
+    }
+    foreach ($s['creatives'] as $cr) {
+        $w = mkad_creative_window($cr, $s);
+        $n = $w ? mk_ad_stats(mkad_creative_links($cr), $w[0], $w[1]) : null;
+        $stats[$cid][(int)$cr['id']] = $n;
+        if (!$n) continue;
+        $any_clicks = true;
+        // The month's total counts a link once for the same days: two ads that share one link (the Wednesday and
+        // the Saturday Marquee with the same art) each show its clicks, and the total does not add them twice.
+        foreach (mkad_creative_links($cr) as $u) {
+            $k = mk_ad_link_key($u) . '|' . $w[0] . '|' . $w[1];
+            if (mk_ad_link_key($u) === '' || isset($seen_links[$k])) continue;
+            $seen_links[$k] = true;
+            if ($one = mk_ad_stats([$u], $w[0], $w[1])) { $clicks['clicks'] += $one['clicks']; $clicks['leads'] += $one['leads']; }
+        }
+    }
+}
+$prev_has = in_array($prev, mkad_months_with_ads($conn), true);
+
+/** Who pays, in a few words. */
+$pays_words = function (array $s): string {
+    $c = $s['cost'];
+    if (($s['who_type'] ?? '') === 'corporate') return 'Mont Haus pays';
+    return match ($c['paid_by'] ?? null) {
+        'broker'    => 'Agent pays',
+        'mont_haus' => 'Mont Haus pays',
+        'split'     => 'Agent ' . mkad_money((float)$c['parts']['broker']) . ', Mont Haus ' . mkad_money((float)$c['parts']['mh']),
+        default     => '',
+    };
+};
+
+/** The art fields of a form: name, link, one file box per size the position needs, and a box for any other files. */
+$art_fields = function (array $buy, string $name = '', string $link = '', bool $need = false) use ($e, $buy_sizes): string {
+    ob_start(); ?>
+      <div class="av-row">
+        <label class="grow">Ad name <input type="text" name="cr_name" maxlength="160" value="<?= $e($name) ?>" autocomplete="off"></label>
+        <label class="grow">Link <input type="text" name="cr_link" maxlength="500" value="<?= $e($link) ?>" placeholder="https://monthaus.com/…" autocomplete="off" spellcheck="false"></label>
+      </div>
+      <div class="av-row">
+        <?php foreach ($buy_sizes($buy) as $sz): ?>
+        <label><?= $e($sz) ?> <input type="file" name="art[<?= $e($sz) ?>]" accept=".jpg,.jpeg,.png,.gif,.pdf"></label>
+        <?php endforeach; ?>
+        <label><?= $buy_sizes($buy) ? 'Other files' : 'Art files' ?> <input type="file" name="more[]" multiple accept=".jpg,.jpeg,.png,.gif,.pdf"></label>
+      </div>
+    <?php return (string)ob_get_clean();
+};
+
+/** The money fields of a month ad's form. $s: the month ad, or null for a new one. */
+/*  $left: for a new one in a position with a monthly rate, what is left of that rate this month. It fills the
+    Amount box, to be changed when the share differs. */
+$money_fields = function (array $buy, ?array $s, ?float $left = null) use ($e, $accounts, $day_names): string {
+    $iid  = (int)($s['intake_id'] ?? 0);
+    $list = $accounts;
+    if ($s && !isset($list[$iid])) $list[$iid] = ['name' => (string)$s['who'], 'type' => (string)$s['who_type']];   // an account since archived keeps its ad
+    $paid = (string)($s['paid_by'] ?? '');
+    $num  = fn($v) => $v === null || $v === '' ? '' : rtrim(rtrim(number_format((float)$v, 2, '.', ''), '0'), '.');
+    $corp = $s && ($s['who_type'] ?? '') === 'corporate';
+    ob_start(); ?>
+      <div class="av-row">
+        <label class="grow">Who
+          <select name="intake_id" class="js-who" required>
+            <?php if (!$s): ?><option value="">Choose</option><?php endif; ?>
+            <?php foreach ($list as $id => $a): ?><option value="<?= (int)$id ?>" data-type="<?= $e($a['type']) ?>"<?= $id === $iid ? ' selected' : '' ?>><?= $e($a['name']) ?></option><?php endforeach; ?>
+          </select></label>
+        <?php if ($buy['sold_by'] === 'day'): $days = mkad_weekdays($buy['weekdays'] ?? ''); $wd = $s['unit_weekday'] ?? ''; ?>
+        <?php if ($days): ?>
+        <label>Day
+          <select name="weekday">
+            <?php if (!$s): ?><option value="">Choose</option><?php endif; ?>
+            <?php foreach ($days as $d): ?><option value="<?= $d ?>"<?= (string)$wd === (string)$d ? ' selected' : '' ?>><?= $e($day_names[$d]) ?></option><?php endforeach; ?>
+            <?php if ($s && ($wd === null || $wd === '')): ?><option value="" selected>By number of days</option><?php endif; ?>
+          </select></label>
+        <?php endif; ?>
+        <label>Rate <input type="text" name="rate" class="num" inputmode="decimal" value="<?= $e($num($s ? $s['unit_rate'] : $buy['rate'])) ?>" autocomplete="off"></label>
+        <label>Days <input type="text" name="days" class="num" inputmode="decimal" value="<?= $e($num($s['row']['units'] ?? null)) ?>" placeholder="<?= $days ? 'calendar' : '' ?>" autocomplete="off"></label>
+        <?php else: ?>
+        <label>Amount <input type="text" name="amount" class="num" inputmode="decimal" value="<?= $e($num($s ? ($s['row']['amount'] ?? null) : $left)) ?>"<?= $buy['rate'] !== null ? ' placeholder="' . $e($num($buy['rate'])) . '"' : '' ?> autocomplete="off"></label>
+        <?php endif; ?>
+        <label class="js-pays"<?= $corp ? ' style="display:none"' : '' ?>>Who pays
+          <select name="paid_by" class="js-paid">
+            <option value="">Choose</option>
+            <option value="broker"<?= $paid === 'broker' ? ' selected' : '' ?>>Agent</option>
+            <option value="mont_haus"<?= $paid === 'mont_haus' ? ' selected' : '' ?>>Mont Haus</option>
+            <option value="split"<?= $paid === 'split' ? ' selected' : '' ?>>Split</option>
+          </select></label>
+        <label class="js-split"<?= $paid === 'split' && !$corp ? '' : ' style="display:none"' ?>>Agent <input type="text" name="paid_broker_amount" class="num" inputmode="decimal" value="<?= $e($num($s['paid_broker_amount'] ?? null)) ?>" autocomplete="off"></label>
+        <label class="js-split"<?= $paid === 'split' && !$corp ? '' : ' style="display:none"' ?>>Mont Haus <input type="text" name="paid_mh_amount" class="num" inputmode="decimal" value="<?= $e($num($s['paid_mh_amount'] ?? null)) ?>" autocomplete="off"></label>
+      </div>
+      <div class="av-row"><label class="grow">Note <input type="text" name="note" maxlength="255" value="<?= $e($s['row']['note'] ?? '') ?>" autocomplete="off"></label></div>
+    <?php return (string)ob_get_clean();
+};
+?>
+    <div class="av-bar">
+      <a class="av-btn soft" href="advertising.php?m=<?= $e($prev) ?>"><i class="ti ti-chevron-left"></i> <?= $e(date('M Y', strtotime($prev . '-01'))) ?></a>
+      <h2><?= $e(mkad_month_label($ym)) ?></h2>
+      <a class="av-btn soft" href="advertising.php?m=<?= $e($next) ?>"><?= $e(date('M Y', strtotime($next . '-01'))) ?> <i class="ti ti-chevron-right"></i></a>
+      <?php if ($ym !== date('Y-m')): ?><a class="av-btn soft" href="advertising.php">This month</a><?php endif; ?>
+      <span class="sp"></span>
+      <?php if ($slots): ?>
+      <form method="post" action="advertising.php?m=<?= $e($ym) ?>" style="margin:0;"><?= $hid ?><input type="hidden" name="ad_action" value="copy">
+        <button type="submit" class="av-btn"><i class="ti ti-copy"></i> Copy to <?= $e(date('F', strtotime($next . '-01'))) ?></button></form>
+      <?php endif; ?>
+    </div>
+
+    <?php if ($slots): ?>
+    <div class="av-totals">
+      <div><b><?= $e(mkad_money($tot['all'])) ?></b>Total</div>
+      <div><b><?= $e(mkad_money($tot['mh'])) ?></b>Mont Haus</div>
+      <div><b><?= $e(mkad_money($tot['broker'])) ?></b>Agents</div>
+      <?php if ($tot['unassigned'] > 0): ?><div class="warn"><b><?= $e(mkad_money($tot['unassigned'])) ?></b>Who pays not chosen</div><?php endif; ?>
+      <?php if ($tot['unset'] > 0): ?><div class="warn"><b><?= (int)$tot['unset'] ?></b><?= $tot['unset'] === 1 ? 'Amount not set' : 'Amounts not set' ?></div><?php endif; ?>
+      <?php if ($any_clicks): ?><div><b><?= number_format($clicks['clicks']) ?></b><?= $clicks['clicks'] === 1 ? 'Click' : 'Clicks' ?></div>
+      <div><b><?= number_format($clicks['leads']) ?></b><?= $clicks['leads'] === 1 ? 'Lead' : 'Leads' ?></div><?php endif; ?>
+    </div>
+    <?php elseif ($prev_has): ?>
+    <form method="post" action="advertising.php?m=<?= $e($prev) ?>" class="av-box" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;">
+      <?= $hid ?><input type="hidden" name="ad_action" value="copy">
+      <span style="flex:1;font-size:15px;color:#1f242c;">Nothing in <?= $e(mkad_month_label($ym)) ?> yet.</span>
+      <button type="submit" class="av-btn"><i class="ti ti-copy"></i> Copy from <?= $e(date('F', strtotime($prev . '-01'))) ?></button>
+    </form>
+    <?php endif; ?>
+
+    <?php if ($loose): // ads made on an account's Ads tab before month pages, running this month ?>
+    <details class="av-loose"<?= $ym >= date('Y-m') ? ' open' : '' ?>>
+      <summary><?= count($loose) === 1 ? '1 ad running this month is' : count($loose) . ' ads running this month are' ?> not on this page yet</summary>
+      <?php foreach ($loose as $lid => $c):
+          $res  = mk_camp_resolve($c, $ym, $c['ov']);
+          $opts = []; $why = '';
+          foreach ($buys as $b) {
+              if ($b['platform'] !== $c['platform']) continue;
+              $plan = mkad_move_plan($c, $ym, $c['ov'], $b);
+              if (isset($plan['error'])) { if ($why === '' || ($b['sold_by'] === 'day') === ($c['billing_mode'] === 'per_unit')) $why = $plan['error']; continue; }
+              $opts[(int)$b['id']] = (string)$b['name'];
+          }
+          $runs_on = ($c['end_date'] ?: '') === '' || $c['end_date'] > $last; ?>
+      <div class="av-loose-row">
+        <div class="what"><a href="agent.php?id=<?= (int)$c['intake_id'] ?>&amp;tab=advertising#camp-<?= (int)$lid ?>" style="color:#1f242c;font-weight:600;"><?= $e($c['who']) ?></a>
+          · <?= $e($outlets[$c['platform']] ?? $c['platform']) ?> · <?= $e($c['name'] ?: 'Ad') ?>
+          <small><?= $res === null ? 'No days this month' : ($res['set'] ? $e(mkad_money((float)$res['amount'])) . ' this month' : 'Amount not set this month') ?>
+            · <?= $e(date('M j, Y', strtotime((string)$c['start_date']))) ?> to <?= ($c['end_date'] ?: '') === '' ? 'no end date' : $e(date('M j, Y', strtotime((string)$c['end_date']))) ?><?= $opts && $runs_on ? '. Moved, it ends with this month; the next month comes from Copy.' : '' ?></small></div>
+        <?php if ($opts): ?>
+        <form method="post" action="advertising.php?m=<?= $e($ym) ?>"><?= $hid ?><input type="hidden" name="ad_action" value="move"><input type="hidden" name="cid" value="<?= (int)$lid ?>">
+          <select name="buy_id" required aria-label="Position"><option value="">Position</option>
+            <?php foreach ($opts as $bid => $bn): ?><option value="<?= $bid ?>"><?= $e($bn) ?></option><?php endforeach; ?></select>
+          <button type="submit" class="av-btn soft">Move here</button></form>
+        <?php else: ?><span class="av-sub"><?= $e($why !== '' ? $why : 'No position at this paper yet.') ?></span><?php endif; ?>
+      </div>
+      <?php endforeach; ?>
+    </details>
+    <?php endif; ?>
+
+    <?php if (!$buys): ?>
+    <div class="av-box"><p class="av-empty" style="margin:0;">No positions yet. <a href="advertising.php?view=buys&amp;m=<?= $e($ym) ?>">Add the first on Buys.</a></p></div>
+    <?php endif; ?>
+
+    <?php foreach ($outlets as $plat => $label):
+        // A position shows while it is being bought, or when it has ads this month.
+        $mine = array_filter($buys, fn($b) => $b['platform'] === $plat && (!empty($b['is_active']) || !empty($by_buy[(int)$b['id']])));
+        if (!$mine) continue;
+        $has_ads = (bool)array_filter($mine, fn($b) => !empty($by_buy[(int)$b['id']]));
+        $key = mkad_sheet_token($conn, $plat); ?>
+    <div class="av-paper">
+      <h3><?= $e($label) ?></h3>
+      <?php if ($has_ads): ?>
+      <?php if ($key !== ''): ?><button type="button" class="av-btn soft js-copy" data-copy="<?= $e(rtrim((string)SITE_URL, '/') . '/ad_sheet.php?k=' . $key) ?>"><i class="ti ti-link"></i> Copy the paper's link</button><?php endif; ?>
+      <form method="post" action="advertising.php?m=<?= $e($ym) ?>" target="_blank"><?= $hid ?><input type="hidden" name="ad_action" value="sheet"><input type="hidden" name="platform" value="<?= $e($plat) ?>">
+        <button type="submit" class="av-btn soft"><i class="ti ti-external-link"></i> Sheet for the paper</button></form>
+      <?php endif; ?>
+    </div>
+    <?php foreach ($mine as $bid => $buy):
+        $rows = $by_buy[$bid] ?? [];
+        $sum  = 0.0; foreach ($rows as $s) $sum += (float)($s['cost']['amount'] ?? 0); ?>
+    <div class="av-box" id="buy-<?= (int)$bid ?>">
+      <div class="av-head">
+        <h4><?= $e($buy['name']) ?></h4>
+        <span class="terms"><?= $e($buy_terms($buy)) ?></span>
+        <?php if (empty($buy['is_active'])): ?><span class="av-off">Not buying</span><?php endif; ?>
+        <?php if ($rows): ?><span class="tot"><?= $e(mkad_money($sum)) ?></span><?php endif; ?>
+      </div>
+
+      <?php foreach ($rows as $cid => $s):
+          $c = $s['cost'];
+          // What it has of the position: its days, or its share of the dollars.
+          if ($buy['sold_by'] === 'day') {
+              $n = $c ? (float)$c['units'] : 0.0;
+              $nd = rtrim(rtrim(number_format($n, 2, '.', ''), '0'), '.');
+              $part = (($s['unit_weekday'] ?? '') !== '' && $s['unit_weekday'] !== null ? $day_names[(int)$s['unit_weekday']] . ' · ' : '')
+                    . ($c ? $nd . ($n == 1.0 ? ' day' : ' days') . ' at ' . mkad_money((float)$c['rate']) : 'No days this month');
+          } else {
+              // A share is shown only for a position bought as a number of impressions, which its ads divide.
+              $sh = !empty($buy['impressions']) ? mkad_share($s, $rows, $buy['rate'] !== null ? (float)$buy['rate'] : null) : null;
+              $part = $sh === null ? '' : round($sh * 100) . '% · ' . number_format((int)round($sh * (int)$buy['impressions'])) . ' impressions';
+          }
+          $running = array_filter($s['creatives'], fn($cr) => mkad_creative_runs_on($cr, $s, $ym === date('Y-m') ? $today : null));
+          $slot_n = ['clicks' => 0, 'leads' => 0]; $slot_has = false;
+          foreach ($stats[$cid] ?? [] as $n2) if ($n2) { $slot_has = true; $slot_n['clicks'] += $n2['clicks']; $slot_n['leads'] += $n2['leads']; } ?>
+      <div class="av-slot" id="slot-<?= (int)$cid ?>">
+        <div class="av-who">
+          <a href="agent.php?id=<?= (int)$s['intake_id'] ?>&amp;tab=advertising#camp-<?= (int)$cid ?>"><?= $e($s['who']) ?></a>
+          <?php if ($part !== ''): ?><div class="av-sub"><?= $e($part) ?></div><?php endif; ?>
+          <?php if (trim((string)($s['row']['note'] ?? '')) !== ''): ?><div class="av-sub"><?= $e($s['row']['note']) ?></div><?php endif; ?>
+        </div>
+        <div>
+          <?php if (!$s['creatives']): ?><span class="av-none">No art yet</span><?php endif; ?>
+          <?php foreach ($s['creatives'] as $cr):
+              $w = mkad_creative_window($cr, $s);
+              $whole = $w && $w[0] === max($first, (string)($s['start_date'] ?: $first)) && $w[1] === min($last, (string)($s['end_date'] ?: $last));
+              $past = !$w || ($w[1] < min($last, (string)($s['end_date'] ?: $last)) && ($ym < date('Y-m') || $w[1] < $today));
+              $n3 = $stats[$cid][(int)$cr['id']] ?? null; ?>
+          <div class="av-cr<?= $past ? ' past' : '' ?>">
+            <span class="nm"><?= $e(trim((string)($cr['name'] ?? '')) !== '' ? $cr['name'] : 'Art') ?></span><?php if ($w && !$whole): ?><span class="when"><?= $e(mkad_window_words($w)) ?></span><?php elseif (!$w): ?><span class="when">did not run</span><?php endif; ?>
+            <div class="av-files">
+              <?php foreach ($cr['assets'] as $a):
+                  $fl = trim((string)($a['label'] ?? '')) !== '' && $a['label'] !== 'Ad file' ? (string)$a['label'] : (string)($a['image_orig_name'] ?? 'File'); ?>
+              <?php if (!empty($a['image_file'])): ?><a class="av-file" href="creative.php?asset=<?= (int)$a['id'] ?>" target="_blank" rel="noopener"><?= $e($fl) ?></a>
+              <?php elseif (trim((string)($a['file_url'] ?? '')) !== ''): ?><a class="av-file" href="<?= $e($a['file_url']) ?>" target="_blank" rel="noopener"><?= $e($fl) ?></a>
+              <?php else: ?><span class="av-file"><?= $e($fl) ?></span><?php endif; ?>
+              <?php endforeach; ?>
+              <?php if (!$cr['assets']): ?><span class="av-none">No files</span><?php endif; ?>
+              <?php if ($n3): ?><span class="av-clicks"><?= $e(mk_ad_stats_text($n3)) ?></span><?php endif; ?>
+            </div>
+          </div>
+          <?php endforeach; ?>
+        </div>
+        <div class="av-cost">
+          <?php if (!$c): ?><b>$0</b>
+          <?php elseif (!$c['set']): ?><span class="av-chip amber">Amount not set</span>
+          <?php else: ?><b><?= $e(mkad_money((float)$c['amount'])) ?></b><?php endif; ?>
+          <?php if ($c && ($pw = $pays_words($s)) !== ''): ?><div class="pays"><?= $e($pw) ?></div><?php endif; ?>
+          <?php if ($c && ($s['who_type'] ?? '') !== 'corporate' && empty($c['paid_by'])): ?><div><span class="av-chip amber">Who pays not chosen</span></div><?php endif; ?>
+          <?php if ($c && $c['split_off']): ?><div><span class="av-chip amber">The split does not add up</span></div><?php endif; ?>
+          <?php if (!empty($invoiced[(int)$s['intake_id']])): ?><div><span class="av-chip grey">Invoiced</span></div><?php endif; ?>
+          <?php if ($slot_has && count($s['creatives']) > 1): ?><div class="pays"><?= $e(mk_ad_stats_text($slot_n)) ?> in all</div><?php endif; ?>
+        </div>
+        <div class="av-tools">
+          <details><summary class="av-btn soft">Change</summary>
+            <form method="post" action="advertising.php?m=<?= $e($ym) ?>" class="av-form">
+              <?= $hid ?><input type="hidden" name="ad_action" value="slot_set"><input type="hidden" name="cid" value="<?= (int)$cid ?>"><input type="hidden" name="buy_id" value="<?= (int)$bid ?>">
+              <?= $money_fields($buy, $s) ?>
+              <div class="av-go"><button type="submit" class="av-btn">Save</button></div>
+            </form>
+          </details>
+          <details><summary class="av-btn soft"><?= $running ? 'Replace art' : 'Add art' ?></summary>
+            <form method="post" action="advertising.php?m=<?= $e($ym) ?>" enctype="multipart/form-data" class="av-form">
+              <?= $hid ?><input type="hidden" name="ad_action" value="cr_add"><input type="hidden" name="cid" value="<?= (int)$cid ?>">
+              <?php if ($running):
+                  $from_default = ($today >= $first && $today <= $last) ? $today : $first; ?>
+              <div class="av-row">
+                <label>New art starts <input type="date" name="from" value="<?= $e($from_default) ?>" min="<?= $e($first) ?>" max="<?= $e($last) ?>"></label>
+                <label class="tick"><input type="checkbox" name="replace" value="1" checked> Replaces the art running now</label>
+              </div>
+              <?php endif; ?>
+              <?= $art_fields($buy, '', $running ? (string)(array_values($running)[0]['link'] ?? '') : '') /* the link of the art running now: new art most often keeps it */ ?>
+              <div class="av-go"><button type="submit" class="av-btn"><?= $running ? 'Replace art' : 'Add art' ?></button></div>
+            </form>
+          </details>
+          <?php foreach ($s['creatives'] as $cr): $crn = trim((string)($cr['name'] ?? '')) !== '' ? (string)$cr['name'] : 'art'; ?>
+          <details><summary class="av-btn soft">Edit <?= $e($crn) ?></summary>
+            <form method="post" action="advertising.php?m=<?= $e($ym) ?>" enctype="multipart/form-data" class="av-form">
+              <?= $hid ?><input type="hidden" name="ad_action" value="cr_set"><input type="hidden" name="cid" value="<?= (int)$cid ?>"><input type="hidden" name="crid" value="<?= (int)$cr['id'] ?>">
+              <?= $art_fields($buy, (string)($cr['name'] ?? ''), (string)($cr['link'] ?? '')) ?>
+              <div class="av-row">
+                <label>From <input type="date" name="run_from" value="<?= $e($cr['run_from'] ?? '') ?>" min="<?= $e($first) ?>" max="<?= $e($last) ?>"></label>
+                <label>To <input type="date" name="run_to" value="<?= $e($cr['run_to'] ?? '') ?>" min="<?= $e($first) ?>" max="<?= $e($last) ?>"></label>
+                <?php foreach ($cr['assets'] as $a):
+                    $fl = trim((string)($a['label'] ?? '')) !== '' && $a['label'] !== 'Ad file' ? (string)$a['label'] : (string)($a['image_orig_name'] ?? 'File'); ?>
+                <label class="tick"><input type="checkbox" name="drop[]" value="<?= (int)$a['id'] ?>"> Remove <?= $e($fl) ?></label>
+                <?php endforeach; ?>
+              </div>
+              <div class="av-go"><button type="submit" class="av-btn">Save</button>
+                <button type="submit" class="av-btn danger" name="ad_action" value="cr_del" formnovalidate onclick="return confirm('Remove this art and its files from <?= $e(mkad_month_label($ym)) ?>?')">Remove this art</button></div>
+            </form>
+          </details>
+          <?php endforeach; ?>
+          <form method="post" action="advertising.php?m=<?= $e($ym) ?>" style="margin:0;" onsubmit="return confirm('Remove <?= $e(addslashes((string)$s['who'])) ?> from <?= $e(addslashes((string)$buy['name'])) ?> in <?= $e(mkad_month_label($ym)) ?>, with its art?<?= !empty($invoiced[(int)$s['intake_id']]) ? ' This month is already invoiced.' : '' ?>')">
+            <?= $hid ?><input type="hidden" name="ad_action" value="slot_del"><input type="hidden" name="cid" value="<?= (int)$cid ?>">
+            <button type="submit" class="av-btn danger">Remove</button></form>
+        </div>
+      </div>
+      <?php endforeach; ?>
+
+      <?php if (!empty($buy['is_active'])): ?>
+      <details class="av-add"><summary class="av-btn soft"><i class="ti ti-plus"></i> Add</summary>
+        <form method="post" action="advertising.php?m=<?= $e($ym) ?>" enctype="multipart/form-data" class="av-form">
+          <?= $hid ?><input type="hidden" name="ad_action" value="slot_add"><input type="hidden" name="buy_id" value="<?= (int)$bid ?>">
+          <?= $money_fields($buy, null, ($buy['sold_by'] !== 'day' && $buy['rate'] !== null && (float)$buy['rate'] - $sum > 0.004) ? (float)$buy['rate'] - $sum : null) ?>
+          <?= $art_fields($buy) ?>
+          <div class="av-go"><button type="submit" class="av-btn">Add</button></div>
+        </form>
+      </details>
+      <?php endif; ?>
+    </div>
+    <?php endforeach; ?>
+    <?php endforeach; ?>
+
+    <script>
+    (function () {
+      // Who pays: the company's own account has no choice to make; Split shows the two amounts.
+      function sync(form) {
+        var who = form.querySelector('.js-who'), paid = form.querySelector('.js-paid');
+        if (!who || !paid) return;
+        var opt = who.options[who.selectedIndex];
+        var corp = opt && opt.getAttribute('data-type') === 'corporate';
+        form.querySelectorAll('.js-pays').forEach(function (x) { x.style.display = corp ? 'none' : ''; });
+        form.querySelectorAll('.js-split').forEach(function (x) { x.style.display = (!corp && paid.value === 'split') ? '' : 'none'; });
+      }
+      document.querySelectorAll('form').forEach(function (f) {
+        if (!f.querySelector('.js-who')) return;
+        f.addEventListener('change', function () { sync(f); });
+        sync(f);
+      });
+      // Copy the paper's link.
+      document.querySelectorAll('.js-copy').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var t = b.getAttribute('data-copy'), was = b.innerHTML;
+          (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () {
+            b.textContent = 'Copied'; setTimeout(function () { b.innerHTML = was; }, 1500);
+          }, function () { window.prompt('Copy this link', t); });
+        });
+      });
+      // A row linked to by #slot-N opens with its month's form shut, in view.
+      if (location.hash && document.querySelector(location.hash)) document.querySelector(location.hash).scrollIntoView({ block: 'center' });
+    })();
+    </script>
+<?php admin_tool_footer();

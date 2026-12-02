@@ -1,0 +1,237 @@
+<?php
+/**
+ * test_ad_months.php — advertising by month (inc/ad_months.php).
+ *
+ *   php tests/test_ad_months.php
+ *
+ * The rule this suite exists for: bringing an ad made the old way onto a
+ * month (Move here, mkad_move_plan()) must not change what anybody is
+ * charged, for that month or for any month before it. Invoices for August to
+ * November 2026 are already out. The cases are the ads that were running in
+ * December 2026, as the database held them on 2026-12-02.
+ *
+ * It also pins the link every art file carries (its own mh_ad, her typed
+ * tags kept), the cost of a month ad as Financials will compute it, and the
+ * dates a creative ran. The real functions are loaded, not copies: the money
+ * is mk_camp_resolve()'s from inc/financials.php.
+ */
+require_once __DIR__ . '/../inc/financials.php';
+require_once __DIR__ . '/../inc/ad_clicks.php';
+require_once __DIR__ . '/../inc/ad_months.php';
+if (!defined('PUBLIC_SITE_URL')) define('PUBLIC_SITE_URL', 'https://monthaus.com');
+
+$pass = 0; $fail = 0;
+function ok(string $what, $got, $want): void {
+    global $pass, $fail;
+    $same = (is_float($got) || is_float($want))
+          ? (is_numeric($got) && is_numeric($want) && abs((float)$got - (float)$want) < 0.005)
+          : $got === $want;
+    if ($same) { $pass++; echo "  ok   {$what}\n"; }
+    else { $fail++; printf("  FAIL %s: got %s, want %s\n", $what, var_export($got, true), var_export($want, true)); }
+}
+
+/** A marketing_campaigns row as the database hands it back. */
+function camp(array $over = []): array {
+    return array_merge([
+        'id' => 1, 'intake_id' => 5, 'platform' => 'vail_daily', 'name' => 'Ad', 'billing_mode' => 'monthly', 'budget' => null,
+        'unit_rate' => null, 'unit_weekday' => null, 'unit_label' => null,
+        'start_date' => '2026-12-01', 'end_date' => null, 'status' => 'active',
+        'paid_by' => 'broker', 'paid_broker_amount' => null, 'paid_mh_amount' => null,
+        'buy_id' => null, 'ym' => null, 'split_group' => null,
+    ], $over);
+}
+function mrow(string $ym, array $over = []): array {
+    return array_merge(['ym' => $ym, 'amount' => null, 'units' => null, 'unit_rate' => null,
+                        'paid_by' => null, 'paid_broker_amount' => null, 'paid_mh_amount' => null, 'note' => null], $over);
+}
+function buy(array $over = []): array {
+    return array_merge(['id' => 9, 'platform' => 'vail_daily', 'name' => 'Parallax', 'sold_by' => 'month', 'weekdays' => null,
+                        'rate' => null, 'impressions' => null, 'sizes' => null, 'is_active' => 1], $over);
+}
+/** What a resolve says about the money, reduced to what an invoice shows. */
+function money_of(?array $r): ?array {
+    if ($r === null) return null;
+    $p = mk_fin_split($r['paid_by'], (float)$r['amount'], $r['pb'], $r['pm']);
+    return ['amount' => round((float)$r['amount'], 2), 'set' => $r['set'], 'broker' => round($p['broker'], 2), 'mh' => round($p['mh'], 2), 'unassigned' => round($p['unassigned'], 2)];
+}
+/**
+ * Hold one move to the rule. Checks the plan was made, that $ym costs the
+ * same on the month ad as it did on the old ad, and, when the old row stays,
+ * that every earlier month of it is unchanged and $ym is no longer on it.
+ */
+function holds(string $what, array $c, array $ov, array $b, string $ym): ?array {
+    $plan = mkad_move_plan($c, $ym, $ov, $b);
+    ok("{$what}: can be moved", $plan['error'] ?? '', '');
+    if (isset($plan['error'])) return null;
+    $before = money_of(mk_camp_resolve($c, $ym, $ov));
+    $after  = money_of(mk_camp_resolve(array_merge($c, $plan['slot']), $ym, $plan['row'] ? [$ym => mrow($ym, $plan['row'])] : []));
+    ok("{$what}: {$ym} costs the same", $after, $before);
+    ok("{$what}: its dates are inside the month", [substr($plan['slot']['start_date'], 0, 7), substr($plan['slot']['end_date'], 0, 7)], [$ym, $ym]);
+    if (!$plan['in_place']) {
+        $old = array_merge($c, ['end_date' => $plan['old_end']]);
+        $ov2 = array_filter($ov, fn($m) => $m < $ym, ARRAY_FILTER_USE_KEY);
+        $months = mk_campaign_months($c['start_date'], $plan['old_end']);
+        ok("{$what}: the old ad no longer has {$ym}", in_array($ym, $months, true), false);
+        $same = true;
+        for ($m = substr($c['start_date'], 0, 7); $m < $ym; $m = mkad_ym_shift($m, 1)) {
+            if (money_of(mk_camp_resolve($c, $m, $ov)) != money_of(mk_camp_resolve($old, $m, $ov2))) { $same = false; echo "       differs in {$m}\n"; }
+        }
+        ok("{$what}: every earlier month is unchanged", $same, true);
+    }
+    return $plan;
+}
+
+echo "\nMonths and days\n";
+ok('December to January crosses the year', mkad_ym_shift('2026-12', 1), '2027-01');
+ok('January back to December', mkad_ym_shift('2027-01', -1), '2026-12');
+ok('thirteen months on', mkad_ym_shift('2026-12', 13), '2028-01');
+ok('February 2028 has 29 days', mkad_month_bounds('2028-02'), ['2028-02-01', '2028-02-29']);
+ok('"3,6" is Wednesday and Saturday', mkad_weekdays('3,6'), [3, 6]);
+ok('junk in the days is dropped', mkad_weekdays('6, x, 9, 3, 3'), [3, 6]);
+ok('a month ahead is planned', mkad_slot_status('2027-01', '2026-12'), 'planned');
+ok('this month is active', mkad_slot_status('2026-12', '2026-12'), 'active');
+ok('a month gone is ended', mkad_slot_status('2026-11', '2026-12'), 'ended');
+ok('2026-13 is not a month', mkad_ym_ok('2026-13'), false);
+ok('a figure: blank is not set', mkad_num(''), null);
+ok('a figure: 0 is a decision', mkad_num('0'), '0');
+ok('a figure: $1,360.00', mkad_num('$1,360.00'), '1360');
+ok('a figure: words are refused', mkad_num('about 400'), false);
+ok('a figure: negative is refused', mkad_num('-5'), false);
+
+echo "\nThe link an art file carries\n";
+$l = mkad_art_link('https://monthaus.com/listing/5482/970-powder-lane-aspen-co', 'aspen_daily', 'Impact', '970 Powder Lane', 77);
+parse_str((string)parse_url($l, PHP_URL_QUERY), $q);
+ok('the paper is the source', $q['utm_source'] ?? '', 'adn');
+ok('medium is web', $q['utm_medium'] ?? '', 'web');
+ok('the position is the campaign when the file has no size', $q['utm_campaign'] ?? '', 'impact');
+ok('the name is the content', $q['utm_content'] ?? '', '970-Powder-Lane');
+ok('it carries its own id', $q['mh_ad'] ?? '', '77');
+ok('the website files it by that id', mk_ad_link_key($l), 'ad:77');
+$l = mkad_art_link('https://monthaus.com/aspen?utm_campaign=leaderboard&utm_source=adn&mh_ad=12#homes', 'aspen_daily', '728x90', 'Clarendon', 80);
+parse_str((string)parse_url($l, PHP_URL_QUERY), $q);
+ok('a tag she typed is kept', $q['utm_campaign'] ?? '', 'leaderboard');
+ok('another ad\'s id is replaced by its own', $q['mh_ad'] ?? '', '80');
+ok('the section stays last', substr($l, -6), '#homes');
+ok('a size is the campaign', (function () { parse_str((string)parse_url(mkad_art_link('monthaus.com/vail', 'vail_daily', '970x250', 'Long Lat', 5), PHP_URL_QUERY), $q); return $q['utm_campaign'] ?? ''; })(), '970x250');
+ok('"/vail" is a page on the website', strtok(mkad_art_link('/vail', 'vail_daily', 'Marquee', '', 5), '?'), 'https://monthaus.com/vail');
+ok('a link to another site is used as typed', mkad_art_link('https://example.com/page?x=1', 'vail_daily', 'Marquee', 'Thing', 5), 'https://example.com/page?x=1');
+ok('no link is no link', mkad_art_link('', 'vail_daily', 'Marquee', 'Thing', 5), '');
+ok('two files of one creative are told apart', mk_ad_link_key(mkad_art_link('/vail', 'vail_daily', '970x250', 'A', 5)) !== mk_ad_link_key(mkad_art_link('/vail', 'vail_daily', '320x50', 'A', 6)), true);
+
+echo "\nWhat a month ad costs (December 2026: five Wednesdays, four Saturdays)\n";
+$sat = camp(['billing_mode' => 'per_unit', 'unit_rate' => '150.00', 'unit_weekday' => '6', 'end_date' => '2026-12-31', 'ym' => '2026-12', 'buy_id' => 1, 'paid_by' => 'mont_haus']);
+$wed = array_merge($sat, ['unit_weekday' => '3']);
+ok('Marquee Saturday is $600', mkad_slot_cost($sat, null)['amount'], 600.0);
+ok('Marquee Wednesday is $750', mkad_slot_cost($wed, null)['amount'], 750.0);
+ok('Mont Haus carries it', mkad_slot_cost($wed, null)['parts']['mh'], 750.0);
+ok('two typed days is $300', mkad_slot_cost($sat, mrow('2026-12', ['units' => '2.00']))['amount'], 300.0);
+$par = camp(['billing_mode' => 'monthly', 'budget' => '400.00', 'end_date' => '2026-12-31', 'ym' => '2026-12', 'buy_id' => 2]);
+ok('a by-month ad with no amount is not set', mkad_slot_cost($par, null)['set'], false);
+ok('and bills nothing, whatever its budget says', mkad_slot_cost($par, null)['amount'], 0.0);
+ok('$400 typed is $400 to the agent', mkad_slot_cost($par, mrow('2026-12', ['amount' => '400.00']))['parts']['broker'], 400.0);
+ok('0 typed is no charge, decided', mkad_slot_cost($par, mrow('2026-12', ['amount' => '0.00']))['zeroed'], true);
+$spl = array_merge($par, ['paid_by' => 'split', 'paid_broker_amount' => '100.00', 'paid_mh_amount' => '200.00']);
+ok('a split that does not add up is flagged', mkad_slot_cost($spl, mrow('2026-12', ['amount' => '400.00']))['split_off'], true);
+ok('a split that adds up is not', mkad_slot_cost(array_merge($spl, ['paid_mh_amount' => '300.00']), mrow('2026-12', ['amount' => '400.00']))['split_off'], false);
+ok('no who pays is undecided', mkad_slot_cost(array_merge($par, ['paid_by' => null]), mrow('2026-12', ['amount' => '400.00']))['parts']['unassigned'], 400.0);
+$siblings = [['cost' => ['amount' => 960.0]], ['cost' => ['amount' => 400.0]]];
+ok('$960 of $1,360 is 71%', round(mkad_share($siblings[0], $siblings) * 100), 71.0);
+ok('$400 of $1,360 is 29%', round(mkad_share($siblings[1], $siblings) * 100), 29.0);
+ok('$965 alone in a $1,360 position is 71%', round(mkad_share(['cost' => ['amount' => 965.0]], [['cost' => ['amount' => 965.0]]], 1360.0) * 100), 71.0);
+ok('ads that go over the rate share what they add up to', round(mkad_share(['cost' => ['amount' => 1000.0]], [['cost' => ['amount' => 1000.0]], ['cost' => ['amount' => 1000.0]]], 1360.0) * 100), 50.0);
+ok('nothing given out has no share', mkad_share(['cost' => ['amount' => 0.0]], [['cost' => ['amount' => 0.0]]]), null);
+ok('the Saturdays of December 2026', mkad_run_days($sat), ['Dec 5', 'Dec 12', 'Dec 19', 'Dec 26']);
+
+echo "\nMove here: December 2026's seven running ads\n";
+$marquee = buy(['id' => 1, 'name' => 'Marquee', 'sold_by' => 'day', 'weekdays' => '3,6', 'rate' => '150.00']);
+$impact  = buy(['id' => 4, 'platform' => 'aspen_daily', 'name' => 'Impact']);
+$leader  = buy(['id' => 5, 'platform' => 'aspen_daily', 'name' => 'Leaderboard']);
+$sticky  = buy(['id' => 6, 'platform' => 'aspen_daily', 'name' => 'Sticky Anchor']);
+
+// 23: the company's Impact, a standing $2,000 from December 1 with no end and no month row.
+$p = holds('Corporate Impact', camp(['id' => 23, 'intake_id' => 41, 'platform' => 'aspen_daily', 'billing_mode' => 'monthly_flat', 'budget' => '2000.00', 'paid_by' => 'mont_haus']), [], $impact, '2026-12');
+ok('Corporate Impact: its own row becomes the month ad', $p['in_place'] ?? null, true);
+ok('Corporate Impact: the $2,000 is written down for the month', $p['row']['amount'] ?? null, 2000.0);
+ok('Corporate Impact: it ends with the month', $p['slot']['end_date'] ?? '', '2026-12-31');
+
+// 17: Weber Boxer Group's Leaderboard, standing, no budget, December entered as $1,000.
+$p = holds('WBG Leaderboard', camp(['id' => 17, 'intake_id' => 8, 'platform' => 'aspen_daily', 'billing_mode' => 'monthly_flat']),
+           ['2026-12' => mrow('2026-12', ['amount' => '1000.00', 'note' => 'Replacing McSkimming'])], $leader, '2026-12');
+ok('WBG Leaderboard: the note stays', $p['row']['note'] ?? '', 'Replacing McSkimming');
+
+// 18: their part of the company's Impact, entered as $0, Mont Haus pays.
+$p = holds('WBG Split Impact', camp(['id' => 18, 'intake_id' => 8, 'platform' => 'aspen_daily', 'billing_mode' => 'monthly_flat', 'paid_by' => 'mont_haus']),
+           ['2026-12' => mrow('2026-12', ['amount' => '0.00', 'note' => 'Shared placement with MH Corporate'])], $impact, '2026-12');
+ok('WBG Split Impact: $0 stays a decision, not a blank', $p['row']['amount'] ?? null, 0.0);
+
+// 1 and 2: Jackson Horn's two Sticky Anchor ads, July 20 to December 31, a different amount each month.
+$jh = ['2026-07' => mrow('2026-07', ['amount' => '266.13']), '2026-08' => mrow('2026-08', ['amount' => '750.00']), '2026-09' => mrow('2026-09', ['amount' => '750.00']),
+       '2026-10' => mrow('2026-10', ['amount' => '750.00']), '2026-11' => mrow('2026-11', ['amount' => '750.00']), '2026-12' => mrow('2026-12', ['amount' => '750.00', 'note' => 'Full month'])];
+$p = holds('Jackson Horn Sticky Anchor', camp(['id' => 1, 'intake_id' => 6, 'platform' => 'aspen_daily', 'budget' => '750.00', 'start_date' => '2026-07-20', 'end_date' => '2026-12-31']), $jh, $sticky, '2026-12');
+ok('Jackson Horn Sticky Anchor: the old ad stays and ends November 30', [$p['in_place'] ?? null, $p['old_end'] ?? ''], [false, '2026-11-30']);
+ok('Jackson Horn Sticky Anchor: December starts on the 1st', $p['slot']['start_date'] ?? '', '2026-12-01');
+
+// 24 and 25: the company's Marquee, October 1 to December 31 at $150 a day.
+$p = holds('Corporate Marquee Sat', camp(['id' => 24, 'intake_id' => 41, 'billing_mode' => 'per_unit', 'unit_rate' => '150.00', 'unit_weekday' => '6',
+           'start_date' => '2026-10-01', 'end_date' => '2026-12-31', 'paid_by' => 'mont_haus']), [], $marquee, '2026-12');
+ok('Corporate Marquee Sat: no day count is typed, the calendar counts', $p['row'] ?? null, null);
+ok('Corporate Marquee Sat: the rate goes with it', $p['slot']['unit_rate'] ?? null, 150.0);
+holds('Corporate Marquee Wed', camp(['id' => 25, 'intake_id' => 41, 'billing_mode' => 'per_unit', 'unit_rate' => '150.00', 'unit_weekday' => '3',
+      'start_date' => '2026-10-01', 'end_date' => '2026-12-31', 'paid_by' => 'mont_haus']), [], $marquee, '2026-12');
+
+echo "\nMove here: the harder shapes\n";
+// A per-day ad whose month has a typed day count and its own rate (the company's August Marquee, two days at $125).
+$p = holds('typed days at their own rate', camp(['id' => 26, 'billing_mode' => 'per_unit', 'unit_rate' => '150.00', 'start_date' => '2026-08-01', 'end_date' => '2026-08-31', 'paid_by' => null]),
+           ['2026-08' => mrow('2026-08', ['units' => '2.00', 'unit_rate' => '125.00', 'paid_by' => 'mont_haus'])], $marquee, '2026-08');
+ok('typed days: the two days are kept', $p['row']['units'] ?? null, 2.0);
+ok('typed days: the month\'s rate becomes the ad\'s', $p['slot']['unit_rate'] ?? null, 125.0);
+ok('typed days: the month\'s who pays becomes the ad\'s', $p['slot']['paid_by'] ?? null, 'mont_haus');
+// A per-day ad that starts mid-month keeps its start, so the calendar still counts only its days.
+$p = holds('starts on the 22nd', camp(['billing_mode' => 'per_unit', 'unit_rate' => '125.00', 'unit_weekday' => '6', 'start_date' => '2026-08-22', 'end_date' => '2026-08-31']), [], $marquee, '2026-08');
+ok('starts on the 22nd: the start is kept', $p['slot']['start_date'] ?? '', '2026-08-22');
+// A one-time ad wholly inside its month (RoS August 2026, $400).
+$ros = buy(['id' => 2, 'name' => 'Run of Site']);
+holds('a one-time ad in its month', camp(['billing_mode' => 'one_time', 'budget' => '400.00', 'start_date' => '2026-08-13', 'end_date' => '2026-08-31']), [], $ros, '2026-08');
+// A split month.
+holds('a month paid by both', camp(['budget' => '500.00', 'paid_by' => 'split', 'paid_broker_amount' => '300.00', 'paid_mh_amount' => '200.00', 'end_date' => '2026-12-31']),
+      ['2026-12' => mrow('2026-12', ['amount' => '500.00'])], buy(), '2026-12');
+// A by-month ad whose month nobody entered stays not set.
+$p = holds('a month nobody entered', camp(['budget' => '750.00', 'start_date' => '2026-11-01', 'end_date' => '2026-12-31']), ['2026-11' => mrow('2026-11', ['amount' => '750.00'])], buy(), '2026-12');
+ok('a month nobody entered: still not set, the budget is not billed', [array_key_exists('budget', $p['slot'] ?? []) ? $p['slot']['budget'] : 'missing', $p['row'] ?? null], [null, null]);
+
+echo "\nMove here: what it refuses\n";
+$why = fn(array $c, array $ov, array $b, string $ym) => mkad_move_plan($c, $ym, $ov, $b)['error'] ?? '';
+ok('an ad already on a month', $why(camp(['buy_id' => 3, 'ym' => '2026-12']), [], buy(), '2026-12'), 'It is already on a month.');
+ok('an ad shared the old way', $why(camp(['split_group' => 12]), [], buy(), '2026-12'), 'It is shared among agents the old way.');
+ok('an ad with no dates', $why(camp(['start_date' => null]), [], buy(), '2026-12'), 'It has no dates.');
+ok('an ad that ended in November', $why(camp(['start_date' => '2026-09-01', 'end_date' => '2026-11-30']), [], buy(), '2026-12'), 'It does not run in this month.');
+ok('a position at another paper', $why(camp(), [], buy(['platform' => 'aspen_daily']), '2026-12'), 'That position is at another paper.');
+ok('a by-month ad on a per-day position', $why(camp(), [], $marquee, '2026-12'), 'That position is sold per day and this ad is not.');
+ok('a per-day ad on a by-month position', $why(camp(['billing_mode' => 'per_unit', 'unit_rate' => '150.00', 'unit_weekday' => '3']), [], buy(), '2026-12'), 'That position is sold by the month and this ad is billed per day.');
+ok('a one-time ad after its first month', $why(camp(['billing_mode' => 'one_time', 'budget' => '1000.00', 'start_date' => '2026-11-15', 'end_date' => '2027-03-15']), [], buy(), '2026-12'), 'It was billed once, in the month it started.');
+ok('yearly dues', $why(camp(['billing_mode' => 'annual', 'budget' => '325.00']), [], buy(), '2026-12'), 'It is billed by the year.');
+ok('an ad with a later month already entered', $why(camp(['start_date' => '2026-11-01', 'end_date' => '2027-01-31']), ['2027-01' => mrow('2027-01', ['amount' => '750.00'])], buy(), '2026-12'), 'It has amounts entered after this month.');
+ok('a Wednesday ad in a month it never reaches', $why(camp(['billing_mode' => 'per_unit', 'unit_rate' => '150.00', 'unit_weekday' => '3', 'start_date' => '2026-12-31', 'end_date' => '2027-01-05']), [], $marquee, '2026-12'), 'It has no days in this month.');
+
+echo "\nWhen a creative ran\n";
+$slot = ['ym' => '2026-12', 'start_date' => '2026-12-01', 'end_date' => '2026-12-31'];
+$a = ['run_from' => null, 'run_to' => '2026-12-14']; $b = ['run_from' => '2026-12-15', 'run_to' => null]; $whole = ['run_from' => null, 'run_to' => null];
+ok('the first ran December 1 to 14', mkad_creative_window($a, $slot), ['2026-12-01', '2026-12-14']);
+ok('its replacement ran 15 to 31', mkad_creative_window($b, $slot), ['2026-12-15', '2026-12-31']);
+ok('in words', [mkad_window_words(mkad_creative_window($a, $slot)), mkad_window_words(mkad_creative_window($b, $slot))], ['Dec 1 to 14', 'Dec 15 to 31']);
+ok('one day in words', mkad_window_words(['2026-12-09', '2026-12-09']), 'Dec 9');
+ok('the replaced one is not running at the end of the month', mkad_creative_runs_on($a, $slot), false);
+ok('the replacement is: it is the one copied forward', mkad_creative_runs_on($b, $slot), true);
+ok('art with no dates runs the whole month', mkad_creative_runs_on($whole, $slot), true);
+ok('on the 10th the first was running', mkad_creative_runs_on($a, $slot, '2026-12-10'), true);
+ok('dates outside the month ad are nothing', mkad_creative_window(['run_from' => '2027-01-02', 'run_to' => null], $slot), null);
+ok('an ad that starts on the 22nd clips its art', mkad_creative_window($whole, ['ym' => '2026-08', 'start_date' => '2026-08-22', 'end_date' => '2026-08-31']), ['2026-08-22', '2026-08-31']);
+
+echo "\nNames\n";
+ok('a per-day ad is named for its day', mkad_slot_name($marquee, '6'), 'Marquee Saturday');
+ok('a by-month ad for its position', mkad_slot_name($ros, null), 'Run of Site');
+ok('money without cents', mkad_money(1360.0), '$1,360');
+ok('money with cents', mkad_money(266.13), '$266.13');
+
+echo "\n{$pass} passed, {$fail} failed\n";
+exit($fail ? 1 : 0);

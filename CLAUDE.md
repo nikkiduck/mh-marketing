@@ -20,7 +20,8 @@ made there does not reach here.
 Nikki: "Agent Roster page should be just for agent management."
 
 - **`index.php` is Admin Home**, the landing page after sign-in: one card per
-  area (Agent Roster, Social Media, Digital + Print, MH Send, Blog, Market
+  area (Agent Roster, Social Media, Digital + Print, Corporate Marketing,
+  Advertising, MH Send, Blog, Market
   Reports, Hot Sheets, QR Codes, Agent Billing, Brand Guidelines, Portal
   Users, What's New, Anyprop Feed: her order), from the `$cards` list in that
   file. A card whose page a role cannot open is not drawn (MH Send, Blog,
@@ -597,6 +598,97 @@ a stub `class mysqli` under `php -n` returning crafted campaign and month rows,
 then read the Financials table and the grid's input values out of the HTML.
 Check the October case specifically: `value=""` with the budget only as
 `placeholder`. Reasoning about the arithmetic is not the same as seeing it.
+
+## Advertising by month (2026-12-02)
+
+Nikki buys newspaper web ads by MONTH, then PAPER, then POSITION, and wanted
+the portal to read the same way: "who has each position, what creative runs,
+what it costs and how it performs", for the company and the agents alike. Her
+five decisions (all yes, 2026-12-02): the month is the unit for newspaper web
+ads (print ads and memberships keep the one-off form on the agent's tab); the
+portal replaces the Google Sheet the paper reads; each client's cost reaches
+Billing by itself with the safeguards it had; start clean with December 2026
+(August to November stay as history); first positions Vail Daily Marquee, Run
+of Site, Parallax and Aspen Daily News Impact, Leaderboard, Sticky Anchor.
+
+- **Admin Home > Advertising** (`advertising.php`, admin; the card is drawn
+  once `sql/ad_months_v1.sql` has run). `?m=YYYY-MM` is a month: each paper,
+  each position, who has it, the art, cost, who pays, clicks and leads.
+  `?view=buys` lists the positions (`marketing_ad_buys`: paper, name, sold per
+  day with its weekdays or by the month, rate, impressions, art sizes). All
+  helpers are `mkad_*` in `inc/ad_months.php`.
+- **A month ad is an ordinary `marketing_campaigns` row** with `buy_id` and
+  `ym` set and its dates inside that month. So `mh_agent_financials()`,
+  Billing, the agent's Advertising tab and the agent portal read it with no
+  change, and the one money function was not touched. Only
+  `mkad_slot_save()` writes one, in one of two shapes: per day =
+  `per_unit` + `unit_rate` + `unit_weekday` (a typed day count goes in the
+  month row's `units`; blank = the calendar's count); by the month =
+  `monthly` with the dollars in its `marketing_campaign_months` row (`budget`
+  mirrors it for the portal's "$750/mo"). No amount = not set = bills
+  nothing, amber on the page. A mid-month start is the amount she types.
+  The company's account is forced to Mont Haus pays; anyone else needs a
+  choice (Agent, Mont Haus, Split with both amounts).
+- **A position cannot change how it is sold, or its paper, once it has ads**
+  (their money is kept in that shape): add a new position for new terms.
+  "Still buying" unticked keeps its history and leaves it out of Copy.
+- **Art** is a `marketing_ad_creatives` row on the month ad (name, link, run
+  from/to) with its files in `marketing_campaign_assets.creative_id`.
+  "Replace art" ends what is running the day before and starts the new art
+  on the chosen day; **both stay, each with its own clicks**, counted inside
+  its own days. In a month that has not begun, art that would start on or
+  after the new art's day is a copy that never ran and is removed instead.
+  Art added by another page (ad_place.php) has no creative row yet: it is
+  shown as one nameless piece and adopted on its first edit
+  (`mkad_adopt_loose_art()`).
+- **Links and clicks: the contract with the site is unchanged.** Each file's
+  link carries `mh_ad` = its own `marketing_campaign_assets.id`
+  (`mkad_art_link()`: monthaus.com links only, typed tags kept, missing UTM
+  tags filled, `#section` kept last). A file with no link of its own uses its
+  art's link (`mkad_file_link()`). Two ads that share one link each show its
+  clicks; the month's total counts that link once.
+- **Copy to next month** (`mkad_copy_month()`): new rows with
+  `copied_from_id`, the same who, dollars and who pays, the art still running
+  at month end with files of its own and the SAME links (the paper changes
+  nothing). Typed day counts and notes are not carried. An ad already copied
+  is skipped, so the button can be pressed again after adding one.
+- **"Move here"** (`mkad_move_plan()` pure, `mkad_move_in()`): an ad made the
+  old way that runs in the month is listed above it with a Position to pick.
+  If it starts in the month the row is used in place; otherwise the old row
+  ends the day before and a new row carries the month with copies of its art.
+  **Its cost for that month and every earlier month does not change**
+  (asserted in the test for December's seven ads). It is done by the page,
+  never by SQL, because art files are copied.
+- **The paper's page** (`ad_sheet.php?k=<key>`, PUBLIC, no sign-in, noindex,
+  no-store): one key per paper in `marketing_ad_sheets`, made the first time
+  "Sheet for the paper" is pressed. It shows the month's positions, who, the
+  days or the share, each piece of art with Running / Ended / Starts, when it
+  last changed, a Download and View per file and the link to copy. **Never a
+  cost, who pays or a click count.** `&file=` serves a file only when it
+  belongs to a month ad at that paper. A wrong key is a 404.
+- **A share** (percent and impressions) is shown only for a position bought
+  as a number of impressions, as dollars over the position's rate
+  (`mkad_share()`). Shares are typed in dollars.
+- **The agent's Advertising tab** (`agent.php`) shows a month ad like any ad,
+  under Active, Planned or Ended by its month, with "{Month} on Advertising"
+  and "Edit on Advertising" in place of Edit, Duplicate, Share and the status
+  box (its money has one shape; the month page keeps it). Mark Sent, Receipt
+  and Delete stay.
+- **Not built:** the Digital Ads tool's "Add to placement" does not know about
+  months; print and other ads are not on the month page; the agent portal
+  lists one row per month (no grouping); no report across months.
+
+Before changing any of it: `php tests/test_ad_months.php` (126 assertions,
+loads the real functions) and `php tests/test_campaign_billing.php`. To try
+the pages without touching live data (how it was tested, uploads included):
+on the server, a private MariaDB under /tmp (`mariadbd --no-defaults
+--datadir=… --socket=… --skip-networking --skip-grant-tables`) loaded from a
+`mysqldump` (collations swapped to utf8mb4_unicode_ci), a real copy of the
+code beside it with a stub `inc/db.php` that connects to that socket and a
+stub `inc/site_sync.php`, the new SQL run there, and `php -S 127.0.0.1:PORT`
+with an auto-prepend file that starts the session as an admin. Compare
+`mh_agent_financials()` for every account before and after. Delete the whole
+folder and stop both processes afterwards: it holds a copy of the live data.
 
 ## The agent roster (agents.php, rebuilt 2026-09-21)
 

@@ -1,0 +1,752 @@
+<?php
+/**
+ * inc/ad_months.php — advertising by month (Nikki, 2026-12-02: "How can we
+ * overhaul the advertising tracking in Marketing to make it easy and clear,
+ * both for corporate and for agent ads?"). advertising.php is the page,
+ * ad_sheet.php the paper's read-only copy; sql/ad_months_v1.sql the tables.
+ *
+ * How she buys: a BUY is a paper's position at a rate (Vail Daily Marquee,
+ * Wednesday and Saturday, $150 a day; Parallax, 80,000 impressions a month).
+ * Each MONTH every position is given out to the company or an agent, by days
+ * or by dollars. Each part runs a CREATIVE, which is sometimes replaced
+ * mid-month.
+ *
+ * How it is kept:
+ *
+ *  - A buy is a row of marketing_ad_buys.
+ *  - One account's part of a position in one month (a "month ad") is an
+ *    ORDINARY marketing_campaigns row with buy_id and ym set. That is the
+ *    whole trick: mh_agent_financials() (inc/financials.php), Billing, the
+ *    agent's Advertising tab and the agent's portal read it as they read any
+ *    ad, so the money has one implementation and nothing downstream changed.
+ *    A month ad has one of two shapes, written only by mkad_slot_save():
+ *        sold per day    billing_mode per_unit, unit_rate, unit_weekday; a
+ *                        typed number of days is its month row's `units`
+ *        sold by month   billing_mode monthly; the dollars are its month
+ *                        row's `amount` (budget mirrors it for the portal's
+ *                        "$400/mo"). No amount = not set = bills nothing.
+ *    Its dates are inside its month. Its cost on the page is
+ *    mk_camp_resolve()'s, the function Financials uses, never a second sum.
+ *  - A creative is a row of marketing_ad_creatives on a month ad, with its
+ *    files in marketing_campaign_assets (creative_id). Replacing art ends one
+ *    (run_to) and starts the next (run_from); both stay. Every file's link
+ *    carries mh_ad = that file's own id (mkad_art_link()), which is how the
+ *    website tells one creative's clicks from the next (inc/ad_clicks.php;
+ *    the contract with the site did not change).
+ *  - Copy to next month (mkad_copy_month()) makes next month's rows from this
+ *    month's: who, days or dollars, who pays, and the art that is still
+ *    running, with the SAME links, so the paper has nothing to re-traffic and
+ *    each month counts its own clicks by date.
+ *  - Move here (mkad_move_plan(), mkad_move_in()) brings an ad made the old
+ *    way onto a month. The month's money must not move: the plan is a pure
+ *    function and tests/test_ad_months.php holds it to that.
+ *
+ * Needs inc/financials.php (mk_camp_resolve), inc/creatives.php,
+ * inc/ad_clicks.php and inc/schema.php loaded by the page.
+ */
+
+/** True once sql/ad_months_v1.sql has been run. */
+function mkad_ready(mysqli $conn): bool {
+    return mk_table_exists($conn, 'marketing_ad_buys') && mk_table_exists($conn, 'marketing_ad_creatives')
+        && mk_column_exists($conn, 'marketing_campaigns', 'buy_id') && mk_column_exists($conn, 'marketing_campaign_assets', 'creative_id');
+}
+
+// ── Months and days ────────────────────────────────────────────────────────
+
+function mkad_ym_ok(string $ym): bool { return (bool)preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $ym); }
+
+/** $ym moved by $n months. */
+function mkad_ym_shift(string $ym, int $n): string {
+    $t = (int)substr($ym, 0, 4) * 12 + (int)substr($ym, 5, 2) - 1 + $n;
+    return sprintf('%04d-%02d', intdiv($t, 12), $t % 12 + 1);
+}
+
+/** [first day, last day] of a month, Y-m-d. */
+function mkad_month_bounds(string $ym): array {
+    return [$ym . '-01', $ym . '-' . date('t', strtotime($ym . '-01'))];
+}
+
+/** "December 2026". */
+function mkad_month_label(string $ym): string { return date('F Y', strtotime($ym . '-01')); }
+
+function mkad_weekday_names(): array {
+    return ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+}
+
+/** "3,6" as [3, 6]: the days a per-day position runs. */
+function mkad_weekdays(?string $csv): array {
+    $out = [];
+    foreach (explode(',', (string)$csv) as $d) {
+        $d = trim($d);
+        if ($d !== '' && ctype_digit($d) && (int)$d <= 6 && !in_array((int)$d, $out, true)) $out[] = (int)$d;
+    }
+    sort($out);
+    return $out;
+}
+
+/** Planned, active or ended, by where the month sits against today. */
+function mkad_slot_status(string $ym, ?string $today_ym = null): string {
+    $now = $today_ym ?? date('Y-m');
+    return $ym > $now ? 'planned' : ($ym < $now ? 'ended' : 'active');
+}
+
+/** "$1,360" or "$266.13". */
+function mkad_money(float $n): string {
+    return '$' . number_format($n, abs($n - round($n)) < 0.005 ? 0 : 2);
+}
+
+/** The papers a buy can be at: [key => name]. */
+function mkad_outlets(): array { return mk_ad_outlets(); }
+
+/** A month ad's name on the agent's tab and portal: the position, and the day for a per-day one. */
+function mkad_slot_name(array $buy, $weekday): string {
+    $n = trim((string)$buy['name']);
+    if (($buy['sold_by'] ?? '') === 'day' && $weekday !== null && $weekday !== '') $n .= ' ' . mkad_weekday_names()[(int)$weekday];
+    return $n;
+}
+
+// ── Links ──────────────────────────────────────────────────────────────────
+
+/** A tag value: lower case, runs of anything else as one hyphen. "Run of Site" = run-of-site; "970x250" stays. */
+function mkad_tag(string $s): string {
+    return substr(trim((string)preg_replace('/[^a-z0-9]+/', '-', strtolower($s)), '-'), 0, 100);
+}
+
+/** A link as typed, made whole: "/aspen" and "monthaus.com/aspen" are pages on the website. '' stays ''. */
+function mkad_whole_link(string $link): string {
+    $link = trim($link);
+    if ($link === '') return '';
+    if (preg_match('~^https?://~i', $link)) return $link;
+    $site = defined('PUBLIC_SITE_URL') ? rtrim((string)PUBLIC_SITE_URL, '/') : 'https://monthaus.com';
+    if ($link[0] === '/') return $site . $link;
+    return 'https://' . $link;
+}
+
+/**
+ * The link one art file carries. On monthaus.com (the only site that counts
+ * clicks) it gets mh_ad = the file's own id, always, so a link pasted from
+ * another ad cannot bring that ad's id with it, and the four tags where the
+ * typed link has none: source = the paper, medium = web, campaign = the
+ * file's size or else the position, content = the creative's name. A tag she
+ * typed is kept. A link to any other site is used as typed.
+ */
+function mkad_art_link(string $link, string $platform, string $campaign, string $content, int $asset_id): string {
+    $link = mkad_whole_link($link);
+    $p = $link !== '' ? parse_url($link) : false;
+    if (!is_array($p) || empty($p['host'])) return $link;
+    $host = strtolower((string)$p['host']);
+    if ($host !== 'monthaus.com' && !str_ends_with($host, '.monthaus.com')) return $link;
+    $q = [];
+    parse_str((string)($p['query'] ?? ''), $q);
+    unset($q['mh_ad']);
+    $fill = ['utm_source' => mk_ad_source($platform), 'utm_medium' => 'web', 'utm_campaign' => mkad_tag($campaign), 'utm_content' => mk_ad_content($content)];
+    foreach ($fill as $k => $v) {
+        if ($v !== '' && (!isset($q[$k]) || !is_string($q[$k]) || trim($q[$k]) === '')) $q[$k] = $v;
+    }
+    if ($asset_id > 0) $q['mh_ad'] = $asset_id;
+    return ($p['scheme'] ?? 'https') . '://' . $p['host'] . (isset($p['port']) ? ':' . $p['port'] : '') . ($p['path'] ?? '/')
+         . ($q ? '?' . http_build_query($q, '', '&', PHP_QUERY_RFC3986) : '') . (isset($p['fragment']) ? '#' . $p['fragment'] : '');
+}
+
+// ── A creative's dates ─────────────────────────────────────────────────────
+
+/** The days a creative ran inside its month ad: [from, to], Y-m-d, or null when its dates fall outside. */
+function mkad_creative_window(array $cr, array $slot): ?array {
+    [$first, $last] = mkad_month_bounds((string)$slot['ym']);
+    $from = max($first, (string)($slot['start_date'] ?: $first), (string)(($cr['run_from'] ?? '') ?: $first));
+    $to   = min($last,  (string)($slot['end_date']   ?: $last),  (string)(($cr['run_to']   ?? '') ?: $last));
+    return $from <= $to ? [$from, $to] : null;
+}
+
+/** "Dec 1 to 14", "Dec 15 to 31", "Dec 9". */
+function mkad_window_words(array $w): string {
+    [$a, $b] = [strtotime($w[0]), strtotime($w[1])];
+    if ($w[0] === $w[1]) return date('M j', $a);
+    return date('M j', $a) . ' to ' . (date('Y-m', $a) === date('Y-m', $b) ? date('j', $b) : date('M j', $b));
+}
+
+/** Is a creative the one running on $day (default: the last day it could be, the end of its month ad)? */
+function mkad_creative_runs_on(array $cr, array $slot, ?string $day = null): bool {
+    $w = mkad_creative_window($cr, $slot);
+    if (!$w) return false;
+    $day ??= mkad_month_bounds((string)$slot['ym'])[1];
+    $end = (string)($slot['end_date'] ?: $day);
+    $day = min($day, $end);
+    return $w[0] <= $day && $day <= $w[1];
+}
+
+// ── The money of one month ad ──────────────────────────────────────────────
+
+/**
+ * What a month ad costs in its month: mk_camp_resolve()'s answer (amount,
+ * units, rate, unit_src, set, zeroed, paid_by, pb, pm, note), with `parts`
+ * = who carries it (broker, mh, unassigned) and `split_off` when a split's
+ * two amounts do not add up to the cost. Null when a per-day ad has no such
+ * day in its month.
+ */
+function mkad_slot_cost(array $slot, ?array $row): ?array {
+    $ym  = (string)$slot['ym'];
+    $res = mk_camp_resolve($slot, $ym, $row ? [$ym => $row] : []);
+    if ($res === null) return null;
+    $res['parts'] = mk_fin_split($res['paid_by'], (float)$res['amount'], $res['pb'], $res['pm']);
+    $res['split_off'] = $res['paid_by'] === 'split'
+        && abs((float)$res['parts']['broker'] + (float)$res['parts']['mh'] - (float)$res['amount']) > 0.005;
+    return $res;
+}
+
+// ── Move here: an ad made the old way, onto a month ───────────────────────
+
+/**
+ * The plan for bringing ad $c (a marketing_campaigns row that is not a month
+ * ad) onto position $buy in month $ym. $ov is its month rows, [ym => row].
+ * PURE: it reads nothing and writes nothing, so the test can hold it to the
+ * one rule that matters: what the account is charged for $ym, and for every
+ * month before it, is the same after as before.
+ *
+ * Returns ['error' => text] when it cannot be moved, else:
+ *   in_place  true: the ad starts in $ym, so its own row becomes the month ad
+ *             false: it started earlier. Its row ends the day before the
+ *             month (the months before stay as they are, invoices and all)
+ *             and a new row carries $ym
+ *   slot      the month ad's columns
+ *   row       its month row (amount / units / note), or null for none
+ *   old_end   !in_place: the old row's new end date
+ */
+function mkad_move_plan(array $c, string $ym, array $ov, array $buy): array {
+    [$first, $last] = mkad_month_bounds($ym);
+    $mode  = (string)($c['billing_mode'] ?: 'one_time');
+    $start = (string)($c['start_date'] ?? '');
+    $end   = (string)($c['end_date'] ?? '');
+    if (!empty($c['buy_id']))                      return ['error' => 'It is already on a month.'];
+    if (!empty($c['split_group']))                 return ['error' => 'It is shared among agents the old way.'];
+    if ($start === '')                             return ['error' => 'It has no dates.'];
+    if ($start > $last || ($end !== '' && $end < $first)) return ['error' => 'It does not run in this month.'];
+    if ($mode === 'annual')                        return ['error' => 'It is billed by the year.'];
+    if ((string)$buy['platform'] !== (string)$c['platform']) return ['error' => 'That position is at another paper.'];
+    $by_day = ($buy['sold_by'] ?? 'month') === 'day';
+    if ($by_day !== ($mode === 'per_unit'))        return ['error' => $by_day ? 'That position is sold per day and this ad is not.' : 'That position is sold by the month and this ad is billed per day.'];
+    $in_place = substr($start, 0, 7) === $ym;
+    if ($mode === 'one_time' && !$in_place)        return ['error' => 'It was billed once, in the month it started.'];
+    foreach ($ov as $m => $r) {
+        $has = fn($k) => isset($r[$k]) && $r[$k] !== null && $r[$k] !== '';
+        if ((string)$m > $ym && ($has('amount') || $has('units'))) return ['error' => 'It has amounts entered after this month.'];
+    }
+    $res = mk_camp_resolve($c, $ym, $ov);
+    if ($res === null)                             return ['error' => 'It has no days in this month.'];
+
+    $slot = [
+        'buy_id'     => (int)$buy['id'],
+        'ym'         => $ym,
+        'start_date' => $in_place ? $start : $first,
+        'end_date'   => ($end !== '' && $end <= $last) ? $end : $last,
+        'status'     => mkad_slot_status($ym),
+        'paid_by'            => $res['paid_by'],
+        'paid_broker_amount' => $res['paid_by'] === 'split' ? $res['pb'] : null,
+        'paid_mh_amount'     => $res['paid_by'] === 'split' ? $res['pm'] : null,
+    ];
+    $row = ['amount' => null, 'units' => null, 'note' => $res['note']];
+    if ($by_day) {
+        $slot += ['billing_mode' => 'per_unit', 'budget' => null, 'unit_rate' => $res['rate'],
+                  'unit_weekday' => ($c['unit_weekday'] ?? '') === '' ? null : $c['unit_weekday'], 'unit_label' => $c['unit_label'] ?: 'day'];
+        if ($res['unit_src'] === 'override') $row['units'] = $res['units'];
+    } else {
+        $amount = $res['set'] ? (float)$res['amount'] : null;
+        $slot += ['billing_mode' => 'monthly', 'budget' => $amount, 'unit_rate' => null, 'unit_weekday' => null, 'unit_label' => null];
+        $row['amount'] = $amount;
+    }
+    if ($row['amount'] === null && $row['units'] === null && ($row['note'] === null || $row['note'] === '')) $row = null;
+
+    return [
+        'in_place' => $in_place,
+        'slot'     => $slot,
+        'row'      => $row,
+        'old_end'  => $in_place ? null : date('Y-m-d', strtotime($first . ' -1 day')),
+    ];
+}
+
+// ── Reading ────────────────────────────────────────────────────────────────
+
+/** The buys: [id => row], by paper, then her order, then name. */
+function mkad_buys(mysqli $conn): array {
+    $out = [];
+    $r = $conn->query("SELECT * FROM marketing_ad_buys ORDER BY platform, sort_order, name, id");
+    foreach ($r ? $r->fetch_all(MYSQLI_ASSOC) : [] as $b) $out[(int)$b['id']] = $b;
+    return $out;
+}
+
+/** Who a position can be given to: the company first, then teams, then agents. [id => ['name', 'type']]. */
+function mkad_accounts(mysqli $conn): array {
+    $out = [];
+    $r = $conn->query("SELECT id, agent_name, entity_type FROM marketing_intakes
+                        WHERE is_active = 1 AND status <> 'archived' AND entity_type <> 'staff' AND TRIM(COALESCE(agent_name, '')) <> ''
+                        ORDER BY (entity_type = 'corporate') DESC, (entity_type = 'team') DESC, agent_name, id");
+    foreach ($r ? $r->fetch_all(MYSQLI_ASSOC) : [] as $a) $out[(int)$a['id']] = ['name' => (string)$a['agent_name'], 'type' => (string)$a['entity_type']];
+    return $out;
+}
+
+/**
+ * Month ads with everything the pages draw: [campaign id => the row + who,
+ * who_type, row (its month row or null), cost (mkad_slot_cost()), creatives
+ * (each: its row + assets; files with no creative yet are one nameless
+ * creative with id 0)]. $where is trusted SQL over alias c.
+ */
+function mkad_slots(mysqli $conn, string $where): array {
+    $slots = [];
+    $r = $conn->query("SELECT c.*, mi.agent_name AS who, mi.entity_type AS who_type
+                         FROM marketing_campaigns c JOIN marketing_intakes mi ON mi.id = c.intake_id
+                        WHERE c.buy_id IS NOT NULL AND c.ym IS NOT NULL AND {$where}
+                        ORDER BY (mi.entity_type = 'corporate') DESC, c.unit_weekday, mi.agent_name, c.id");
+    foreach ($r ? $r->fetch_all(MYSQLI_ASSOC) : [] as $c) $slots[(int)$c['id']] = $c + ['row' => null, 'creatives' => []];
+    if (!$slots) return [];
+    $in = implode(',', array_keys($slots));
+
+    $r = $conn->query("SELECT m.* FROM marketing_campaign_months m JOIN marketing_campaigns c ON c.id = m.campaign_id AND c.ym = m.ym WHERE m.campaign_id IN ({$in})");
+    foreach ($r ? $r->fetch_all(MYSQLI_ASSOC) : [] as $m) $slots[(int)$m['campaign_id']]['row'] = $m;
+
+    $crs = [];
+    $r = $conn->query("SELECT * FROM marketing_ad_creatives WHERE campaign_id IN ({$in}) ORDER BY campaign_id, COALESCE(run_from, '0000-01-01'), id");
+    foreach ($r ? $r->fetch_all(MYSQLI_ASSOC) : [] as $cr) $crs[(int)$cr['campaign_id']][(int)$cr['id']] = $cr + ['assets' => []];
+    $r = $conn->query("SELECT * FROM marketing_campaign_assets WHERE campaign_id IN ({$in}) ORDER BY campaign_id, id");
+    foreach ($r ? $r->fetch_all(MYSQLI_ASSOC) : [] as $a) {
+        $cid = (int)$a['campaign_id']; $crid = (int)($a['creative_id'] ?? 0);
+        if (!isset($crs[$cid][$crid])) {
+            $crid = 0;
+            $crs[$cid][0] ??= ['id' => 0, 'campaign_id' => $cid, 'name' => null, 'link' => null, 'run_from' => null, 'run_to' => null,
+                               'updated_at' => null, 'assets' => []];
+        }
+        $crs[$cid][$crid]['assets'][] = $a;
+    }
+    foreach ($slots as $cid => &$s) {
+        $s['cost']      = mkad_slot_cost($s, $s['row']);
+        $s['creatives'] = array_values($crs[$cid] ?? []);
+    }
+    unset($s);
+    return $slots;
+}
+
+/** One month's ads. */
+function mkad_month(mysqli $conn, string $ym): array {
+    return mkad_slots($conn, "c.ym = '" . $conn->real_escape_string($ym) . "'");
+}
+
+/** The months that have ads, newest first; $platform keeps it to one paper. */
+function mkad_months_with_ads(mysqli $conn, string $platform = ''): array {
+    $w = $platform !== '' ? " AND platform = '" . $conn->real_escape_string($platform) . "'" : '';
+    $r = $conn->query("SELECT DISTINCT ym FROM marketing_campaigns WHERE buy_id IS NOT NULL AND ym IS NOT NULL{$w} ORDER BY ym DESC");
+    return array_map(fn($x) => (string)$x['ym'], $r ? $r->fetch_all(MYSQLI_ASSOC) : []);
+}
+
+/**
+ * Ads made the old way that run in $ym at a paper that has positions: the
+ * ones Move here can bring onto the page. [id => row + who, who_type, ov
+ * (its month rows)].
+ */
+function mkad_loose_ads(mysqli $conn, string $ym, array $buys): array {
+    $papers = array_values(array_unique(array_map(fn($b) => (string)$b['platform'], $buys)));
+    if (!$papers) return [];
+    [$first, $last] = mkad_month_bounds($ym);
+    $in  = "'" . implode("','", array_map([$conn, 'real_escape_string'], $papers)) . "'";
+    $med = mk_column_exists($conn, 'marketing_campaigns', 'medium') ? " AND c.medium = 'digital'" : '';
+    $out = [];
+    $r = $conn->query("SELECT c.*, mi.agent_name AS who, mi.entity_type AS who_type
+                         FROM marketing_campaigns c JOIN marketing_intakes mi ON mi.id = c.intake_id
+                        WHERE c.buy_id IS NULL AND c.platform IN ({$in}){$med}
+                          AND c.start_date IS NOT NULL AND c.start_date <= '{$last}' AND (c.end_date IS NULL OR c.end_date >= '{$first}')
+                        ORDER BY c.platform, mi.agent_name, c.id");
+    foreach ($r ? $r->fetch_all(MYSQLI_ASSOC) : [] as $c) $out[(int)$c['id']] = $c + ['ov' => []];
+    if ($out) {
+        $r = $conn->query("SELECT * FROM marketing_campaign_months WHERE campaign_id IN (" . implode(',', array_keys($out)) . ")");
+        foreach ($r ? $r->fetch_all(MYSQLI_ASSOC) : [] as $m) $out[(int)$m['campaign_id']]['ov'][(string)$m['ym']] = $m;
+    }
+    return $out;
+}
+
+// ── Writing ────────────────────────────────────────────────────────────────
+
+/** INSERT one row from [column => value]; every value bound, NULL as NULL. Returns the new id. Throws on failure. */
+function mkad_insert(mysqli $conn, string $table, array $f): int {
+    $cols = array_keys($f);
+    $s = $conn->prepare("INSERT INTO `{$table}` (`" . implode('`,`', $cols) . "`) VALUES (" . implode(',', array_fill(0, count($cols), '?')) . ")");
+    if (!$s) throw new RuntimeException("{$table}: " . $conn->error);
+    $vals = array_map(fn($v) => $v === null ? null : (string)$v, array_values($f));
+    $s->bind_param(str_repeat('s', count($vals)), ...$vals);
+    if (!$s->execute()) { $e = $s->error; $s->close(); throw new RuntimeException("{$table}: {$e}"); }
+    $id = (int)$conn->insert_id;
+    $s->close();
+    return $id;
+}
+
+/** UPDATE one row by id from [column => value]. Throws on failure. */
+function mkad_update(mysqli $conn, string $table, int $id, array $f): void {
+    if (!$f) return;
+    $s = $conn->prepare("UPDATE `{$table}` SET " . implode(', ', array_map(fn($c) => "`{$c}` = ?", array_keys($f))) . " WHERE id = ?");
+    if (!$s) throw new RuntimeException("{$table}: " . $conn->error);
+    $vals = array_map(fn($v) => $v === null ? null : (string)$v, array_values($f));
+    $vals[] = (string)$id;
+    $s->bind_param(str_repeat('s', count($vals)), ...$vals);
+    if (!$s->execute()) { $e = $s->error; $s->close(); throw new RuntimeException("{$table}: {$e}"); }
+    $s->close();
+}
+
+/** A month ad's month row: written from [amount, units, note]; all empty = no row at all (not set is no row, never a row of nothing). */
+function mkad_set_month_row(mysqli $conn, int $cid, string $ym, ?array $row): void {
+    $empty = fn($v) => $v === null || $v === '';
+    $ymq = $conn->real_escape_string($ym);
+    if ($row === null || ($empty($row['amount'] ?? null) && $empty($row['units'] ?? null) && $empty($row['note'] ?? null))) {
+        $conn->query("DELETE FROM marketing_campaign_months WHERE campaign_id = {$cid} AND ym = '{$ymq}'");
+        return;
+    }
+    $s = $conn->prepare("INSERT INTO marketing_campaign_months (campaign_id, ym, amount, units, unit_rate, paid_by, paid_broker_amount, paid_mh_amount, note)
+                         VALUES (?, ?, ?, ?, NULL, NULL, NULL, NULL, ?)
+                         ON DUPLICATE KEY UPDATE amount = VALUES(amount), units = VALUES(units), unit_rate = NULL,
+                                                 paid_by = NULL, paid_broker_amount = NULL, paid_mh_amount = NULL, note = VALUES(note)");
+    if (!$s) throw new RuntimeException('month row: ' . $conn->error);
+    $a = $empty($row['amount'] ?? null) ? null : (string)$row['amount'];
+    $u = $empty($row['units'] ?? null)  ? null : (string)$row['units'];
+    $n = $empty($row['note'] ?? null)   ? null : mb_substr((string)$row['note'], 0, 255);
+    $s->bind_param('issss', $cid, $ym, $a, $u, $n);   // 5: i + 4 s
+    if (!$s->execute()) { $e = $s->error; $s->close(); throw new RuntimeException("month row: {$e}"); }
+    $s->close();
+}
+
+/**
+ * A posted dollar or day figure: '' = null (not set), a number = that number
+ * as text ("0" is a decision: no charge), anything else = false (refused).
+ */
+function mkad_num($v) {
+    $v = str_replace([',', '$', ' '], '', trim((string)$v));
+    if ($v === '') return null;
+    return is_numeric($v) && (float)$v >= 0 && (float)$v < 10000000 ? (string)round((float)$v, 2) : false;
+}
+
+/**
+ * Add ($cid = 0) or change a month ad from the form's fields ($in: intake_id,
+ * weekday, rate, days, amount, paid_by, paid_broker_amount, paid_mh_amount,
+ * note). Returns [id, ''] or [0, what was wrong]. The company's own account
+ * is always Mont Haus pays. Caller wraps it in a transaction.
+ */
+function mkad_slot_save(mysqli $conn, array $buy, string $ym, array $in, array $accounts, int $cid = 0): array {
+    $iid = (int)($in['intake_id'] ?? 0);
+    if ($cid === 0 && !isset($accounts[$iid])) return [0, 'Choose who has it.'];
+    $old = null;
+    if ($cid > 0) {
+        $r = $conn->query("SELECT * FROM marketing_campaigns WHERE id = {$cid} AND buy_id = " . (int)$buy['id'] . " AND ym = '" . $conn->real_escape_string($ym) . "'");
+        $old = $r ? $r->fetch_assoc() : null;
+        if (!$old) return [0, 'That ad was not found.'];
+        if (!isset($accounts[$iid])) $iid = (int)$old['intake_id'];   // an account since archived keeps its ad
+    }
+    $corp = ($accounts[$iid]['type'] ?? '') === 'corporate' || ($old && $iid === (int)$old['intake_id'] && mk_account_type($conn, $iid) === 'corporate');
+
+    $paid = in_array($in['paid_by'] ?? '', ['broker', 'mont_haus', 'split'], true) ? (string)$in['paid_by'] : null;
+    $pb = $pm = null;
+    if ($corp) $paid = 'mont_haus';
+    elseif ($paid === null) return [0, 'Choose who pays.'];
+    elseif ($paid === 'split') {
+        $pb = mkad_num($in['paid_broker_amount'] ?? ''); $pm = mkad_num($in['paid_mh_amount'] ?? '');
+        if ($pb === false || $pm === false || $pb === null || $pm === null) return [0, 'A split needs both amounts.'];
+    }
+
+    [$first, $last] = mkad_month_bounds($ym);
+    $f = [
+        'intake_id' => $iid, 'platform' => (string)$buy['platform'], 'buy_id' => (int)$buy['id'], 'ym' => $ym,
+        'paid_by' => $paid, 'paid_broker_amount' => $pb, 'paid_mh_amount' => $pm,
+        'status' => mkad_slot_status($ym),
+    ];
+    $row = ['amount' => null, 'units' => null, 'note' => trim((string)($in['note'] ?? ''))];
+    if (($buy['sold_by'] ?? 'month') === 'day') {
+        $rate = mkad_num($in['rate'] ?? ''); $days = mkad_num($in['days'] ?? '');
+        if ($rate === false || $rate === null) return [0, 'Type the rate for a day.'];
+        if ($days === false) return [0, 'Days is a number.'];
+        $allowed = mkad_weekdays($buy['weekdays'] ?? '');
+        $wd = ($in['weekday'] ?? '') === '' ? null : (int)$in['weekday'];
+        if ($wd !== null && !in_array($wd, $allowed, true)) return [0, 'Choose one of the days this position runs.'];
+        if ($wd === null && $days === null) return [0, $allowed ? 'Choose the day.' : 'Type how many days.'];
+        $f += ['billing_mode' => 'per_unit', 'budget' => null, 'unit_rate' => $rate, 'unit_weekday' => $wd, 'unit_label' => 'day',
+               'name' => mkad_slot_name($buy, $wd)];
+        $row['units'] = $days;
+    } else {
+        $amount = mkad_num($in['amount'] ?? '');
+        if ($amount === false) return [0, 'The amount is a number.'];
+        $f += ['billing_mode' => 'monthly', 'budget' => $amount, 'unit_rate' => null, 'unit_weekday' => null, 'unit_label' => null,
+               'name' => mkad_slot_name($buy, null)];
+        $row['amount'] = $amount;
+    }
+    if ($paid === 'split' && abs((float)$pb + (float)$pm) < 0.005 && ($row['amount'] ?? null) !== null && (float)$row['amount'] > 0) return [0, 'The split amounts are both zero.'];
+
+    if ($cid === 0) {
+        $f += ['start_date' => $first, 'end_date' => $last];
+        if (mk_column_exists($conn, 'marketing_campaigns', 'medium')) $f['medium'] = 'digital';
+        $cid = mkad_insert($conn, 'marketing_campaigns', $f);
+    } else {
+        // A moved ad keeps the name it was given; one made here follows its position and day.
+        if (trim((string)$old['name']) !== '' && (string)$old['name'] !== mkad_slot_name($buy, $old['unit_weekday'])) unset($f['name']);
+        mkad_update($conn, 'marketing_campaigns', $cid, $f);
+    }
+    mkad_set_month_row($conn, $cid, $ym, $row);
+    return [$cid, ''];
+}
+
+/** The uploaded files of one form field, flat: [['size' => key or '', 'tmp', 'name', 'error']]. `art[970x250]` gives size 970x250; `more[]` gives ''. */
+function mkad_posted_files(string $field): array {
+    $F = $_FILES[$field] ?? null;
+    if (!is_array($F) || !isset($F['name'])) return [];
+    $out = [];
+    if (!is_array($F['name'])) {
+        if ((int)$F['error'] !== UPLOAD_ERR_NO_FILE) $out[] = ['size' => '', 'tmp' => (string)$F['tmp_name'], 'name' => (string)$F['name'], 'error' => (int)$F['error']];
+        return $out;
+    }
+    foreach ($F['name'] as $k => $name) {
+        if (is_array($name)) continue;
+        $err = (int)($F['error'][$k] ?? UPLOAD_ERR_NO_FILE);
+        if ($err === UPLOAD_ERR_NO_FILE) continue;
+        $out[] = ['size' => is_int($k) ? '' : mb_substr(trim((string)$k), 0, 80), 'tmp' => (string)($F['tmp_name'][$k] ?? ''), 'name' => (string)$name, 'error' => $err];
+    }
+    return $out;
+}
+
+/**
+ * Store uploaded files as the art of creative $crid on month ad $slot, each
+ * with its own tagged link. Returns '' or what was wrong (files already
+ * stored by this call are removed again).
+ */
+function mkad_add_art(mysqli $conn, array $slot, array $buy, int $crid, string $name, string $link, array $files): string {
+    $made = [];
+    $fail = function (string $why) use (&$made, $conn) {
+        foreach ($made as [$aid, $f, $t]) { $conn->query("DELETE FROM marketing_campaign_assets WHERE id = " . (int)$aid); mk_delete_creative_files($f, $t); }
+        return $why;
+    };
+    foreach ($files as $up) {
+        if ($up['error'] !== UPLOAD_ERR_OK || $up['tmp'] === '') {
+            return $fail(in_array($up['error'], [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)
+                ? $up['name'] . ' is too large (' . MK_CREATIVE_MAX_MB . ' MB at most).' : $up['name'] . ' did not upload. Please try again.');
+        }
+        $st = mk_store_creative_from_path($up['tmp'], $up['name'], true);
+        if (isset($st['error'])) return $fail($up['name'] . ': ' . $st['error']);
+        try {
+            $aid = mkad_insert($conn, 'marketing_campaign_assets', [
+                'campaign_id' => (int)$slot['id'], 'label' => $up['size'] !== '' ? $up['size'] : null, 'file_url' => '', 'file_type' => 'file',
+                'image_file' => $st['file'], 'image_orig_name' => $st['orig'], 'image_thumb' => $st['thumb'], 'image_uploaded_at' => date('Y-m-d H:i:s'),
+                'creative_id' => $crid,
+            ]);
+        } catch (Throwable $e) { mk_delete_creative_files($st['file'], $st['thumb']); return $fail('The file could not be saved.'); }
+        $made[] = [$aid, $st['file'], $st['thumb']];
+        $url = mkad_art_link($link, (string)$slot['platform'], $up['size'] !== '' ? $up['size'] : (string)$buy['name'], $name, $aid);
+        if (strlen($url) > 500) return $fail('That link is too long (500 characters at most).');
+        if ($url !== '') mkad_update($conn, 'marketing_campaign_assets', $aid, ['target_url' => $url]);
+    }
+    return '';
+}
+
+/** Files on month ad $cid that belong to no creative (the Digital Ads tool's Add to placement, or an ad moved here) become one creative. Returns its id, or 0 when there were none. */
+function mkad_adopt_loose_art(mysqli $conn, int $cid, ?string $name = null, ?string $link = null): int {
+    $r = $conn->query("SELECT COUNT(*) FROM marketing_campaign_assets a LEFT JOIN marketing_ad_creatives cr ON cr.id = a.creative_id AND cr.campaign_id = a.campaign_id
+                        WHERE a.campaign_id = {$cid} AND cr.id IS NULL");
+    if (!$r || (int)$r->fetch_row()[0] === 0) return 0;
+    $crid = mkad_insert($conn, 'marketing_ad_creatives', ['campaign_id' => $cid, 'name' => $name !== null && trim($name) !== '' ? mb_substr(trim($name), 0, 160) : null,
+                                                           'link' => $link !== null && trim($link) !== '' ? mb_substr(trim($link), 0, 500) : null]);
+    $conn->query("UPDATE marketing_campaign_assets a LEFT JOIN marketing_ad_creatives cr ON cr.id = a.creative_id AND cr.campaign_id = a.campaign_id
+                     SET a.creative_id = {$crid} WHERE a.campaign_id = {$cid} AND cr.id IS NULL");
+    return $crid;
+}
+
+/** Remove a creative and its files from a month ad. */
+function mkad_delete_creative(mysqli $conn, int $cid, int $crid): void {
+    $r = $conn->query("SELECT id, image_file, image_thumb FROM marketing_campaign_assets WHERE campaign_id = {$cid} AND creative_id = {$crid}");
+    $gone = $r ? $r->fetch_all(MYSQLI_ASSOC) : [];
+    $conn->query("DELETE FROM marketing_campaign_assets WHERE campaign_id = {$cid} AND creative_id = {$crid}");
+    $conn->query("DELETE FROM marketing_ad_creatives WHERE id = {$crid} AND campaign_id = {$cid}");
+    foreach ($gone as $a) mk_delete_creative_files($a['image_file'] ?? null, $a['image_thumb'] ?? null);
+}
+
+/** Remove a month ad: its row (month row, creatives and file rows go with it), its art files and its receipt. */
+function mkad_delete_slot(mysqli $conn, int $cid): void {
+    $r = $conn->query("SELECT image_file, image_thumb FROM marketing_campaign_assets WHERE campaign_id = {$cid}");
+    $gone = $r ? $r->fetch_all(MYSQLI_ASSOC) : [];
+    $rc = null;
+    if (mk_column_exists($conn, 'marketing_campaigns', 'receipt_file')) {
+        $r = $conn->query("SELECT receipt_file FROM marketing_campaigns WHERE id = {$cid} AND buy_id IS NOT NULL");
+        $rc = ($r ? $r->fetch_assoc() : null)['receipt_file'] ?? null;
+    }
+    $conn->query("DELETE FROM marketing_campaigns WHERE id = {$cid} AND buy_id IS NOT NULL");
+    if ($conn->affected_rows < 1) return;
+    foreach ($gone as $a) mk_delete_creative_files($a['image_file'] ?? null, $a['image_thumb'] ?? null);
+    if ($rc && function_exists('mk_delete_receipt_file')) mk_delete_receipt_file($rc);
+}
+
+/** The columns of an ad row that a copy of it carries (never its id, dates, month, status, sent, receipt or share). */
+const MKAD_COPY_COLS = ['intake_id', 'platform', 'medium', 'ad_size', 'name', 'budget', 'billing_mode', 'unit_rate', 'unit_weekday', 'unit_label',
+                        'notes', 'target_url', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'ad_file_url',
+                        'paid_by', 'paid_broker_amount', 'paid_mh_amount'];
+
+/** Copy creative $cr (with its assets) onto month ad $to_cid, files and all, links unchanged. $dates keeps its run dates. */
+function mkad_copy_creative(mysqli $conn, array $cr, int $to_cid, bool $dates = false): void {
+    $crid = mkad_insert($conn, 'marketing_ad_creatives', [
+        'campaign_id' => $to_cid, 'name' => $cr['name'] ?? null, 'link' => $cr['link'] ?? null,
+        'run_from' => $dates ? ($cr['run_from'] ?? null) : null, 'run_to' => $dates ? ($cr['run_to'] ?? null) : null,
+    ]);
+    foreach ($cr['assets'] as $a) {
+        $aid = mk_copy_asset_row($conn, $a, $to_cid);
+        if ($aid > 0) $conn->query("UPDATE marketing_campaign_assets SET creative_id = {$crid} WHERE id = {$aid}");
+    }
+}
+
+/**
+ * Copy month $ym forward to the next month: every month ad of a position
+ * still being bought that has not been copied already, with who, days or
+ * dollars, who pays and the art running at the end of the month. A typed
+ * number of days is not carried (it was that month's); the calendar counts
+ * the new month's. Returns how many were copied. Throws on failure, having
+ * rolled back.
+ */
+function mkad_copy_month(mysqli $conn, string $ym, array $buys): int {
+    $next = mkad_ym_shift($ym, 1);
+    [$first, $last] = mkad_month_bounds($next);
+    $slots = mkad_month($conn, $ym);
+    $done = [];
+    $r = $conn->query("SELECT copied_from_id FROM marketing_campaigns WHERE ym = '" . $conn->real_escape_string($next) . "' AND buy_id IS NOT NULL AND copied_from_id IS NOT NULL");
+    foreach ($r ? $r->fetch_all(MYSQLI_ASSOC) : [] as $x) $done[(int)$x['copied_from_id']] = true;
+
+    $n = 0;
+    $has_medium = mk_column_exists($conn, 'marketing_campaigns', 'medium');
+    $conn->begin_transaction();
+    try {
+        foreach ($slots as $cid => $s) {
+            $buy = $buys[(int)$s['buy_id']] ?? null;
+            if (!$buy || empty($buy['is_active']) || isset($done[$cid])) continue;
+            $f = [];
+            foreach (MKAD_COPY_COLS as $col) {
+                if (($col === 'medium' || $col === 'ad_size') && !$has_medium) continue;
+                $f[$col] = $s[$col] ?? null;
+            }
+            $f += ['buy_id' => (int)$s['buy_id'], 'ym' => $next, 'copied_from_id' => $cid,
+                   'start_date' => $first, 'end_date' => $last, 'status' => mkad_slot_status($next)];
+            $new = mkad_insert($conn, 'marketing_campaigns', $f);
+            // The dollars are what she is copying; a typed day count belonged to the month it was typed for.
+            mkad_set_month_row($conn, $new, $next, ['amount' => $s['row']['amount'] ?? null, 'units' => null, 'note' => null]);
+            foreach ($s['creatives'] as $cr) {
+                if (!$cr['assets'] || !mkad_creative_runs_on($cr, $s)) continue;
+                mkad_copy_creative($conn, $cr, $new);
+            }
+            $n++;
+        }
+        $conn->commit();
+    } catch (Throwable $e) {
+        $conn->rollback();
+        throw $e;
+    }
+    return $n;
+}
+
+/**
+ * Move here: carry out mkad_move_plan() for ad $cid on $buy in $ym. Returns
+ * [month ad id, ''] or [0, why not]. The art goes with it (a copy with files
+ * of its own when the old row stays), as one creative named after the ad.
+ */
+function mkad_move_in(mysqli $conn, int $cid, array $buy, string $ym): array {
+    $r = $conn->query("SELECT * FROM marketing_campaigns WHERE id = {$cid}");
+    $c = $r ? $r->fetch_assoc() : null;
+    if (!$c) return [0, 'That ad was not found.'];
+    $ov = [];
+    $r = $conn->query("SELECT * FROM marketing_campaign_months WHERE campaign_id = {$cid}");
+    foreach ($r ? $r->fetch_all(MYSQLI_ASSOC) : [] as $m) $ov[(string)$m['ym']] = $m;
+    $plan = mkad_move_plan($c, $ym, $ov, $buy);
+    if (isset($plan['error'])) return [0, $plan['error']];
+
+    $has_medium = mk_column_exists($conn, 'marketing_campaigns', 'medium');
+    $conn->begin_transaction();
+    try {
+        if ($plan['in_place']) {
+            $new = $cid;
+            mkad_update($conn, 'marketing_campaigns', $cid, $plan['slot']);
+            mkad_set_month_row($conn, $cid, $ym, $plan['row']);
+            mkad_adopt_loose_art($conn, $cid, (string)($c['name'] ?? ''), (string)($c['target_url'] ?? ''));
+        } else {
+            $f = [];
+            foreach (MKAD_COPY_COLS as $col) {
+                if (($col === 'medium' || $col === 'ad_size') && !$has_medium) continue;
+                $f[$col] = $c[$col] ?? null;
+            }
+            $f = array_merge($f, $plan['slot']) + ['sent' => (int)($c['sent'] ?? 0)];
+            $new = mkad_insert($conn, 'marketing_campaigns', $f);
+            mkad_set_month_row($conn, $new, $ym, $plan['row']);
+            $r = $conn->query("SELECT * FROM marketing_campaign_assets WHERE campaign_id = {$cid} ORDER BY id");
+            $assets = $r ? $r->fetch_all(MYSQLI_ASSOC) : [];
+            if ($assets) mkad_copy_creative($conn, ['name' => $c['name'] ?? null, 'link' => $c['target_url'] ?? null, 'assets' => $assets], $new);
+            // The old row stops the day before; its earlier months are untouched.
+            $conn->query("DELETE FROM marketing_campaign_months WHERE campaign_id = {$cid} AND ym >= '" . $conn->real_escape_string($ym) . "'");
+            mkad_update($conn, 'marketing_campaigns', $cid, ['end_date' => $plan['old_end'], 'status' => 'ended']);
+        }
+        $conn->commit();
+    } catch (Throwable $e) {
+        $conn->rollback();
+        error_log('mkad_move_in: ' . $e->getMessage());
+        return [0, 'That could not be moved. Nothing was changed.'];
+    }
+    return [$new, ''];
+}
+
+// ── The paper's page ───────────────────────────────────────────────────────
+
+/** The key of a paper's read-only page; made on first use when $make. '' when there is none. */
+function mkad_sheet_token(mysqli $conn, string $platform, bool $make = false): string {
+    if (!mk_table_exists($conn, 'marketing_ad_sheets')) return '';
+    $s = $conn->prepare("SELECT token FROM marketing_ad_sheets WHERE platform = ? LIMIT 1");
+    $s->bind_param('s', $platform); $s->execute();
+    $t = (string)($s->get_result()->fetch_row()[0] ?? '');
+    $s->close();
+    if ($t !== '' || !$make) return $t;
+    $t = bin2hex(random_bytes(16));
+    $s = $conn->prepare("INSERT IGNORE INTO marketing_ad_sheets (platform, token) VALUES (?, ?)");
+    $s->bind_param('ss', $platform, $t); $s->execute(); $s->close();
+    return mkad_sheet_token($conn, $platform, false);
+}
+
+/** The paper a key opens, or '' for a key that opens nothing. */
+function mkad_sheet_platform(mysqli $conn, string $token): string {
+    if (!preg_match('/^[a-f0-9]{32}$/', $token) || !mk_table_exists($conn, 'marketing_ad_sheets')) return '';
+    $s = $conn->prepare("SELECT platform FROM marketing_ad_sheets WHERE token = ? LIMIT 1");
+    $s->bind_param('s', $token); $s->execute();
+    $p = (string)($s->get_result()->fetch_row()[0] ?? '');
+    $s->close();
+    return $p;
+}
+
+/**
+ * The link one art file opens: its own, else the one typed for the art it belongs to. An ad moved here from
+ * before the month page often has one link for all its files and none on the files themselves.
+ */
+function mkad_file_link(array $asset, array $creative): string {
+    $u = trim((string)($asset['target_url'] ?? ''));
+    return $u !== '' ? $u : trim((string)($creative['link'] ?? ''));
+}
+/** Every link a piece of art uses, each once: what its clicks are counted for. */
+function mkad_creative_links(array $creative): array {
+    $out = [];
+    foreach ($creative['assets'] ?? [] as $a) if (($u = mkad_file_link($a, $creative)) !== '') $out[$u] = true;
+    if (!$out && trim((string)($creative['link'] ?? '')) !== '') $out[trim((string)$creative['link'])] = true;
+    return array_keys($out);
+}
+
+/**
+ * A month ad's part of its position, for a by-month position: its share of the dollars, 0 to 1, or null when
+ * there are none. The whole is the position's monthly rate when it has one and the ads do not go over it (so
+ * $965 of a $1,360 position is 71% before the other ad is added), else what the ads add up to.
+ */
+function mkad_share(array $slot, array $siblings, ?float $rate = null): ?float {
+    $tot = 0.0;
+    foreach ($siblings as $s) $tot += (float)($s['cost']['amount'] ?? 0);
+    if ($rate !== null && $rate > $tot) $tot = $rate;
+    return $tot > 0 ? (float)($slot['cost']['amount'] ?? 0) / $tot : null;
+}
+
+/** The dates a per-day month ad runs on: ["Dec 5", "Dec 12", …] from its weekday and its dates; [] when its days were typed as a number. */
+function mkad_run_days(array $slot): array {
+    if (($slot['unit_weekday'] ?? '') === '' || $slot['unit_weekday'] === null) return [];
+    [$first, $last] = mkad_month_bounds((string)$slot['ym']);
+    $lo = max($first, (string)($slot['start_date'] ?: $first)); $hi = min($last, (string)($slot['end_date'] ?: $last));
+    $out = [];
+    for ($d = strtotime($lo); $d <= strtotime($hi); $d = strtotime('+1 day', $d)) {
+        if ((int)date('w', $d) === (int)$slot['unit_weekday']) $out[] = date('M j', $d);
+    }
+    return $out;
+}

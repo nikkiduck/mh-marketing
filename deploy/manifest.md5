@@ -6,7 +6,9 @@
 2e6249b56be06a53afc70196d8237e19  ad_place.php
 568c9320faac600845db927aa32d99c9  ad_render.php
 8738cfc0a2395dbb5262945d7087cd65  ad_saved.php
-1291f82d5f3a1104967f4db01cf52ed8  agent.php
+e3cab888a18a672148d1c480eaf3a464  ad_sheet.php
+7bcda750f111677d9a2674743f1c6ee5  advertising.php
+e653b6e817f77c5f7e8fdeb55838721f  agent.php
 b278395dc9903412ae848a37189d7ebe  agents.php
 cb8922862f6e9f15fa755bffd4807a61  anyprop_debug.php
 94b5609c7ce17d8b602b6ae9f8c6d2fd  api/linkinbio_cover.php
@@ -55,6 +57,7 @@ f32e288def93742e583d55fb02ab9b18  forgot-password.php
 8cf7fab783d903989871994744bd76a0  inc/_onboarding.php
 1416650f629297e360a8ec92e459e0a8  inc/accounting_mail.php
 bad6ced8f991c5f440d5da38b6b109d6  inc/ad_clicks.php
+85cdb6b0f8434317aa71b0444ed0bc7e  inc/ad_months.php
 483abf8b5c660ab454647aa9426feb5f  inc/admin_tool_shell.php
 bb552c12f35e38e35ae816b1f16b7ccc  inc/ads.php
 c2ade751f77eb8ec7d09b98a1bc4584e  inc/ads_body.php
@@ -123,7 +126,7 @@ c49834591e100a83289c777201f61858  inc/video_ai.php
 ccd91626c0d74a121f910a6dddcda324  inc/video_list.php
 49eb5be5e635e0d121381f370f67f103  inc/video_render.php
 7a36f2831fc80bb7153aae9c63aad9f8  inc/whats_new.php
-f552430a6ab8ffd3e0f6882d1a4ad808  index.php
+5e22e9baf5ac895a54c394608171dda0  index.php
 7252208e5e47725327561af1db631a51  intake.php
 8f6be1c42e88a04ef79e36ec5c400837  leadership.php
 1d44947a95310027842c984a8020ac42  login.php
