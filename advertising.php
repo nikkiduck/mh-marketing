@@ -313,6 +313,7 @@ $css = '
     .av-files { display:flex; gap:6px; flex-wrap:wrap; margin-top:4px; align-items:center; }
     .av-file { font-size:12px; color:#4a5569; border:1px solid #dfe3e8; border-radius:6px; padding:2px 8px; text-decoration:none; background:#f6f7f9; }
     .av-file:hover { border-color:#4a5566; color:#1f242c; text-decoration:none; }
+    button.av-copy { font:inherit; font-size:12px; line-height:inherit; background:#fff; cursor:pointer; }
     .av-clicks { font-size:12px; font-weight:600; color:#1f5a35; background:#e9f3ec; border-radius:999px; padding:2px 9px; }
     .av-none { font-size:13px; color:#9a6700; }
     .av-cost { text-align:right; }
@@ -730,6 +731,11 @@ $money_fields = function (array $buy, ?array $s, ?float $left = null) use ($e, $
               <?php endforeach; ?>
               <?php if (!$cr['assets']): ?><span class="av-none">No files</span><?php endif; ?>
               <?php if ($n3): ?><span class="av-clicks"><?= $e(mk_ad_stats_text($n3)) ?></span><?php endif; ?>
+              <?php // The art's link, to copy without opening Edit art (Nikki, 2026-12-03). It is the link its clicks are
+                    // counted under: the first file's, which carries that file's id. Each file's own is on the paper's page.
+                    if ($cl = mkad_creative_links($cr)[0] ?? ''): ?>
+              <button type="button" class="av-file av-copy js-copy" data-copy="<?= $e($cl) ?>" title="<?= $e($cl) ?>"><i class="ti ti-copy"></i> Copy link</button>
+              <?php endif; ?>
             </div>
           </div>
           <?php endforeach; ?>

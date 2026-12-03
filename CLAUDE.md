@@ -686,6 +686,12 @@ of Site, Parallax and Aspen Daily News Impact, Leaderboard, Sticky Anchor.
   as agent.php finds them); the company's account has none, so Agent Listing
   cannot be picked. Saving is unchanged: typed tags are kept and each file
   gets its `mh_ad`.
+- **Copy link** on each piece of art in a month's row (2026-12-03) copies
+  the link its clicks are counted under: the first file's, which carries
+  that file's `mh_ad` (`mkad_creative_links()[0]`; the art's own link when
+  it has no files). Never offer the art's link without the id for an art
+  that has files: its clicks would be filed apart from the art. Each file's
+  own link stays on the paper's page.
 - **Copy to next month** (`mkad_copy_month()`): new rows with
   `copied_from_id`, the same who, dollars and who pays, the art still running
   at month end with files of its own and the SAME links (the paper changes
