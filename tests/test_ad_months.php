@@ -150,6 +150,31 @@ ok('no weeks typed bills nothing', $cw0['amount'], 0.0);
 ok('and is flagged as not set', $cw0['set'], false);
 ok('an ad per week reads as week', mkad_ad_terms($wk), 'week');
 ok('an ad per day reads as day', mkad_ad_terms(['billing_mode' => 'per_unit', 'unit_label' => 'day']), 'day');
+// The link builder's listings: each account's own, a team's being its members' too.
+$lm = mkad_listings_map(
+    [['market' => 'aspen', 'address' => '633 W Main Street', 'city' => 'Aspen', 'status' => 'Active', 'url' => 'https://monthaus.com/listing/24972/633-w-main-street-aspen-co', 'list_agent_mls_id' => 'A1', 'colist_agent_mls_id' => ''],
+     ['market' => 'aspen', 'address' => '30 Smith Hill Way', 'city' => 'Woody Creek', 'status' => 'Active Under Contract', 'url' => 'https://monthaus.com/listing/5755/30-smith-hill-way-woody-creek-co', 'list_agent_mls_id' => 'B2', 'colist_agent_mls_id' => 'a1'],
+     ['market' => 'vail', 'address' => '1 Vail Road', 'city' => '', 'status' => 'Pending', 'url' => 'https://monthaus.com/listing/9/1-vail-road', 'list_agent_mls_id' => 'A1', 'colist_agent_mls_id' => null],
+     ['market' => 'aspen', 'address' => 'No page yet', 'city' => 'Aspen', 'status' => 'Active', 'url' => '', 'list_agent_mls_id' => 'A1', 'colist_agent_mls_id' => ''],
+     ['market' => 'aspen', 'address' => 'Somebody else', 'city' => 'Aspen', 'status' => 'Active', 'url' => 'https://monthaus.com/listing/1/x', 'list_agent_mls_id' => 'Z9', 'colist_agent_mls_id' => '']],
+    [['intake_id' => 6, 'market' => 'aspen', 'mls_agent_id' => 'A1'], ['intake_id' => 7, 'market' => 'aspen', 'mls_agent_id' => 'B2'], ['intake_id' => 7, 'market' => 'aspen', 'mls_agent_id' => '']],
+    [8 => [7]]);
+ok('listings: two have an owner and a page', count($lm['list']), 2);
+ok('listings: the label is address, city (status)', $lm['list'][0][0], '633 W Main Street, Aspen (Active)');
+ok('listings: Under Contract is said short', $lm['list'][1][0], '30 Smith Hill Way, Woody Creek (Under Contract)');
+ok('listings: the agent has the listing and the co-listing', $lm['by'][6], [0, 1]);
+ok('listings: the same id on another board is not theirs', in_array('https://monthaus.com/listing/9/1-vail-road', array_column($lm['list'], 1), true), false);
+ok('listings: the other agent has one', $lm['by'][7], [1]);
+ok('listings: the team has its member\'s', $lm['by'][8], [1]);
+ok('listings: nothing to go on is nothing', mkad_listings_map([], [], []), ['list' => [], 'by' => []]);
+// The tags the art's files share: what the link builder opens with when the art's link has none.
+ok('one file: its tags', mkad_common_tags([['target_url' => 'https://monthaus.com/listing/1/x?utm_source=adn&utm_medium=web&utm_campaign=leaderboard&utm_content=clarendon-12&mh_ad=32']]),
+   ['utm_source' => 'adn', 'utm_medium' => 'web', 'utm_campaign' => 'leaderboard', 'utm_content' => 'clarendon-12']);
+ok('sizes differ: the campaign is left out', mkad_common_tags([['target_url' => 'https://monthaus.com/a?utm_source=vaildaily&utm_medium=web&utm_campaign=970x250&utm_content=SimbaRun&mh_ad=10'],
+                                                              ['target_url' => 'https://monthaus.com/a?utm_source=vaildaily&utm_medium=web&utm_campaign=320x50&utm_content=SimbaRun&mh_ad=6'],
+                                                              ['target_url' => '']]),
+   ['utm_source' => 'vaildaily', 'utm_medium' => 'web', 'utm_content' => 'SimbaRun']);
+ok('no linked file: no tags', mkad_common_tags([['target_url' => null], []]), []);
 // How many of a position are bought ("x 2"), and what a new ad's Amount opens with.
 ok('a position is one unless it says more', mkad_qty(buy()), 1);
 ok('a position bought twice', mkad_qty(buy(['qty' => '2'])), 2);

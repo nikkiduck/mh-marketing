@@ -761,6 +761,81 @@ function mkad_creative_links(array $creative): array {
 }
 
 /**
+ * The link builder's listings (Nikki, 2026-12-03: the Target URL Builder of the agent's ad form, on the
+ * Advertising page): each account's live listings on the website, found by the board ids on its profile, a
+ * team's being its members' too, as agent.php finds them. Pure. $rows: hs_listing_state rows in the order to
+ * show; $idents: agent_mls_ids rows (intake_id, market, mls_agent_id); $teams: [team id => [member ids]].
+ * Returns ['list' => [[label, url], …], 'by' => [account id => [index into list, …]]].
+ */
+function mkad_listings_map(array $rows, array $idents, array $teams): array {
+    $teams_of = [];                                          // member id => the teams it is in
+    foreach ($teams as $tid => $members) foreach ($members as $m) $teams_of[(int)$m][] = (int)$tid;
+    $owners = [];                                            // "market|board id" => account ids
+    foreach ($idents as $i) {
+        $aid = (int)($i['intake_id'] ?? 0); $mid = strtolower(trim((string)($i['mls_agent_id'] ?? '')));
+        if ($aid <= 0 || $mid === '') continue;
+        $k = strtolower((string)($i['market'] ?? '')) . '|' . $mid;
+        foreach (array_merge([$aid], $teams_of[$aid] ?? []) as $o) $owners[$k][$o] = true;
+    }
+    $list = []; $by = [];
+    foreach ($rows as $l) {
+        $url = trim((string)($l['url'] ?? ''));
+        if ($url === '') continue;
+        $who = [];
+        foreach (['list_agent_mls_id', 'colist_agent_mls_id'] as $col) {
+            $mid = strtolower(trim((string)($l[$col] ?? '')));
+            if ($mid !== '') $who += $owners[strtolower((string)($l['market'] ?? '')) . '|' . $mid] ?? [];
+        }
+        if (!$who) continue;
+        $status = (string)($l['status'] ?? '');
+        $list[] = [trim((string)($l['address'] ?? '')) . (trim((string)($l['city'] ?? '')) !== '' ? ', ' . trim((string)$l['city']) : '')
+                   . ' (' . ($status === 'Active Under Contract' ? 'Under Contract' : $status) . ')', $url];
+        foreach (array_keys($who) as $o) $by[$o][] = count($list) - 1;
+    }
+    return ['list' => $list, 'by' => $by];
+}
+
+/**
+ * The UTM tags every linked file of one piece of art carries with the same value: what the link builder opens
+ * with when the art's own link has none (the page tagged the files when they were saved). A tag that differs
+ * from file to file (the size, as utm_campaign) is left out, so pressing "Use this" cannot flatten it unseen.
+ */
+function mkad_common_tags(array $assets): array {
+    $common = null;
+    foreach ($assets as $a) {
+        $u = trim((string)($a['target_url'] ?? ''));
+        if ($u === '') continue;
+        $q = [];
+        parse_str((string)parse_url($u, PHP_URL_QUERY), $q);
+        $t = [];
+        foreach (['utm_source', 'utm_medium', 'utm_campaign', 'utm_content'] as $k) if (isset($q[$k]) && is_string($q[$k]) && trim($q[$k]) !== '') $t[$k] = trim($q[$k]);
+        $common = $common === null ? $t : array_intersect_assoc($common, $t);
+    }
+    return $common ?? [];
+}
+
+/** mkad_listings_map() from the database. Nothing here may break the page: any failure is no listings. */
+function mkad_account_listings(mysqli $conn): array {
+    $none = ['list' => [], 'by' => []];
+    try {
+        if (!mk_table_exists($conn, 'hs_listing_state') || !mk_table_exists($conn, 'agent_mls_ids')) return $none;
+        $r = $conn->query("SELECT market, address, city, status, url, list_agent_mls_id, colist_agent_mls_id
+                             FROM hs_listing_state
+                            WHERE in_feed = 1 AND status IN ('Coming Soon', 'Active', 'Active Under Contract', 'Pending')
+                            ORDER BY FIELD(status, 'Coming Soon', 'Active', 'Active Under Contract', 'Pending'), is_rental, list_price DESC");
+        $rows = $r ? $r->fetch_all(MYSQLI_ASSOC) : [];
+        $r = $conn->query("SELECT intake_id, market, mls_agent_id FROM agent_mls_ids WHERE mls_agent_id <> ''");
+        $idents = $r ? $r->fetch_all(MYSQLI_ASSOC) : [];
+        $teams = [];
+        if (mk_table_exists($conn, 'team_members')) {
+            $r = $conn->query("SELECT team_id, member_id FROM team_members");
+            foreach ($r ? $r->fetch_all(MYSQLI_NUM) : [] as $t) $teams[(int)$t[0]][] = (int)$t[1];
+        }
+        return mkad_listings_map($rows, $idents, $teams);
+    } catch (Throwable $e) { return $none; }
+}
+
+/**
  * How many of a position are bought (Nikki, 2026-12-02: "x 2" for the footer, which has two rotations): 1
  * unless marketing_ad_buys.qty (sql/ad_months_v3_qty.sql) says more. The rate and impressions are for ONE.
  */

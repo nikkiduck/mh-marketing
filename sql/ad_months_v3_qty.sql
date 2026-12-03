@@ -1,5 +1,5 @@
 -- ad_months_v3_qty.sql
--- STATUS: not yet run
+-- STATUS: run 2026-12-03 (Nikki, TablePlus; checked: marketing_ad_buys.qty is there, 1 on every position)
 --
 -- Advertising by month: a position can be bought more than once (Nikki,
 -- 2026-12-02: "I'd like to be able to say 'x 2' for something like the footer

@@ -672,6 +672,20 @@ of Site, Parallax and Aspen Daily News Impact, Leaderboard, Sticky Anchor.
   tags filled, `#section` kept last). A file with no link of its own uses its
   art's link (`mkad_file_link()`). Two ads that share one link each show its
   clicks; the month's total counts that link once.
+- **The link builder** (2026-12-03, "the UTM target URL builder ... as we
+  have on the old version"): "Build with UTMs" beside every Link box opens
+  agent.php's Target URL Builder under it (Destination: Homepage, Agent
+  Listing, Any URL; the four UTM boxes; the address; Use this; Copy). One
+  `<template>` and one script at the foot of `advertising.php`; its boxes
+  have no `name`, so nothing of it is posted and only "Use this" writes the
+  Link box. It opens from the link in the box (its tags fill the boxes); for
+  tags the link lacks, from the tags the art's files all carry
+  (`mkad_common_tags()`: a tag that differs by file, the size, is left out);
+  else the paper, `web`, the position and the art name. The listings are the
+  chosen account's (`mkad_account_listings()` / `mkad_listings_map()`, found
+  as agent.php finds them); the company's account has none, so Agent Listing
+  cannot be picked. Saving is unchanged: typed tags are kept and each file
+  gets its `mh_ad`.
 - **Copy to next month** (`mkad_copy_month()`): new rows with
   `copied_from_id`, the same who, dollars and who pays, the art still running
   at month end with files of its own and the SAME links (the paper changes
@@ -703,7 +717,7 @@ of Site, Parallax and Aspen Daily News Impact, Leaderboard, Sticky Anchor.
   months; print and other ads are not on the month page; the agent portal
   lists one row per month (no grouping); no report across months.
 
-Before changing any of it: `php tests/test_ad_months.php` (149 assertions,
+Before changing any of it: `php tests/test_ad_months.php` (160 assertions,
 loads the real functions) and `php tests/test_campaign_billing.php`. To try
 the pages without touching live data (how it was tested, uploads included):
 on the server, a private MariaDB under /tmp (`mariadbd --no-defaults

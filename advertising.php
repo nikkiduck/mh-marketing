@@ -341,6 +341,12 @@ $css = '
     .av-row label.tick input { accent-color:#4a5566; margin:0; }
     .av-go { display:flex; gap:10px; align-items:center; }
     .av-empty { font-size:14px; color:#6b7a8f; margin:10px 0 0; }
+    .av-build { align-self:flex-end; margin-bottom:3px; }
+    .av-builder { background:#fff; border:1px solid #dfe3e8; border-radius:10px; padding:14px 14px 2px; margin:0 0 12px; }
+    .av-builder h5 { font-size:12px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:#6b7a8f; margin:0 0 10px; }
+    .av-builder .av-row label { flex:1; min-width:150px; }
+    .av-builder .av-row label.narrow { flex:none; min-width:150px; }
+    .av-preview { flex:1; min-width:240px; font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-size:12.5px; color:#1f242c; background:#f6f7f9; border:1px solid #e6e9ee; border-radius:8px; padding:9px 11px; word-break:break-all; }
     .av-loose { background:#fffaf0; border:1px solid #f0dfb8; border-radius:14px; padding:14px 20px; margin:0 0 22px; }
     .av-loose > summary { font-size:15px; font-weight:600; color:#1f242c; cursor:pointer; }
     .av-loose-row { display:flex; gap:12px; flex-wrap:wrap; align-items:center; padding:10px 0; border-top:1px solid #f0e6cc; font-size:14px; color:#1f242c; }
@@ -516,11 +522,16 @@ $pays_words = function (array $s): string {
 };
 
 /** The art fields of a form: name, link, one file box per size the position needs, and a box for any other files. */
-$art_fields = function (array $buy, string $name = '', string $link = '', bool $need = false) use ($e, $buy_sizes): string {
+$art_fields = function (array $buy, string $name = '', string $link = '', bool $need = false, int $who = 0, array $tags = []) use ($e, $buy_sizes): string {
+    // "Build with UTMs" opens the link builder under this row (the script at the foot of the page). It starts
+    // from the link in the box, else from the tags the page would give the link by itself: the paper, web,
+    // the position. $who: the ad's account, for its listings; 0 = the form's own Who box. $tags: the tags the
+    // art's files carry already (mkad_common_tags()), which come before those.
     ob_start(); ?>
       <div class="av-row">
         <label class="grow">Art name <input type="text" name="cr_name" maxlength="160" value="<?= $e($name) ?>" autocomplete="off"></label>
         <label class="grow">Link <input type="text" name="cr_link" maxlength="500" value="<?= $e($link) ?>" placeholder="https://monthaus.com/…" autocomplete="off" spellcheck="false"></label>
+        <button type="button" class="av-btn soft av-build js-build" data-who="<?= (int)$who ?>" data-source="<?= $e(mk_ad_source((string)$buy['platform'])) ?>" data-campaign="<?= $e(mkad_tag((string)$buy['name'])) ?>" data-tags="<?= $e(json_encode((object)$tags)) ?>">Build with UTMs</button>
       </div>
       <div class="av-row">
         <?php foreach ($buy_sizes($buy) as $sz): ?>
@@ -751,7 +762,7 @@ $money_fields = function (array $buy, ?array $s, ?float $left = null) use ($e, $
                 <label class="tick"><input type="checkbox" name="replace" value="1" checked> Replaces the art running now</label>
               </div>
               <?php endif; ?>
-              <?= $art_fields($buy, '', $running ? (string)(array_values($running)[0]['link'] ?? '') : '') /* the link of the art running now: new art most often keeps it */ ?>
+              <?= $art_fields($buy, '', $running ? (string)(array_values($running)[0]['link'] ?? '') : '', who: (int)$s['intake_id'], tags: $running ? mkad_common_tags(array_values($running)[0]['assets'] ?? []) : []) /* the link of the art running now: new art most often keeps it */ ?>
               <div class="av-go"><button type="submit" class="av-btn"><?= $running ? 'Replace art' : 'Add art' ?></button></div>
             </form>
           </details>
@@ -759,7 +770,7 @@ $money_fields = function (array $buy, ?array $s, ?float $left = null) use ($e, $
           <details><summary class="av-btn soft">Edit art<?= count($s['creatives']) > 1 ? ': ' . $e($crn) : '' ?></summary>
             <form method="post" action="advertising.php?m=<?= $e($ym) ?>" enctype="multipart/form-data" class="av-form">
               <?= $hid ?><input type="hidden" name="ad_action" value="cr_set"><input type="hidden" name="cid" value="<?= (int)$cid ?>"><input type="hidden" name="crid" value="<?= (int)$cr['id'] ?>">
-              <?= $art_fields($buy, (string)($cr['name'] ?? ''), (string)($cr['link'] ?? '')) ?>
+              <?= $art_fields($buy, (string)($cr['name'] ?? ''), (string)($cr['link'] ?? ''), who: (int)$s['intake_id'], tags: mkad_common_tags($cr['assets'] ?? [])) ?>
               <div class="av-row">
                 <label>From <input type="date" name="run_from" value="<?= $e($cr['run_from'] ?? '') ?>" min="<?= $e($first) ?>" max="<?= $e($last) ?>"></label>
                 <label>To <input type="date" name="run_to" value="<?= $e($cr['run_to'] ?? '') ?>" min="<?= $e($first) ?>" max="<?= $e($last) ?>"></label>
@@ -821,6 +832,125 @@ $money_fields = function (array $buy, ?array $s, ?float $left = null) use ($e, $
       });
       // A row linked to by #slot-N opens with its month's form shut, in view.
       if (location.hash && document.querySelector(location.hash)) document.querySelector(location.hash).scrollIntoView({ block: 'center' });
+    })();
+    </script>
+    <?php /* The link builder (Nikki, 2026-12-03: "the UTM target URL builder ... as we have on the old version"):
+             agent.php's Target URL Builder, one copy, put under the Link box of whichever form asks for it.
+             Its boxes have no name, so nothing of it is posted: only "Use this" writes the Link box. */ ?>
+    <template id="av-builder">
+      <div class="av-builder">
+        <h5>Target URL Builder</h5>
+        <div class="av-row">
+          <label class="narrow">Destination
+            <select class="b-type"><option value="home">Homepage</option><option value="listing">Agent Listing</option><option value="custom">Any URL</option></select></label>
+          <label class="b-listing-wrap">Listing <select class="b-listing"></select></label>
+          <label class="b-custom-wrap">URL <input type="text" class="b-custom" placeholder="https://… or a monthaus.com page, e.g. our-agents" autocomplete="off" spellcheck="false"></label>
+        </div>
+        <div class="av-row">
+          <label>UTM Source <input type="text" class="b-utm" data-k="utm_source" autocomplete="off" spellcheck="false"></label>
+          <label>UTM Medium <input type="text" class="b-utm" data-k="utm_medium" autocomplete="off" spellcheck="false"></label>
+          <label>UTM Campaign <input type="text" class="b-utm" data-k="utm_campaign" autocomplete="off" spellcheck="false"></label>
+          <label>UTM Content <input type="text" class="b-utm" data-k="utm_content" autocomplete="off" spellcheck="false"></label>
+        </div>
+        <div class="av-row" style="align-items:center;">
+          <div class="av-preview"></div>
+          <button type="button" class="av-btn b-use">Use this</button>
+          <button type="button" class="av-btn soft b-copy">Copy</button>
+        </div>
+      </div>
+    </template>
+    <script>
+    (function () {
+      var DATA = <?= json_encode(mkad_account_listings($conn), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE) ?: '{"list":[],"by":{}}' ?>;
+      var HOME = 'https://monthaus.com/', TAGS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content'];
+      var tpl = document.getElementById('av-builder');
+      function keyOf(p) { var k = p.split('=')[0]; try { return decodeURIComponent(k).toLowerCase(); } catch (e) { return k.toLowerCase(); } }
+      function valOf(p) { var i = p.indexOf('='), v = i === -1 ? '' : p.slice(i + 1).replace(/\+/g, ' '); try { return decodeURIComponent(v); } catch (e) { return v; } }
+      // A link in three parts: before the ?, the query's pieces, the #section.
+      function parts(u) {
+        var hash = '', query = '', hi = u.indexOf('#');
+        if (hi !== -1) { hash = u.slice(hi); u = u.slice(0, hi); }
+        var qi = u.indexOf('?');
+        if (qi !== -1) { query = u.slice(qi + 1); u = u.slice(0, qi); }
+        return { base: u, q: query.split('&').filter(function (p) { return p !== ''; }), hash: hash };
+      }
+      function open(btn) {
+        var form = btn.closest('form'), row = btn.closest('.av-row'), link = form.querySelector('[name=cr_link]');
+        var box = tpl.content.firstElementChild.cloneNode(true);
+        row.parentNode.insertBefore(box, row.nextSibling);
+        var type = box.querySelector('.b-type'), lsel = box.querySelector('.b-listing'), cust = box.querySelector('.b-custom');
+        var lwrap = box.querySelector('.b-listing-wrap'), cwrap = box.querySelector('.b-custom-wrap'), prev = box.querySelector('.av-preview');
+        var utm = {}; box.querySelectorAll('.b-utm').forEach(function (i) { utm[i.getAttribute('data-k')] = i; });
+        var whoSel = form.querySelector('.js-who');
+        function who() { return +btn.getAttribute('data-who') || (whoSel ? +whoSel.value : 0); }
+        // The chosen account's listings; with none, "Agent Listing" cannot be picked.
+        function fill() {
+          var was = lsel.value, idx = DATA.by[who()] || [];
+          lsel.innerHTML = '';
+          idx.forEach(function (i) { var o = document.createElement('option'); o.value = DATA.list[i][1]; o.textContent = DATA.list[i][0]; lsel.appendChild(o); });
+          if (was) lsel.value = was;
+          if (lsel.selectedIndex === -1 && lsel.options.length) lsel.selectedIndex = 0;
+          type.querySelector('[value=listing]').disabled = !idx.length;
+          if (!idx.length && type.value === 'listing') type.value = 'home';
+        }
+        function show() {
+          lwrap.style.display = type.value === 'listing' ? '' : 'none';
+          cwrap.style.display = type.value === 'custom' ? '' : 'none';
+        }
+        // The tags typed here replace the same tags in the address; the rest of its query stays; the #section stays last.
+        function build() {
+          var base = HOME, v = cust.value.trim();
+          if (type.value === 'listing' && lsel.value) base = lsel.value;
+          else if (type.value === 'custom' && v) base = /^https?:\/\//i.test(v) ? v : HOME + v.replace(/^\/+/, '');
+          var p = parts(base), set = TAGS.filter(function (k) { return utm[k].value.trim() !== ''; });
+          var all = p.q.filter(function (x) { return set.indexOf(keyOf(x)) === -1; })
+                       .concat(set.map(function (k) { return k + '=' + encodeURIComponent(utm[k].value.trim()); }));
+          prev.textContent = p.base + (all.length ? '?' + all.join('&') : '') + p.hash;
+        }
+        // Start from the link in the box: its tags fill the boxes and the rest is the destination.
+        fill();
+        var start = link.value.trim(), had = {};
+        if (start !== '') {
+          if (!/^https?:\/\//i.test(start)) start = HOME + start.replace(/^(https?:\/\/)?(www\.)?monthaus\.com/i, '').replace(/^\/+/, '');
+          var p = parts(start), rest = [];
+          p.q.forEach(function (x) { var k = keyOf(x); if (TAGS.indexOf(k) !== -1) had[k] = valOf(x); else if (k !== 'mh_ad') rest.push(x); });
+          var plain = p.base + (rest.length ? '?' + rest.join('&') : '') + p.hash;
+          var mine = Array.prototype.filter.call(lsel.options, function (o) { return o.value === plain; })[0];
+          if (mine) { type.value = 'listing'; lsel.value = plain; }
+          else if (plain.replace(/\/+$/, '') === HOME.replace(/\/+$/, '')) type.value = 'home';
+          else { type.value = 'custom'; cust.value = plain; }
+        }
+        var name = form.querySelector('[name=cr_name]');
+        var dflt = { utm_source: btn.getAttribute('data-source') || '', utm_medium: 'web', utm_campaign: btn.getAttribute('data-campaign') || '',
+                     utm_content: name ? name.value.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-+|-+$/g, '') : '' };
+        var onFiles = {}; try { onFiles = JSON.parse(btn.getAttribute('data-tags') || '{}') || {}; } catch (e) {}
+        TAGS.forEach(function (k) { utm[k].value = had[k] !== undefined ? had[k] : (typeof onFiles[k] === 'string' ? onFiles[k] : dflt[k]); });
+        show(); build();
+        type.addEventListener('change', function () { show(); build(); });
+        box.addEventListener('input', build);
+        lsel.addEventListener('change', build);
+        if (whoSel) whoSel.addEventListener('change', function () { fill(); show(); build(); });
+        // Enter in one of these boxes must not send the whole form.
+        box.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && ev.target.tagName === 'INPUT') ev.preventDefault(); });
+        box.querySelector('.b-use').addEventListener('click', function () {
+          var b = this; link.value = prev.textContent.trim();
+          b.textContent = 'Added'; setTimeout(function () { b.textContent = 'Use this'; }, 1500);
+        });
+        box.querySelector('.b-copy').addEventListener('click', function () {
+          var b = this, t = prev.textContent.trim();
+          (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () {
+            b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy'; }, 1500);
+          }, function () { window.prompt('Copy this link', t); });
+        });
+        return box;
+      }
+      document.querySelectorAll('.js-build').forEach(function (btn) {
+        var box = null;
+        btn.addEventListener('click', function () {
+          if (!box) box = open(btn); else box.style.display = box.style.display === 'none' ? '' : 'none';
+          btn.textContent = box.style.display === 'none' ? 'Build with UTMs' : 'Hide builder';
+        });
+      });
     })();
     </script>
 <?php admin_tool_footer();
