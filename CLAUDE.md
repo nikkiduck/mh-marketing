@@ -706,10 +706,13 @@ of Site, Parallax and Aspen Daily News Impact, Leaderboard, Sticky Anchor.
   never by SQL, because art files are copied.
 - **The paper's page** (`ad_sheet.php?k=<key>`, PUBLIC, no sign-in, noindex,
   no-store): one key per paper in `marketing_ad_sheets`, made the first time
-  "Sheet for the paper" is pressed. It shows the month's positions, who, the
-  days or the share, each piece of art with Running / Ended / Starts, when it
-  last changed, a Download and View per file and the link to copy. **Never a
-  cost, who pays or a click count.** `&file=` serves a file only when it
+  "Sheet for the paper" is pressed. Each position is a table (2026-12-03:
+  "more of a table style ... a little more clear for them"): Ad (who, the
+  art with Running / Ended / Starts, the days or the share, when it last
+  changed), File, Download Ad File, View Ad, Target URL (Copy and Open; the
+  long address is not printed, hovering shows it). One row per file; under
+  760px the rows stack. Icons are inline SVG: the page loads no icon font.
+  **Never a cost, who pays or a click count.** `&file=` serves a file only when it
   belongs to a month ad at that paper. A wrong key is a 404.
 - **A share** (percent and impressions) is shown only for a position bought
   as a number of impressions, as dollars over the position's rate

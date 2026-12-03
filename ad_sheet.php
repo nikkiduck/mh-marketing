@@ -82,25 +82,38 @@ $self = 'ad_sheet.php?k=' . $key;
     .box { background:#fff; border:1px solid #dfe3e8; border-radius:14px; padding:16px 20px; margin:0 0 14px; }
     .box h2 { font-size:18px; font-weight:600; margin:0; }
     .terms { font-size:13px; color:#6b7a8f; margin:2px 0 0; }
-    .slot { border-top:1px solid #e6e9ee; margin-top:14px; padding-top:14px; }
+    /* One table per position (Nikki, 2026-12-03: "more of a table style ... make it a little more clear for them"). */
+    table.ads { width:100%; border-collapse:collapse; margin-top:12px; }
+    .ads th { text-align:left; font-size:11px; font-weight:700; letter-spacing:.07em; text-transform:uppercase; color:#6b7a8f; padding:0 14px 8px 0; border-bottom:1px solid #dfe3e8; white-space:nowrap; }
+    .ads td { padding:12px 14px 12px 0; border-top:1px solid #eef0f3; font-size:14px; vertical-align:top; }
+    .ads tr.first td { border-top:1px solid #dfe3e8; }
+    .ads tbody tr:first-child td { border-top:0; }
+    .ads th:last-child, .ads td:last-child { padding-right:0; }
+    .ads tr.past td { opacity:.6; }
+    .ads td.ad { width:38%; }
+    .ads td.fl { font-weight:600; word-break:break-word; }
+    .ads td.act { white-space:nowrap; width:1%; }
     .who { font-size:15px; font-weight:600; }
-    .part { font-size:14px; color:#434b57; margin:2px 0 0; }
-    .cr { margin-top:12px; padding:12px 14px; background:#f6f7f9; border:1px solid #e6e9ee; border-radius:10px; }
-    .cr.past { opacity:.62; }
-    .cr-h { display:flex; gap:10px; flex-wrap:wrap; align-items:baseline; }
-    .cr-h b { font-size:15px; }
-    .tag { font-size:11px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; border-radius:4px; padding:2px 7px; background:#e9f3ec; color:#1f5a35; }
+    .nm { margin-top:2px; }
+    .part, .upd { font-size:13px; color:#6b7a8f; margin:2px 0 0; }
+    .tag { display:inline-block; font-size:11px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; border-radius:4px; padding:2px 7px; margin-left:4px; background:#e9f3ec; color:#1f5a35; vertical-align:1px; }
     .tag.past { background:#eceff3; color:#555f6d; }
     .tag.next { background:#fdf3d6; color:#7a5200; }
-    .upd { font-size:12px; color:#6b7a8f; margin-left:auto; }
-    table { width:100%; border-collapse:collapse; margin-top:8px; }
-    td { padding:7px 8px 7px 0; border-top:1px solid #e6e9ee; font-size:14px; vertical-align:top; }
-    td.sz { white-space:nowrap; font-weight:600; width:1%; padding-right:16px; }
-    td.dl { white-space:nowrap; width:1%; padding-right:16px; }
-    td.url { word-break:break-all; font-size:13px; color:#434b57; }
-    td.cp { width:1%; padding-right:0; }
-    a.btn, button.btn { display:inline-block; font:inherit; font-size:13px; font-weight:600; color:#4a5569; background:#fff; border:1px solid #c9d0d9; border-radius:999px; padding:4px 12px; text-decoration:none; cursor:pointer; white-space:nowrap; }
+    a.btn, button.btn { display:inline-flex; align-items:center; gap:6px; font:inherit; font-size:13px; font-weight:600; color:#4a5569; background:#fff; border:1px solid #c9d0d9; border-radius:999px; padding:5px 13px; text-decoration:none; cursor:pointer; white-space:nowrap; }
     a.btn:hover, button.btn:hover { border-color:#4a5566; color:#1f242c; }
+    .btn svg { width:15px; height:15px; flex:none; }
+    .btn + .btn { margin-left:6px; }
+    .none { color:#6b7a8f; }
+    @media (max-width:760px) {
+      table.ads thead { display:none; }
+      table.ads, .ads tbody, .ads tr, .ads td { display:block; width:auto; }
+      .ads td { border:0 !important; padding:4px 0; white-space:normal; }
+      .ads td.ad { width:auto; padding-bottom:8px; }
+      .ads td[data-label]::before { content:attr(data-label); display:block; font-size:11px; font-weight:700; letter-spacing:.07em; text-transform:uppercase; color:#6b7a8f; margin:6px 0 4px; }
+      .ads tr { border-top:1px solid #eef0f3; padding:10px 0; }
+      .ads tr.first { border-top:1px solid #dfe3e8; }
+      .ads tbody tr:first-child { border-top:0; }
+    }
     .empty { font-size:14px; color:#6b7a8f; margin:10px 0 0; }
     .foot { font-size:13px; color:#6b7a8f; margin-top:22px; }
   </style>
@@ -119,13 +132,23 @@ $self = 'ad_sheet.php?k=' . $key;
 
   <?php if (!$slots): ?><div class="box"><p class="empty" style="margin:0;">No ads for <?= $e(mkad_month_label($ym)) ?> yet.</p></div><?php endif; ?>
 
-  <?php foreach ($buys as $bid => $buy):
+  <?php
+  $ico = fn(string $id) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-' . $id . '"/></svg>';
+  /** The first cell of an ad's rows: who it is for, the art, its days or share, when it runs and when it last changed. */
+  $ad_cell = function (array $s, string $part, int $span, string $art = '', string $when = '') use ($e): string {
+      return '<td class="ad"' . ($span > 1 ? ' rowspan="' . $span . '"' : '') . '><div class="who">' . $e($s['who']) . '</div>' . $art
+           . ($part !== '' ? '<p class="part">' . $e($part) . '</p>' : '') . $when . '</td>';
+  };
+  foreach ($buys as $bid => $buy):
       $rows = $by_buy[$bid] ?? [];
       if (!$rows) continue;
       $sizes = array_values(array_filter(array_map('trim', explode(',', (string)($buy['sizes'] ?? ''))), 'strlen')); ?>
   <div class="box">
     <h2><?= $e($buy['name']) ?></h2>
     <?php if ($sizes): ?><p class="terms"><?= $e(implode(', ', $sizes)) ?></p><?php endif; ?>
+    <table class="ads">
+      <thead><tr><th>Ad</th><th>File</th><th>Download Ad File</th><th>View Ad</th><th>Target URL</th></tr></thead>
+      <tbody>
     <?php foreach ($rows as $cid => $s):
         if (($own = mkad_ad_terms($s)) !== 'month') {
             $days = $own === 'day' ? mkad_run_days($s) : [];
@@ -138,52 +161,61 @@ $self = 'ad_sheet.php?k=' . $key;
             // A share is shown only for a position bought as a number of impressions, which its ads divide.
             $sh   = !empty($buy['impressions']) ? mkad_share($s, $rows, $buy['rate'] !== null ? (float)$buy['rate'] : null) : null;
             $part = $sh === null ? '' : round($sh * 100) . '% of the position: ' . number_format((int)round($sh * (int)$buy['impressions'])) . ' of ' . number_format((int)$buy['impressions']) . ' impressions';
-        } ?>
-    <div class="slot">
-      <div class="who"><?= $e($s['who']) ?></div>
-      <?php if ($part !== ''): ?><p class="part"><?= $e($part) ?></p><?php endif; ?>
-      <?php if (!$s['creatives']): ?><p class="empty">Art to come.</p><?php endif; ?>
-      <?php foreach ($s['creatives'] as $cr):
+        }
+        $drawn = 0;
+        foreach ($s['creatives'] as $cr):
           $w = mkad_creative_window($cr, $s);
           if (!$w) continue;
+          $drawn++;
           $today = date('Y-m-d');
           $state = $w[1] < $today ? 'past' : ($w[0] > $today ? 'next' : 'now');
           $whole = $w[0] === max($first, (string)($s['start_date'] ?: $first)) && $w[1] === min($last, (string)($s['end_date'] ?: $last));
           $upd = (string)($cr['updated_at'] ?? '');
-          foreach ($cr['assets'] as $a) $upd = max($upd, (string)($a['image_uploaded_at'] ?? ''), (string)($a['uploaded_at'] ?? '')); ?>
-      <div class="cr<?= $state === 'past' ? ' past' : '' ?>">
-        <div class="cr-h">
-          <b><?= $e(trim((string)($cr['name'] ?? '')) !== '' ? $cr['name'] : 'Ad') ?></b>
-          <span><?= $e($whole ? 'All month' : mkad_window_words($w)) ?></span>
-          <span class="tag <?= $state === 'now' ? '' : $state ?>"><?= $state === 'past' ? 'Ended' : ($state === 'next' ? 'Starts ' . $e(date('M j', strtotime($w[0]))) : 'Running') ?></span>
-          <?php if ($upd !== ''): ?><span class="upd">Updated <?= $e(date('M j, Y, g:i a', strtotime($upd))) ?></span><?php endif; ?>
-        </div>
-        <?php if (!$cr['assets']): ?><p class="empty">Files to come.</p><?php else: ?>
-        <table>
-          <?php foreach ($cr['assets'] as $a):
-              $sz = trim((string)($a['label'] ?? '')) !== '' && $a['label'] !== 'Ad file' ? (string)$a['label'] : '';
-              $url = mkad_file_link($a, $cr); ?>
-          <tr>
-            <td class="sz"><?= $e($sz !== '' ? $sz : 'File') ?></td>
-            <td class="dl">
-              <?php if (!empty($a['image_file'])): ?><a class="btn" href="<?= $e($self . '&file=' . (int)$a['id']) ?>">Download</a>
-                <a class="btn" href="<?= $e($self . '&file=' . (int)$a['id'] . '&view=1') ?>" target="_blank" rel="noopener">View</a>
-              <?php elseif (trim((string)($a['file_url'] ?? '')) !== ''): ?><a class="btn" href="<?= $e($a['file_url']) ?>" target="_blank" rel="noopener">Open file</a>
-              <?php else: ?>File to come<?php endif; ?>
-            </td>
-            <td class="url"><?= $url !== '' ? $e($url) : 'No link' ?></td>
-            <td class="cp"><?php if ($url !== ''): ?><button type="button" class="btn js-copy" data-copy="<?= $e($url) ?>">Copy link</button><?php endif; ?></td>
-          </tr>
-          <?php endforeach; ?>
-        </table>
-        <?php endif; ?>
-      </div>
-      <?php endforeach; ?>
-    </div>
-    <?php endforeach; ?>
+          foreach ($cr['assets'] as $a) $upd = max($upd, (string)($a['image_uploaded_at'] ?? ''), (string)($a['uploaded_at'] ?? ''));
+          $art = '<div class="nm">' . $e(trim((string)($cr['name'] ?? '')) !== '' ? $cr['name'] : 'Ad')
+                 . ' <span class="tag ' . ($state === 'now' ? '' : $state) . '">' . ($state === 'past' ? 'Ended' : ($state === 'next' ? 'Starts ' . $e(date('M j', strtotime($w[0]))) : 'Running')) . '</span></div>';
+          $when = '<p class="upd">' . $e($whole ? 'All month' : mkad_window_words($w)) . ($upd !== '' ? ' · Updated ' . $e(date('M j, Y, g:i a', strtotime($upd))) : '') . '</p>';
+          $tr = 'first' . ($state === 'past' ? ' past' : '');
+          if (!$cr['assets']): ?>
+        <tr class="<?= $tr ?>"><?= $ad_cell($s, $part, 1, $art, $when) ?><td colspan="4" class="none">Files to come.</td></tr>
+          <?php endif;
+          foreach (array_values($cr['assets']) as $i => $a):
+              $fl  = trim((string)($a['label'] ?? '')) !== '' && $a['label'] !== 'Ad file' ? (string)$a['label'] : (trim((string)($a['image_orig_name'] ?? '')) !== '' ? (string)$a['image_orig_name'] : 'File');
+              $url = mkad_file_link($a, $cr);
+              $ext = trim((string)($a['file_url'] ?? '')); ?>
+        <tr class="<?= $i === 0 ? $tr : ($state === 'past' ? 'past' : '') ?>">
+          <?= $i === 0 ? $ad_cell($s, $part, count($cr['assets']), $art, $when) : '' ?>
+          <td class="fl" data-label="File"><?= $e($fl) ?></td>
+          <td class="act" data-label="Download Ad File">
+            <?php if (!empty($a['image_file'])): ?><a class="btn" href="<?= $e($self . '&file=' . (int)$a['id']) ?>"><?= $ico('download') ?> Download</a>
+            <?php else: ?><span class="none"><?= $ext !== '' ? '' : 'File to come' ?></span><?php endif; ?>
+          </td>
+          <td class="act" data-label="View Ad">
+            <?php if (!empty($a['image_file'])): ?><a class="btn" href="<?= $e($self . '&file=' . (int)$a['id'] . '&view=1') ?>" target="_blank" rel="noopener"><?= $ico('eye') ?> View</a>
+            <?php elseif ($ext !== ''): ?><a class="btn" href="<?= $e($ext) ?>" target="_blank" rel="noopener"><?= $ico('eye') ?> View</a><?php endif; ?>
+          </td>
+          <td class="act" data-label="Target URL">
+            <?php if ($url !== ''): ?><button type="button" class="btn js-copy" data-copy="<?= $e($url) ?>" title="<?= $e($url) ?>"><?= $ico('copy') ?> <span>Copy</span></button><a class="btn" href="<?= $e($url) ?>" target="_blank" rel="noopener" title="<?= $e($url) ?>"><?= $ico('open') ?> Open</a>
+            <?php else: ?><span class="none">No link</span><?php endif; ?>
+          </td>
+        </tr>
+          <?php endforeach;
+        endforeach;
+        if (!$drawn): ?>
+        <tr class="first"><?= $ad_cell($s, $part, 1) ?><td colspan="4" class="none">Art to come.</td></tr>
+        <?php endif;
+    endforeach; ?>
+      </tbody>
+    </table>
   </div>
   <?php endforeach; ?>
 
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+    <g id="i-download"><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/><path d="M7 11l5 5l5-5"/><path d="M12 4v12"/></g>
+    <g id="i-eye"><path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0-4 0"/><path d="M21 12c-2.400 4-5.400 6-9 6c-3.600 0-6.600-2-9-6c2.400-4 5.400-6 9-6c3.600 0 6.600 2 9 6"/></g>
+    <g id="i-copy"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></g>
+    <g id="i-open"><path d="M12 6H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/><path d="M11 13l9-9"/><path d="M15 4h5v5"/></g>
+  </defs></svg>
   <p class="foot">Questions about an ad: the Mont Haus marketing team, <a href="mailto:nikki.boxer@monthaus.com" style="color:#4a5569;">nikki.boxer@monthaus.com</a>.</p>
 </div>
 <script>
@@ -191,7 +223,7 @@ document.querySelectorAll('.js-copy').forEach(function (b) {
   b.addEventListener('click', function () {
     var t = b.getAttribute('data-copy');
     (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () {
-      b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy link'; }, 1500);
+      var l = b.querySelector('span'); l.textContent = 'Copied'; setTimeout(function () { l.textContent = 'Copy'; }, 1500);
     }, function () { window.prompt('Copy this link', t); });
   });
 });
