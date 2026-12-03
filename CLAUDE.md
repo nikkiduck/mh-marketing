@@ -714,6 +714,20 @@ of Site, Parallax and Aspen Daily News Impact, Leaderboard, Sticky Anchor.
   760px the rows stack. Icons are inline SVG: the page loads no icon font.
   **Never a cost, who pays or a click count.** `&file=` serves a file only when it
   belongs to a month ad at that paper. A wrong key is a 404.
+- **Send to {paper}** (2026-12-03, a button beside each paper on the month
+  page): emails the paper "Mont Haus digital ads updated" with the paper, the
+  month, the time of sending in Mountain time and a "View the ads" button to
+  its page for that month (`mkad_sheet_email()`, `mkad_sheet_send()`; the
+  post is `ad_action=send`). Who it goes to is typed in the To box
+  (`mkad_emails()`, up to eight); `MKAD_SHEET_CC` (marketing@monthaus.com) is
+  always copied; From is the signed-in admin (inc/mailer.php), so a reply
+  reaches them. The first address is the To, the paper's others are copied.
+  `sql/ad_months_v4_send.sql` (`marketing_ad_sheets.send_to`, `sent_at` UTC)
+  makes the page remember the addresses and show "Sent {when}"; without it
+  the email still goes. A paper with no ads in the month is refused; a paper
+  with no key gets one on its first send. The email carries no cost, payer or
+  click count, as the page. `MH_AD_MAIL_DIR` in the environment (tests only)
+  writes the message to that folder and sends nothing.
 - **A share** (percent and impressions) is shown only for a position bought
   as a number of impressions, as dollars over the position's rate
   (`mkad_share()`). Shares are typed in dollars.
@@ -726,7 +740,7 @@ of Site, Parallax and Aspen Daily News Impact, Leaderboard, Sticky Anchor.
   months; print and other ads are not on the month page; the agent portal
   lists one row per month (no grouping); no report across months.
 
-Before changing any of it: `php tests/test_ad_months.php` (160 assertions,
+Before changing any of it: `php tests/test_ad_months.php` (175 assertions,
 loads the real functions) and `php tests/test_campaign_billing.php`. To try
 the pages without touching live data (how it was tested, uploads included):
 on the server, a private MariaDB under /tmp (`mariadbd --no-defaults

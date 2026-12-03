@@ -289,5 +289,24 @@ ok('a by-month ad for its position', mkad_slot_name($ros, null), 'Run of Site');
 ok('money without cents', mkad_money(1360.0), '$1,360');
 ok('money with cents', mkad_money(266.13), '$266.13');
 
+echo "\nSend to the paper\n";
+if (!defined('SITE_URL')) define('SITE_URL', 'https://marketing.monthaus.com');
+ok('two addresses, a comma between', mkad_emails('Ads@VailDaily.com, web@vaildaily.com'), [['ads@vaildaily.com', 'web@vaildaily.com'], '']);
+ok('a semicolon, a line and a space do too', mkad_emails("a@x.com; b@x.com\nc@x.com d@x.com"), [['a@x.com', 'b@x.com', 'c@x.com', 'd@x.com'], '']);
+ok('an address typed twice is once', mkad_emails('a@x.com, A@x.com'), [['a@x.com'], '']);
+ok('an address in angle brackets', mkad_emails('<a@x.com>'), [['a@x.com'], '']);
+ok('something that is not an address is named, and nothing is kept', mkad_emails('a@x.com, vaildaily'), [[], 'vaildaily']);
+ok('nothing typed', mkad_emails('  '), [[], '']);
+$m = mkad_sheet_email('Vail Daily', '2026-12', 'https://marketing.monthaus.com/ad_sheet.php?k=KEY&m=2026-12', gmmktime(21, 14, 0, 12, 3, 2026), 'Nikki Boxer');
+ok('the subject', $m['subject'], 'Mont Haus digital ads updated');
+ok('the time is Mountain time', str_contains($m['text'], 'Updated December 3, 2026 at 2:14 PM Mountain Time'), true);
+ok('the paper and the month', str_contains($m['text'], 'Vail Daily, December 2026'), true);
+ok('the button goes to the page', str_contains($m['html'], 'href="https://marketing.monthaus.com/ad_sheet.php?k=KEY&amp;m=2026-12"') && str_contains($m['html'], '>View the ads</a>'), true);
+ok('the text version has the link', str_contains($m['text'], 'View the ads: https://marketing.monthaus.com/ad_sheet.php?k=KEY&m=2026-12'), true);
+ok('no dollar amount and no em dash', !str_contains($m['html'], '$') && !str_contains($m['html'] . $m['text'], "\u{2014}"), true);
+ok('summer is Mountain daylight time', str_contains(mkad_sheet_email('Vail Daily', '2027-07', 'u', gmmktime(18, 5, 0, 7, 1, 2027))['text'], 'Updated July 1, 2027 at 12:05 PM Mountain Time'), true);
+ok('a stored UTC time in Mountain time', mkad_when_mt('2026-12-03 21:14:00'), 'Dec 3, 2:14 PM');
+ok('no time is nothing', [mkad_when_mt(null), mkad_when_mt('')], ['', '']);
+
 echo "\n{$pass} passed, {$fail} failed\n";
 exit($fail ? 1 : 0);

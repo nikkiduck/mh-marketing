@@ -112,6 +112,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             header('Location: ad_sheet.php?k=' . $t . '&m=' . $ym); exit;
         }
 
+        // ── Send to the paper (Nikki, 2026-12-03): an email that the ads changed, with a button to its page ──
+        if ($action === 'send') {
+            $plat = $p('platform');
+            if (!isset($outlets[$plat])) $flash(false, 'That paper was not found.', $back);
+            [$send_to, $bad] = mkad_emails($p('send_to'));
+            if ($bad !== '') $flash(false, '"' . $bad . '" is not an email address. Nothing was sent.', $back);
+            if (!$send_to) $flash(false, 'Type who at ' . $outlets[$plat] . ' gets the email. Nothing was sent.', $back);
+            if (count($send_to) > 8) $flash(false, 'That is more than eight addresses. Nothing was sent.', $back);
+            $s = $conn->prepare("SELECT COUNT(*) FROM marketing_campaigns WHERE ym = ? AND platform = ? AND buy_id IS NOT NULL");
+            $s->bind_param('ss', $ym, $plat); $s->execute();
+            $n = (int)$s->get_result()->fetch_row()[0]; $s->close();
+            if ($n === 0) $flash(false, $outlets[$plat] . ' has no ads in ' . mkad_month_label($ym) . '. Nothing was sent.', $back);
+            $t = mkad_sheet_token($conn, $plat, true);
+            if ($t === '') $flash(false, 'The page could not be opened. Nothing was sent.', $back);
+            mkad_sheet_remember($conn, $plat, implode(', ', $send_to));
+            $mail = mkad_sheet_email($outlets[$plat], $ym, rtrim((string)SITE_URL, '/') . '/ad_sheet.php?k=' . $t . '&m=' . $ym, time(),
+                                     trim(($_SESSION['user_first_name'] ?? '') . ' ' . ($_SESSION['user_last_name'] ?? '')));
+            [$ok, $why] = mkad_sheet_send($send_to, $mail);
+            if (!$ok) $flash(false, 'The email was not sent: ' . $why, $back);
+            mkad_sheet_remember($conn, $plat, null);
+            $flash(true, 'Sent to ' . implode(', ', $send_to) . (in_array(MKAD_SHEET_CC, $send_to, true) ? '.' : '. ' . MKAD_SHEET_CC . ' was copied.'), $back);
+        }
+
         // ── Copy to next month ──
         if ($action === 'copy') {
             $n = mkad_copy_month($conn, $ym, $buys);
@@ -294,6 +317,11 @@ $css = '
     .av-paper { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:28px 0 10px; }
     .av-paper h3 { font-family:"Cormorant Garamond",Georgia,serif; font-weight:500; font-size:26px; margin:0; color:#1f242c; flex:1; }
     .av-paper form { margin:0; }
+    .av-sent { font-size:13px; color:#6b7a8f; }
+    .av-send { margin:0 0 14px; }
+    .av-send .av-row { margin:0; }
+    .av-cc { font-size:14px; color:#6b7a8f; padding-bottom:8px; }
+    .av-send-go { margin-bottom:1px; }
     .av-box { background:#fff; border:1px solid #dfe3e8; border-radius:14px; padding:16px 20px; margin:0 0 14px; }
     .av-head { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; margin:0 0 4px; }
     .av-head h4 { font-size:17px; font-weight:600; margin:0; color:#1f242c; }
@@ -669,15 +697,27 @@ $money_fields = function (array $buy, ?array $s, ?float $left = null) use ($e, $
         $mine = array_filter($buys, fn($b) => $b['platform'] === $plat && (!empty($b['is_active']) || !empty($by_buy[(int)$b['id']])));
         if (!$mine) continue;
         $has_ads = (bool)array_filter($mine, fn($b) => !empty($by_buy[(int)$b['id']]));
-        $key = mkad_sheet_token($conn, $plat); ?>
+        $key = mkad_sheet_token($conn, $plat);
+        $sent = mkad_sheet_sent($conn, $plat); ?>
     <div class="av-paper">
       <h3><?= $e($label) ?></h3>
       <?php if ($has_ads): ?>
+      <?php if ($sent['sent_at'] !== ''): ?><span class="av-sent">Sent <?= $e(mkad_when_mt($sent['sent_at'])) ?></span><?php endif; ?>
+      <button type="button" class="av-btn soft js-send" data-for="send-<?= $e($plat) ?>" aria-expanded="false"><i class="ti ti-send"></i> Send to <?= $e($label) ?></button>
       <?php if ($key !== ''): ?><button type="button" class="av-btn soft js-copy" data-copy="<?= $e(rtrim((string)SITE_URL, '/') . '/ad_sheet.php?k=' . $key) ?>"><i class="ti ti-link"></i> Copy the paper's link</button><?php endif; ?>
       <form method="post" action="advertising.php?m=<?= $e($ym) ?>" target="_blank"><?= $hid ?><input type="hidden" name="ad_action" value="sheet"><input type="hidden" name="platform" value="<?= $e($plat) ?>">
         <button type="submit" class="av-btn soft"><i class="ti ti-external-link"></i> Sheet for the paper</button></form>
       <?php endif; ?>
     </div>
+    <?php if ($has_ads): ?>
+    <form method="post" action="advertising.php?m=<?= $e($ym) ?>" class="av-form av-send" id="send-<?= $e($plat) ?>" hidden><?= $hid ?><input type="hidden" name="ad_action" value="send"><input type="hidden" name="platform" value="<?= $e($plat) ?>">
+      <div class="av-row">
+        <label class="grow">To <input type="text" name="send_to" value="<?= $e($sent['send_to']) ?>" required autocomplete="off"></label>
+        <span class="av-cc">Cc <?= $e(MKAD_SHEET_CC) ?></span>
+        <button type="submit" class="av-btn av-send-go"><i class="ti ti-send"></i> Send</button>
+      </div>
+    </form>
+    <?php endif; ?>
     <?php foreach ($mine as $bid => $buy):
         $rows = $by_buy[$bid] ?? [];
         $sum  = 0.0; foreach ($rows as $s) $sum += (float)($s['cost']['amount'] ?? 0); ?>
@@ -826,6 +866,19 @@ $money_fields = function (array $buy, ?array $s, ?float $left = null) use ($e, $
         if (!f.querySelector('.js-who')) return;
         f.addEventListener('change', function () { sync(f); });
         sync(f);
+      });
+      // Send to the paper: the button opens its form, with the box ready to type in.
+      document.querySelectorAll('.js-send').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var f = document.getElementById(b.getAttribute('data-for'));
+          if (!f) return;
+          f.hidden = !f.hidden;
+          b.setAttribute('aria-expanded', f.hidden ? 'false' : 'true');
+          if (!f.hidden) f.querySelector('[name=send_to]').focus();
+        });
+      });
+      document.querySelectorAll('.av-send').forEach(function (f) {
+        f.addEventListener('submit', function () { var g = f.querySelector('.av-send-go'); g.disabled = true; g.textContent = 'Sending'; });
       });
       // Copy the paper's link.
       document.querySelectorAll('.js-copy').forEach(function (b) {

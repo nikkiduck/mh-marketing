@@ -744,6 +744,119 @@ function mkad_sheet_platform(mysqli $conn, string $token): string {
     return $p;
 }
 
+// ── Send to the paper (Nikki, 2026-12-03) ──────────────────────────────────
+// A button on the month page emails the paper that the ads changed, with a
+// button to its page. Who it goes to is typed on the page and remembered
+// once sql/ad_months_v4_send.sql has run (send_to, sent_at); before that the
+// email still goes, and the addresses are typed each time.
+
+/** Copied on every email to a paper. */
+const MKAD_SHEET_CC = 'marketing@monthaus.com';
+
+/** True once sql/ad_months_v4_send.sql has run. */
+function mkad_sheet_remembers(mysqli $conn): bool { return mk_column_exists($conn, 'marketing_ad_sheets', 'send_to'); }
+
+/**
+ * Typed addresses, apart by commas, semicolons, spaces or lines:
+ * [the addresses in lower case, once each, in the order typed; the first
+ * thing typed that is not an address, or ''].
+ */
+function mkad_emails(string $typed): array {
+    $good = [];
+    foreach (preg_split('/[\s,;]+/', trim($typed), -1, PREG_SPLIT_NO_EMPTY) as $a) {
+        $a = strtolower(trim($a, "<>\"'()"));
+        if ($a === '') continue;
+        if (!filter_var($a, FILTER_VALIDATE_EMAIL)) return [[], $a];
+        $good[$a] = $a;
+    }
+    return [array_values($good), ''];
+}
+
+/** A stored UTC time in Mountain time: "Dec 3, 2:14 PM". '' for none. */
+function mkad_when_mt(?string $utc, string $fmt = 'M j, g:i A'): string {
+    if (!$utc || str_starts_with($utc, '0000')) return '';
+    try { return (new DateTime($utc, new DateTimeZone('UTC')))->setTimezone(new DateTimeZone('America/Denver'))->format($fmt); }
+    catch (Throwable $e) { return ''; }
+}
+
+/** What is remembered for a paper: ['send_to' => 'a@x.com, b@x.com', 'sent_at' => UTC]; both '' when nothing is. */
+function mkad_sheet_sent(mysqli $conn, string $platform): array {
+    $out = ['send_to' => '', 'sent_at' => ''];
+    if (!mkad_sheet_remembers($conn)) return $out;
+    $s = $conn->prepare("SELECT send_to, sent_at FROM marketing_ad_sheets WHERE platform = ? LIMIT 1");
+    $s->bind_param('s', $platform); $s->execute();
+    $r = $s->get_result()->fetch_assoc(); $s->close();
+    return $r ? ['send_to' => (string)$r['send_to'], 'sent_at' => (string)$r['sent_at']] : $out;
+}
+
+/** Keep the addresses typed ($send_to) or stamp the send ($send_to null). Nothing before the SQL has run. */
+function mkad_sheet_remember(mysqli $conn, string $platform, ?string $send_to): void {
+    if (!mkad_sheet_remembers($conn)) return;
+    if ($send_to !== null) {
+        $send_to = mb_substr($send_to, 0, 500);
+        $s = $conn->prepare("UPDATE marketing_ad_sheets SET send_to = ? WHERE platform = ?");
+        $s->bind_param('ss', $send_to, $platform);
+    } else {
+        $s = $conn->prepare("UPDATE marketing_ad_sheets SET sent_at = UTC_TIMESTAMP() WHERE platform = ?");
+        $s->bind_param('s', $platform);
+    }
+    $s->execute(); $s->close();
+}
+
+/**
+ * The email to a paper: subject, html, text. $url is its page for the month,
+ * $now the time of sending (shown in Mountain time), $sender who pressed the
+ * button. Never a cost, who pays or a click count, as the page itself.
+ */
+function mkad_sheet_email(string $paper, string $ym, string $url, int $now, string $sender = ''): array {
+    $h = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
+    $subject = 'Mont Haus digital ads updated';
+    $month   = mkad_month_label($ym);
+    $when    = (new DateTime('@' . $now))->setTimezone(new DateTimeZone('America/Denver'))->format('F j, Y \a\t g:i A') . ' Mountain Time';
+    $from    = $sender !== '' ? 'Sent by ' . $sender . ', Mont Haus International Realty.' : 'Mont Haus International Realty.';
+    $font = 'font-family:Arial, Helvetica, sans-serif;'; $ink = '#1f242c'; $dim = '#5c6574'; $line = '#dfe3e8'; $page = '#f6f7f9'; $slate = '#4a5566';
+    $html = '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">'
+          . '<title>' . $h($subject) . '</title>'
+          . '<style>body{margin:0;padding:0;} table,td{mso-table-lspace:0;mso-table-rspace:0;} img{border:0;} @media screen and (max-width:480px){.wrap{width:100% !important;} .px{padding-left:20px !important;padding-right:20px !important;}}</style></head>'
+          . '<body style="margin:0;padding:0;background:' . $page . ';' . $font . '">'
+          . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:' . $page . ';"><tr><td align="center" style="padding:24px 12px;">'
+          . '<table role="presentation" class="wrap" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px;max-width:600px;background:#ffffff;border:1px solid ' . $line . ';">'
+          . '<tr><td style="padding:0;line-height:0;font-size:0;"><img src="' . $h(rtrim((string)SITE_URL, '/') . '/assets/images/email/header-aspen-slate.jpg') . '" width="600" alt="Mont Haus International Realty" style="display:block;width:100%;max-width:600px;height:auto;"></td></tr>'
+          . '<tr><td class="px" style="padding:32px 40px 8px;' . $font . 'font-size:24px;line-height:1.25;color:' . $ink . ';">' . $h($subject) . '</td></tr>'
+          . '<tr><td class="px" style="padding:0 40px 4px;' . $font . 'font-size:15px;line-height:1.5;color:' . $ink . ';">' . $h($paper) . ', ' . $h($month) . '</td></tr>'
+          . '<tr><td class="px" style="padding:0 40px 24px;' . $font . 'font-size:15px;line-height:1.5;color:' . $dim . ';">Updated ' . $h($when) . '</td></tr>'
+          . '<tr><td class="px" style="padding:0 40px 32px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>'
+          . '<td bgcolor="' . $slate . '" style="background:' . $slate . ';border-radius:4px;"><a href="' . $h($url) . '" target="_blank" style="display:inline-block;padding:13px 28px;' . $font . 'font-size:15px;font-weight:bold;color:#ffffff;text-decoration:none;">View the ads</a></td>'
+          . '</tr></table></td></tr>'
+          . '<tr><td class="px" style="padding:16px 40px 20px;border-top:1px solid ' . $line . ';' . $font . 'font-size:11px;line-height:1.5;color:' . $dim . ';">' . $h($from) . ' Reply to this email with any questions.</td></tr>'
+          . '</table></td></tr></table></body></html>';
+    $text = $subject . "\n\n" . $paper . ', ' . $month . "\nUpdated " . $when . "\n\nView the ads: " . $url . "\n\n" . $from . " Reply to this email with any questions.\n";
+    return ['subject' => $subject, 'html' => $html, 'text' => $text];
+}
+
+/**
+ * Send that email: To the first address, the paper's other addresses and
+ * MKAD_SHEET_CC copied, From the signed-in admin (inc/mailer.php), so a
+ * reply reaches whoever sent it. Returns [ok, the mailer's error].
+ * With the MH_AD_MAIL_DIR environment variable set (tests only) the message
+ * is written there and nothing is sent.
+ */
+function mkad_sheet_send(array $to, array $mail): array {
+    $to = array_values($to);
+    if (!$to) return [false, 'Nobody to send it to.'];
+    $cc = array_slice($to, 1);
+    if (!in_array(MKAD_SHEET_CC, $to, true)) $cc[] = MKAD_SHEET_CC;
+    if (($dir = (string)getenv('MH_AD_MAIL_DIR')) !== '') {
+        @file_put_contents(rtrim($dir, '/') . '/last.json', json_encode(['to' => $to[0], 'cc' => $cc, 'from' => $_SESSION['user_email'] ?? '', 'subject' => $mail['subject'], 'text' => $mail['text']], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+        @file_put_contents(rtrim($dir, '/') . '/last.html', (string)$mail['html']);
+        return [true, 'captured'];
+    }
+    require_once __DIR__ . '/mailer.php';
+    $err = '';
+    $ok  = send_email($to[0], '', (string)$mail['subject'], (string)$mail['html'], (string)$mail['text'], $cc, $err);
+    return [$ok, $ok ? '' : ($err ?: 'The mail server did not accept the message.')];
+}
+
 /**
  * The link one art file opens: its own, else the one typed for the art it belongs to. An ad moved here from
  * before the month page often has one link for all its files and none on the files themselves.
