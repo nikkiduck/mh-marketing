@@ -31,6 +31,7 @@ market_attach_feed($data);   // the Communities towns from our own feed, the rep
 $market = preg_replace('/[^a-z]/', '', (string)($_GET['market'] ?? ''));
 $pt     = (($_GET['pt'] ?? 'SF') === 'TC') ? 'TC' : 'SF';
 $place  = preg_replace('/[^a-z0-9-]/', '', (string)($_GET['place'] ?? ''));   // a card key (market_cards()), or blank for the whole market
+if (($_GET['place'] ?? '') === 'Whole market') $place = '';   // what the picker sent for the whole market until 2026-12-02 (pages still open)
 
 // The agent on the footer: the signed-in (or previewed) agent, else Jonathan Boxer.
 $flyerAgent = function (array $acct) use ($conn): array {

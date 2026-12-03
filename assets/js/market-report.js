@@ -212,7 +212,8 @@
     if (fly && B.urls.flyer) {
       if (placeSel && placeSel.dataset.market !== b.market) {
         placeSel.dataset.market = b.market;
-        placeSel.replaceChildren(h('option', null, 'Whole market'));
+        const whole = h('option', null, 'Whole market'); whole.value = '';   // no value = the option's text would be sent as the place
+        placeSel.replaceChildren(whole);
         (B.places || []).filter((p) => p.market === b.market).forEach((p) => { const o = h('option', null, p.title); o.value = p.key; placeSel.appendChild(o); });
         placeSel.onchange = () => setFlyerHref();
       }

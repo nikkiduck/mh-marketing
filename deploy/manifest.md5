@@ -25,7 +25,7 @@ bc3a09f0c1d9434b199705a14369bc95  assets/css/market.css
 a6b5f0dce569eb452694d1ea6f99d024  assets/css/portal.css
 6f303530315bf59e233af52cad4b70e5  assets/css/social.css
 95da7276160a3d0c1d095d7c681311a8  assets/images/email/header-aspen-slate.jpg
-e539e5bb247a1ef82888690dd966de01  assets/js/market-report.js
+cbad249ac20aa7c9ada1b0625da8b0bf  assets/js/market-report.js
 a6f26b13856ee0b10270c907e0bc81bd  assets/js/mh-qr.js
 b3ac8e475d87b56a2eb5ca20c147f4af  assets/js/template-save.js
 9cae722e0c091a9b186f3cad1116f499  billing.php
@@ -162,7 +162,7 @@ aff8fb917f9a92e9cd1a9db8c2d37652  portal/flyer_render.php
 4ac583921e144b3e4ecacf4dfc1453a7  portal/index.php
 7eb83c3fc68c3e762f9578680ff9f245  portal/market.php
 6e25e50cfac2e6689da36e4ead4aee68  portal/market_export.php
-bab7ce78c6827745173aa89859f1ceae  portal/market_flyer.php
+38c82459cb7ee4ac566fc709cbb4fee7  portal/market_flyer.php
 d11b1b570b09764e3a760efe4c66ad9b  portal/market_post.php
 9a09ec5ad2d6fe7e47f548392f60550c  portal/market_render.php
 2ee307bea2efde7ed72a4635fa73ea01  portal/memberships.php
