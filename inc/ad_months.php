@@ -747,8 +747,14 @@ function mkad_sheet_platform(mysqli $conn, string $token): string {
 // ── Send to the paper (Nikki, 2026-12-03) ──────────────────────────────────
 // A button on the month page emails the paper that the ads changed, with a
 // button to its page. Who it goes to is typed on the page and remembered
-// once sql/ad_months_v4_send.sql has run (send_to, sent_at); before that the
-// email still goes, and the addresses are typed each time.
+// (sql/ad_months_v4_send.sql: send_to, sent_at).
+//
+// WHICH ads changed is Nikki's to say ("I somehow need to indicate to the
+// paper's recipient which placement has been updated"): the form lists the
+// paper's art for the month with a tick each, ticked already for what
+// changed since the last send (mkad_update_items()). The ticks and a note go
+// in the email and, once sql/ad_months_v5_update.sql has run (sent_ym,
+// sent_keys, sent_note), on the paper's page until the next send.
 
 /** Copied on every email to a paper. */
 const MKAD_SHEET_CC = 'marketing@monthaus.com';
@@ -779,36 +785,107 @@ function mkad_when_mt(?string $utc, string $fmt = 'M j, g:i A'): string {
     catch (Throwable $e) { return ''; }
 }
 
-/** What is remembered for a paper: ['send_to' => 'a@x.com, b@x.com', 'sent_at' => UTC]; both '' when nothing is. */
+/** True once sql/ad_months_v5_update.sql has run: what a send ticked is kept for the paper's page. */
+function mkad_sheet_keeps_update(mysqli $conn): bool { return mk_column_exists($conn, 'marketing_ad_sheets', 'sent_keys'); }
+
+/**
+ * What is remembered for a paper: send_to ('a@x.com, b@x.com'), sent_at
+ * (UTC), and of that last send its month (sent_ym), what was ticked
+ * (sent_keys, a list) and the note (sent_note). '' and [] when nothing is.
+ */
 function mkad_sheet_sent(mysqli $conn, string $platform): array {
-    $out = ['send_to' => '', 'sent_at' => ''];
+    $out = ['send_to' => '', 'sent_at' => '', 'sent_ym' => '', 'sent_keys' => [], 'sent_note' => ''];
     if (!mkad_sheet_remembers($conn)) return $out;
-    $s = $conn->prepare("SELECT send_to, sent_at FROM marketing_ad_sheets WHERE platform = ? LIMIT 1");
+    $more = mkad_sheet_keeps_update($conn) ? ', sent_ym, sent_keys, sent_note' : '';
+    $s = $conn->prepare("SELECT send_to, sent_at{$more} FROM marketing_ad_sheets WHERE platform = ? LIMIT 1");
     $s->bind_param('s', $platform); $s->execute();
     $r = $s->get_result()->fetch_assoc(); $s->close();
-    return $r ? ['send_to' => (string)$r['send_to'], 'sent_at' => (string)$r['sent_at']] : $out;
+    if (!$r) return $out;
+    return ['send_to' => (string)$r['send_to'], 'sent_at' => (string)$r['sent_at'], 'sent_ym' => (string)($r['sent_ym'] ?? ''),
+            'sent_keys' => array_values(array_filter(explode(',', (string)($r['sent_keys'] ?? '')), 'strlen')), 'sent_note' => (string)($r['sent_note'] ?? '')];
 }
 
-/** Keep the addresses typed ($send_to) or stamp the send ($send_to null). Nothing before the SQL has run. */
-function mkad_sheet_remember(mysqli $conn, string $platform, ?string $send_to): void {
+/** Keep the addresses typed. Nothing before sql/ad_months_v4_send.sql has run. */
+function mkad_sheet_remember(mysqli $conn, string $platform, string $send_to): void {
     if (!mkad_sheet_remembers($conn)) return;
-    if ($send_to !== null) {
-        $send_to = mb_substr($send_to, 0, 500);
-        $s = $conn->prepare("UPDATE marketing_ad_sheets SET send_to = ? WHERE platform = ?");
-        $s->bind_param('ss', $send_to, $platform);
+    $send_to = mb_substr($send_to, 0, 500);
+    $s = $conn->prepare("UPDATE marketing_ad_sheets SET send_to = ? WHERE platform = ?");
+    $s->bind_param('ss', $send_to, $platform);
+    $s->execute(); $s->close();
+}
+
+/**
+ * Stamp a send that went: the time ($now, the one the email printed, so the
+ * email and the paper's page say the same minute; stored in UTC), and (once
+ * v5 has run) its month, what was ticked and the note.
+ */
+function mkad_sheet_stamp(mysqli $conn, string $platform, string $ym, array $keys, string $note, int $now): void {
+    if (!mkad_sheet_remembers($conn)) return;
+    $at = gmdate('Y-m-d H:i:s', $now);
+    if (mkad_sheet_keeps_update($conn)) {
+        $k = mb_substr(implode(',', $keys), 0, 1000); $n = mb_substr($note, 0, 500);
+        $s = $conn->prepare("UPDATE marketing_ad_sheets SET sent_at = ?, sent_ym = ?, sent_keys = ?, sent_note = ? WHERE platform = ?");
+        $s->bind_param('sssss', $at, $ym, $k, $n, $platform);
     } else {
-        $s = $conn->prepare("UPDATE marketing_ad_sheets SET sent_at = UTC_TIMESTAMP() WHERE platform = ?");
-        $s->bind_param('s', $platform);
+        $s = $conn->prepare("UPDATE marketing_ad_sheets SET sent_at = ? WHERE platform = ?");
+        $s->bind_param('ss', $at, $platform);
     }
     $s->execute(); $s->close();
+}
+
+/** When art last changed (UTC): its own stamp or its newest file's. '' for none. */
+function mkad_creative_changed(array $cr): string {
+    $upd = (string)($cr['updated_at'] ?? '');
+    foreach ($cr['assets'] ?? [] as $a) $upd = max($upd, (string)($a['image_uploaded_at'] ?? ''), (string)($a['uploaded_at'] ?? ''));
+    return $upd;
+}
+
+/**
+ * What a send can point at, from one paper's positions ($buys, id => row)
+ * and its month ads ($slots, as mkad_slots()), in the order of the page:
+ * [key => buy_id, position, who, name (the art's, '' for none), changed
+ * (UTC), state (now | next | past | none)]. The key is 'c{art id}', or
+ * 's{ad id}' for an ad whose art is still to come or has no name of its own.
+ * These are the rows the paper's page draws, so a key can be marked there.
+ */
+function mkad_update_items(array $buys, array $slots, ?string $today = null): array {
+    $today ??= date('Y-m-d');
+    $out = [];
+    foreach ($buys as $bid => $buy) {
+        foreach ($slots as $cid => $s) {
+            if ((int)$s['buy_id'] !== (int)$bid) continue;
+            $base  = ['buy_id' => (int)$bid, 'position' => (string)$buy['name'], 'who' => (string)($s['who'] ?? '')];
+            $made  = (string)($s['created_at'] ?? '');
+            $drawn = 0;
+            foreach ($s['creatives'] ?? [] as $cr) {
+                $w = mkad_creative_window($cr, $s);
+                if (!$w) continue;
+                $drawn++;
+                $out[(int)$cr['id'] > 0 ? 'c' . (int)$cr['id'] : 's' . (int)$cid] = $base + [
+                    'name' => trim((string)($cr['name'] ?? '')), 'changed' => mkad_creative_changed($cr) ?: $made,
+                    'state' => $w[1] < $today ? 'past' : ($w[0] > $today ? 'next' : 'now')];
+            }
+            if (!$drawn) $out['s' . (int)$cid] = $base + ['name' => '', 'changed' => $made, 'state' => 'none'];
+        }
+    }
+    return $out;
+}
+
+/** One of those in a few words: "Marquee · Marquee: Wed"; with no art name, who it is for. */
+function mkad_update_label(array $it): string { return $it['position'] . ' · ' . ($it['name'] !== '' ? $it['name'] : $it['who']); }
+
+/** The keys the form ticks by itself: what changed after the last send; everything when nothing was ever sent. */
+function mkad_changed_since(array $items, string $sent_at): array {
+    return array_keys(array_filter($items, fn($it) => $sent_at === '' || (string)$it['changed'] > $sent_at));
 }
 
 /**
  * The email to a paper: subject, html, text. $url is its page for the month,
  * $now the time of sending (shown in Mountain time), $sender who pressed the
- * button. Never a cost, who pays or a click count, as the page itself.
+ * button, $items what was ticked (mkad_update_label() of each) and $note
+ * what was typed. Never a cost, who pays or a click count, as the page itself.
  */
-function mkad_sheet_email(string $paper, string $ym, string $url, int $now, string $sender = ''): array {
+function mkad_sheet_email(string $paper, string $ym, string $url, int $now, string $sender = '', array $items = [], string $note = ''): array {
     $h = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
     $subject = 'Mont Haus digital ads updated';
     $month   = mkad_month_label($ym);
@@ -825,38 +902,76 @@ function mkad_sheet_email(string $paper, string $ym, string $url, int $now, stri
           . '<tr><td class="px" style="padding:32px 40px 8px;' . $font . 'font-size:24px;line-height:1.25;color:' . $ink . ';">' . $h($subject) . '</td></tr>'
           . '<tr><td class="px" style="padding:0 40px 4px;' . $font . 'font-size:15px;line-height:1.5;color:' . $ink . ';">' . $h($paper) . ', ' . $h($month) . '</td></tr>'
           . '<tr><td class="px" style="padding:0 40px 24px;' . $font . 'font-size:15px;line-height:1.5;color:' . $dim . ';">Updated ' . $h($when) . '</td></tr>'
+          . ($items || $note !== '' ? '<tr><td class="px" style="padding:0 40px 24px;' . $font . 'font-size:15px;line-height:1.6;color:' . $ink . ';">'
+                . ($items ? '<div style="font-size:12px;font-weight:bold;letter-spacing:1px;text-transform:uppercase;color:' . $dim . ';padding-bottom:4px;">This update</div>'
+                          . implode('', array_map(fn($i) => '<div>' . $h($i) . '</div>', $items)) : '')
+                . ($note !== '' ? '<div style="' . ($items ? 'padding-top:12px;' : '') . '">' . nl2br($h($note)) . '</div>' : '')
+                . '</td></tr>' : '')
           . '<tr><td class="px" style="padding:0 40px 32px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>'
           . '<td bgcolor="' . $slate . '" style="background:' . $slate . ';border-radius:4px;"><a href="' . $h($url) . '" target="_blank" style="display:inline-block;padding:13px 28px;' . $font . 'font-size:15px;font-weight:bold;color:#ffffff;text-decoration:none;">View the ads</a></td>'
           . '</tr></table></td></tr>'
           . '<tr><td class="px" style="padding:16px 40px 20px;border-top:1px solid ' . $line . ';' . $font . 'font-size:11px;line-height:1.5;color:' . $dim . ';">' . $h($from) . ' Reply to this email with any questions.</td></tr>'
           . '</table></td></tr></table></body></html>';
-    $text = $subject . "\n\n" . $paper . ', ' . $month . "\nUpdated " . $when . "\n\nView the ads: " . $url . "\n\n" . $from . " Reply to this email with any questions.\n";
+    $text = $subject . "\n\n" . $paper . ', ' . $month . "\nUpdated " . $when . "\n\n"
+          . ($items ? "This update:\n" . implode('', array_map(fn($i) => '- ' . $i . "\n", $items)) . "\n" : '')
+          . ($note !== '' ? $note . "\n\n" : '')
+          . "View the ads: " . $url . "\n\n" . $from . " Reply to this email with any questions.\n";
     return ['subject' => $subject, 'html' => $html, 'text' => $text];
 }
 
 /**
- * Send that email: To the first address, the paper's other addresses and
- * MKAD_SHEET_CC copied, From the signed-in admin (inc/mailer.php), so a
- * reply reaches whoever sent it. Returns [ok, the mailer's error].
- * With the MH_AD_MAIL_DIR environment variable set (tests only) the message
- * is written there and nothing is sent.
+ * That email as a PHPMailer message, ready to send: To every address of the
+ * paper's, MKAD_SHEET_CC copied, From and Reply-To the signed-in admin
+ * ($from; MKAD_SHEET_CC when there is none), UTF-8. SendGrid's SMTP, as
+ * inc/mailer.php and ap_mail(); send_email() there is not used because it
+ * takes one To and sets no character set, and an art name can carry any letter.
+ */
+function mkad_sheet_message(array $to, array $mail, string $from = '', string $from_name = ''): PHPMailer\PHPMailer\PHPMailer {
+    $m = new PHPMailer\PHPMailer\PHPMailer(true);
+    $m->isSMTP();
+    $m->Host = 'smtp.sendgrid.net'; $m->SMTPAuth = true; $m->Username = 'apikey'; $m->Password = defined('SENDGRID_API_KEY') ? SENDGRID_API_KEY : '';
+    $m->SMTPSecure = PHPMailer\PHPMailer\PHPMailer::ENCRYPTION_STARTTLS; $m->Port = 587;
+    $m->CharSet = 'UTF-8';
+    if (!filter_var($from, FILTER_VALIDATE_EMAIL)) { $from = MKAD_SHEET_CC; $from_name = 'Mont Haus Marketing'; }
+    $m->setFrom($from, $from_name !== '' ? $from_name : 'Mont Haus');
+    $m->addReplyTo($from, $from_name !== '' ? $from_name : 'Mont Haus');
+    foreach ($to as $a) $m->addAddress((string)$a);
+    if (!in_array(MKAD_SHEET_CC, $to, true)) $m->addCC(MKAD_SHEET_CC);
+    $m->isHTML(true);
+    $m->Subject = (string)$mail['subject'];
+    $m->Body    = (string)$mail['html'];
+    $m->AltBody = (string)$mail['text'];
+    return $m;
+}
+
+/**
+ * Send it. Returns [ok, the mailer's error]. With the MH_AD_MAIL_DIR
+ * environment variable set (tests only) the message is written there and
+ * nothing is sent.
  */
 function mkad_sheet_send(array $to, array $mail): array {
     $to = array_values($to);
     if (!$to) return [false, 'Nobody to send it to.'];
-    $cc = array_slice($to, 1);
-    if (!in_array(MKAD_SHEET_CC, $to, true)) $cc[] = MKAD_SHEET_CC;
+    $from = (string)($_SESSION['user_email'] ?? '');
+    $name = trim(($_SESSION['user_first_name'] ?? '') . ' ' . ($_SESSION['user_last_name'] ?? ''));
     if (($dir = (string)getenv('MH_AD_MAIL_DIR')) !== '') {
-        @file_put_contents(rtrim($dir, '/') . '/last.json', json_encode(['to' => $to[0], 'cc' => $cc, 'from' => $_SESSION['user_email'] ?? '', 'subject' => $mail['subject'], 'text' => $mail['text']], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+        @file_put_contents(rtrim($dir, '/') . '/last.json', json_encode(['to' => $to, 'cc' => in_array(MKAD_SHEET_CC, $to, true) ? [] : [MKAD_SHEET_CC], 'from' => $from,
+            'subject' => $mail['subject'], 'text' => $mail['text']], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
         @file_put_contents(rtrim($dir, '/') . '/last.html', (string)$mail['html']);
         return [true, 'captured'];
     }
-    require_once __DIR__ . '/mailer.php';
-    $err = '';
-    $ok  = send_email($to[0], '', (string)$mail['subject'], (string)$mail['html'], (string)$mail['text'], $cc, $err);
-    return [$ok, $ok ? '' : ($err ?: 'The mail server did not accept the message.')];
+    if (!defined('SENDGRID_API_KEY') || SENDGRID_API_KEY === '') return [false, 'The mail key is not set.'];
+    require_once __DIR__ . '/../vendor/autoload.php';
+    $m = null;
+    try {
+        $m = mkad_sheet_message($to, $mail, $from, $name);
+        $m->send();
+        return [true, ''];
+    } catch (Throwable $e) {
+        error_log('mkad_sheet_send: ' . (($m ? $m->ErrorInfo : '') ?: $e->getMessage()));
+        return [false, ($m ? $m->ErrorInfo : '') ?: $e->getMessage()];
+    }
 }
-
 /**
  * The link one art file opens: its own, else the one typed for the art it belongs to. An ad moved here from
  * before the month page often has one link for all its files and none on the files themselves.

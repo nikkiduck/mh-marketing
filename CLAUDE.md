@@ -719,15 +719,35 @@ of Site, Parallax and Aspen Daily News Impact, Leaderboard, Sticky Anchor.
   month, the time of sending in Mountain time and a "View the ads" button to
   its page for that month (`mkad_sheet_email()`, `mkad_sheet_send()`; the
   post is `ad_action=send`). Who it goes to is typed in the To box
-  (`mkad_emails()`, up to eight); `MKAD_SHEET_CC` (marketing@monthaus.com) is
-  always copied; From is the signed-in admin (inc/mailer.php), so a reply
-  reaches them. The first address is the To, the paper's others are copied.
+  (`mkad_emails()`, up to eight, every one a To); `MKAD_SHEET_CC`
+  (marketing@monthaus.com) is always copied; From and Reply-To are the
+  signed-in admin, so a reply reaches them. `mkad_sheet_message()` builds the
+  PHPMailer message itself (UTF-8, several To), not inc/mailer.php's
+  `send_email()`, which takes one To and sets no character set.
   `sql/ad_months_v4_send.sql` (run 2026-12-03; `marketing_ad_sheets.send_to`,
-  `sent_at` UTC) makes the page remember the addresses and show "Sent
-  {when}"; the code still guards for it (`mkad_sheet_remembers()`). A paper with no ads in the month is refused; a paper
-  with no key gets one on its first send. The email carries no cost, payer or
-  click count, as the page. `MH_AD_MAIL_DIR` in the environment (tests only)
-  writes the message to that folder and sends nothing.
+  `sent_at` UTC) remembers the addresses and shows "Sent {when}"; the code
+  still guards for it (`mkad_sheet_remembers()`). A paper with no ads in the
+  month is refused; a paper with no key gets one on its first send. The email
+  carries no cost, payer or click count, as the page. `MH_AD_MAIL_DIR` in the
+  environment (tests only) writes the message to that folder and sends nothing.
+- **This update** (2026-12-03: "I somehow need to indicate to the paper's
+  recipient which placement has been updated"): the Send form lists the
+  paper's art for the month with a tick each and a Note box.
+  `mkad_update_items()` makes the list from the rows the paper's page draws
+  (key `c{art id}`, or `s{ad id}` for an ad whose art is to come or has no
+  name); `mkad_changed_since()` ticks by itself what changed after the last
+  send (the art's `updated_at` or its newest file; everything when nothing
+  was ever sent). **The ticks are hers to change: what the paper is told is
+  what was ticked, never what the page worked out.** Ticked art and the note
+  go in the email under "This update" and, once `sql/ad_months_v5_update.sql`
+  has run (`sent_ym`, `sent_keys`, `sent_note`; `mkad_sheet_keeps_update()`),
+  on the paper's page for that month until the next send: a "This update"
+  box at the top (each item jumps to its position, `#pos-{buy id}`) and an
+  Updated tag on each ticked ad. One time (`$now`) is printed in the email
+  and stored, so both say the same minute. Posted keys that are not this
+  paper's this month are dropped.
+- **Times on the paper's page are Mountain time** (`mkad_when_mt()`): the
+  database and PHP are UTC, and until 2026-12-03 "Updated ..." printed UTC.
 - **A share** (percent and impressions) is shown only for a position bought
   as a number of impressions, as dollars over the position's rate
   (`mkad_share()`). Shares are typed in dollars.
@@ -740,7 +760,7 @@ of Site, Parallax and Aspen Daily News Impact, Leaderboard, Sticky Anchor.
   months; print and other ads are not on the month page; the agent portal
   lists one row per month (no grouping); no report across months.
 
-Before changing any of it: `php tests/test_ad_months.php` (175 assertions,
+Before changing any of it: `php tests/test_ad_months.php` (190 assertions,
 loads the real functions) and `php tests/test_campaign_billing.php`. To try
 the pages without touching live data (how it was tested, uploads included):
 on the server, a private MariaDB under /tmp (`mariadbd --no-defaults

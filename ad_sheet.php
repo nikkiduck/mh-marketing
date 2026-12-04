@@ -58,6 +58,10 @@ $by_buy = [];
 foreach ($slots as $cid => $s) $by_buy[(int)$s['buy_id']][$cid] = $s;
 $day_names = mkad_weekday_names();
 $self = 'ad_sheet.php?k=' . $key;
+// What the last "Send to {paper}" pointed at (advertising.php), while this is the month it was about.
+$sent = mkad_sheet_sent($conn, $plat);
+$told = $sent['sent_ym'] === $ym ? array_intersect_key(mkad_update_items($buys, $slots), array_flip($sent['sent_keys'])) : [];
+$told_note = $sent['sent_ym'] === $ym ? trim($sent['sent_note']) : '';
 [$first, $last] = mkad_month_bounds($ym);
 ?>
 <!DOCTYPE html>
@@ -99,6 +103,13 @@ $self = 'ad_sheet.php?k=' . $key;
     .tag { display:inline-block; font-size:11px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; border-radius:4px; padding:2px 7px; margin-left:4px; background:#e9f3ec; color:#1f5a35; vertical-align:1px; }
     .tag.past { background:#eceff3; color:#555f6d; }
     .tag.next { background:#fdf3d6; color:#7a5200; }
+    .tag.new { background:#4a5566; color:#fff; }
+    .told { border-color:#4a5566; }
+    .told ul { margin:8px 0 0; padding:0; list-style:none; }
+    .told li { font-size:15px; font-weight:600; padding:2px 0; }
+    .told li a { color:#1f242c; text-decoration:underline; text-decoration-color:#c9d0d9; text-underline-offset:3px; }
+    .told-note { font-size:15px; margin:8px 0 0; }
+    .box:target { border-color:#4a5566; }
     a.btn, button.btn { display:inline-flex; align-items:center; gap:6px; font:inherit; font-size:13px; font-weight:600; color:#4a5569; background:#fff; border:1px solid #c9d0d9; border-radius:999px; padding:5px 13px; text-decoration:none; cursor:pointer; white-space:nowrap; }
     a.btn:hover, button.btn:hover { border-color:#4a5566; color:#1f242c; }
     .btn svg { width:15px; height:15px; flex:none; }
@@ -130,6 +141,14 @@ $self = 'ad_sheet.php?k=' . $key;
   </div>
   <?php endif; ?>
 
+  <?php if ($told || $told_note !== ''): ?>
+  <div class="box told">
+    <div class="top">This update · <?= $e(mkad_when_mt($sent['sent_at'], 'M j, Y, g:i a')) ?> Mountain Time</div>
+    <?php if ($told): ?><ul><?php foreach ($told as $it): ?><li><a href="#pos-<?= (int)$it['buy_id'] ?>"><?= $e(mkad_update_label($it)) ?></a></li><?php endforeach; ?></ul><?php endif; ?>
+    <?php if ($told_note !== ''): ?><p class="told-note"><?= nl2br($e($told_note)) ?></p><?php endif; ?>
+  </div>
+  <?php endif; ?>
+
   <?php if (!$slots): ?><div class="box"><p class="empty" style="margin:0;">No ads for <?= $e(mkad_month_label($ym)) ?> yet.</p></div><?php endif; ?>
 
   <?php
@@ -143,7 +162,7 @@ $self = 'ad_sheet.php?k=' . $key;
       $rows = $by_buy[$bid] ?? [];
       if (!$rows) continue;
       $sizes = array_values(array_filter(array_map('trim', explode(',', (string)($buy['sizes'] ?? ''))), 'strlen')); ?>
-  <div class="box">
+  <div class="box" id="pos-<?= (int)$bid ?>">
     <h2><?= $e($buy['name']) ?></h2>
     <?php if ($sizes): ?><p class="terms"><?= $e(implode(', ', $sizes)) ?></p><?php endif; ?>
     <table class="ads">
@@ -170,11 +189,11 @@ $self = 'ad_sheet.php?k=' . $key;
           $today = date('Y-m-d');
           $state = $w[1] < $today ? 'past' : ($w[0] > $today ? 'next' : 'now');
           $whole = $w[0] === max($first, (string)($s['start_date'] ?: $first)) && $w[1] === min($last, (string)($s['end_date'] ?: $last));
-          $upd = (string)($cr['updated_at'] ?? '');
-          foreach ($cr['assets'] as $a) $upd = max($upd, (string)($a['image_uploaded_at'] ?? ''), (string)($a['uploaded_at'] ?? ''));
+          $upd = mkad_creative_changed($cr);   // stored in UTC, shown in Mountain time
           $art = '<div class="nm">' . $e(trim((string)($cr['name'] ?? '')) !== '' ? $cr['name'] : 'Ad')
-                 . ' <span class="tag ' . ($state === 'now' ? '' : $state) . '">' . ($state === 'past' ? 'Ended' : ($state === 'next' ? 'Starts ' . $e(date('M j', strtotime($w[0]))) : 'Running')) . '</span></div>';
-          $when = '<p class="upd">' . $e($whole ? 'All month' : mkad_window_words($w)) . ($upd !== '' ? ' · Updated ' . $e(date('M j, Y, g:i a', strtotime($upd))) : '') . '</p>';
+                 . ' <span class="tag ' . ($state === 'now' ? '' : $state) . '">' . ($state === 'past' ? 'Ended' : ($state === 'next' ? 'Starts ' . $e(date('M j', strtotime($w[0]))) : 'Running')) . '</span>'
+                 . (isset($told[(int)$cr['id'] > 0 ? 'c' . (int)$cr['id'] : 's' . (int)$cid]) ? ' <span class="tag new">Updated</span>' : '') . '</div>';
+          $when = '<p class="upd">' . $e($whole ? 'All month' : mkad_window_words($w)) . ($upd !== '' ? ' · Updated ' . $e(mkad_when_mt($upd, 'M j, Y, g:i a')) : '') . '</p>';
           $tr = 'first' . ($state === 'past' ? ' past' : '');
           if (!$cr['assets']): ?>
         <tr class="<?= $tr ?>"><?= $ad_cell($s, $part, 1, $art, $when) ?><td colspan="4" class="none">Files to come.</td></tr>
@@ -202,7 +221,7 @@ $self = 'ad_sheet.php?k=' . $key;
           <?php endforeach;
         endforeach;
         if (!$drawn): ?>
-        <tr class="first"><?= $ad_cell($s, $part, 1) ?><td colspan="4" class="none">Art to come.</td></tr>
+        <tr class="first"><?= $ad_cell($s, $part, 1, isset($told['s' . (int)$cid]) ? '<div class="nm"><span class="tag new" style="margin-left:0;">Updated</span></div>' : '') ?><td colspan="4" class="none">Art to come.</td></tr>
         <?php endif;
     endforeach; ?>
       </tbody>

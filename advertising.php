@@ -120,18 +120,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($bad !== '') $flash(false, '"' . $bad . '" is not an email address. Nothing was sent.', $back);
             if (!$send_to) $flash(false, 'Type who at ' . $outlets[$plat] . ' gets the email. Nothing was sent.', $back);
             if (count($send_to) > 8) $flash(false, 'That is more than eight addresses. Nothing was sent.', $back);
-            $s = $conn->prepare("SELECT COUNT(*) FROM marketing_campaigns WHERE ym = ? AND platform = ? AND buy_id IS NOT NULL");
-            $s->bind_param('ss', $ym, $plat); $s->execute();
-            $n = (int)$s->get_result()->fetch_row()[0]; $s->close();
-            if ($n === 0) $flash(false, $outlets[$plat] . ' has no ads in ' . mkad_month_label($ym) . '. Nothing was sent.', $back);
+            // What she ticked, kept to what this paper really has this month, in the order of the page.
+            $items = mkad_update_items(array_filter($buys, fn($b) => $b['platform'] === $plat),
+                                       mkad_slots($conn, "c.ym = '" . $conn->real_escape_string($ym) . "' AND c.platform = '" . $conn->real_escape_string($plat) . "'"));
+            if (!$items) $flash(false, $outlets[$plat] . ' has no ads in ' . mkad_month_label($ym) . '. Nothing was sent.', $back);
+            $ticked = array_filter((array)($_POST['upd'] ?? []), 'is_string');
+            $keys   = array_values(array_filter(array_map('strval', array_keys($items)), fn($k) => in_array($k, $ticked, true)));
+            $note   = mb_substr($p('note'), 0, 500);
             $t = mkad_sheet_token($conn, $plat, true);
             if ($t === '') $flash(false, 'The page could not be opened. Nothing was sent.', $back);
             mkad_sheet_remember($conn, $plat, implode(', ', $send_to));
-            $mail = mkad_sheet_email($outlets[$plat], $ym, rtrim((string)SITE_URL, '/') . '/ad_sheet.php?k=' . $t . '&m=' . $ym, time(),
-                                     trim(($_SESSION['user_first_name'] ?? '') . ' ' . ($_SESSION['user_last_name'] ?? '')));
+            $now  = time();
+            $mail = mkad_sheet_email($outlets[$plat], $ym, rtrim((string)SITE_URL, '/') . '/ad_sheet.php?k=' . $t . '&m=' . $ym, $now,
+                                     trim(($_SESSION['user_first_name'] ?? '') . ' ' . ($_SESSION['user_last_name'] ?? '')),
+                                     array_map(fn($k) => mkad_update_label($items[$k]), $keys), $note);
             [$ok, $why] = mkad_sheet_send($send_to, $mail);
             if (!$ok) $flash(false, 'The email was not sent: ' . $why, $back);
-            mkad_sheet_remember($conn, $plat, null);
+            mkad_sheet_stamp($conn, $plat, $ym, $keys, $note, $now);
             $flash(true, 'Sent to ' . implode(', ', $send_to) . (in_array(MKAD_SHEET_CC, $send_to, true) ? '.' : '. ' . MKAD_SHEET_CC . ' was copied.'), $back);
         }
 
@@ -320,6 +325,11 @@ $css = '
     .av-sent { font-size:13px; color:#6b7a8f; }
     .av-send { margin:0 0 14px; }
     .av-send .av-row { margin:0; }
+    .av-upd { margin:12px 0; }
+    .av-upd-h { display:block; font-size:12px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:#6b7a8f; margin:0 0 4px; }
+    .av-upd label { display:flex; align-items:center; gap:7px; font-size:14px; color:#1f242c; padding:3px 0; margin:0; cursor:pointer; }
+    .av-upd label input { accent-color:#4a5566; margin:0; }
+    .av-upd label span { font-size:13px; color:#6b7a8f; }
     .av-cc { font-size:14px; color:#6b7a8f; padding-bottom:8px; }
     .av-send-go { margin-bottom:1px; }
     .av-box { background:#fff; border:1px solid #dfe3e8; border-radius:14px; padding:16px 20px; margin:0 0 14px; }
@@ -698,7 +708,11 @@ $money_fields = function (array $buy, ?array $s, ?float $left = null) use ($e, $
         if (!$mine) continue;
         $has_ads = (bool)array_filter($mine, fn($b) => !empty($by_buy[(int)$b['id']]));
         $key = mkad_sheet_token($conn, $plat);
-        $sent = mkad_sheet_sent($conn, $plat); ?>
+        $sent = mkad_sheet_sent($conn, $plat);
+        // What Send to {paper} can point at, ticked already for what changed since the last send.
+        $pslots = []; foreach ($mine as $b_id => $_b) $pslots += $by_buy[(int)$b_id] ?? [];
+        $upd_items = mkad_update_items($mine, $pslots);
+        $upd_on    = array_map('strval', mkad_changed_since($upd_items, $sent['sent_at'])); ?>
     <div class="av-paper">
       <h3><?= $e($label) ?></h3>
       <?php if ($has_ads): ?>
@@ -714,6 +728,17 @@ $money_fields = function (array $buy, ?array $s, ?float $left = null) use ($e, $
       <div class="av-row">
         <label class="grow">To <input type="text" name="send_to" value="<?= $e($sent['send_to']) ?>" required autocomplete="off"></label>
         <span class="av-cc">Cc <?= $e(MKAD_SHEET_CC) ?></span>
+      </div>
+      <div class="av-upd">
+        <span class="av-upd-h">This update</span>
+        <?php foreach ($upd_items as $uk => $it): ?>
+        <label><input type="checkbox" name="upd[]" value="<?= $e($uk) ?>"<?= in_array((string)$uk, $upd_on, true) ? ' checked' : '' ?>> <?= $e(mkad_update_label($it)) ?><?php
+            if ($it['name'] !== ''): ?> <span><?= $e($it['who']) ?></span><?php endif;
+            if ($it['state'] === 'past'): ?> <span>Ended</span><?php elseif ($it['state'] === 'none'): ?> <span>Art to come</span><?php endif; ?></label>
+        <?php endforeach; ?>
+      </div>
+      <div class="av-row">
+        <label class="grow">Note <input type="text" name="note" maxlength="500" autocomplete="off"></label>
         <button type="submit" class="av-btn av-send-go"><i class="ti ti-send"></i> Send</button>
       </div>
     </form>

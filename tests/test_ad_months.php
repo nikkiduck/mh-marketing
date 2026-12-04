@@ -308,5 +308,36 @@ ok('summer is Mountain daylight time', str_contains(mkad_sheet_email('Vail Daily
 ok('a stored UTC time in Mountain time', mkad_when_mt('2026-12-03 21:14:00'), 'Dec 3, 2:14 PM');
 ok('no time is nothing', [mkad_when_mt(null), mkad_when_mt('')], ['', '']);
 
+echo "\nWhich ads a send points at\n";
+$ub = [5 => ['name' => 'Leaderboard'], 1 => ['name' => 'Marquee'], 6 => ['name' => 'Sticky Anchor']];
+$us = [
+    30 => ['buy_id' => 1, 'ym' => '2026-12', 'start_date' => '2026-12-01', 'end_date' => '2026-12-31', 'who' => 'Mont Haus Corporate', 'created_at' => '2026-12-02 17:00:00', 'creatives' => [
+        ['id' => 7, 'name' => 'Marquee: Wed', 'run_from' => null, 'run_to' => '2026-12-14', 'updated_at' => '2026-12-02 17:14:06', 'assets' => []],
+        ['id' => 11, 'name' => 'Marquee: Wed, new', 'run_from' => '2026-12-15', 'run_to' => null, 'updated_at' => '2026-12-03 10:00:00', 'assets' => [['uploaded_at' => '2026-12-04 02:00:00', 'image_uploaded_at' => null]]],
+        ['id' => 12, 'name' => 'Outside the month', 'run_from' => '2027-01-05', 'run_to' => null, 'updated_at' => '2026-12-03 10:00:00', 'assets' => []],
+    ]],
+    17 => ['buy_id' => 5, 'ym' => '2026-12', 'start_date' => '2026-12-01', 'end_date' => '2026-12-31', 'who' => 'Weber Boxer Group', 'created_at' => '2026-12-02 17:00:00', 'creatives' => [
+        ['id' => 0, 'name' => null, 'run_from' => null, 'run_to' => null, 'updated_at' => null, 'assets' => [['uploaded_at' => '2026-12-02 18:00:00', 'image_uploaded_at' => '2026-12-02 18:05:00']]],
+    ]],
+    27 => ['buy_id' => 6, 'ym' => '2026-12', 'start_date' => '2026-12-01', 'end_date' => '2026-12-31', 'who' => 'Jackson Horn', 'created_at' => '2026-12-03 09:00:00', 'creatives' => []],
+    99 => ['buy_id' => 44, 'ym' => '2026-12', 'start_date' => '2026-12-01', 'end_date' => '2026-12-31', 'who' => 'Another paper', 'created_at' => '2026-12-03 09:00:00', 'creatives' => []],
+];
+$ui = mkad_update_items($ub, $us, '2026-12-20');
+ok('in the order of the positions, art by art; art outside the month and another paper left out', array_map('strval', array_keys($ui)), ['s17', 'c7', 'c11', 's27']);
+ok('named for the position and the art', mkad_update_label($ui['c7']), 'Marquee · Marquee: Wed');
+ok('files with no art name are named for who', mkad_update_label($ui['s17']), 'Leaderboard · Weber Boxer Group');
+ok('an ad with art to come too', [mkad_update_label($ui['s27']), $ui['s27']['state']], ['Sticky Anchor · Jackson Horn', 'none']);
+ok('replaced art has ended, its replacement is running', [$ui['c7']['state'], $ui['c11']['state']], ['past', 'now']);
+ok('art changed when its newest file arrived', $ui['c11']['changed'], '2026-12-04 02:00:00');
+ok('nameless files by their upload', $ui['s17']['changed'], '2026-12-02 18:05:00');
+ok('an ad with no art by when it was made', $ui['s27']['changed'], '2026-12-03 09:00:00');
+ok('nothing sent yet: everything is ticked', array_map('strval', mkad_changed_since($ui, '')), ['s17', 'c7', 'c11', 's27']);
+ok('after a send, only what changed since', array_map('strval', mkad_changed_since($ui, '2026-12-03 08:00:00')), ['c11', 's27']);
+ok('nothing changed since the last send', mkad_changed_since($ui, '2026-12-04 03:00:00'), []);
+$m = mkad_sheet_email('Vail Daily', '2026-12', 'https://x/ad_sheet.php?k=KEY&m=2026-12', gmmktime(21, 14, 0, 12, 3, 2026), 'Nikki Boxer', ['Marquee · Marquee: Wed', 'Leaderboard · Café <b>'], "Saturday's comes down after the 14th.\nThanks");
+ok('the email lists what was ticked', str_contains($m['text'], "This update:\n- Marquee · Marquee: Wed\n- Leaderboard · Café <b>\n\nSaturday's comes down after the 14th.\nThanks\n\nView the ads: "), true);
+ok('in the HTML too, escaped', str_contains($m['html'], '>This update</div><div>Marquee · Marquee: Wed</div><div>Leaderboard · Café &lt;b&gt;</div>') && str_contains($m['html'], "Saturday&#039;s comes down after the 14th.<br />\nThanks"), true);
+ok('a note alone', str_contains(mkad_sheet_email('Vail Daily', '2026-12', 'u', 0, '', [], 'Hello')['text'], "Mountain Time\n\nHello\n\nView the ads: u"), true);
+ok('neither: the email is as it was', str_contains(mkad_sheet_email('Vail Daily', '2026-12', 'u', 0)['html'], 'This update'), false);
 echo "\n{$pass} passed, {$fail} failed\n";
 exit($fail ? 1 : 0);
