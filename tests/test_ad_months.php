@@ -379,5 +379,19 @@ ok('but not when the art has several files', mkad_size_text(['label' => '30 Smit
 ok('a position with no sizes: the label as typed', mkad_size_text(['label' => 'Foreground'], [], true), 'Foreground');
 ok('no label, no sizes: the file name', mkad_size_text(['label' => null, 'image_orig_name' => 'x_1920x400.jpg'], [], true), 'x_1920x400.jpg');
 
+echo "\nThe art form's file grid\n";
+$gr = fn(array $rows) => array_map(fn($r) => [$r['label'], $r['asset']['id'] ?? null], $rows);
+ok('every size and its 2x, with the file on hand or none', $gr(mkad_art_grid(['970x250', '320x50'], true, [$fa, $fc])), [['970x250', 1], ['970x250 2x', 3], ['320x50', null], ['320x50 2x', null]]);
+ok('a position that does not want 2x has no 2x rows', $gr(mkad_art_grid(['728x90'], false, [])), [['728x90', null]]);
+ok('but a 2x file already there is still shown', $gr(mkad_art_grid(['970x250'], false, [$fc])), [['970x250', null], ['970x250 2x', 3]]);
+ok('a file with no size comes after the sizes and says so', $gr(mkad_art_grid(['970x250'], false, [$fe, $fa])), [['970x250', 1], ['No size', 5]]);
+ok('a file of another size comes after them by that size', $gr(mkad_art_grid(['970x250'], false, [['id' => 8, 'label' => '300x250', 'is_2x' => 0]])), [['970x250', null], ['300x250', 8]]);
+ok('two files of one size are two rows', $gr(mkad_art_grid(['970x250'], false, [$fa, ['id' => 7] + $fa])), [['970x250', 1], ['970x250', 7]]);
+ok('no sizes on the position: only the files there', $gr(mkad_art_grid([], false, [['id' => 9, 'label' => 'Foreground', 'is_2x' => 0]])), [['Foreground', 9]]);
+ok('a file posted to replace another is keyed by the file it replaces', (function () {
+    $_FILES = ['swap' => ['name' => [55 => 'new.jpg', 56 => ''], 'tmp_name' => [55 => '/tmp/n', 56 => ''], 'error' => [55 => 0, 56 => UPLOAD_ERR_NO_FILE]]];
+    return array_map(fn($u) => $u['name'], mkad_posted_swaps());
+})(), [55 => 'new.jpg']);
+
 echo "\n{$pass} passed, {$fail} failed\n";
 exit($fail ? 1 : 0);

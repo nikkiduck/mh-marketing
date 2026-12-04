@@ -723,6 +723,8 @@ of Site, Parallax and Aspen Daily News Impact, Leaderboard, Sticky Anchor.
   delineate items"). **Never who an ad is for** ("they don't need to
   know"): not on the page, not in the email. Under 760px the rows stack.
   Icons are inline SVG: the page loads no icon font.
+  **Never a cost, who pays or a click count.** `&file=` serves a file only when it
+  belongs to a month ad at that paper. A wrong key is a 404.
 - **An ad has one name: the Ad name** (`marketing_campaigns.name`; the box
   on Add and on Edit; also what the agent's Advertising tab, the portal and
   Billing call it). 2026-12-04: "Ad name only" on the paper's page and "I
@@ -743,8 +745,23 @@ of Site, Parallax and Aspen Daily News Impact, Leaderboard, Sticky Anchor.
   file with no size before anything is stored, on Add, Add art, Replace art
   and Edit art. Files added before that day may have none; the paper's page
   then falls back as `mkad_size_text()` says.
-  **Never a cost, who pays or a click count.** `&file=` serves a file only when it
-  belongs to a month ad at that paper. A wrong key is a 404.
+- **The art form's files are a grid** (2026-12-04: "If I have uploaded a
+  file, it shouldn't say No file chosen ... a grid ... with the required
+  sizes, what file if any I have uploaded, a button to replace or upload").
+  `mkad_art_grid()` gives the rows: each size of the position (and its 2x
+  when the position wants one or the art has one), then the art's other
+  files by the size typed for them, or "No size". A row shows the file's
+  name, linked, with Replace and a Remove tick, or "No file yet" with
+  Upload; the last row is Size + Upload with "+ Size". No bare file box is
+  ever drawn (the inputs are hidden inside the buttons; the chosen file's
+  name is printed beside them by script). The same grid is on Add, Add art,
+  Replace art and Edit art. **Replace swaps the file on the same row**
+  (`swap[<file id>]`, `mkad_posted_swaps()`, `mkad_swap_files()`): the
+  `marketing_campaign_assets` id does not change, so the link, its `mh_ad`
+  and the clicks counted stay, and the paper needs no new address. A swap
+  for a file that is not this art's is ignored; one that is also ticked
+  Remove is removed. The old file is deleted only after the save commits.
+  New art from a day on is still "Replace art".
 - **Send to {paper}** (2026-12-03, a button beside each paper on the month
   page): emails the paper "Mont Haus digital ads updated" with the paper, the
   month, the time of sending in Mountain time and a "View the ads" button to

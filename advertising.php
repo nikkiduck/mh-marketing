@@ -265,11 +265,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     mkad_update($conn, 'marketing_campaign_assets', $aid, ['target_url' => $url !== '' ? $url : null]);
                 }
             }
+            // Replace in the grid: the new file takes the old one's place and keeps its link (mkad_swap_files()).
+            [$why, $swap_old, $swap_new] = mkad_swap_files($conn, $cr['assets'], mkad_posted_swaps(), $drop);
+            if ($why !== '') { $conn->rollback(); $flash(false, $why . ' Nothing was saved.', $here); }
             $files = array_merge(mkad_posted_files('art'), mkad_posted_files('art2', true), mkad_posted_sized('more', 'more_size'));
             $why = $files ? mkad_add_art($conn, $slot, $buy, $crid, $name, $link, $files) : '';
-            if ($why !== '') { $conn->rollback(); $flash(false, $why, $here); }
+            if ($why !== '') { $conn->rollback(); foreach ($swap_new as [$nf, $nt]) mk_delete_creative_files($nf, $nt); $flash(false, $why, $here); }
             mkad_pair_links($conn, $cid, $crid);          // a 2x file keeps its original's link, whatever changed above
             $conn->commit();
+            foreach ($swap_old as [$of, $ot]) mk_delete_creative_files($of, $ot);
             $flash(true, 'Saved.', $here);
         }
 
@@ -383,6 +387,23 @@ $css = '
     .av-row input[type=file] { display:block; margin-top:4px; font-size:13px; font-weight:400; letter-spacing:0; text-transform:none; max-width:240px; }
     .av-row label.tick { display:flex; align-items:center; gap:7px; font-size:14px; font-weight:400; letter-spacing:0; text-transform:none; color:#1f242c; padding-bottom:8px; }
     .av-row label.tick input { accent-color:#4a5566; margin:0; }
+    .av-grid { background:#fff; border:1px solid #dfe3e8; border-radius:10px; margin:0 0 12px; overflow:hidden; }
+    .av-grid table { width:100%; border-collapse:collapse; }
+    .av-grid th { text-align:left; font-size:12px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:#6b7a8f; padding:9px 14px; background:#f1f4f7; border-bottom:1px solid #dfe3e8; }
+    .av-grid td { padding:9px 14px; border-bottom:1px solid #eef0f3; font-size:14px; vertical-align:middle; }
+    .av-grid tr:last-child td { border-bottom:0; }
+    .av-grid td.sz { font-weight:600; color:#1f242c; width:190px; white-space:nowrap; }
+    .av-grid td.sz input { font:inherit; font-size:14px; font-weight:400; width:150px; color:#1f242c; border:1px solid #c9d0d9; border-radius:8px; padding:6px 10px; background:#fff; }
+    .av-grid td.fl { overflow-wrap:anywhere; }
+    .av-grid td.fl a { color:#1f242c; text-decoration:underline; text-decoration-color:#c9d0d9; text-underline-offset:3px; }
+    .av-grid .no { color:#9a6700; }
+    .av-grid .js-picked { color:#1f5a35; font-weight:600; }
+    .av-grid .js-picked:not(:empty) { display:block; margin-top:2px; }
+    .av-grid td.ac { white-space:nowrap; text-align:right; width:1%; }
+    .av-grid .av-pick { cursor:pointer; margin:0; }
+    .av-grid label.rm { display:inline-flex; align-items:center; gap:6px; font-size:13px; color:#8f2424; margin:0 0 0 12px; cursor:pointer; }
+    .av-grid label.rm input { accent-color:#8f2424; margin:0; }
+    .av-grid .js-more-size { margin-left:6px; }
     .av-go { display:flex; gap:10px; align-items:center; }
     .av-empty { font-size:14px; color:#6b7a8f; margin:10px 0 0; }
     .av-build { align-self:flex-end; margin-bottom:3px; }
@@ -570,7 +591,11 @@ $pays_words = function (array $s): string {
 /** The art fields of a form: the link, one file box per size the position needs, and a Size + File row for any other. */
 /*  No Art name since 2026-12-04 ("I only need to see the Ad name"); $ad is the ad's name, which the link builder
     makes the content tag from. No file goes up without a size ("Make dimensions required when I add an ad"). */
-$art_fields = function (array $buy, string $link = '', bool $need = false, int $who = 0, array $tags = [], string $ad = '') use ($e, $buy_sizes): string {
+/*  The files are a grid (2026-12-04: "Uploaded files exist for these sizes but I wouldn't know it looking here"): one row per
+    size the position needs, with the file already there ($assets, the art's files; none on Add) and Replace, or "No file
+    yet" and Upload; the art's other files; then Size + file rows for anything else. A browser's own "No file chosen"
+    is never shown: the file boxes are hidden behind the buttons and the chosen file's name is printed beside them. */
+$art_fields = function (array $buy, string $link = '', bool $need = false, int $who = 0, array $tags = [], string $ad = '', array $assets = []) use ($e, $buy_sizes): string {
     // "Build with UTMs" opens the link builder under this row (the script at the foot of the page). It starts
     // from the link in the box, else from the tags the page would give the link by itself: the paper, web,
     // the position. $who: the ad's account, for its listings; 0 = the form's own Who box. $tags: the tags the
@@ -580,18 +605,32 @@ $art_fields = function (array $buy, string $link = '', bool $need = false, int $
         <label class="grow">Link <input type="text" name="cr_link" maxlength="500" value="<?= $e($link) ?>" placeholder="https://monthaus.com/…" autocomplete="off" spellcheck="false"></label>
         <button type="button" class="av-btn soft av-build js-build" data-who="<?= (int)$who ?>" data-source="<?= $e(mk_ad_source((string)$buy['platform'])) ?>" data-campaign="<?= $e(mkad_tag((string)$buy['name'])) ?>" data-name="<?= $e($ad) ?>" data-tags="<?= $e(json_encode((object)$tags)) ?>">Build with UTMs</button>
       </div>
-      <div class="av-row">
-        <?php foreach ($buy_sizes($buy) as $sz): ?>
-        <label><?= $e($sz) ?> <input type="file" name="art[<?= $e($sz) ?>]" accept=".jpg,.jpeg,.png,.gif,.pdf"></label>
-        <?php if (!empty($buy['want_2x'])): /* this paper wants the original and the 2x of each size */ ?>
-        <label><?= $e($sz) ?> 2x <input type="file" name="art2[<?= $e($sz) ?>]" accept=".jpg,.jpeg,.png,.gif,.pdf"></label>
-        <?php endif; ?>
-        <?php endforeach; ?>
-      </div>
-      <div class="av-row js-sized">
-        <label><?= $buy_sizes($buy) ? 'Other size' : 'Size' ?> <input type="text" name="more_size[]" class="num" maxlength="80" placeholder="970x250" autocomplete="off"></label>
-        <label>File <input type="file" name="more[]" accept=".jpg,.jpeg,.png,.gif,.pdf"></label>
-        <button type="button" class="av-btn soft js-more-size"><i class="ti ti-plus"></i> Size</button>
+      <?php $acc = 'accept=".jpg,.jpeg,.png,.gif,.pdf"'; ?>
+      <div class="av-grid">
+        <table>
+          <thead><tr><th>Size</th><th>File</th><th></th></tr></thead>
+          <tbody>
+            <?php foreach (mkad_art_grid($buy_sizes($buy), !empty($buy['want_2x']), $assets) as $g): $a = $g['asset']; ?>
+            <tr>
+              <td class="sz"><?= $e($g['label']) ?></td>
+              <?php if ($a): /* a file is there: its name, Replace (it keeps its link), Remove */ ?>
+              <td class="fl"><?php if (!empty($a['image_file'])): ?><a href="creative.php?asset=<?= (int)$a['id'] ?>" target="_blank" rel="noopener"><?= $e(trim((string)($a['image_orig_name'] ?? '')) !== '' ? $a['image_orig_name'] : 'File') ?></a><?php else: ?><span class="no">No file yet</span><?php endif; ?><span class="js-picked"></span></td>
+              <td class="ac"><label class="av-btn soft av-pick"><input type="file" name="swap[<?= (int)$a['id'] ?>]" data-says="Replace with " hidden <?= $acc ?>><?= !empty($a['image_file']) ? 'Replace' : 'Upload' ?></label>
+                <label class="rm"><input type="checkbox" name="drop[]" value="<?= (int)$a['id'] ?>"> Remove</label></td>
+              <?php else: ?>
+              <td class="fl"><span class="no">No file yet</span><span class="js-picked"></span></td>
+              <td class="ac"><label class="av-btn soft av-pick"><input type="file" name="<?= $g['x2'] ? 'art2' : 'art' ?>[<?= $e($g['size']) ?>]" hidden <?= $acc ?>>Upload</label></td>
+              <?php endif; ?>
+            </tr>
+            <?php endforeach; ?>
+            <tr class="js-sized">
+              <td class="sz"><input type="text" name="more_size[]" maxlength="80" placeholder="<?= $buy_sizes($buy) ? 'Other size' : 'Size' ?>" aria-label="Size" autocomplete="off"></td>
+              <td class="fl"><span class="js-picked"></span></td>
+              <td class="ac"><label class="av-btn soft av-pick"><input type="file" name="more[]" hidden <?= $acc ?>>Upload</label>
+                <button type="button" class="av-btn soft js-more-size"><i class="ti ti-plus"></i> Size</button></td>
+            </tr>
+          </tbody>
+        </table>
       </div>
     <?php return (string)ob_get_clean();
 };
@@ -857,14 +896,10 @@ $money_fields = function (array $buy, ?array $s, ?float $left = null) use ($e, $
           <details><summary class="av-btn soft">Edit art<?= count($s['creatives']) > 1 ? ': ' . $e($crn) : '' ?></summary>
             <form method="post" action="advertising.php?m=<?= $e($ym) ?>" enctype="multipart/form-data" class="av-form">
               <?= $hid ?><input type="hidden" name="ad_action" value="cr_set"><input type="hidden" name="cid" value="<?= (int)$cid ?>"><input type="hidden" name="crid" value="<?= (int)$cr['id'] ?>">
-              <?= $art_fields($buy, (string)($cr['link'] ?? ''), who: (int)$s['intake_id'], tags: mkad_common_tags($cr['assets'] ?? []), ad: (string)$s['name']) ?>
+              <?= $art_fields($buy, (string)($cr['link'] ?? ''), who: (int)$s['intake_id'], tags: mkad_common_tags($cr['assets'] ?? []), ad: (string)$s['name'], assets: $cr['assets'] ?? []) ?>
               <div class="av-row">
                 <label>From <input type="date" name="run_from" value="<?= $e($cr['run_from'] ?? '') ?>" min="<?= $e($first) ?>" max="<?= $e($last) ?>"></label>
                 <label>To <input type="date" name="run_to" value="<?= $e($cr['run_to'] ?? '') ?>" min="<?= $e($first) ?>" max="<?= $e($last) ?>"></label>
-                <?php foreach ($cr['assets'] as $a):
-                    $fl = mkad_file_label($a); ?>
-                <label class="tick"><input type="checkbox" name="drop[]" value="<?= (int)$a['id'] ?>"> Remove <?= $e($fl) ?></label>
-                <?php endforeach; ?>
               </div>
               <div class="av-go"><button type="submit" class="av-btn">Save</button>
                 <button type="submit" class="av-btn danger" name="ad_action" value="cr_del" formnovalidate onclick="return confirm('Remove this art and its files from <?= $e(mkad_month_label($ym)) ?>?')">Remove this art</button></div>
@@ -908,21 +943,24 @@ $money_fields = function (array $buy, ?array $s, ?float $left = null) use ($e, $
         f.addEventListener('change', function () { sync(f); });
         sync(f);
       });
-      // A file in a Size + File row needs its size (the server refuses it otherwise); "+ Size" adds a row.
-      function sizedRow(row) {
-        var size = row.querySelector('[name="more_size[]"]'), file = row.querySelector('[name="more[]"]');
-        file.addEventListener('change', function () { size.required = file.files.length > 0; });
-      }
-      document.querySelectorAll('.js-sized').forEach(function (row) {
-        sizedRow(row);
-        row.querySelector('.js-more-size').addEventListener('click', function () {
-          var n = row.cloneNode(true), last = row.parentNode.querySelectorAll('.js-sized');
-          n.querySelector('.js-more-size').remove();
-          n.querySelector('[name="more_size[]"]').value = ''; n.querySelector('[name="more_size[]"]').required = false; n.querySelector('[name="more[]"]').value = '';
-          last[last.length - 1].after(n);
-          sizedRow(n);
-          n.querySelector('[name="more_size[]"]').focus();
-        });
+      // The file grid: a chosen file's name is printed beside its button; a file in a Size row needs its size (the
+      // server refuses it otherwise); "+ Size" adds a row.
+      document.addEventListener('change', function (ev) {
+        var f = ev.target;
+        if (!f || !f.matches || !f.matches('.av-pick input[type=file]')) return;
+        var row = f.closest('tr'), out = row.querySelector('.js-picked'), size = row.querySelector('[name="more_size[]"]');
+        if (out) out.textContent = f.files.length ? (f.getAttribute('data-says') || '') + f.files[0].name : '';
+        if (size) size.required = f.files.length > 0;
+      });
+      document.addEventListener('click', function (ev) {
+        var b = ev.target && ev.target.closest ? ev.target.closest('.js-more-size') : null;
+        if (!b) return;
+        var row = b.closest('tr'), n = row.cloneNode(true), all = row.parentNode.querySelectorAll('.js-sized');
+        n.querySelector('.js-more-size').remove();
+        var size = n.querySelector('[name="more_size[]"]');
+        size.value = ''; size.required = false; n.querySelector('[name="more[]"]').value = ''; n.querySelector('.js-picked').textContent = '';
+        all[all.length - 1].after(n);
+        size.focus();
       });
       // Send to the paper: the button opens its form, with the box ready to type in.
       document.querySelectorAll('.js-send').forEach(function (b) {

@@ -621,6 +621,87 @@ function mkad_posted_sized(string $field, string $size_field): array {
     return $out;
 }
 
+/**
+ * The rows of the art form's file grid (Nikki, 2026-12-04: "make this a
+ * grid ... the required sizes, what file if any I have uploaded, a button to
+ * replace or upload"): one row per size the position needs, and per 2x of it
+ * when the position wants both, each with the file already there or null;
+ * then the art's other files, by the size typed for them or "No size". [['label' => "970x250 2x", 'size' => '970x250'
+ * | null for an other file, 'x2' => bool, 'asset' => row | null], …]. A size
+ * that already has two files gets a row for each.
+ */
+function mkad_art_grid(array $sizes, bool $want_2x, array $assets): array {
+    $rows = []; $used = [];
+    $take = function (string $size, bool $x2) use ($assets, &$used): array {
+        $hit = [];
+        foreach ($assets as $a) {
+            if (isset($used[(int)$a['id']]) || !empty($a['is_2x']) !== $x2 || strcasecmp(trim((string)($a['label'] ?? '')), $size) !== 0) continue;
+            $used[(int)$a['id']] = true; $hit[] = $a;
+        }
+        return $hit;
+    };
+    foreach ($sizes as $size) {
+        $size = trim((string)$size);
+        if ($size === '') continue;
+        foreach ([false, true] as $x2) {
+            $have = $take($size, $x2);
+            if ($x2 && !$want_2x && !$have) continue;
+            foreach ($have ?: [null] as $a) $rows[] = ['label' => $size . ($x2 ? ' 2x' : ''), 'size' => $size, 'x2' => $x2, 'asset' => $a];
+        }
+    }
+    foreach ($assets as $a) {
+        if (isset($used[(int)$a['id']])) continue;
+        $l = trim((string)($a['label'] ?? ''));           // a file from before sizes were required has none: say so, its name is in the next column
+        $rows[] = ['label' => $l !== '' && $l !== 'Ad file' ? $l . (!empty($a['is_2x']) ? ' 2x' : '') : 'No size', 'size' => null, 'x2' => !empty($a['is_2x']), 'asset' => $a];
+    }
+    return $rows;
+}
+
+/** The files posted to take the place of ones already there: [file id => ['tmp', 'name', 'error']], from `swap[<file id>]`. */
+function mkad_posted_swaps(string $field = 'swap'): array {
+    $F = $_FILES[$field] ?? null;
+    if (!is_array($F) || !is_array($F['name'] ?? null)) return [];
+    $out = [];
+    foreach ($F['name'] as $k => $name) {
+        if (is_array($name) || (int)$k <= 0) continue;
+        $err = (int)($F['error'][$k] ?? UPLOAD_ERR_NO_FILE);
+        if ($err === UPLOAD_ERR_NO_FILE) continue;
+        $out[(int)$k] = ['tmp' => (string)($F['tmp_name'][$k] ?? ''), 'name' => (string)$name, 'error' => $err];
+    }
+    return $out;
+}
+
+/**
+ * Put a new file in the place of one an art already has (Replace in the
+ * grid). **The row keeps its id**, so the link the paper was given (`mh_ad`
+ * is the file's id), its tags and its clicks stay as they are: this is for a
+ * corrected file, not new art (Replace art starts new art from a day on).
+ * $assets: the art's files; $skip: ids being removed in the same save.
+ * Returns [why ('' = done), the old files to delete once the save is
+ * committed, the new files to delete if it is not]: each [file, thumb].
+ */
+function mkad_swap_files(mysqli $conn, array $assets, array $swaps, array $skip = []): array {
+    $by = [];
+    foreach ($assets as $a) $by[(int)$a['id']] = $a;
+    $old = []; $made = [];
+    foreach ($swaps as $aid => $up) {
+        if (!isset($by[$aid]) || in_array($aid, $skip, true)) continue;
+        $why = '';
+        if ($up['error'] !== UPLOAD_ERR_OK || $up['tmp'] === '') {
+            $why = in_array($up['error'], [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)
+                ? $up['name'] . ' is too large (' . MK_CREATIVE_MAX_MB . ' MB at most).' : $up['name'] . ' did not upload. Please try again.';
+        } else {
+            $st = mk_store_creative_from_path($up['tmp'], $up['name'], true);
+            if (isset($st['error'])) $why = $up['name'] . ': ' . $st['error'];
+        }
+        if ($why !== '') { foreach ($made as [$nf, $nt]) mk_delete_creative_files($nf, $nt); return [$why, [], []]; }
+        $made[] = [$st['file'], $st['thumb']];
+        mkad_update($conn, 'marketing_campaign_assets', $aid, ['image_file' => $st['file'], 'image_orig_name' => $st['orig'], 'image_thumb' => $st['thumb'], 'image_uploaded_at' => date('Y-m-d H:i:s')]);
+        $old[] = [$by[$aid]['image_file'] ?? null, $by[$aid]['image_thumb'] ?? null];
+    }
+    return ['', $old, $made];
+}
+
 /** '' when every file to add has a size, else what to say. No file is stored without one. */
 function mkad_unsized(array $files): string {
     foreach ($files as $up) if (trim((string)($up['size'] ?? '')) === '') return 'Type the size of ' . (string)($up['name'] ?? 'the file') . '. Nothing was saved.';
