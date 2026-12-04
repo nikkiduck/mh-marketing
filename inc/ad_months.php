@@ -629,7 +629,8 @@ function mkad_posted_sized(string $field, string $size_field): array {
  * grid ... the required sizes, what file if any I have uploaded, a button to
  * replace or upload"): one row per size the position needs, and per 2x of it
  * when the position wants both, each with the file already there or null;
- * then the art's other files, by the size typed for them or "No size". [['label' => "970x250 2x", 'size' => '970x250'
+ * then the art's other files, by the size typed for them or "No size"
+ * (those carry `edit`: their size is a box in the grid, mkad_resize_files()). [['label' => "970x250 2x", 'size' => '970x250'
  * | null for an other file, 'x2' => bool, 'asset' => row | null], …]. A size
  * that already has two files gets a row for each.
  */
@@ -655,9 +656,33 @@ function mkad_art_grid(array $sizes, bool $want_2x, array $assets): array {
     foreach ($assets as $a) {
         if (isset($used[(int)$a['id']])) continue;
         $l = trim((string)($a['label'] ?? ''));           // a file from before sizes were required has none: say so, its name is in the next column
-        $rows[] = ['label' => $l !== '' && $l !== 'Ad file' ? $l . (!empty($a['is_2x']) ? ' 2x' : '') : 'No size', 'size' => null, 'x2' => !empty($a['is_2x']), 'asset' => $a];
+        // Its size can be typed over in the grid (`edit`; `value` is what the box opens with).
+        $has = $l !== '' && $l !== 'Ad file';
+        $rows[] = ['label' => $has ? $l . (!empty($a['is_2x']) ? ' 2x' : '') : 'No size', 'size' => null, 'x2' => !empty($a['is_2x']), 'asset' => $a, 'edit' => true, 'value' => $has ? $l : ''];
     }
     return $rows;
+}
+
+/**
+ * The sizes typed over in the grid (Nikki, 2026-12-04: "why can't I just edit
+ * the size here rather than adding new art with a size and removing what's
+ * here?"): `size[<file id>]`, tidied as a size typed for a new file is. Gives
+ * the art's files their new size and returns how many changed. The file, its
+ * link and its clicks are not touched. An emptied box changes nothing (a
+ * file's size is never taken away), and neither does a box for a file that is
+ * not this art's or is in $skip (ticked Remove).
+ */
+function mkad_resize_files(mysqli $conn, array $assets, array $posted, array $skip = []): int {
+    $n = 0;
+    foreach ($assets as $a) {
+        $aid = (int)$a['id'];
+        if (in_array($aid, $skip, true) || !isset($posted[$aid]) || !is_string($posted[$aid])) continue;
+        $new = mkad_size_clean($posted[$aid]);
+        if ($new === '' || $new === trim((string)($a['label'] ?? ''))) continue;
+        mkad_update($conn, 'marketing_campaign_assets', $aid, ['label' => $new]);
+        $n++;
+    }
+    return $n;
 }
 
 /** The files posted to take the place of ones already there: [file id => ['tmp', 'name', 'error']], from `swap[<file id>]`. */

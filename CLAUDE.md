@@ -792,6 +792,13 @@ of Site, Parallax and Aspen Daily News Impact, Leaderboard, Sticky Anchor.
   for a file that is not this art's is ignored; one that is also ticked
   Remove is removed. The old file is deleted only after the save commits.
   New art from a day on is still "Replace art".
+  **A file's size can be typed over** (2026-12-04: "why can't I just edit
+  the size here rather than adding new art with a size and removing what's
+  here?"): a file that is not one of the position's sizes has its size in a
+  box (`size[<file id>]`, `mkad_resize_files()`, tidied by
+  `mkad_size_clean()`); saving changes the label only, never the file or
+  its link. An emptied box changes nothing. A file sitting on one of the
+  position's sizes shows that size as text.
 - **Send to {paper}** (2026-12-03, a button beside each paper on the month
   page): emails the paper "Mont Haus digital ads updated" with the paper, the
   month, the time of sending in Mountain time and a "View the ads" button to

@@ -265,6 +265,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     mkad_update($conn, 'marketing_campaign_assets', $aid, ['target_url' => $url !== '' ? $url : null]);
                 }
             }
+            // A size typed over in the grid: the file stays, with its link (mkad_resize_files()).
+            mkad_resize_files($conn, $cr['assets'], (array)($_POST['size'] ?? []), $drop);
             // Replace in the grid: the new file takes the old one's place and keeps its link (mkad_swap_files()).
             [$why, $swap_old, $swap_new] = mkad_swap_files($conn, $cr['assets'], mkad_posted_swaps(), $drop);
             if ($why !== '') { $conn->rollback(); $flash(false, $why . ' Nothing was saved.', $here); }
@@ -625,7 +627,7 @@ $art_fields = function (array $buy, string $link = '', bool $need = false, int $
           <tbody>
             <?php foreach (mkad_art_grid($buy_sizes($buy), !empty($buy['want_2x']), $assets) as $g): $a = $g['asset']; ?>
             <tr>
-              <td class="sz"><?= $e($g['label']) ?></td>
+              <td class="sz"><?php if ($a && !empty($g['edit'])): /* a file that is not one of the position's sizes: its size is typed here */ ?><input type="text" name="size[<?= (int)$a['id'] ?>]" value="<?= $e($g['value']) ?>" maxlength="80" placeholder="Size" aria-label="Size" autocomplete="off"><?= $g['x2'] ? ' 2x' : '' ?><?php else: ?><?= $e($g['label']) ?><?php endif; ?></td>
               <?php if ($a): /* a file is there: its name, Replace (it keeps its link), Remove */ ?>
               <td class="fl"><?php if (!empty($a['image_file'])): ?><a href="creative.php?asset=<?= (int)$a['id'] ?>" target="_blank" rel="noopener"><?= $e(trim((string)($a['image_orig_name'] ?? '')) !== '' ? $a['image_orig_name'] : 'File') ?></a><?php else: ?><span class="no">No file yet</span><?php endif; ?><span class="js-picked"></span></td>
               <td class="ac"><label class="av-btn soft av-pick"><input type="file" name="swap[<?= (int)$a['id'] ?>]" data-says="Replace with " hidden <?= $acc ?>><?= !empty($a['image_file']) ? 'Replace' : 'Upload' ?></label>

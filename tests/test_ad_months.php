@@ -421,6 +421,10 @@ ok('every size and its 2x, with the file on hand or none', $gr(mkad_art_grid(['9
 ok('a position that does not want 2x has no 2x rows', $gr(mkad_art_grid(['728x90'], false, [])), [['728x90', null]]);
 ok('but a 2x file already there is still shown', $gr(mkad_art_grid(['970x250'], false, [$fc])), [['970x250', null], ['970x250 2x', 3]]);
 ok('a file with no size comes after the sizes and says so', $gr(mkad_art_grid(['970x250'], false, [$fe, $fa])), [['970x250', 1], ['No size', 5]]);
+$ge = fn(array $rows) => array_map(fn($g) => [$g['asset'] ? (int)$g['asset']['id'] : null, !empty($g['edit']), $g['value'] ?? null], $rows);
+ok('a size of the position is not a box; any other file\'s size is, opening with what it has', $ge(mkad_art_grid(['970x250'], false, [['id' => 1, 'label' => '970x250', 'is_2x' => 0], ['id' => 8, 'label' => '970 Powder Impact New', 'is_2x' => 0], ['id' => 9, 'label' => null, 'is_2x' => 0], ['id' => 10, 'label' => 'Ad file', 'is_2x' => 0]])),
+   [[1, false, null], [8, true, '970 Powder Impact New'], [9, true, ''], [10, true, '']]);
+ok('a position with no sizes: every file\'s size is a box', $ge(mkad_art_grid([], false, [['id' => 33, 'label' => '970 Powder Impact New', 'is_2x' => 0]])), [[33, true, '970 Powder Impact New']]);
 ok('a file of another size comes after them by that size', $gr(mkad_art_grid(['970x250'], false, [['id' => 8, 'label' => '300x250', 'is_2x' => 0]])), [['970x250', null], ['300x250', 8]]);
 ok('two files of one size are two rows', $gr(mkad_art_grid(['970x250'], false, [$fa, ['id' => 7] + $fa])), [['970x250', 1], ['970x250', 7]]);
 ok('no sizes on the position: only the files there', $gr(mkad_art_grid([], false, [['id' => 9, 'label' => 'Foreground', 'is_2x' => 0]])), [['Foreground', 9]]);
