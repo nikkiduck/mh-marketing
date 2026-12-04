@@ -504,6 +504,9 @@ function mkad_slot_save(mysqli $conn, array $buy, string $ym, array $in, array $
     if ($cid === 0) {
         $f += ['start_date' => $first, 'end_date' => $last];
         if (mk_column_exists($conn, 'marketing_campaigns', 'medium')) $f['medium'] = 'digital';
+        // A name typed on Add is the ad's name (2026-12-04); with none it is named for its position and day.
+        $typed = mb_substr(trim((string)preg_replace('/\s+/', ' ', (string)($in['name'] ?? ''))), 0, 160);
+        if ($typed !== '') $f['name'] = $typed;
         $cid = mkad_insert($conn, 'marketing_campaigns', $f);
     } else {
         // The name: one made here follows its position and day; a moved ad keeps the name it was given; a name
@@ -577,22 +580,51 @@ function mkad_size_text(array $a, array $sizes, bool $alone = false): string {
 }
 
 /**
- * The names an ad's art goes by on the paper's page and in a send: the Ad
- * name (the ad's Edit form), then the art's own when it says something more.
- * Until 2026-12-04 only the art's name was printed, so a changed Ad name
- * showed nowhere (Nikki: "The Ad Name isn't updating when I change and hit
- * save"). A name that is only the position's, or the ad's automatic one
- * (mkad_slot_name()), is left out, and the same text is not printed twice.
- * Never who the ad is for: the paper is not told (Nikki, 2026-12-04).
+ * The name an ad goes by on the paper's page and in a send: its Ad name (the
+ * ad's Edit form), as [name], or [] when it has none. The one name there is
+ * to see (Nikki, 2026-12-04: "Ad name only", and "I only need to see the Ad
+ * name on my admin side"): an art's own name is no longer typed or shown.
+ * Until that day only the art's name was printed, so a changed Ad name
+ * showed nowhere ("The Ad Name isn't updating when I change and hit save").
+ * Never who the ad is for: the paper is not told.
  */
-function mkad_paper_names(array $buy, array $slot, string $art = ''): array {
-    $same = fn(string $a, string $b) => $a !== '' && strcasecmp($a, trim($b)) === 0;
-    $pos  = trim((string)($buy['name'] ?? ''));
-    $ad   = trim((string)($slot['name'] ?? ''));
-    if ($same($ad, $pos) || $same($ad, mkad_slot_name(['name' => $pos] + $buy, $slot['unit_weekday'] ?? null))) $ad = '';
-    $art  = trim($art);
-    if ($same($art, $pos) || $same($art, $ad)) $art = '';
-    return array_values(array_filter([$ad, $art], 'strlen'));
+function mkad_paper_names(array $buy, array $slot): array {
+    $ad = trim((string)($slot['name'] ?? ''));
+    return $ad !== '' ? [$ad] : [];
+}
+
+/** A size as it is kept: "970 x 250", "970X250" and "970×250" are 970x250; other text is trimmed and left as typed. */
+function mkad_size_clean(string $s): string {
+    $s = trim((string)preg_replace('/\s+/u', ' ', $s));
+    if (preg_match('/^(\d{2,5})\s*[x×X]\s*(\d{2,5})$/u', $s, $m)) return $m[1] . 'x' . $m[2];
+    return mb_substr($s, 0, 80);
+}
+
+/**
+ * The files of the art form's "Size + File" rows (Nikki, 2026-12-04: "Make
+ * dimensions required when I add an ad"): input $field[] holds one file a
+ * row and $size_field[] the size typed beside it, matched by their place in
+ * the form. Same shape as mkad_posted_files(); a file with no size typed
+ * keeps size '' and mkad_unsized() refuses it.
+ */
+function mkad_posted_sized(string $field, string $size_field): array {
+    $sizes = (array)($_POST[$size_field] ?? []);
+    $F = $_FILES[$field] ?? null;
+    if (!is_array($F) || !is_array($F['name'] ?? null)) return [];
+    $out = [];
+    foreach ($F['name'] as $k => $name) {
+        if (is_array($name)) continue;
+        $err = (int)($F['error'][$k] ?? UPLOAD_ERR_NO_FILE);
+        if ($err === UPLOAD_ERR_NO_FILE) continue;
+        $out[] = ['size' => mkad_size_clean(is_string($sizes[$k] ?? null) ? $sizes[$k] : ''), 'tmp' => (string)($F['tmp_name'][$k] ?? ''), 'name' => (string)$name, 'error' => $err, 'x2' => false];
+    }
+    return $out;
+}
+
+/** '' when every file to add has a size, else what to say. No file is stored without one. */
+function mkad_unsized(array $files): string {
+    foreach ($files as $up) if (trim((string)($up['size'] ?? '')) === '') return 'Type the size of ' . (string)($up['name'] ?? 'the file') . '. Nothing was saved.';
+    return '';
 }
 
 /**
@@ -634,6 +666,7 @@ function mkad_pair_links(mysqli $conn, int $cid, int $crid): void {
  * this call are removed again).
  */
 function mkad_add_art(mysqli $conn, array $slot, array $buy, int $crid, string $name, string $link, array $files): string {
+    if (($why = mkad_unsized($files)) !== '') return $why;      // every file carries a size (2026-12-04)
     $made = [];
     $can2 = mkad_has_2x($conn);
     $fail = function (string $why) use (&$made, $conn) {
@@ -936,7 +969,7 @@ function mkad_creative_changed(array $cr): string {
 /**
  * What a send can point at, from one paper's positions ($buys, id => row)
  * and its month ads ($slots, as mkad_slots()), in the order of the page:
- * [key => buy_id, position, who, name (the art's, '' for none), names
+ * [key => buy_id, position, who, name (the art's, no longer shown), names
  * (what the paper reads: mkad_paper_names()), changed
  * (UTC), state (now | next | past | none)]. The key is 'c{art id}', or
  * 's{ad id}' for an ad whose art is still to come or has no name of its own.
@@ -956,7 +989,7 @@ function mkad_update_items(array $buys, array $slots, ?string $today = null): ar
                 if (!$w) continue;
                 $drawn++;
                 $out[(int)$cr['id'] > 0 ? 'c' . (int)$cr['id'] : 's' . (int)$cid] = $base + [
-                    'name' => trim((string)($cr['name'] ?? '')), 'names' => mkad_paper_names($buy, $s, (string)($cr['name'] ?? '')),
+                    'name' => trim((string)($cr['name'] ?? '')), 'names' => mkad_paper_names($buy, $s),
                     'changed' => mkad_creative_changed($cr) ?: $made,
                     'state' => $w[1] < $today ? 'past' : ($w[0] > $today ? 'next' : 'now')];
             }
@@ -966,8 +999,11 @@ function mkad_update_items(array $buys, array $slots, ?string $today = null): ar
     return $out;
 }
 
-/** One of those as the paper reads it, in the email and on its page: "Marquee · MH Corporate LongLat · Marquee: Wed". Never who it is for. */
-function mkad_update_label(array $it): string { return implode(' · ', array_merge([$it['position']], $it['names'] ?? ($it['name'] !== '' ? [$it['name']] : []))); }
+/** One of those as the paper reads it, in the email and on its page: "Marquee · MH Corporate LongLat" (the position, then the Ad name unless it only repeats the position). Never who it is for. */
+function mkad_update_label(array $it): string {
+    $pos = (string)$it['position'];
+    return implode(' · ', array_merge([$pos], array_values(array_filter($it['names'] ?? [], fn($n) => strcasecmp(trim((string)$n), trim($pos)) !== 0))));
+}
 
 /** The keys the form ticks by itself: what changed after the last send; everything when nothing was ever sent. */
 function mkad_changed_since(array $items, string $sent_at): array {

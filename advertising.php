@@ -161,15 +161,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($action === 'slot_add' || $action === 'slot_set') {
             $buy = $buys[(int)$p('buy_id')] ?? null;
             if (!$buy) $flash(false, 'That position was not found.', $back);
-            $files = $action === 'slot_add' ? array_merge(mkad_posted_files('art'), mkad_posted_files('art2', true), mkad_posted_files('more')) : [];
+            $files = $action === 'slot_add' ? array_merge(mkad_posted_files('art'), mkad_posted_files('art2', true), mkad_posted_sized('more', 'more_size')) : [];
             if ($action === 'slot_set' && ($cur = mkad_slots($conn, 'c.id = ' . (int)$p('cid'))[(int)$p('cid')] ?? null)) $buy = mkad_form_terms($buy, $cur);
             $conn->begin_transaction();
             [$cid, $why] = mkad_slot_save($conn, $buy, $ym, $_POST, mkad_accounts($conn), $action === 'slot_set' ? (int)$p('cid') : 0);
-            if ($why === '' && $action === 'slot_add' && ($files || $p('cr_name') !== '')) {
-                $crid = mkad_insert($conn, 'marketing_ad_creatives', ['campaign_id' => $cid, 'name' => mb_substr($p('cr_name'), 0, 160) ?: null,
+            if ($why === '' && $action === 'slot_add' && ($why = mkad_unsized($files)) === '' && ($files || $p('cr_link') !== '')) {
+                // Art has no name of its own since 2026-12-04: the ad's name is the one name there is.
+                $crid = mkad_insert($conn, 'marketing_ad_creatives', ['campaign_id' => $cid, 'name' => null,
                                                                        'link' => mb_substr(mkad_whole_link($p('cr_link')), 0, 500) ?: null]);
                 $slot = mkad_slots($conn, "c.id = {$cid}")[$cid];
-                $why  = mkad_add_art($conn, $slot, $buy, $crid, $p('cr_name'), $p('cr_link'), $files);
+                $why  = mkad_add_art($conn, $slot, $buy, $crid, (string)$slot['name'], $p('cr_link'), $files);
             }
             if ($why !== '') { $conn->rollback(); $flash(false, $why, $back . '#buy-' . (int)$buy['id']); }
             $conn->commit();
@@ -192,9 +193,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         // ── Art: add it, or replace what is running from a day on ──
         if ($action === 'cr_add') {
-            $files = array_merge(mkad_posted_files('art'), mkad_posted_files('art2', true), mkad_posted_files('more'));
-            $name  = mb_substr($p('cr_name'), 0, 160);
+            $files = array_merge(mkad_posted_files('art'), mkad_posted_files('art2', true), mkad_posted_sized('more', 'more_size'));
+            $name  = (string)$slot['name'];                // the ad's name: what a link's content tag is made from when it has none
             if (!$files) $flash(false, 'Choose the art files.', $here);
+            if (($why = mkad_unsized($files)) !== '') $flash(false, $why, $here);
             $replace = isset($_POST['replace']);
             $from    = null; $kept = 0; $gone = 0;
             $conn->begin_transaction();
@@ -217,7 +219,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             }
             $lo   = max($first, (string)($slot['start_date'] ?: $first));
-            $crid = mkad_insert($conn, 'marketing_ad_creatives', ['campaign_id' => $cid, 'name' => $name ?: null, 'link' => mb_substr(mkad_whole_link($p('cr_link')), 0, 500) ?: null,
+            $crid = mkad_insert($conn, 'marketing_ad_creatives', ['campaign_id' => $cid, 'name' => null, 'link' => mb_substr(mkad_whole_link($p('cr_link')), 0, 500) ?: null,
                                                                    'run_from' => ($from !== null && $from > $lo) ? $from : null]);
             $why = mkad_add_art($conn, $slot, $buy, $crid, $name, $p('cr_link'), $files);
             if ($why !== '') { $conn->rollback(); $flash(false, $why, $here); }
@@ -241,14 +243,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $flash(true, 'The art was removed.', $here);
             }
 
-            $name = mb_substr($p('cr_name'), 0, 160);
+            $name = (string)$slot['name'];
             $link = mb_substr(mkad_whole_link($p('cr_link')), 0, 500);
             $rf = $p('run_from') === '' ? null : $date_in($p('run_from'), $slot);
             $rt = $p('run_to')   === '' ? null : $date_in($p('run_to'), $slot);
             if (($p('run_from') !== '' && $rf === null) || ($p('run_to') !== '' && $rt === null) || ($rf !== null && $rt !== null && $rf > $rt)) {
                 $conn->rollback(); $flash(false, 'The dates must be inside ' . mkad_month_label((string)$slot['ym']) . ', the first before the last.', $here);
             }
-            mkad_update($conn, 'marketing_ad_creatives', $crid, ['name' => $name ?: null, 'link' => $link ?: null, 'run_from' => $rf, 'run_to' => $rt, 'updated_at' => date('Y-m-d H:i:s')]);
+            mkad_update($conn, 'marketing_ad_creatives', $crid, ['link' => $link ?: null, 'run_from' => $rf, 'run_to' => $rt, 'updated_at' => date('Y-m-d H:i:s')]);
             $drop = array_map('intval', (array)($_POST['drop'] ?? []));
             foreach ($cr['assets'] as $a) {
                 $aid = (int)$a['id'];
@@ -263,7 +265,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     mkad_update($conn, 'marketing_campaign_assets', $aid, ['target_url' => $url !== '' ? $url : null]);
                 }
             }
-            $files = array_merge(mkad_posted_files('art'), mkad_posted_files('art2', true), mkad_posted_files('more'));
+            $files = array_merge(mkad_posted_files('art'), mkad_posted_files('art2', true), mkad_posted_sized('more', 'more_size'));
             $why = $files ? mkad_add_art($conn, $slot, $buy, $crid, $name, $link, $files) : '';
             if ($why !== '') { $conn->rollback(); $flash(false, $why, $here); }
             mkad_pair_links($conn, $cid, $crid);          // a 2x file keeps its original's link, whatever changed above
@@ -349,7 +351,7 @@ $css = '
     .av-cr { margin:0 0 8px; }
     .av-cr:last-child { margin-bottom:0; }
     .av-cr .nm { font-size:14px; font-weight:600; color:#1f242c; }
-    .av-cr .when { font-size:12px; color:#6b7a8f; margin-left:6px; }
+    .av-cr .when { font-size:12px; color:#6b7a8f; }
     .av-cr.past .nm, .av-cr.past .when { color:#8a94a3; font-weight:500; }
     .av-files { display:flex; gap:6px; flex-wrap:wrap; margin-top:4px; align-items:center; }
     .av-file { font-size:12px; color:#4a5569; border:1px solid #dfe3e8; border-radius:6px; padding:2px 8px; text-decoration:none; background:#f6f7f9; }
@@ -565,17 +567,18 @@ $pays_words = function (array $s): string {
     };
 };
 
-/** The art fields of a form: name, link, one file box per size the position needs, and a box for any other files. */
-$art_fields = function (array $buy, string $name = '', string $link = '', bool $need = false, int $who = 0, array $tags = []) use ($e, $buy_sizes): string {
+/** The art fields of a form: the link, one file box per size the position needs, and a Size + File row for any other. */
+/*  No Art name since 2026-12-04 ("I only need to see the Ad name"); $ad is the ad's name, which the link builder
+    makes the content tag from. No file goes up without a size ("Make dimensions required when I add an ad"). */
+$art_fields = function (array $buy, string $link = '', bool $need = false, int $who = 0, array $tags = [], string $ad = '') use ($e, $buy_sizes): string {
     // "Build with UTMs" opens the link builder under this row (the script at the foot of the page). It starts
     // from the link in the box, else from the tags the page would give the link by itself: the paper, web,
     // the position. $who: the ad's account, for its listings; 0 = the form's own Who box. $tags: the tags the
     // art's files carry already (mkad_common_tags()), which come before those.
     ob_start(); ?>
       <div class="av-row">
-        <label class="grow">Art name <input type="text" name="cr_name" maxlength="160" value="<?= $e($name) ?>" autocomplete="off"></label>
         <label class="grow">Link <input type="text" name="cr_link" maxlength="500" value="<?= $e($link) ?>" placeholder="https://monthaus.com/…" autocomplete="off" spellcheck="false"></label>
-        <button type="button" class="av-btn soft av-build js-build" data-who="<?= (int)$who ?>" data-source="<?= $e(mk_ad_source((string)$buy['platform'])) ?>" data-campaign="<?= $e(mkad_tag((string)$buy['name'])) ?>" data-tags="<?= $e(json_encode((object)$tags)) ?>">Build with UTMs</button>
+        <button type="button" class="av-btn soft av-build js-build" data-who="<?= (int)$who ?>" data-source="<?= $e(mk_ad_source((string)$buy['platform'])) ?>" data-campaign="<?= $e(mkad_tag((string)$buy['name'])) ?>" data-name="<?= $e($ad) ?>" data-tags="<?= $e(json_encode((object)$tags)) ?>">Build with UTMs</button>
       </div>
       <div class="av-row">
         <?php foreach ($buy_sizes($buy) as $sz): ?>
@@ -584,7 +587,11 @@ $art_fields = function (array $buy, string $name = '', string $link = '', bool $
         <label><?= $e($sz) ?> 2x <input type="file" name="art2[<?= $e($sz) ?>]" accept=".jpg,.jpeg,.png,.gif,.pdf"></label>
         <?php endif; ?>
         <?php endforeach; ?>
-        <label><?= $buy_sizes($buy) ? 'Other files' : 'Art files' ?> <input type="file" name="more[]" multiple accept=".jpg,.jpeg,.png,.gif,.pdf"></label>
+      </div>
+      <div class="av-row js-sized">
+        <label><?= $buy_sizes($buy) ? 'Other size' : 'Size' ?> <input type="text" name="more_size[]" class="num" maxlength="80" placeholder="970x250" autocomplete="off"></label>
+        <label>File <input type="file" name="more[]" accept=".jpg,.jpeg,.png,.gif,.pdf"></label>
+        <button type="button" class="av-btn soft js-more-size"><i class="ti ti-plus"></i> Size</button>
       </div>
     <?php return (string)ob_get_clean();
 };
@@ -602,9 +609,9 @@ $money_fields = function (array $buy, ?array $s, ?float $left = null) use ($e, $
     $buy  = mkad_form_terms($buy, $s);                      // the position's terms today (a past month keeps its own)
     $own  = $s ? mkad_ad_terms($s) : '';                    // how this ad is charged now
     ob_start(); ?>
-      <?php if ($s): /* the ad's own name: what the agent's Advertising tab and their portal call it */ ?>
+      <?php /* The ad's name: the one name it has, here, on the paper's page, on the agent's Advertising tab and in their portal.
+               On Add too since 2026-12-04 (art has no name of its own any more); left empty, a new ad is named for its position. */ ?>
       <div class="av-row"><label class="grow">Ad name <input type="text" name="name" maxlength="160" value="<?= $e($s['name'] ?? '') ?>" autocomplete="off"></label></div>
-      <?php endif; ?>
       <div class="av-row">
         <label class="grow">Who
           <select name="intake_id" class="js-who" required>
@@ -783,7 +790,7 @@ $money_fields = function (array $buy, ?array $s, ?float $left = null) use ($e, $
       <div class="av-slot" id="slot-<?= (int)$cid ?>">
         <div class="av-who">
           <a href="agent.php?id=<?= (int)$s['intake_id'] ?>&amp;tab=advertising#camp-<?= (int)$cid ?>"><?= $e($s['who']) ?></a>
-          <?php if (trim((string)($s['name'] ?? '')) !== ''): ?><div class="av-adn"><?= $e($s['name']) ?></div><?php endif; /* the Ad name of its Edit form (2026-12-04: a changed one showed nowhere here) */ ?>
+          <?php if (trim((string)($s['name'] ?? '')) !== ''): ?><div class="av-adn"><?= $e($s['name']) ?></div><?php endif; /* the Ad name of its Edit form: the one name an ad has on this page (2026-12-04) */ ?>
           <?php if ($part !== ''): ?><div class="av-sub"><?= $e($part) ?></div><?php endif; ?>
           <?php if (trim((string)($s['row']['note'] ?? '')) !== ''): ?><div class="av-sub"><?= $e($s['row']['note']) ?></div><?php endif; ?>
         </div>
@@ -795,7 +802,7 @@ $money_fields = function (array $buy, ?array $s, ?float $left = null) use ($e, $
               $past = !$w || ($w[1] < min($last, (string)($s['end_date'] ?: $last)) && ($ym < date('Y-m') || $w[1] < $today));
               $n3 = $stats[$cid][(int)$cr['id']] ?? null; ?>
           <div class="av-cr<?= $past ? ' past' : '' ?>">
-            <span class="nm"><?= $e(trim((string)($cr['name'] ?? '')) !== '' ? $cr['name'] : 'Art') ?></span><?php if ($w && !$whole): ?><span class="when"><?= $e(mkad_window_words($w)) ?></span><?php elseif (!$w): ?><span class="when">did not run</span><?php endif; ?>
+            <?php if ($w && !$whole): ?><span class="when"><?= $e(mkad_window_words($w)) ?></span><?php elseif (!$w): ?><span class="when">did not run</span><?php endif; ?>
             <div class="av-files">
               <?php foreach ($cr['assets'] as $a):
                   $fl = mkad_file_label($a); ?>
@@ -842,15 +849,15 @@ $money_fields = function (array $buy, ?array $s, ?float $left = null) use ($e, $
                 <label class="tick"><input type="checkbox" name="replace" value="1" checked> Replaces the art running now</label>
               </div>
               <?php endif; ?>
-              <?= $art_fields($buy, '', $running ? (string)(array_values($running)[0]['link'] ?? '') : '', who: (int)$s['intake_id'], tags: $running ? mkad_common_tags(array_values($running)[0]['assets'] ?? []) : []) /* the link of the art running now: new art most often keeps it */ ?>
+              <?= $art_fields($buy, $running ? (string)(array_values($running)[0]['link'] ?? '') : '', who: (int)$s['intake_id'], tags: $running ? mkad_common_tags(array_values($running)[0]['assets'] ?? []) : [], ad: (string)$s['name']) /* the link of the art running now: new art most often keeps it */ ?>
               <div class="av-go"><button type="submit" class="av-btn"><?= $running ? 'Replace art' : 'Add art' ?></button></div>
             </form>
           </details>
-          <?php foreach ($s['creatives'] as $cr): $crn = trim((string)($cr['name'] ?? '')) !== '' ? (string)$cr['name'] : 'art'; ?>
+          <?php foreach ($s['creatives'] as $cr): $crw = mkad_creative_window($cr, $s); $crn = $crw ? mkad_window_words($crw) : 'did not run'; /* several arts are told apart by their days */ ?>
           <details><summary class="av-btn soft">Edit art<?= count($s['creatives']) > 1 ? ': ' . $e($crn) : '' ?></summary>
             <form method="post" action="advertising.php?m=<?= $e($ym) ?>" enctype="multipart/form-data" class="av-form">
               <?= $hid ?><input type="hidden" name="ad_action" value="cr_set"><input type="hidden" name="cid" value="<?= (int)$cid ?>"><input type="hidden" name="crid" value="<?= (int)$cr['id'] ?>">
-              <?= $art_fields($buy, (string)($cr['name'] ?? ''), (string)($cr['link'] ?? ''), who: (int)$s['intake_id'], tags: mkad_common_tags($cr['assets'] ?? [])) ?>
+              <?= $art_fields($buy, (string)($cr['link'] ?? ''), who: (int)$s['intake_id'], tags: mkad_common_tags($cr['assets'] ?? []), ad: (string)$s['name']) ?>
               <div class="av-row">
                 <label>From <input type="date" name="run_from" value="<?= $e($cr['run_from'] ?? '') ?>" min="<?= $e($first) ?>" max="<?= $e($last) ?>"></label>
                 <label>To <input type="date" name="run_to" value="<?= $e($cr['run_to'] ?? '') ?>" min="<?= $e($first) ?>" max="<?= $e($last) ?>"></label>
@@ -900,6 +907,22 @@ $money_fields = function (array $buy, ?array $s, ?float $left = null) use ($e, $
         if (!f.querySelector('.js-who')) return;
         f.addEventListener('change', function () { sync(f); });
         sync(f);
+      });
+      // A file in a Size + File row needs its size (the server refuses it otherwise); "+ Size" adds a row.
+      function sizedRow(row) {
+        var size = row.querySelector('[name="more_size[]"]'), file = row.querySelector('[name="more[]"]');
+        file.addEventListener('change', function () { size.required = file.files.length > 0; });
+      }
+      document.querySelectorAll('.js-sized').forEach(function (row) {
+        sizedRow(row);
+        row.querySelector('.js-more-size').addEventListener('click', function () {
+          var n = row.cloneNode(true), last = row.parentNode.querySelectorAll('.js-sized');
+          n.querySelector('.js-more-size').remove();
+          n.querySelector('[name="more_size[]"]').value = ''; n.querySelector('[name="more_size[]"]').required = false; n.querySelector('[name="more[]"]').value = '';
+          last[last.length - 1].after(n);
+          sizedRow(n);
+          n.querySelector('[name="more_size[]"]').focus();
+        });
       });
       // Send to the paper: the button opens its form, with the box ready to type in.
       document.querySelectorAll('.js-send').forEach(function (b) {
@@ -1013,7 +1036,7 @@ $money_fields = function (array $buy, ?array $s, ?float $left = null) use ($e, $
           else if (plain.replace(/\/+$/, '') === HOME.replace(/\/+$/, '')) type.value = 'home';
           else { type.value = 'custom'; cust.value = plain; }
         }
-        var name = form.querySelector('[name=cr_name]');
+        var name = form.querySelector('input[name=name]') || { value: btn.getAttribute('data-name') || '' };   // the Ad name: the form's own box, else the ad's
         var dflt = { utm_source: btn.getAttribute('data-source') || '', utm_medium: 'web', utm_campaign: btn.getAttribute('data-campaign') || '',
                      utm_content: name ? name.value.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-+|-+$/g, '') : '' };
         var onFiles = {}; try { onFiles = JSON.parse(btn.getAttribute('data-tags') || '{}') || {}; } catch (e) {}

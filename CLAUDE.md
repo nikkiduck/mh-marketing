@@ -717,14 +717,26 @@ of Site, Parallax and Aspen Daily News Impact, Leaderboard, Sticky Anchor.
   `mkad_size_text()`). **Never who an ad is for** ("they don't need to
   know"): not on the page, not in the email. Under 760px the rows stack.
   Icons are inline SVG: the page loads no icon font.
-- **An ad has two names**: the Ad name (`marketing_campaigns.name`, the
-  ad's Edit form; also what the agent's Advertising tab, the portal and
-  Billing call it) and each art's own (Edit art). The paper's page and a
-  send print the Ad name, then the art's when it says something more; a
-  name that is only the position's, or the automatic one
-  (`mkad_slot_name()`), is left out. The month page prints the Ad name under
-  who has the ad. (Until 2026-12-04 only the art's name was printed, so a
-  changed Ad name showed nowhere: "The Ad Name isn't updating".)
+- **An ad has one name: the Ad name** (`marketing_campaigns.name`; the box
+  on Add and on Edit; also what the agent's Advertising tab, the portal and
+  Billing call it). 2026-12-04: "Ad name only" on the paper's page and "I
+  only need to see the Ad name on my admin side". The paper's page, a send
+  and the month page print it (`mkad_paper_names()`); typed on Add it is the
+  new ad's name, left empty the ad is named for its position
+  (`mkad_slot_name()`). **Art has no name of its own any more**: there is no
+  Art name box, new art is stored with none, old ones stay in
+  `marketing_ad_creatives.name` unread, and a link's content tag is made
+  from the Ad name. Several arts of one ad are told apart by their days.
+  (Until that day only the art's name was drawn, so a changed Ad name showed
+  nowhere: "The Ad Name isn't updating when I change and hit save".)
+- **Every file added carries a size** (2026-12-04: "Make dimensions
+  required when I add an ad"). The art form has a file box per size of the
+  position and, for anything else, Size + File rows (`more_size[]`,
+  `more[]`, "+ Size" adds a row; `mkad_posted_sized()`, sizes tidied by
+  `mkad_size_clean()`: "970 x 250" is 970x250). `mkad_unsized()` refuses a
+  file with no size before anything is stored, on Add, Add art, Replace art
+  and Edit art. Files added before that day may have none; the paper's page
+  then falls back as `mkad_size_text()` says.
   **Never a cost, who pays or a click count.** `&file=` serves a file only when it
   belongs to a month ad at that paper. A wrong key is a 404.
 - **Send to {paper}** (2026-12-03, a button beside each paper on the month

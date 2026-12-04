@@ -98,7 +98,6 @@ $told_note = $sent['sent_ym'] === $ym ? trim($sent['sent_note']) : '';
     .ads tbody tr:first-child td.ad { border-top:0; padding-top:12px; }
     .gh { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 10px; }
     .gh .nm { font-size:15px; font-weight:600; }
-    .gh .art { color:#4a5569; }
     .gh .part { font-weight:600; color:#1f242c; }   /* the buy, dark: "this is important" (Nikki, 2026-12-04) */
     .gh .upd { margin-left:auto; font-size:13px; color:#6b7a8f; }
     .ads td.szc { font-weight:600; overflow-wrap:anywhere; }
@@ -159,10 +158,10 @@ $told_note = $sent['sent_ym'] === $ym ? trim($sent['sent_note']) : '';
 
   <?php
   $ico = fn(string $id) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-' . $id . '"/></svg>';
-  /** An ad's heading row: its names, its tags, what was bought and when it runs or last changed. */
+  /** An ad's heading row: its Ad name, its tags, what was bought and when it runs or last changed. */
   $head = function (array $names, string $tags, string $part, string $when) use ($e): string {
       return '<td colspan="4" class="ad"><div class="gh">'
-           . ($names ? '<span class="nm">' . $e($names[0]) . '</span>' : '') . (isset($names[1]) ? '<span class="art">' . $e($names[1]) . '</span>' : '') . $tags
+           . ($names ? '<span class="nm">' . $e($names[0]) . '</span>' : '') . $tags
            . ($part !== '' ? '<span class="part">' . $e($part) . '</span>' : '')
            . ($when !== '' ? '<span class="upd">' . $e($when) . '</span>' : '') . '</div></td>';
   };
@@ -206,7 +205,7 @@ $told_note = $sent['sent_ym'] === $ym ? trim($sent['sent_note']) : '';
           $days_w = $whole ? '' : date('n/j', strtotime($w[0])) . ($w[0] === $w[1] ? '' : ' to ' . date('n/j', strtotime($w[1])));
           $when = implode(' · ', array_filter([$days_w, $upd !== '' ? 'Updated ' . mkad_when_mt($upd, 'M j, Y, g:i a') : ''], 'strlen'));
           $past = $state === 'past' ? ' past' : ''; ?>
-        <tr class="g<?= $past ?>"><?= $head(mkad_paper_names($buy, $s, (string)($cr['name'] ?? '')), $tags, $part, $when) ?></tr>
+        <tr class="g<?= $past ?>"><?= $head(mkad_paper_names($buy, $s), $tags, $part, $when) ?></tr>
           <?php if (!$cr['assets']): ?>
         <tr class="f<?= $past ?>"><td colspan="4" class="none">Files to come.</td></tr>
           <?php endif;
