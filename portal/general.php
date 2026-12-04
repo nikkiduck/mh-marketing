@@ -29,12 +29,14 @@ $upload_url = portal_url($ctx, '/portal/social_upload.php');
 $next_sat   = (new DateTimeImmutable('next saturday'))->format('Y-m-d');
 $line_names = ['Text 1', 'Text 2', 'Text 3', 'Text 4'];
 $sp_general = true;
+$sp_size = in_array($_GET['size'] ?? '', ['post', 'square', 'story'], true) ? (string)$_GET['size'] : 'post';   // from the Templates page's choices (2026-12-03)
 
-portal_header($ctx, 'General Social', 'social');
+$sp_title = $sp_size === 'story' ? 'General Story' : 'General Post';
+portal_header($ctx, $sp_title, 'social');
 ?>
 <link rel="stylesheet" href="/assets/css/social.css?v=<?= (int)@filemtime(__DIR__ . '/../assets/css/social.css') ?>">
-  <h1 class="pt-h1">General Social</h1>
+  <h1 class="pt-h1"><?= ph($sp_title) ?></h1>
   <p class="pt-lead">A post, square or story that is not about a listing: choose a Mont Haus stock photo or upload your own, place the text and the logo, and download. If you'd like to create a custom post, you may download the MH logos from the Brand Tools tab.</p>
-  <p class="tp-back"><a href="<?= ph(portal_url($ctx, '/portal/templates.php')) ?>">‹ All templates</a></p>
+  <p class="tp-back"><a href="<?= ph(portal_url($ctx, '/portal/templates.php')) ?>">‹ Templates</a></p>
 <?php include __DIR__ . '/../inc/social_body.php';
 portal_footer();

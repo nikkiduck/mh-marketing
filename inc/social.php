@@ -53,7 +53,7 @@ if (!defined('SOCIAL_CHROMIUM')) define('SOCIAL_CHROMIUM', '/usr/bin/chromium');
 // "Whose side" in inc/plan.php). false: only an admin previewing an agent's portal can open it, and no agent sees a
 // link to it. true: open to every agent, the Templates card and portal/social.php lead to it, and an agent's saved
 // videos offer Create Post version. Nikki's word turns it on.
-const PLAN_PORTAL_OPEN = false;
+const PLAN_PORTAL_OPEN = true;   // open to every agent since 2026-12-03 (Nikki)
 
 const SOCIAL_UPLOAD_MAX = 20 * 1024 * 1024;    // bytes; the server allows 25M
 /**

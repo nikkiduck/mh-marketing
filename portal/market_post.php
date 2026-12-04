@@ -31,12 +31,14 @@ $render_url = portal_url($ctx, '/portal/market_render.php');
 $export_url = portal_url($ctx, '/portal/market_export.php');
 $report_url = portal_url($ctx, '/portal/market.php', $month !== '' ? ['m' => $month] : []);
 
-portal_header($ctx, 'Market Snapshot', 'social');
+$mp_format = (string)($_GET['format'] ?? '');   // post | story, from the Templates page's choices (2026-12-03)
+$mp_title = $mp_format === 'story' ? 'Market Report Story' : 'Market Report Post';
+portal_header($ctx, $mp_title, 'social');
 ?>
   <p class="pt-soon">From the Market Report.</p>
-  <h1 class="pt-h1">Market Snapshot</h1>
+  <h1 class="pt-h1"><?= ph($mp_title) ?></h1>
   <p class="pt-lead">One place's month on a card: the median sale price, closed sales, days on market and months of supply. Pick the place and the look, then download.</p>
-  <p class="tp-back"><a href="<?= ph(portal_url($ctx, '/portal/templates.php')) ?>">‹ All templates</a></p>
+  <p class="tp-back"><a href="<?= ph(portal_url($ctx, '/portal/templates.php')) ?>">‹ Templates</a></p>
 <?php if ($month === ''): ?>
   <div class="pt-flash err">No market data is on file yet. The snapshot cards appear here once a month's figures are published.</div>
 <?php else:

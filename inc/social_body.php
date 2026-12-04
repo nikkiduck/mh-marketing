@@ -15,6 +15,7 @@
  * Open House, with the logo upper right, lower left or none.
  */
 $sp_general = !empty($sp_general);
+$sp_size = (string)($sp_size ?? 'post');   // the size the page opens on (portal/general.php ?size=, 2026-12-03); the logo and badge start where that size puts them
 // The Suggested Caption (Nikki, 2026-11-12; agents since that evening): each listing's caption from inc/captions.php
 // (what Nikki saved, else the first draft, else built from the feed), to edit in the box and copy. Agents save nothing.
 if (!$sp_general && $listings) {
@@ -37,9 +38,9 @@ if (!$sp_general && $listings) {
         <input type="hidden" name="type" value="photo">
         <div class="sp-look">
           <span class="sp-look-l">Size</span>
-          <label class="sp-pillopt"><input type="radio" name="size" value="post" checked><span>Post · 4:5</span></label>
-          <?php if ($sp_general): ?><label class="sp-pillopt"><input type="radio" name="size" value="square"><span>Square · 1:1</span></label><?php endif; ?>
-          <label class="sp-pillopt"><input type="radio" name="size" value="story"><span>Story · 9:16</span></label>
+          <label class="sp-pillopt"><input type="radio" name="size" value="post"<?= $sp_size === 'post' ? ' checked' : '' ?>><span>Post · 4:5</span></label>
+          <?php if ($sp_general): ?><label class="sp-pillopt"><input type="radio" name="size" value="square"<?= $sp_size === 'square' ? ' checked' : '' ?>><span>Square · 1:1</span></label><?php endif; ?>
+          <label class="sp-pillopt"><input type="radio" name="size" value="story"<?= $sp_size === 'story' ? ' checked' : '' ?>><span>Story · 9:16</span></label>
         </div>
         <?php if ($sp_general): ?>
         <input type="hidden" name="kind" value="other">
@@ -79,13 +80,13 @@ if (!$sp_general && $listings) {
           <span class="sp-look-l">Logo place</span>
           <?php // Upper right (a post's default), lower left (a story's), centred (the centred layout only, General Social), none (2026-10-28).
           foreach (social_logo_places() as $k => $t): if ($k === 'center' && !$sp_general) continue; ?>
-          <label class="sp-pillopt<?= $k === 'center' ? ' sp-only-center' : '' ?>"<?= $k === 'center' ? ' hidden' : '' ?>><input type="radio" name="logo" value="<?= ph($k) ?>"<?= $k === 'top' ? ' checked' : '' ?>><span><?= ph($t) ?></span></label>
+          <label class="sp-pillopt<?= $k === 'center' ? ' sp-only-center' : '' ?>"<?= $k === 'center' ? ' hidden' : '' ?>><input type="radio" name="logo" value="<?= ph($k) ?>"<?= $k === ($sp_size === 'story' ? 'bottom' : 'top') ? ' checked' : '' ?>><span><?= ph($t) ?></span></label>
           <?php endforeach; ?>
         </div>
         <div class="sp-look">
           <span class="sp-look-l">Badge place</span>
           <?php foreach (social_badge_places() as $k => $t): ?>
-          <label class="sp-pillopt"><input type="radio" name="badge" value="<?= ph($k) ?>"<?= $k === 'left' ? ' checked' : '' ?>><span><?= ph($t) ?></span></label>
+          <label class="sp-pillopt"><input type="radio" name="badge" value="<?= ph($k) ?>"<?= $k === ($sp_size === 'story' ? 'right' : 'left') ? ' checked' : '' ?>><span><?= ph($t) ?></span></label>
           <?php endforeach; ?>
         </div>
       </section>

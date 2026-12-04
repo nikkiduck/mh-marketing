@@ -152,7 +152,7 @@ foreach ($defs as $k => $d) if (!empty($d['photo']) && isset($stock[$d['photo']]
         <div class="sp-look">
           <span class="sp-look-l">Size</span>
           <?php foreach (market_card_formats() as $k => $t): ?>
-          <label class="sp-pillopt"><input type="radio" name="format" value="<?= $e($k) ?>"<?= $k === 'post' ? ' checked' : '' ?>><span><?= $e($t) ?></span></label>
+          <label class="sp-pillopt"><input type="radio" name="format" value="<?= $e($k) ?>"<?= $k === (isset(market_card_formats()[$mp_format ?? '']) ? $mp_format : 'post') ? ' checked' : '' ?>><span><?= $e($t) ?></span></label>
           <?php endforeach; ?>
         </div>
         <div class="sp-look">

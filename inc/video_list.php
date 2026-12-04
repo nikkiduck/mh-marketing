@@ -53,7 +53,7 @@ $vd_post = video_portal() && plan_portal_allowed($ctx);   // Create Post version
       <div class="vl-acts">
         <a class="vd-mini" href="<?= $e($vd_href(['open' => $s['id']])) ?>">Edit</a>
         <a class="vd-mini" href="<?= $e($vd_href(['copy' => $s['id']])) ?>" title="Start a new video with everything this one holds">Replicate</a>
-        <?php if ($vd_post && $s['kind'] === 'listing' && $s['photos'] > 0): ?><a class="vd-mini" href="<?= $e(plan_portal_href($ctx, ['video' => $s['id']])) ?>" title="Open Listing Post + Set with this video's listing, photos and cover">Create Post version</a><?php endif; ?>
+        <?php if ($vd_post && $s['kind'] === 'listing' && $s['photos'] > 0): ?><a class="vd-mini" href="<?= $e(plan_portal_href($ctx, ['video' => $s['id']])) ?>" title="Open a listing post with this video's listing, photos and cover">Create Post version</a><?php endif; ?>
         <button type="button" class="vd-mini vl-del">Delete</button>
       </div>
       <?php endif; ?>

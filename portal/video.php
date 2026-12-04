@@ -36,7 +36,9 @@ $photos_url = $u('video_photos.php'); $saved_url = $u('video_saved.php'); $capti
 $suggest_url = video_ai_enabled() ? $u('video_suggest.php') : '';
 $upload_url = portal_url($ctx, '/portal/social_upload.php'); $delete_url = portal_url($ctx, '/portal/social_delete.php');
 
-portal_header($ctx, 'Video', 'social');
+$vd_kind = (string)($_GET['kind'] ?? '');   // listing | mine | clip: what a new video starts from
+$vd_title = !$vd_edit ? 'Saved Videos' : (($_GET['for'] ?? '') === 'reel' ? 'Listing Reel' : (($_GET['for'] ?? '') === 'story' ? ($vd_kind === 'mine' || $vd_kind === 'clip' ? 'General Video Story' : 'Listing Video Story') : 'Video'));
+portal_header($ctx, $vd_title, 'social');
 ?>
 <link rel="stylesheet" href="/assets/css/social.css?v=<?= (int)@filemtime(__DIR__ . '/../assets/css/social.css') ?>">
 <style>
@@ -45,8 +47,8 @@ portal_header($ctx, 'Video', 'social');
     .pt-main { max-width:1180px; }
     .vd { --vd-top:16px; }
 </style>
-  <h1 class="pt-h1">Video</h1>
+  <h1 class="pt-h1"><?= ph($vd_title) ?></h1>
   <p class="pt-lead">A story or reel as a video: a listing's photos in motion, your own photos, or a video clip you upload, with the logo, your text and a closing card. It downloads as an MP4; add music in Instagram when you post.</p>
-  <p class="tp-back"><?php if ($vd_edit): ?><a href="<?= ph($vd_href()) ?>">‹ Saved videos</a><?php else: ?><a href="<?= ph(portal_url($ctx, '/portal/templates.php')) ?>">‹ All templates</a><?php endif; ?></p>
+  <p class="tp-back"><?php if ($vd_edit): ?><a href="<?= ph($vd_href()) ?>">‹ Saved videos</a><?php else: ?><a href="<?= ph(portal_url($ctx, '/portal/templates.php')) ?>">‹ Templates</a><?php endif; ?></p>
 <?php include __DIR__ . ($vd_edit ? '/../inc/video_body.php' : '/../inc/video_list.php');
 portal_footer();

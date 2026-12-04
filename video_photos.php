@@ -6,7 +6,7 @@
  *
  *   GET ?kind=property&subject=<one of the person's listings> → the listing's
  *       photos (remembered in the session so a posted one can be checked),
- *       then the person's own uploads
+ *       then the person's own uploads and the stock library by region
  *   GET ?kind=library → the person's uploads, then the stock library by region
  *   → JSON {count, suggest, photos: [{id, thumb, large, own, caption, group}]}
  */
@@ -22,7 +22,9 @@ if ($kind === 'property') {
     if (!$l) { http_response_code(404); echo json_encode(['error' => 'not one of your listings']); exit; }
     $out = plan_listing_tiles($l);
     $suggest = $out[0]['id'] ?? '';
-    $out = array_merge($out, plan_upload_tiles($ctx));
+    // Then the person's own uploads and the stock library, folded by area (Nikki, 2026-12-03: in every tool an agent
+    // can upload their own and reach the stock library), each stock tile marked as the admin's plan_photos.php marks them.
+    $out = array_merge($out, plan_upload_tiles($ctx), array_map(fn($t) => $t + ['stock' => true], plan_stock_tiles()));
 } elseif ($kind === 'library') {
     $out = array_merge(plan_upload_tiles($ctx), plan_stock_tiles());
 } else {

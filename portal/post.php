@@ -41,7 +41,8 @@ $csrf = (string)$_SESSION['csrf_token'];
 $render_url = portal_url($ctx, '/portal/post_render.php'); $export_url = portal_url($ctx, '/portal/post_export.php'); $photos_url = portal_url($ctx, '/portal/post_photos.php');
 $upload_url = portal_url($ctx, '/portal/social_upload.php'); $delete_url = portal_url($ctx, '/portal/social_delete.php');
 
-portal_header($ctx, 'Listing Post + Set', 'social');
+$pk_title = $pk_preset['size'] === 'story' ? 'Listing Story' : 'Listing Post';   // "a post (or story) with a set option, like the Admin" (Nikki, 2026-12-03)
+portal_header($ctx, $pk_title, 'social');
 ?>
 <link rel="stylesheet" href="/assets/css/social.css?v=<?= (int)@filemtime(__DIR__ . '/../assets/css/social.css') ?>">
 <style>
@@ -50,9 +51,9 @@ portal_header($ctx, 'Listing Post + Set', 'social');
     .pt-main { max-width:1180px; }
     @media (min-width:900px) { .sp-preview { top:16px; } }
 </style>
-  <h1 class="pt-h1">Listing Post + Set</h1>
-  <p class="pt-lead">A post or story from one of your listings: one picture, or a set of photos as one carousel or story. For a post that is not about a listing, use <a href="<?= ph(portal_url($ctx, '/portal/general.php')) ?>">General Social</a>.</p>
-  <p class="tp-back"><?php if ($pk_video): ?><a href="<?= ph(portal_url($ctx, '/portal/video.php')) ?>">‹ Saved videos</a><?php else: ?><a href="<?= ph(portal_url($ctx, '/portal/templates.php')) ?>">‹ All templates</a><?php endif; ?></p>
+  <h1 class="pt-h1"><?= ph($pk_title) ?></h1>
+  <p class="pt-lead">A post or story from one of your listings: one picture, or tick Make a set for several photos as one carousel or story.</p>
+  <p class="tp-back"><?php if ($pk_video): ?><a href="<?= ph(portal_url($ctx, '/portal/video.php')) ?>">‹ Saved videos</a><?php else: ?><a href="<?= ph(portal_url($ctx, '/portal/templates.php')) ?>">‹ Templates</a><?php endif; ?></p>
 <?php if (!$pk_listings): ?>
   <div class="pt-flash err">We do not see any live listings under your name yet. If that is wrong, email <a href="mailto:<?= ph(PORTAL_MARKETING_EMAIL) ?>"><?= ph(PORTAL_MARKETING_EMAIL) ?></a>.</div>
 <?php else:

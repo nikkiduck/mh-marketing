@@ -30,6 +30,9 @@ $vd_by_options = function () use ($vd_teams, $vd_agents, $vd_phones, $e): string
     return $h . ($vd_teams ? '</optgroup>' : '');
 };
 $vd_label = fn(array $l) => $l['closed'] ? 'Just Sold' : ($l['new'] ? 'New Listing' : ((int)$l['is_rental'] ? 'Featured Rental' : 'Featured Listing'));
+// What a new video is made from to begin with: the listing where there is one, unless the page was asked for
+// My Photos or a clip (portal/video.php ?kind=, from the Templates page's choices, 2026-12-03).
+$vd_kind0 = in_array($vd_kind ?? '', ['mine', 'clip'], true) ? $vd_kind : ($vd_listings ? 'listing' : 'mine');
 ?>
 <form id="vdForm" method="post" action="<?= $e($export_url) ?>" autocomplete="off">
   <input type="hidden" name="csrf_token" value="<?= $e($csrf) ?>">
@@ -58,9 +61,9 @@ $vd_label = fn(array $l) => $l['closed'] ? 'Just Sold' : ($l['new'] ? 'New Listi
         <h2 class="sp-step-h">Video</h2>
         <div class="sp-look" style="margin-top:0">
           <span class="sp-look-l">Made from:</span>
-          <label class="sp-pillopt"><input type="radio" name="kind" value="listing"<?= $vd_listings ? ' checked' : ' disabled' ?>><span>Listing</span></label>
-          <label class="sp-pillopt"><input type="radio" name="kind" value="mine"<?= $vd_listings ? '' : ' checked' ?>><span>My Photos</span></label>
-          <label class="sp-pillopt"><input type="radio" name="kind" value="clip"><span>Video Clip</span></label>
+          <label class="sp-pillopt"><input type="radio" name="kind" value="listing"<?= !$vd_listings ? ' disabled' : ($vd_kind0 === 'listing' ? ' checked' : '') ?>><span>Listing</span></label>
+          <label class="sp-pillopt"><input type="radio" name="kind" value="mine"<?= $vd_kind0 === 'mine' ? ' checked' : '' ?>><span>My Photos</span></label>
+          <label class="sp-pillopt"><input type="radio" name="kind" value="clip"<?= $vd_kind0 === 'clip' ? ' checked' : '' ?>><span>Video Clip</span></label>
         </div>
         <label class="sp-field" id="vdListingField" style="margin-top:16px"<?= $vd_listings ? '' : ' hidden' ?>><?= $e($vd_listing_label) ?>
 
@@ -678,7 +681,8 @@ $vd_label = fn(array $l) => $l['closed'] ? 'Just Sold' : ($l['new'] ? 'New Listi
     photosStep.hidden = c; clipStep.hidden = !c;
     document.getElementById('vdCoverHold').hidden = c;   // a clip has no cover photo to time
     document.getElementById('vdNoListing').hidden = !c && !m;
-    drop.hidden = !m; document.getElementById('vdPhotosH').textContent = m ? 'My Photos' : 'Photos';
+    drop.hidden = false;   // a listing's video takes the person's own photos too (2026-12-03)
+    document.getElementById('vdPhotosH').textContent = m ? 'My Photos' : 'Photos';
     if (m) coverStep.before(photosStep); else coverStep.after(photosStep);
     // My Photos: the photos are chosen above Cover Design, their zoom, logo and text set in a card of their own under it.
     const slidesStep = document.getElementById('vdSlidesStep');

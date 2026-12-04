@@ -2916,6 +2916,27 @@ a posted `mark=faint` falls back to the triangle.
   before; any failure sends the form the plain way.
 - The Home page's Templates card opens portal/templates.php (it pointed at
   the listing tool, which is how agents "skipped" the Templates page).
+- **The agents' Templates page is one chooser, not cards** (Nikki,
+  2026-12-03; portal/templates.php, `.tp-create` in social.css): Create a
+  New Social Post > Post, Story or Reel > (a story: Static or Video) >
+  Listing, Market Report or General / Other. The `$tp_go` map there is the
+  one list of where each pick goes, and each builder opens already set:
+  post.php `?size=post|story`, general.php `?size=`, market_post.php
+  `?format=`, video.php `?new=1&kind=listing|mine&for=story|reel`. The
+  builders keep every option; the pick only sets the start and the page's
+  title (Listing Post, Listing Story, General Post, General Story, Market
+  Report Post, Market Report Story, Listing Reel, Listing Video Story,
+  General Video Story). A reel is a listing video. There is no market
+  report video, so Story > Video offers Listing and General only. Under
+  the chooser: a Saved videos link and the two Print Templates cards. The
+  admin's Templates page is unchanged.
+- **Every agent builder takes the agent's own upload and the stock
+  library, folded by area and shut** (the same day). A listing's video
+  now lists the listing's photos, then the person's uploads, then the
+  stock library (video_photos.php `kind=property`), and its upload box
+  shows in every mode. A new agent builder does the same.
+- The video editor's columns are `minmax(0,1fr)` (inc/video.php) so a long
+  listing name or the per-photo rows cannot push a phone's page sideways.
 
 ### General Social (portal/general.php, 2026-10-28)
 
@@ -4169,7 +4190,7 @@ licensed track cannot be baked in; it is added in Instagram.
   limit. On the agents' side the same link opens their Listing Post + Set
   (`$vd_post` in inc/video_list.php), once that page is open to them.
 - **Listing Post + Set for agents is the admin's Property Post + Set
-  through a second door; BUILT, NOT OPEN** (Nikki, 2026-11-28: agents
+  through a second door; OPEN TO EVERY AGENT since 2026-12-03** (Nikki, 2026-11-28: agents
   "should have the same capabilities vis-a-vis Post Sets etc."; asked how,
   "Same page as mine"). `portal/post.php` with `portal/post_render.php`,
   `post_export.php` and `post_photos.php`, thin files that define
@@ -4179,15 +4200,18 @@ licensed track cannot be baked in; it is added in Instagram.
   the agent's own (`plan_listings_for()`, `plan_own_listings()`, which
   Video's list uses too), the caption is to edit and copy (no Save
   Changes, no All captions), and a week's saved piece cannot be asked for.
-  **`PLAN_PORTAL_OPEN` in inc/social.php is the switch, false until Nikki
-  says go:** while false only an admin previewing an agent's portal (View
-  as agent) gets in, an agent gets a 404 and no link. True opens it to
-  every agent: the Templates card becomes Listing Post + Set, the old page
-  `portal/social.php` redirects to it, and an agent's saved videos show
-  Create Post version. Turning it on is an agent-facing deploy (her OK).
-  The old builder (inc/social_body.php) stays for General Social and for
-  the admin's Listing Post/Story for a chosen agent (template_social.php).
-  The name "Listing Post + Set" is Claude's, for her to confirm.
+  **`PLAN_PORTAL_OPEN` in inc/social.php is the switch, true since
+  2026-12-03.** It sat false for five days after the build and Nikki could
+  not show Sets at a demonstration: **a finished agent feature is not left
+  switched off without asking her again, and what her admin templates can
+  do the agents' can too.** While false only an admin previewing an agent's
+  portal gets in. True: the old page `portal/social.php` redirects to it and
+  an agent's saved videos show Create Post version. The old builder
+  (inc/social_body.php) stays for General posts and for the admin's Listing
+  Post/Story for a chosen agent (template_social.php). On screen it is
+  "Listing Post" or "Listing Story" with the Make a set tick, as on the
+  admin side (her words: "a post (or story) with a set option"); never
+  "Listing Post + Set".
 - **Property Post + Set took four things from the agents' old Listing
   Post, on both sides** (2026-11-28): an **Open house** tick with the date
   and time (`openhouse`, `oh_date`, `oh_start`, `oh_end`, `oh_when`; drawn

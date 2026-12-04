@@ -98,14 +98,14 @@ function video_teams(mysqli $conn, array $ctx): array {
 function video_page_css(): string {
     return plan_admin_css() . '
     .wrap { max-width:1180px; }
-    .vd { display:grid; grid-template-columns:1fr; gap:20px; align-items:start; }
+    .vd { display:grid; grid-template-columns:minmax(0,1fr); gap:20px; align-items:start; }
     /* Two columns: the preview is pinned while the form scrolls (--vd-top: the room above it, the admin header; the portal page
        sets its own), sized so it and its two buttons always fit the window; the caption sits at the foot of the column, beside
        Make video. Nothing scrolls inside the column (Nikki, 2026-11-28: the column had its own scroll on a short window, and
        the caption and its buttons looked cut off at the bottom of the page). */
     .vd { --vd-top:82px; }
     @media (min-width:900px) {
-        .vd { grid-template-columns:340px 1fr; align-items:stretch; }
+        .vd { grid-template-columns:340px minmax(0,1fr); align-items:stretch; }
         .vd-side { display:flex; flex-direction:column; }
         .vd-pinbox { flex:1 1 auto; }
         .vd-pin { position:sticky; top:var(--vd-top); }
@@ -142,7 +142,7 @@ function video_page_css(): string {
     #vdSlidesStep .vd-subrow { margin-top:0; }
     .vd-sub { font:600 14px/1.3 var(--sans); color:#1f242c; margin:0; }
     .vd-caps { display:grid; gap:10px; margin-top:10px; }
-    .vd-cap { display:grid; grid-template-columns:22px 76px 1fr; gap:10px; align-items:start; }
+    .vd-cap { display:grid; grid-template-columns:22px 76px minmax(0,1fr); gap:10px; align-items:start; }
     /* The grip a row is dragged by to change the play order. */
     .vd-grip { width:22px; height:57px; padding:0; border:0; background:none; color:#9aa5b5; font:600 16px/1 var(--sans); letter-spacing:-2px; cursor:grab; touch-action:none; }
     .vd-grip:hover { color:#4a5566; }
@@ -152,9 +152,9 @@ function video_page_css(): string {
     .vd-cap-p { position:relative; display:block; aspect-ratio:4 / 3; border-radius:6px; overflow:hidden; background:#e6e9ee; }
     .vd-cap-p img { display:block; width:100%; height:100%; object-fit:cover; }
     .vd-cap-p b { position:absolute; left:4px; top:4px; min-width:18px; height:18px; padding:0 5px; box-sizing:border-box; display:flex; align-items:center; justify-content:center; font:600 10.5px/1 var(--sans); letter-spacing:.04em; color:#fff; background:rgba(43,48,56,.92); border-radius:999px; }
-    .vd-cap-b { display:grid; gap:6px; }
-    .vd-zoom { display:flex; align-items:center; gap:10px; font-size:13px; color:#6b7a8f; }
-    .vd-zoom input { width:180px; max-width:50%; accent-color:#4a5566; }
+    .vd-cap-b { display:grid; grid-template-columns:minmax(0,1fr); gap:6px; }
+    .vd-zoom { display:flex; align-items:center; gap:10px; max-width:100%; box-sizing:border-box; font-size:13px; color:#6b7a8f; }
+    .vd-zoom input { flex:0 1 180px; width:180px; min-width:0; accent-color:#4a5566; }
     .vd-zoom output { min-width:44px; font-variant-numeric:tabular-nums; color:#1f242c; }
     .vd-cap textarea { width:100%; box-sizing:border-box; font:inherit; font-size:16px; line-height:1.35; padding:8px 10px; border:1.5px solid #dfe3e8; border-radius:8px; resize:vertical; }
     .vd-caps.no-text textarea { display:none; }

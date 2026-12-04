@@ -11,6 +11,24 @@
 /* Templates: the landing's group headings and each tool's way back (2026-10-15; the tool-to-tool switch is gone). */
 .tp-group { font-family: var(--serif); font-size: 24px; font-weight: 500; margin: 26px 0 12px; }
 .tp-group:first-of-type { margin-top: 4px; }
+/* Create a New Social Post (portal/templates.php, 2026-12-03): rows of choices, the last one a link to the builder. */
+.tp-create .sp-step-h { margin-bottom: 6px; }
+.tp-row { margin-top: 16px; }
+.tp-row[hidden] { display: none; }
+.tp-q { margin: 0 0 8px; font-size: 14px; color: var(--muted); }
+.tp-opts { display: grid; grid-template-columns: 1fr; gap: 10px; }
+@media (min-width: 560px) { .tp-opts { grid-template-columns: repeat(3, 1fr); } }
+.tp-opt { display: block; text-align: left; font: inherit; color: var(--text); background: #fff; border: 2px solid var(--line); border-radius: 12px; padding: 12px 14px;
+          cursor: pointer; text-decoration: none; transition: border-color .15s, background .15s; }
+.tp-opt[hidden] { display: none; }
+.tp-opt b { display: block; font-size: 17px; font-weight: 500; }
+.tp-opt small { display: block; margin-top: 2px; font-size: 13.5px; color: var(--muted); }
+.tp-opt:hover { border-color: var(--gold); text-decoration: none; }
+.tp-opt.on { border-color: var(--gold-deep); background: #eceff3; }
+.tp-opt.on b { color: var(--gold-deep); }
+a.tp-opt b::after { content: " ›"; color: var(--gold-deep); }
+.tp-opt:focus-visible { outline: 2px solid var(--gold-deep); outline-offset: 2px; }
+.tp-saved { margin: 18px 0 0; font-size: 15px; }
 .tp-back { margin: -8px 0 22px; font-size: 15px; }
 /* A card that is new (Templates > Video, 2026-11-28). */
 .tp-new { display: inline-block; vertical-align: middle; margin-left: 8px; padding: 3px 9px 2px; border-radius: 999px; background: var(--btn, #4a5566); color: #fff; font: 600 11px/1.3 var(--sans); letter-spacing: .08em; text-transform: uppercase; }
