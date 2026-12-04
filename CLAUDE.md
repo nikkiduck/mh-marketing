@@ -760,7 +760,7 @@ of Site, Parallax and Aspen Daily News Impact, Leaderboard, Sticky Anchor.
   run after every add and every Edit art save): one Target URL and one click
   count per size, and `mh_ad` is the ORIGINAL file's id. Copy to next month
   carries `is_2x` (`mkad_copy_creative()`). `sql/ad_months_v6_2x.sql`
-  (`mkad_has_2x()`): before it has run nothing changes; it sets the tick for
+  (run 2026-12-03; `mkad_has_2x()` still guards for it) set the tick for
   the Vail Daily's positions. Files added before it, or through Other files,
   are plain files however they are named.
 - **Times on the paper's page are Mountain time** (`mkad_when_mt()`): the

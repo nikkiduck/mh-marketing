@@ -559,6 +559,19 @@ function mkad_file_label(array $a, bool $plain = false): string {
 }
 
 /**
+ * The name the file was uploaded with, extension and all: what the paper's
+ * page calls it (Nikki, 2026-12-03: "The File should be the actual filename
+ * with the jpg or gif extension", not the size it was added under). A file
+ * that is only a link has no name of its own: its label, else "File".
+ */
+function mkad_file_name(array $a): string {
+    $n = trim((string)($a['image_orig_name'] ?? ''));
+    if ($n !== '') return $n;
+    $l = trim((string)($a['label'] ?? ''));
+    return $l !== '' && $l !== 'Ad file' ? $l : 'File';
+}
+
+/**
  * An art's files as the rows the paper sees: [['file' => the original or
  * null, 'x2' => its 2x or null], …]. A 2x file sits with the first original
  * of the same size that has none yet; with no original it is a row alone.
@@ -1150,14 +1163,14 @@ function mkad_share(array $slot, array $siblings, ?float $rate = null): ?float {
     return $tot > 0 ? (float)($slot['cost']['amount'] ?? 0) / $tot : null;
 }
 
-/** The dates a per-day month ad runs on: ["Dec 5", "Dec 12", …] from its weekday and its dates; [] when its days were typed as a number. */
+/** The dates a per-day month ad runs on: ["12/5", "12/12", …] (short, to save room on the paper's page: Nikki, 2026-12-03) from its weekday and its dates; [] when its days were typed as a number. */
 function mkad_run_days(array $slot): array {
     if (($slot['unit_weekday'] ?? '') === '' || $slot['unit_weekday'] === null) return [];
     [$first, $last] = mkad_month_bounds((string)$slot['ym']);
     $lo = max($first, (string)($slot['start_date'] ?: $first)); $hi = min($last, (string)($slot['end_date'] ?: $last));
     $out = [];
     for ($d = strtotime($lo); $d <= strtotime($hi); $d = strtotime('+1 day', $d)) {
-        if ((int)date('w', $d) === (int)$slot['unit_weekday']) $out[] = date('M j', $d);
+        if ((int)date('w', $d) === (int)$slot['unit_weekday']) $out[] = date('n/j', $d);
     }
     return $out;
 }

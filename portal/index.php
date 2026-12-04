@@ -36,7 +36,7 @@ function portal_home_counts(mysqli $conn, int $id): array {
             if (in_array(portal_membership_state($c), ['Renews soon', 'Renewal due'], true)) $mem['soon']++;
             continue;
         }
-        $ads['n']++; if (portal_campaign_state($c) === 'Running now') $ads['now']++;
+        $ads['n']++; if (portal_campaign_state($c) === 'Active') $ads['now']++;
     }
     $ord = ['n' => 0, 'moving' => 0];
     $r = $conn->query("SELECT * FROM marketing_collateral_orders WHERE intake_id = {$id} ORDER BY id");

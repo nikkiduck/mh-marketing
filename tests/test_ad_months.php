@@ -196,7 +196,7 @@ ok('a later month too', mkad_form_terms($impact, ['billing_mode' => 'monthly', '
 ok('a month already past keeps its own terms', mkad_form_terms($impact, ['billing_mode' => 'monthly', 'ym' => '2026-11'], '2026-12')['sold_by'], 'month');
 ok('a new ad follows the position', mkad_form_terms($impact, null)['sold_by'], 'week');
 ok('nothing given out has no share', mkad_share(['cost' => ['amount' => 0.0]], [['cost' => ['amount' => 0.0]]]), null);
-ok('the Saturdays of December 2026', mkad_run_days($sat), ['Dec 5', 'Dec 12', 'Dec 19', 'Dec 26']);
+ok('the Saturdays of December 2026, short', mkad_run_days($sat), ['12/5', '12/12', '12/19', '12/26']);
 
 echo "\nMove here: December 2026's seven running ads\n";
 $marquee = buy(['id' => 1, 'name' => 'Marquee', 'sold_by' => 'day', 'weekdays' => '3,6', 'rate' => '150.00']);
@@ -355,6 +355,7 @@ ok('a second original of a size takes the second 2x', $ids(mkad_file_rows([$fa, 
 ok('files with no 2x are as they were', $ids(mkad_file_rows([$fa, $fb, $fe])), [[1, null], [2, null], [5, null]]);
 ok('a file is named for its size, the 2x says so', [mkad_file_label($fa), mkad_file_label($fc), mkad_file_label($fc, true)], ['970x250', '970x250 2x', '970x250']);
 ok('with no size, by the name it was uploaded with', mkad_file_label($fe), 'MH_LongLat_Vail-970x250_2x.jpg');
+ok('the paper sees the name the file was uploaded with, whatever size it was added under', [mkad_file_name($fa), mkad_file_name($fc), mkad_file_name(['label' => '728x90', 'image_orig_name' => '']), mkad_file_name([])], ['a.jpg', 'a_2x.jpg', '728x90', 'File']);
 ok('a row of mkad_posted_files() says which box it came from', array_column((function () { $_FILES = ['art2' => ['name' => ['970x250' => 'a.jpg'], 'tmp_name' => ['970x250' => '/tmp/x'], 'error' => ['970x250' => 0]]]; return mkad_posted_files('art2', true); })(), 'x2', 'size'), ['970x250' => true]);
 echo "\n{$pass} passed, {$fail} failed\n";
 exit($fail ? 1 : 0);

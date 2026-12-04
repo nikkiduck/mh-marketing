@@ -100,7 +100,7 @@ if ($want > 0 && !$one):
         if (($cost = portal_campaign_cost_words($c, $sp)) !== '') $meta[] = $cost;   // the rate, not a running total (Nikki, 2026-11-30)
   ?>
   <p class="pt-lead" style="margin-bottom:18px">
-    <span class="pt-state"><?= ph(portal_campaign_state($c)) ?></span>
+    <span class="pt-state<?= portal_campaign_state($c) === 'Active' ? ' pt-on' : '' ?>"><?= ph(portal_campaign_state($c)) ?></span>
     <?php if ($scope['team']): ?><span class="pt-state"><?= ph($scope['name']) ?></span><?php endif; ?>
     <?= implode('<span class="pt-sep"></span>', array_map('ph', $meta)) ?>
   </p>
@@ -193,7 +193,7 @@ if ($want > 0 && !$one):
       <a class="pt-card pt-item pt-ad" href="<?= ph(portal_url($ctx, '/portal/advertising.php', ['id' => (int)$c['id']])) ?>">
         <?= $pic ?>
         <span class="pt-item-body">
-          <span class="pt-state"><?= ph(portal_campaign_state($c)) ?></span>
+          <span class="pt-state<?= portal_campaign_state($c) === 'Active' ? ' pt-on' : '' ?>"><?= ph(portal_campaign_state($c)) ?></span>
           <h2 class="pt-card-h"><?= ph(portal_campaign_title($c)) ?></h2>
           <p class="pt-card-sub"><?= ph(portal_run_words($c['start_date'] ?? null, $c['end_date'] ?? null)) ?><?= $medium !== '' ? ' · ' . ph($medium) : '' ?><?= $n > 1 ? " · {$n} creatives" : '' ?><?= $cost !== '' ? ' · ' . ph($cost) : '' ?></p>
           <?php if ($pic === ''): ?><p class="pt-card-sub" style="margin-top:6px"><?= portal_no_creative_html(false) ?></p><?php endif; ?>

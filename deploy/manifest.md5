@@ -6,7 +6,7 @@
 2e6249b56be06a53afc70196d8237e19  ad_place.php
 568c9320faac600845db927aa32d99c9  ad_render.php
 8738cfc0a2395dbb5262945d7087cd65  ad_saved.php
-f8e80c0a46c7fd560d4884ece296a620  ad_sheet.php
+e666d90bd6ec7e6820eec72f65634171  ad_sheet.php
 4bcb51afaab46d1eaa27907e5630ff7c  advertising.php
 e653b6e817f77c5f7e8fdeb55838721f  agent.php
 b278395dc9903412ae848a37189d7ebe  agents.php
@@ -22,7 +22,7 @@ e21f7ff6086fdea2b3fec475c3bf1a73  assets/css/elevation.css
 53018e7d9820b6f905912f7b852221ee  assets/css/flyer.css
 bc3a09f0c1d9434b199705a14369bc95  assets/css/market.css
 8a2a74ec355f843cd6a3cbd028ef31b6  assets/css/mh-theme.css
-a6b5f0dce569eb452694d1ea6f99d024  assets/css/portal.css
+a1a73d437b8c973fe9533a972c0b52e8  assets/css/portal.css
 6f303530315bf59e233af52cad4b70e5  assets/css/social.css
 95da7276160a3d0c1d095d7c681311a8  assets/images/email/header-aspen-slate.jpg
 cbad249ac20aa7c9ada1b0625da8b0bf  assets/js/market-report.js
@@ -57,7 +57,7 @@ f32e288def93742e583d55fb02ab9b18  forgot-password.php
 8cf7fab783d903989871994744bd76a0  inc/_onboarding.php
 1416650f629297e360a8ec92e459e0a8  inc/accounting_mail.php
 bad6ced8f991c5f440d5da38b6b109d6  inc/ad_clicks.php
-343bd458e4c80f3bf870825f19c1d7fb  inc/ad_months.php
+52b6bd2da0f42b2512c5c53318d68f30  inc/ad_months.php
 483abf8b5c660ab454647aa9426feb5f  inc/admin_tool_shell.php
 bb552c12f35e38e35ae816b1f16b7ccc  inc/ads.php
 c2ade751f77eb8ec7d09b98a1bc4584e  inc/ads_body.php
@@ -107,7 +107,7 @@ d741fec25850f0da5208d55ba77b08c5  inc/plan_agent_render.php
 251630d5426c1f19e47c6c62de087108  inc/plan_body.php
 a2299b1b7c24795c470eac1d77a03df7  inc/plan_render.php
 d984908991d6f1b5bc1b02cf2cae940f  inc/plan_store.php
-fd4d89f27c1f60378fb07a78c4aa3734  inc/portal.php
+678ed1c22f49cec21a8a3053cf8a98dc  inc/portal.php
 46c31499e8af5f928e0b9ec282966570  inc/portal_hotsheets.php
 e95a776269b03da9987c013db93112dc  inc/qr.php
 68873098d2d9819e61c4891917b4275d  inc/receipts.php
@@ -143,7 +143,7 @@ f37370f551d61473964df818d1fe574a  plan_export.php
 be9db15841fca3e1bb424a51382e2bc1  plan_render.php
 9b37b86b23e49500ba46f0e4809a6a5b  plan_save.php
 b944f7c7c209cc061be3287b2404f712  plan_video_save.php
-3eba9ded79a1aad4b93759bccd18334a  portal/advertising.php
+27010626264d2b29fe9cb38cfb05a2bc  portal/advertising.php
 836766eda1db1f6670ec37bec16a6881  portal/approvals.php
 47f1aa006ad607189ec71caa5d80f621  portal/asset.php
 599716edc3a58f6759dc93e0e12fb5cb  portal/brand.php
@@ -159,7 +159,7 @@ db23d66a8116c2f179a76d4ceb1c9ed0  portal/flyer_export.php
 aff8fb917f9a92e9cd1a9db8c2d37652  portal/flyer_render.php
 4cc7d83d792fd82f8a04a232a47015aa  portal/general.php
 1a848496d229059a6f0a0990bd565175  portal/hotsheets.php
-4ac583921e144b3e4ecacf4dfc1453a7  portal/index.php
+004a50df3505281ee3b675db37b57137  portal/index.php
 7eb83c3fc68c3e762f9578680ff9f245  portal/market.php
 6e25e50cfac2e6689da36e4ead4aee68  portal/market_export.php
 38c82459cb7ee4ac566fc709cbb4fee7  portal/market_flyer.php

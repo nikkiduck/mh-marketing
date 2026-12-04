@@ -96,6 +96,7 @@ $told_note = $sent['sent_ym'] === $ym ? trim($sent['sent_note']) : '';
     .ads tr.past td { opacity:.6; }
     .ads td.ad { width:28%; }
     .ads td.fl { font-weight:600; word-break:break-word; min-width:84px; }
+    .ads td.fl div + div { margin-top:6px; }
     .ads td.act { white-space:nowrap; width:1%; }
     .who { font-size:15px; font-weight:600; }
     .nm { margin-top:2px; }
@@ -192,9 +193,12 @@ $told_note = $sent['sent_ym'] === $ym ? trim($sent['sent_note']) : '';
           $whole = $w[0] === max($first, (string)($s['start_date'] ?: $first)) && $w[1] === min($last, (string)($s['end_date'] ?: $last));
           $upd = mkad_creative_changed($cr);   // stored in UTC, shown in Mountain time
           $art = '<div class="nm">' . $e(trim((string)($cr['name'] ?? '')) !== '' ? $cr['name'] : 'Ad')
-                 . ' <span class="tag ' . ($state === 'now' ? '' : $state) . '">' . ($state === 'past' ? 'Ended' : ($state === 'next' ? 'Starts ' . $e(date('M j', strtotime($w[0]))) : 'Running')) . '</span>'
+                 . ' <span class="tag ' . ($state === 'now' ? '' : $state) . '">' . ($state === 'past' ? 'Ended' : ($state === 'next' ? 'Starts ' . $e(date('n/j', strtotime($w[0]))) : 'Active')) . '</span>'
                  . (isset($told[(int)$cr['id'] > 0 ? 'c' . (int)$cr['id'] : 's' . (int)$cid]) ? ' <span class="tag new">Updated</span>' : '') . '</div>';
-          $when = '<p class="upd">' . $e($whole ? 'All month' : mkad_window_words($w)) . ($upd !== '' ? ' · Updated ' . $e(mkad_when_mt($upd, 'M j, Y, g:i a')) : '') . '</p>';
+          // Art that ran part of the month says which days, short ("12/15 to 12/31"); art that ran all of it says nothing ("All month" came out 2026-12-03).
+          $days_w = $whole ? '' : date('n/j', strtotime($w[0])) . ($w[0] === $w[1] ? '' : ' to ' . date('n/j', strtotime($w[1])));
+          $bits = array_filter([$days_w, $upd !== '' ? 'Updated ' . mkad_when_mt($upd, 'M j, Y, g:i a') : ''], 'strlen');
+          $when = $bits ? '<p class="upd">' . $e(implode(' · ', $bits)) . '</p>' : '';
           $tr = 'first' . ($state === 'past' ? ' past' : '');
           if (!$cr['assets']): ?>
         <tr class="<?= $tr ?>"><?= $ad_cell($s, $part, 1, $art, $when) ?><td colspan="4" class="none">Files to come.</td></tr>
@@ -214,7 +218,7 @@ $told_note = $sent['sent_ym'] === $ym ? trim($sent['sent_note']) : '';
               $vw = fn(array $f, string $t) => !empty($f['image_file']) ? '<a class="btn" href="' . $e($self . '&file=' . (int)$f['id'] . '&view=1') . '" target="_blank" rel="noopener">' . $ico('eye') . ' ' . $t . '</a>' : ''; ?>
         <tr class="<?= $i === 0 ? $tr : ($state === 'past' ? 'past' : '') ?>">
           <?= $i === 0 ? $ad_cell($s, $part, count($frows), $art, $when) : '' ?>
-          <td class="fl" data-label="File"><?= $e(mkad_file_label($a, true)) ?></td>
+          <td class="fl" data-label="File"><div><?= $e(mkad_file_name($a)) ?></div><?php if ($x2): ?><div><?= $e(mkad_file_name($x2)) ?></div><?php endif; ?></td>
           <td class="act" data-label="Download Ad File">
             <?php if (!empty($a['image_file'])): ?><?= $x2 ? $dl($a, 'Original') . $dl($x2, '2x') : $dl($a, $only ? '2x' : 'Download') . $miss ?>
             <?php else: ?><span class="none"><?= $ext !== '' ? '' : 'File to come' ?></span><?php endif; ?>

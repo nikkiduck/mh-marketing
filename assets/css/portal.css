@@ -284,6 +284,7 @@ a.pt-card:hover { border-color: var(--gold); box-shadow: 0 2px 10px rgba(0,0,0,.
 .pt-proof .pt-btn { padding: 10px 14px; font-size: 15px; }
 .pt-state { display: inline-block; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--gold-deep); font-weight: 500; margin-right: 10px; }
 .pt-lead .pt-state { color: var(--ok); }
+.pt-state.pt-on { color: var(--ok); }   /* an ad that is Active (Nikki, 2026-12-03) */
 .pt-sep { display: inline-block; width: 18px; }
 .pt-line-f .tbd, .pt-card-sub .tbd { color: var(--warn); }
 .pt-line-f .muted, .pt-card-sub .muted { color: var(--muted); }

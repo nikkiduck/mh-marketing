@@ -1,5 +1,5 @@
 -- ad_months_v6_2x.sql
--- STATUS: not yet run
+-- STATUS: run 2026-12-03 (Nikki, TablePlus; checked: want_2x is 1 on the three Vail Daily positions, is_2x is there and 0 on every file)
 --
 -- Advertising by month: the original and the 2x of each size (Nikki,
 -- 2026-12-03: "the Vail Daily requires two sizes (desktop and mobile) for

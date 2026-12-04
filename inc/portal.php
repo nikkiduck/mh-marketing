@@ -456,14 +456,14 @@ function portal_campaign_cost_words(array $c, array $sp): string {
     return $w;
 }
 
-/** A placement's state in the agent's words: Running now / Starts 5 March 2026 / Planned / Ended. */
+/** A placement's state in the agent's words: Active / Starts 5 March 2026 / Planned / Ended. ("Active" was "Running now" until 2026-12-03; the pages draw it green: .pt-state.pt-on.) */
 function portal_campaign_state(array $c): string {
     $today  = date('Y-m-d');
     $status = (string)($c['status'] ?? 'planned');
     $start  = (string)($c['start_date'] ?? ''); $end = (string)($c['end_date'] ?? '');
     if ($status === 'ended' || ($end !== '' && $end !== '0000-00-00' && $end < $today)) return 'Ended';
     if ($start !== '' && $start !== '0000-00-00' && $start > $today) return 'Starts ' . portal_date($start);
-    if ($status === 'active' || ($start !== '' && $start !== '0000-00-00')) return 'Running now';
+    if ($status === 'active' || ($start !== '' && $start !== '0000-00-00')) return 'Active';
     return 'Planned';
 }
 
