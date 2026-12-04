@@ -199,6 +199,8 @@ if (!$sp_general && $listings) {
 
       <div class="sp-actions">
         <button type="submit" class="sp-btn">Download PNG</button>
+        <?php $sp_ds = !empty($sp_flow) && function_exists('design_button');   /* Save for later (inc/designs.php, 2026-12-03) */
+        if ($sp_ds) echo design_button(), design_note($ctx); ?>
         <p class="sp-help">The download is a 1080 × 1440 PNG for a post, <?= $sp_general ? '1080 × 1080 for a square, ' : '' ?>or 1080 × 1920 for a story.</p>
       </div>
     </form>
@@ -214,8 +216,10 @@ if (!$sp_general && $listings) {
   </div>
 
 <script src="/assets/js/template-save.js?v=<?= (int)@filemtime(__DIR__ . '/../assets/js/template-save.js') ?>"></script>
+<?php if ($sp_ds) echo design_script($ctx, 'general', 'spForm', $sp_design ?? null, ['[name="headline"]', 'input[name="line_text[]"]'], '.sp-photo input:checked'); ?>
 <script>
 (function () {
+  const SAVED = <?= json_encode($sp_ds ? ($sp_design['form'] ?? null) : null, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS) ?>;   // a saved design (inc/designs.php): its form goes back into the controls
   const L = <?= json_encode($listings, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS) ?>;
   const RENDER = <?= json_encode($render_url) ?>, PHOTOS = <?= json_encode($photos_url) ?>, UPLOAD = <?= json_encode($upload_url) ?>, DELETE_URL = <?= json_encode(social_url($ctx, '/portal/social_delete.php')) ?>;
   const PHOTO_H = <?= json_encode(array_map('social_photo_height', array_combine(array_keys($templates), array_keys($templates)))) ?>;
@@ -479,6 +483,19 @@ if (!$sp_general && $listings) {
   mhTemplateSave(form);   // iPhone and iPad: the picture with a Save to Photos button (assets/js/template-save.js)
 
   new ResizeObserver(scale).observe(stage); scale();
+  if (SAVED) {
+    // A saved design: every box as it was left, then its photo with the framing it had.
+    mhDesignApply(form, SAVED, ['photo']);
+    if (f('oh_when') && f('oh_when').value) f('oh_when').dataset.touched = '1';
+    setType(); prevSize = fmt(); syncLogo(); showGroups(); scale(); capShow();
+    loadPhotos(SAVED.photo).then(() => {
+      const t = form.querySelector('input[name="photo"]:checked'), p = t && t.closest('.sp-pane');
+      if (p) showTab(p.dataset.pane);
+      f('zoom').value = SAVED.zoom || 1; f('focus_x').value = SAVED.focus_x ?? 50; f('focus_y').value = SAVED.focus_y ?? 50;
+      framerApply(); update();
+    });
+    return;
+  }
   setType();
   prevSize = fmt(); syncLogo();
   showGroups();

@@ -12,6 +12,7 @@
  * inc/social.php has the rules; inc/social_render.php the templates.
  */
 require_once __DIR__ . '/../inc/social.php';
+require_once __DIR__ . '/../inc/designs.php';
 
 $ctx = portal_context($conn);
 social_gate();
@@ -31,7 +32,11 @@ $line_names = ['Text 1', 'Text 2', 'Text 3', 'Text 4'];
 $sp_general = true;
 $sp_size = in_array($_GET['size'] ?? '', ['post', 'square', 'story'], true) ? (string)$_GET['size'] : 'post';   // from the Templates page's choices (2026-12-03)
 
-$sp_title = $sp_size === 'story' ? 'General Story' : 'General Post';
+// A saved design (?open=<id>, inc/designs.php): its form goes back into the controls. The new flow only (tpl_flow()).
+$sp_flow = tpl_flow($ctx);
+$sp_design = $sp_flow ? design_opened($ctx, 'general') : null;
+if ($sp_design) $sp_size = $sp_design['size'];
+$sp_title = !$sp_flow ? 'General Social' : ($sp_size === 'story' ? 'General Story' : 'General Post');
 portal_header($ctx, $sp_title, 'social');
 ?>
 <link rel="stylesheet" href="/assets/css/social.css?v=<?= (int)@filemtime(__DIR__ . '/../assets/css/social.css') ?>">

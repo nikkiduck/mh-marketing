@@ -19,6 +19,7 @@
 define('PLAN_PORTAL', true);
 define('VIDEO_PORTAL', true);   // a saved video is read from the agent's own folder (inc/video.php)
 require_once __DIR__ . '/../inc/plan.php';
+require_once __DIR__ . '/../inc/designs.php';
 
 $ctx = plan_gate($conn);
 $pk = 'property';
@@ -35,6 +36,17 @@ if (isset($_GET['video'])) {
     } else {
         $pk_video = null;
         $pk_video_note = 'That video has no listing of yours to make a post from, so this page opened on its own.';
+    }
+}
+// A saved design (?open=<id>, inc/designs.php) opens as a week's saved piece does on the admin side: its form into the controls, its caption into the box.
+$pk_design = !$pk_video ? design_opened($ctx, 'listing') : null;
+if ($pk_design) {
+    if (isset($pk_listings[(string)($pk_design['form']['listing'] ?? '')])) {
+        $pk_saved = ['form' => $pk_design['form'], 'caption' => $pk_design['caption']];
+        $pk_preset = plan_preset_from_form($pk, $pk_design['form']) + $pk_preset;
+    } else {
+        $pk_video_note = 'The listing of that saved design is no longer one of your live listings, so this page opened on its own.';
+        $pk_design = null;
     }
 }
 $csrf = (string)$_SESSION['csrf_token'];

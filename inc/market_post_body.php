@@ -214,6 +214,8 @@ foreach ($defs as $k => $d) if (!empty($d['photo']) && isset($stock[$d['photo']]
 
       <div class="sp-actions">
         <button type="submit" class="sp-btn">Download PNG</button>
+        <?php $mp_ds = !empty($mp_flow) && function_exists('design_button');   /* Save for later (inc/designs.php, 2026-12-03) */
+        if ($mp_ds) echo design_button(), design_note($ctx); ?>
         <p class="sp-help">The download is a 1080 × 1350 PNG for a post, or 1080 × 1920 for a story.</p>
       </div>
     </form>
@@ -229,8 +231,10 @@ foreach ($defs as $k => $d) if (!empty($d['photo']) && isset($stock[$d['photo']]
   </div>
 
 <script src="/assets/js/template-save.js?v=<?= (int)@filemtime(__DIR__ . '/../assets/js/template-save.js') ?>"></script>
+<?php if ($mp_ds) echo design_script($ctx, 'market', 'mpForm', $mp_design ?? null, ['#mpMarket option:checked'], '.mp-photo input:checked'); ?>
 <script>
 (function () {
+  const SAVED = <?= json_encode($mp_ds ? ($mp_design['form'] ?? null) : null, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS) ?>;   // a saved design (inc/designs.php)
   const RENDER = <?= json_encode($render_url) ?>;
   const form = document.getElementById('mpForm'), frame = document.getElementById('mpFrame'),
         stage = document.getElementById('mpStage'), busy = document.getElementById('mpBusy'),
@@ -349,6 +353,16 @@ foreach ($defs as $k => $d) if (!empty($d['photo']) && isset($stock[$d['photo']]
   form.addEventListener('submit', () => { busy.classList.add('on'); setTimeout(() => busy.classList.remove('on'), 10000); });
   if (window.mhTemplateSave) mhTemplateSave(form);   // iPhone and iPad: the picture with a Save to Photos button
   new ResizeObserver(scale).observe(stage); scale();
+  if (SAVED) {
+    // A saved design: every box as it was left (the month is the page's: the saved one while it is still on file).
+    mhDesignApply(form, SAVED, ['month', 'market']);
+    backdropTouched = true;
+    let b = form.querySelector('input[name="backdrop"]:checked');
+    if (!b) { b = form.querySelector('input[name="backdrop"][value=""]'); if (b) b.checked = true; }   // a photo since removed: None
+    const pane = b && b.closest('.sp-pane'); if (pane && tabs) showTab(pane.dataset.pane);
+    if (b && b.closest('.mp-photo') && b.closest('.mp-photo').dataset.grp !== undefined) fold(b.closest('.mp-photo').dataset.grp, true);
+    scale();
+  }
   syncStats();
   render();
 })();

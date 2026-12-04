@@ -2928,8 +2928,26 @@ a posted `mark=faint` falls back to the triangle.
   Report Post, Market Report Story, Listing Reel, Listing Video Story,
   General Video Story). A reel is a listing video. There is no market
   report video, so Story > Video offers Listing and General only. Under
-  the chooser: a Saved videos link and the two Print Templates cards. The
-  admin's Templates page is unchanged.
+  the chooser: Saved Designs, a Saved videos link and the two Print
+  Templates cards. The admin's Templates page is unchanged. While
+  `tpl_flow()` is false an agent gets the cards page and the old titles
+  (General Social, Market Snapshot, Video).
+- **Saved designs** (Nikki, 2026-12-03: "the ability to save a design for
+  later and the ability to duplicate"; inc/designs.php): Save for later in
+  the three picture builders (post.php, general.php, market_post.php) keeps
+  the FORM as posted, one JSON file per design in the person's own folder
+  beside their uploads (CREATIVES_DIR/social/users/{user id}/designs/, no
+  table), written by portal/design_saved.php. `?open=<id>` puts it back:
+  the listing builder through `$pk_saved` as a week's piece is,
+  the other two through `mhDesignApply()` and a `SAVED` branch at the end
+  of the body's script (a new control with a name is kept by itself; one
+  that needs a sync function called is added there). The Templates page
+  lists them with Open, Duplicate (a second file, "{name} copy", opened at
+  once), Rename and Delete. A design is named from its headline or place;
+  saving again writes over the one open. A listing design whose listing is
+  no longer the agent's opens the builder empty with a note. Videos keep
+  their own list (Saved videos). The admin side has no Save for later:
+  its Weekly Plans keep pieces.
 - **Every agent builder takes the agent's own upload and the stock
   library, folded by area and shut** (the same day). A listing's video
   now lists the listing's photos, then the person's uploads, then the
@@ -4190,7 +4208,7 @@ licensed track cannot be baked in; it is added in Instagram.
   limit. On the agents' side the same link opens their Listing Post + Set
   (`$vd_post` in inc/video_list.php), once that page is open to them.
 - **Listing Post + Set for agents is the admin's Property Post + Set
-  through a second door; OPEN TO EVERY AGENT since 2026-12-03** (Nikki, 2026-11-28: agents
+  through a second door; BUILT, IN PREVIEW** (Nikki, 2026-11-28: agents
   "should have the same capabilities vis-a-vis Post Sets etc."; asked how,
   "Same page as mine"). `portal/post.php` with `portal/post_render.php`,
   `post_export.php` and `post_photos.php`, thin files that define
@@ -4200,13 +4218,18 @@ licensed track cannot be baked in; it is added in Instagram.
   the agent's own (`plan_listings_for()`, `plan_own_listings()`, which
   Video's list uses too), the caption is to edit and copy (no Save
   Changes, no All captions), and a week's saved piece cannot be asked for.
-  **`PLAN_PORTAL_OPEN` in inc/social.php is the switch, true since
-  2026-12-03.** It sat false for five days after the build and Nikki could
-  not show Sets at a demonstration: **a finished agent feature is not left
-  switched off without asking her again, and what her admin templates can
-  do the agents' can too.** While false only an admin previewing an agent's
-  portal gets in. True: the old page `portal/social.php` redirects to it and
-  an agent's saved videos show Create Post version. The old builder
+  **`PLAN_PORTAL_OPEN` in inc/social.php is the switch for this and for
+  the whole new Templates flow below (`tpl_flow($ctx)`): false, and only an
+  admin previewing an agent's portal (View as agent) sees any of it, until
+  Nikki has looked (2026-12-03: "I'd like to see it first myself").** It sat
+  false for five days after the first build and she could not show Sets at
+  a demonstration: **a finished agent feature is not left switched off
+  without asking her again, each time the work is touched, and what her
+  admin templates can do the agents' can too.** True opens it to every
+  agent (an agent-facing deploy, her OK): the old page `portal/social.php`
+  redirects to it and an agent's saved videos show Create Post version;
+  inc/templates_cards.php (the old cards page, shown to agents meanwhile)
+  can then go. The old builder
   (inc/social_body.php) stays for General posts and for the admin's Listing
   Post/Story for a chosen agent (template_social.php). On screen it is
   "Listing Post" or "Listing Story" with the Make a set tick, as on the

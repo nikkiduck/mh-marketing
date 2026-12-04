@@ -37,7 +37,7 @@ $suggest_url = video_ai_enabled() ? $u('video_suggest.php') : '';
 $upload_url = portal_url($ctx, '/portal/social_upload.php'); $delete_url = portal_url($ctx, '/portal/social_delete.php');
 
 $vd_kind = (string)($_GET['kind'] ?? '');   // listing | mine | clip: what a new video starts from
-$vd_title = !$vd_edit ? 'Saved Videos' : (($_GET['for'] ?? '') === 'reel' ? 'Listing Reel' : (($_GET['for'] ?? '') === 'story' ? ($vd_kind === 'mine' || $vd_kind === 'clip' ? 'General Video Story' : 'Listing Video Story') : 'Video'));
+$vd_title = !tpl_flow($ctx) ? 'Video' : (!$vd_edit ? 'Saved Videos' : (($_GET['for'] ?? '') === 'reel' ? 'Listing Reel' : (($_GET['for'] ?? '') === 'story' ? ($vd_kind === 'mine' || $vd_kind === 'clip' ? 'General Video Story' : 'Listing Video Story') : 'Video')));
 portal_header($ctx, $vd_title, 'social');
 ?>
 <link rel="stylesheet" href="/assets/css/social.css?v=<?= (int)@filemtime(__DIR__ . '/../assets/css/social.css') ?>">

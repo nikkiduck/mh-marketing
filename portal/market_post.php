@@ -9,15 +9,19 @@
  * ?market=aspen&month=2026-09 preselects (the report's links). See inc/market.php.
  */
 require_once __DIR__ . '/../inc/market.php';
+require_once __DIR__ . '/../inc/designs.php';
 
 $ctx = portal_context($conn);
 social_gate();
 
+// A saved design (?open=<id>, inc/designs.php): its month while that month is still on file, and its form back into the controls.
+$mp_flow = tpl_flow($ctx);
+$mp_design = $mp_flow ? design_opened($ctx, 'market') : null;
 $months = market_months();
-$month  = market_pick_month((string)($_GET['month'] ?? ''));
+$month  = market_pick_month((string)($_GET['month'] ?? ($mp_design['form']['month'] ?? '')));
 $data   = $month !== '' ? market_load($month) : null;
 if ($data) market_attach_feed($data);   // the feed towns join the Location list
-$market = market_card_key((string)($_GET['market'] ?? ''), $data ?? []);   // a card key, or a market id from the report's links
+$market = market_card_key((string)($_GET['market'] ?? ($mp_design['form']['market'] ?? '')), $data ?? []);   // a card key, or a market id from the report's links
 $stock  = social_stock();
 // The person's own photos, shared with the Instagram tool (2026-10-19): the same uploads, drop box and x.
 $uploads      = social_uploads($ctx);
@@ -32,7 +36,8 @@ $export_url = portal_url($ctx, '/portal/market_export.php');
 $report_url = portal_url($ctx, '/portal/market.php', $month !== '' ? ['m' => $month] : []);
 
 $mp_format = (string)($_GET['format'] ?? '');   // post | story, from the Templates page's choices (2026-12-03)
-$mp_title = $mp_format === 'story' ? 'Market Report Story' : 'Market Report Post';
+if ($mp_design) $mp_format = $mp_design['size'];
+$mp_title = !$mp_flow ? 'Market Snapshot' : ($mp_format === 'story' ? 'Market Report Story' : 'Market Report Post');
 portal_header($ctx, $mp_title, 'social');
 ?>
   <p class="pt-soon">From the Market Report.</p>

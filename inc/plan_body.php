@@ -375,6 +375,8 @@ $pk_portal = plan_portal();   // the agents' side (property only)
       <div class="sp-actions">
         <?php if ($pk_plan): ?><button type="submit" class="sp-btn" formaction="plan_save.php" id="spSave">Save to the week</button><?php endif; ?>
         <button type="submit" class="sp-btn<?= $pk_plan ? ' sp-btn-soft' : '' ?>" id="spDownload">Download PNG</button>
+        <?php $pk_ds = $pk_portal && function_exists('design_button');   /* Save for later (inc/designs.php, 2026-12-03): the agents' side */
+        if ($pk_ds) echo design_button(), design_note($ctx); ?>
         <p class="sp-help" id="spHelp">The download is a 1080 × 1440 PNG for a post, 1080 × 1080 for a square post, or 1080 × 1920 for a story.</p>
       </div>
     </form>
@@ -990,3 +992,4 @@ $pk_portal = plan_portal();   // the agents' side (property only)
   });
 })();
 </script>
+<?php if ($pk_ds) echo design_script($ctx, 'listing', 'spForm', $pk_design ?? null, ['[name="headline"]', 'select[name="listing"] option:checked'], '.sp-photo input:checked');

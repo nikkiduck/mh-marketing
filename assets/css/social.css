@@ -29,6 +29,22 @@
 a.tp-opt b::after { content: " ›"; color: var(--gold-deep); }
 .tp-opt:focus-visible { outline: 2px solid var(--gold-deep); outline-offset: 2px; }
 .tp-saved { margin: 18px 0 0; font-size: 15px; }
+/* Saved designs (inc/designs.php, 2026-12-03): the Templates page's list, and Save for later in a builder. */
+.tp-none { color: var(--muted, #6b7a8f); font-size: 15px; margin: 0 0 6px; }
+.tp-designs { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 18px 16px; }
+.tp-design { min-width: 0; }
+.tp-design-pic { display: block; aspect-ratio: 3 / 4; border-radius: 8px; overflow: hidden; background: #e6e9ee; }
+.tp-design-pic.story { aspect-ratio: 9 / 16; }
+.tp-design-pic img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.tp-design-h { font-family: var(--sans); font-size: 15px; font-weight: 600; line-height: 1.3; margin: 8px 0 2px; overflow-wrap: anywhere; }
+.tp-design-h a { color: inherit; text-decoration: none; }
+.tp-design-meta { color: var(--muted, #6b7a8f); font-size: 13px; margin: 0 0 6px; }
+.tp-design-acts { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0; }
+.tp-design-acts a, .tp-design-acts button { font: inherit; font-size: 13.5px; color: #4a5566; background: none; border: 0; padding: 2px 0; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.tp-design-acts button[name="delete"] { color: #9a3b2e; }
+@media (max-width: 560px) { .tp-designs { grid-template-columns: 1fr 1fr; } .tp-design-acts a, .tp-design-acts button { font-size: 15px; padding: 4px 0; } }
+.sp-btn-soft { background: #fff; color: #4a5569; border: 1.5px solid #dfe3e8; }
+.ds-msg.err { color: #9a3b2e; }
 .tp-back { margin: -8px 0 22px; font-size: 15px; }
 /* A card that is new (Templates > Video, 2026-11-28). */
 .tp-new { display: inline-block; vertical-align: middle; margin-left: 8px; padding: 3px 9px 2px; border-radius: 999px; background: var(--btn, #4a5566); color: #fff; font: 600 11px/1.3 var(--sans); letter-spacing: .08em; text-transform: uppercase; }

@@ -18,9 +18,14 @@
  */
 require_once __DIR__ . '/../inc/portal.php';
 require_once __DIR__ . '/../inc/social.php';
+require_once __DIR__ . '/../inc/designs.php';
 
 $ctx = portal_context($conn);
 social_gate();
+if (!tpl_flow($ctx)) { require __DIR__ . '/../inc/templates_cards.php'; return; }   // agents keep the cards until the new flow opens
+$tp_saved = design_list($ctx);
+$tp_save_url = portal_url($ctx, '/portal/design_saved.php');
+$csrf = (string)$_SESSION['csrf_token'];
 
 $u = fn(string $page, array $q = []) => portal_url($ctx, '/portal/' . $page, $q);
 // "what|how|about" => the builder. "how" is blank except for a story.
@@ -71,8 +76,31 @@ portal_header($ctx, 'Templates', 'social');
         <a class="tp-opt" data-v="general"><b>General / Other</b><small>Your own photo or video, or the stock library</small></a>
       </div>
     </div>
-    <p class="tp-saved"><a href="<?= ph($u('video.php')) ?>">Saved videos ›</a></p>
   </section>
+
+  <h2 class="tp-group" id="tpSaved">Saved Designs</h2>
+  <?php if (!$tp_saved): ?>
+  <p class="tp-none">A post or story you save for later shows here.</p>
+  <?php else: ?>
+  <div class="tp-designs">
+    <?php foreach ($tp_saved as $d): $open = design_href($ctx, $d); ?>
+    <article class="tp-design">
+      <a class="tp-design-pic<?= $d['size'] === 'story' ? ' story' : '' ?>" href="<?= ph($open) ?>"><?php if ($d['thumb'] !== ''): ?><img src="<?= ph($d['thumb']) ?>" alt="" loading="lazy"><?php endif; ?></a>
+      <h3 class="tp-design-h"><a href="<?= ph($open) ?>"><?= ph($d['name']) ?></a></h3>
+      <p class="tp-design-meta"><?= ph(design_kind_label($d)) ?> · <?= ph((new DateTimeImmutable('@' . $d['saved']))->setTimezone(new DateTimeZone('America/Denver'))->format('M j')) ?></p>
+      <form class="tp-design-acts" method="post" action="<?= ph($tp_save_url) ?>">
+        <input type="hidden" name="csrf_token" value="<?= ph($csrf) ?>">
+        <a href="<?= ph($open) ?>">Open</a>
+        <button type="submit" name="copy" value="<?= ph($d['id']) ?>">Duplicate</button>
+        <button type="submit" name="rename" value="<?= ph($d['id']) ?>" data-name="<?= ph($d['name']) ?>">Rename</button>
+        <button type="submit" name="delete" value="<?= ph($d['id']) ?>" data-name="<?= ph($d['name']) ?>">Delete</button>
+        <input type="hidden" name="name" value="">
+      </form>
+    </article>
+    <?php endforeach; ?>
+  </div>
+  <?php endif; ?>
+  <p class="tp-saved"><a href="<?= ph($u('video.php')) ?>">Saved videos ›</a></p>
 
   <h2 class="tp-group">Print Templates</h2>
   <div class="pt-cards">
@@ -85,6 +113,12 @@ portal_header($ctx, 'Templates', 'social');
     <?php endforeach; ?>
   </div>
 <script>
+// Saved designs: Rename asks for the name, Delete asks first.
+document.querySelectorAll('.tp-design-acts').forEach(f => f.addEventListener('submit', e => {
+  const b = e.submitter; if (!b) return;
+  if (b.name === 'delete' && !confirm('Delete "' + b.dataset.name + '"? Pictures you already downloaded are not affected.')) e.preventDefault();
+  if (b.name === 'rename') { const n = prompt('Name', b.dataset.name); if (n === null || !n.trim()) { e.preventDefault(); return; } f.elements['name'].value = n.trim(); }
+}));
 (function () {
   const GO = <?= json_encode($tp_go, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) ?>;
   const box = document.getElementById('tpNew'), row = k => box.querySelector('.tp-row[data-row="' + k + '"]');
