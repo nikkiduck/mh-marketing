@@ -99,24 +99,53 @@ ok('a figure: words are refused', mkad_num('about 400'), false);
 ok('a figure: negative is refused', mkad_num('-5'), false);
 
 echo "\nThe link an art file carries\n";
-$l = mkad_art_link('https://monthaus.com/listing/5482/970-powder-lane-aspen-co', 'aspen_daily', 'Impact', '970 Powder Lane', 77);
+$l = mkad_art_link('https://monthaus.com/listing/5482/970-powder-lane-aspen-co', 'aspen_daily', 'Impact', '970 Powder Lane');
 parse_str((string)parse_url($l, PHP_URL_QUERY), $q);
 ok('the paper is the source', $q['utm_source'] ?? '', 'adn');
 ok('medium is web', $q['utm_medium'] ?? '', 'web');
 ok('the position is the campaign when the file has no size', $q['utm_campaign'] ?? '', 'impact');
 ok('the name is the content', $q['utm_content'] ?? '', '970-Powder-Lane');
-ok('it carries its own id', $q['mh_ad'] ?? '', '77');
-ok('the website files it by that id', mk_ad_link_key($l), 'ad:77');
-$l = mkad_art_link('https://monthaus.com/aspen?utm_campaign=leaderboard&utm_source=adn&mh_ad=12#homes', 'aspen_daily', '728x90', 'Clarendon', 80);
+ok('nothing ties it to a file: no id', isset($q['mh_ad']), false);
+ok('its clicks are counted under its four tags', mk_ad_link_key($l), 'utm:adn|web|impact|970-powder-lane');
+$l = mkad_art_link('https://monthaus.com/aspen?utm_campaign=leaderboard&utm_source=adn&mh_ad=12#homes', 'aspen_daily', '728x90', 'Clarendon');
 parse_str((string)parse_url($l, PHP_URL_QUERY), $q);
 ok('a tag she typed is kept', $q['utm_campaign'] ?? '', 'leaderboard');
-ok('another ad\'s id is replaced by its own', $q['mh_ad'] ?? '', '80');
+ok('another ad\'s id pasted in with a link is taken off', isset($q['mh_ad']), false);
 ok('the section stays last', substr($l, -6), '#homes');
-ok('a size is the campaign', (function () { parse_str((string)parse_url(mkad_art_link('monthaus.com/vail', 'vail_daily', '970x250', 'Long Lat', 5), PHP_URL_QUERY), $q); return $q['utm_campaign'] ?? ''; })(), '970x250');
-ok('"/vail" is a page on the website', strtok(mkad_art_link('/vail', 'vail_daily', 'Marquee', '', 5), '?'), 'https://monthaus.com/vail');
-ok('a link to another site is used as typed', mkad_art_link('https://example.com/page?x=1', 'vail_daily', 'Marquee', 'Thing', 5), 'https://example.com/page?x=1');
-ok('no link is no link', mkad_art_link('', 'vail_daily', 'Marquee', 'Thing', 5), '');
-ok('two files of one creative are told apart', mk_ad_link_key(mkad_art_link('/vail', 'vail_daily', '970x250', 'A', 5)) !== mk_ad_link_key(mkad_art_link('/vail', 'vail_daily', '320x50', 'A', 6)), true);
+ok('a size is the campaign', (function () { parse_str((string)parse_url(mkad_art_link('monthaus.com/vail', 'vail_daily', '970x250', 'Long Lat'), PHP_URL_QUERY), $q); return $q['utm_campaign'] ?? ''; })(), '970x250');
+ok('"/vail" is a page on the website', strtok(mkad_art_link('/vail', 'vail_daily', 'Marquee', ''), '?'), 'https://monthaus.com/vail');
+ok('a link to another site is used as typed', mkad_art_link('https://example.com/page?x=1', 'vail_daily', 'Marquee', 'Thing'), 'https://example.com/page?x=1');
+ok('no link is no link', mkad_art_link('', 'vail_daily', 'Marquee', 'Thing'), '');
+ok('two files with her own tags share one link', mkad_art_link('/search?utm_source=vdn&utm_medium=web&utm_campaign=marquee&utm_content=longlat', 'vail_daily', '970x250', 'A'),
+   mkad_art_link('/search?utm_source=vdn&utm_medium=web&utm_campaign=marquee&utm_content=longlat', 'vail_daily', '320x50', 'A'));
+
+echo "\nClicks follow the link's UTM tags (Nikki, 2026-12-04)\n";
+$ccf = sys_get_temp_dir() . '/mh_ad_clicks_test_' . getmypid() . '.json';
+putenv('MH_AD_CLICKS_CACHE=' . $ccf);
+file_put_contents($ccf, json_encode(['ready' => true, 'fetched' => time(), 'rows' => [
+    ['ad' => null, 'utm' => 'vdn|web|marquee|longlat', 'day' => '2026-12-01', 'clicks' => 2,  'visitors' => 2,  'leads' => 0],
+    ['ad' => null, 'utm' => 'vdn|web|marquee|longlat', 'day' => '2026-12-02', 'clicks' => 41, 'visitors' => 40, 'leads' => 1],
+    ['ad' => 32,   'utm' => 'adn|web|leaderboard|clarendon-12', 'day' => '2026-12-02', 'clicks' => 10, 'visitors' => 9, 'leads' => 0],
+    ['ad' => 32,   'utm' => '|||', 'day' => '2026-12-02', 'clicks' => 1, 'visitors' => 1, 'leads' => 0],
+    ['ad' => null, 'utm' => 'vdn|web|marquee|longlat', 'day' => '2027-01-06', 'clicks' => 7, 'visitors' => 7, 'leads' => 0],
+]]));
+$plain = 'https://monthaus.com/search?utm_source=vdn&utm_medium=web&utm_campaign=marquee&utm_content=longlat';
+ok('a link is counted by its four tags', mk_ad_stats([$plain], '2026-12-01', '2026-12-31'), ['clicks' => 43, 'leads' => 1]);
+ok('the same link with a file id on it counts the same clicks', mk_ad_stats([$plain . '&mh_ad=55'], '2026-12-01', '2026-12-31'), ['clicks' => 43, 'leads' => 1]);
+ok('letter case does not matter', mk_ad_stats(['https://monthaus.com/search?utm_source=VDN&utm_medium=web&utm_campaign=Marquee&utm_content=LongLat'], '2026-12-01', '2026-12-31'), ['clicks' => 43, 'leads' => 1]);
+ok('two files with the same link are counted once', mk_ad_stats([$plain . '&mh_ad=55', $plain . '&mh_ad=56', $plain], '2026-12-01', '2026-12-31'), ['clicks' => 43, 'leads' => 1]);
+ok('only inside the days asked for', mk_ad_stats([$plain], '2026-12-02', '2026-12-02'), ['clicks' => 41, 'leads' => 1]);
+ok('next month counts its own', mk_ad_stats([$plain], '2027-01-01', '2027-01-31'), ['clicks' => 7, 'leads' => 0]);
+ok('other tags are another link', mk_ad_stats(['https://monthaus.com/search?utm_source=vdn&utm_medium=web&utm_campaign=marquee&utm_content=longlat-sat'], '2026-12-01', '2026-12-31'), ['clicks' => 0, 'leads' => 0]);
+ok('the tags the paper runs find its clicks', mk_ad_stats(['https://monthaus.com/x?utm_source=adn&utm_medium=web&utm_campaign=leaderboard&utm_content=clarendon-12'], '2026-12-01', '2026-12-31'), ['clicks' => 10, 'leads' => 0]);
+ok('a link that has an id also counts what came in with that id', mk_ad_stats(['https://monthaus.com/x?utm_source=adn&utm_medium=web&utm_campaign=728x90&utm_content=New&mh_ad=32'], '2026-12-01', '2026-12-31'), ['clicks' => 11, 'leads' => 0]);
+ok('a link with no tags counts nothing', mk_ad_stats(['https://monthaus.com/search'], '2026-12-01', '2026-12-31'), null);
+ok('a month total counts a shared link once', mk_ad_stats_sets([[[$plain . '&mh_ad=55'], '2026-12-01', '2026-12-31'], [[$plain], '2026-12-01', '2026-12-31']]), ['clicks' => 43, 'leads' => 1]);
+ok('and adds links that differ', mk_ad_stats_sets([[[$plain], '2026-12-01', '2026-12-31'], [['https://monthaus.com/x?utm_source=adn&utm_medium=web&utm_campaign=leaderboard&utm_content=clarendon-12'], '2026-12-01', '2026-12-31']]), ['clicks' => 53, 'leads' => 1]);
+ok('the tags to read', mk_ad_tags_text($plain . '&mh_ad=55'), 'vdn / web / marquee / longlat');
+ok('a link the Digital Ads tool made is still known by its id', [mk_ad_link_is_ours($plain . '&mh_ad=55'), mk_ad_link_is_ours($plain)], [true, false]);
+@unlink($ccf);
+putenv('MH_AD_CLICKS_CACHE');
 
 echo "\nWhat a month ad costs (December 2026: five Wednesdays, four Saturdays)\n";
 $sat = camp(['billing_mode' => 'per_unit', 'unit_rate' => '150.00', 'unit_weekday' => '6', 'end_date' => '2026-12-31', 'ym' => '2026-12', 'buy_id' => 1, 'paid_by' => 'mont_haus']);

@@ -29,10 +29,13 @@
  *    mk_camp_resolve()'s, the function Financials uses, never a second sum.
  *  - A creative is a row of marketing_ad_creatives on a month ad, with its
  *    files in marketing_campaign_assets (creative_id). Replacing art ends one
- *    (run_to) and starts the next (run_from); both stay. Every file's link
- *    carries mh_ad = that file's own id (mkad_art_link()), which is how the
- *    website tells one creative's clicks from the next (inc/ad_clicks.php;
- *    the contract with the site did not change).
+ *    (run_to) and starts the next (run_from); both stay. A file's link is
+ *    the art's Link with the four UTM tags (mkad_art_link()), and its clicks
+ *    are the clicks the website counted for those tags inside the art's days
+ *    (inc/ad_clicks.php). Since 2026-12-04 a link is NOT given the file's id
+ *    (`mh_ad`): Nikki, "why are the clicks tied to the art file? We don't
+ *    want that. They should be tied to the target url with UTMs". Links saved
+ *    before that day still carry one and are left as the paper has them.
  *  - Copy to next month (mkad_copy_month()) makes next month's rows from this
  *    month's: who, days or dollars, who pays, and the art that is still
  *    running, with the SAME links, so the paper has nothing to re-traffic and
@@ -141,13 +144,14 @@ function mkad_whole_link(string $link): string {
 
 /**
  * The link one art file carries. On monthaus.com (the only site that counts
- * clicks) it gets mh_ad = the file's own id, always, so a link pasted from
- * another ad cannot bring that ad's id with it, and the four tags where the
- * typed link has none: source = the paper, medium = web, campaign = the
- * file's size or else the position, content = the creative's name. A tag she
- * typed is kept. A link to any other site is used as typed.
+ * clicks) it gets the four tags where the typed link has none: source = the
+ * paper, medium = web, campaign = the file's size or else the position,
+ * content = the Ad name. A tag she typed is kept. **Nothing ties it to the
+ * file** (2026-12-04): no `mh_ad` is added, and one pasted in with a link
+ * from somewhere else is taken off, so it cannot bring that ad's clicks with
+ * it. A link to any other site is used as typed.
  */
-function mkad_art_link(string $link, string $platform, string $campaign, string $content, int $asset_id): string {
+function mkad_art_link(string $link, string $platform, string $campaign, string $content): string {
     $link = mkad_whole_link($link);
     $p = $link !== '' ? parse_url($link) : false;
     if (!is_array($p) || empty($p['host'])) return $link;
@@ -160,7 +164,6 @@ function mkad_art_link(string $link, string $platform, string $campaign, string 
     foreach ($fill as $k => $v) {
         if ($v !== '' && (!isset($q[$k]) || !is_string($q[$k]) || trim($q[$k]) === '')) $q[$k] = $v;
     }
-    if ($asset_id > 0) $q['mh_ad'] = $asset_id;
     return ($p['scheme'] ?? 'https') . '://' . $p['host'] . (isset($p['port']) ? ':' . $p['port'] : '') . ($p['path'] ?? '/')
          . ($q ? '?' . http_build_query($q, '', '&', PHP_QUERY_RFC3986) : '') . (isset($p['fragment']) ? '#' . $p['fragment'] : '');
 }
@@ -742,7 +745,7 @@ function mkad_pair_links(mysqli $conn, int $cid, int $crid): void {
 
 /**
  * Store uploaded files as the art of creative $crid on month ad $slot, each
- * with its own tagged link (a 2x file then takes its original's:
+ * with the art's tagged link (a 2x file then takes its original's:
  * mkad_pair_links()). Returns '' or what was wrong (files already stored by
  * this call are removed again).
  */
@@ -769,7 +772,7 @@ function mkad_add_art(mysqli $conn, array $slot, array $buy, int $crid, string $
             ] + ($can2 && !empty($up['x2']) && $up['size'] !== '' ? ['is_2x' => 1] : []));
         } catch (Throwable $e) { mk_delete_creative_files($st['file'], $st['thumb']); return $fail('The file could not be saved.'); }
         $made[] = [$aid, $st['file'], $st['thumb']];
-        $url = mkad_art_link($link, (string)$slot['platform'], $up['size'] !== '' ? $up['size'] : (string)$buy['name'], $name, $aid);
+        $url = mkad_art_link($link, (string)$slot['platform'], $up['size'] !== '' ? $up['size'] : (string)$buy['name'], $name);
         if (strlen($url) > 500) return $fail('That link is too long (500 characters at most).');
         if ($url !== '') mkad_update($conn, 'marketing_campaign_assets', $aid, ['target_url' => $url]);
     }

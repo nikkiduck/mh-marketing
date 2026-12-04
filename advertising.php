@@ -258,9 +258,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $conn->query("DELETE FROM marketing_campaign_assets WHERE id = {$aid} AND campaign_id = {$cid}");
                     mk_delete_creative_files($a['image_file'] ?? null, $a['image_thumb'] ?? null);
                 } elseif ($link !== (string)($cr['link'] ?? '')) {
-                    // The link changed: every file gets the new one, tagged with its own id. An unchanged link is
-                    // left exactly as the paper has it.
-                    $url = mkad_art_link($link, (string)$slot['platform'], trim((string)($a['label'] ?? '')) !== '' ? (string)$a['label'] : (string)$buy['name'], $name, $aid);
+                    // The link changed: every file gets the new one, with its tags. An unchanged link is left
+                    // exactly as the paper has it.
+                    $url = mkad_art_link($link, (string)$slot['platform'], trim((string)($a['label'] ?? '')) !== '' ? (string)$a['label'] : (string)$buy['name'], $name);
                     if (strlen($url) > 500) { $conn->rollback(); $flash(false, 'That link is too long (500 characters at most).', $here); }
                     mkad_update($conn, 'marketing_campaign_assets', $aid, ['target_url' => $url !== '' ? $url : null]);
                 }
@@ -362,6 +362,10 @@ $css = '
     .av-file:hover { border-color:#4a5566; color:#1f242c; text-decoration:none; }
     button.av-copy { font:inherit; font-size:12px; line-height:inherit; background:#fff; cursor:pointer; }
     .av-clicks { font-size:12px; font-weight:600; color:#1f5a35; background:#e9f3ec; border-radius:999px; padding:2px 9px; }
+    .av-link { display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; margin-top:6px; }
+    .av-tags { font-size:12px; color:#4a5569; overflow-wrap:anywhere; }
+    .av-tags b { color:#1f242c; font-weight:600; }
+    .av-tags.none { color:#9aa4b2; }
     .av-none { font-size:13px; color:#9a6700; }
     .av-cost { text-align:right; }
     .av-cost b { font-size:17px; font-weight:600; color:#1f242c; }
@@ -550,7 +554,7 @@ if ($slots && mk_table_exists($conn, 'marketing_billing_months')) {
 
 // The month in figures, and each creative's clicks inside the days it ran.
 $tot = ['all' => 0.0, 'mh' => 0.0, 'broker' => 0.0, 'unassigned' => 0.0, 'unset' => 0];
-$clicks = ['clicks' => 0, 'leads' => 0]; $any_clicks = false; $seen_links = [];
+$clicks = ['clicks' => 0, 'leads' => 0]; $any_clicks = false; $click_sets = [];
 $stats = [];                                    // [cid][creative id] => ['clicks', 'leads'] or null
 foreach ($slots as $cid => $s) {
     if ($s['cost']) {
@@ -564,16 +568,12 @@ foreach ($slots as $cid => $s) {
         $stats[$cid][(int)$cr['id']] = $n;
         if (!$n) continue;
         $any_clicks = true;
-        // The month's total counts a link once for the same days: two ads that share one link (the Wednesday and
-        // the Saturday Marquee with the same art) each show its clicks, and the total does not add them twice.
-        foreach (mkad_creative_links($cr) as $u) {
-            $k = mk_ad_link_key($u) . '|' . $w[0] . '|' . $w[1];
-            if (mk_ad_link_key($u) === '' || isset($seen_links[$k])) continue;
-            $seen_links[$k] = true;
-            if ($one = mk_ad_stats([$u], $w[0], $w[1])) { $clicks['clicks'] += $one['clicks']; $clicks['leads'] += $one['leads']; }
-        }
+        $click_sets[] = [mkad_creative_links($cr), $w[0], $w[1]];
     }
 }
+// The month's total counts a click once: two ads that share one link (the Wednesday and the Saturday Marquee
+// with the same link) each show its clicks, and the total does not add them twice.
+if ($any_clicks) $clicks = mk_ad_stats_sets($click_sets) ?? $clicks;
 $prev_has = in_array($prev, mkad_months_with_ads($conn), true);
 
 /** Who pays, in a few words. */
@@ -850,13 +850,23 @@ $money_fields = function (array $buy, ?array $s, ?float $left = null) use ($e, $
               <?php else: ?><span class="av-file"><?= $e($fl) ?></span><?php endif; ?>
               <?php endforeach; ?>
               <?php if (!$cr['assets']): ?><span class="av-none">No files</span><?php endif; ?>
-              <?php if ($n3): ?><span class="av-clicks"><?= $e(mk_ad_stats_text($n3)) ?></span><?php endif; ?>
-              <?php // The art's link, to copy without opening Edit art (Nikki, 2026-12-03). It is the link its clicks are
-                    // counted under: the first file's, which carries that file's id. Each file's own is on the paper's page.
-                    if ($cl = mkad_creative_links($cr)[0] ?? ''): ?>
-              <button type="button" class="av-file av-copy js-copy" data-copy="<?= $e($cl) ?>" title="<?= $e($cl) ?>"><i class="ti ti-copy"></i> Copy link</button>
-              <?php endif; ?>
             </div>
+            <?php // The link, by its UTM tags, and the clicks the website counted for those tags inside this art's days
+                  // (Nikki, 2026-12-04: "tied to the target url with UTMs so I can see the content tag and determine
+                  // clicks"). Art whose files carry different tags (a size as the campaign) has a row for each.
+                  $by_tags = [];
+                  foreach (mkad_creative_links($cr) as $u) $by_tags[mk_ad_link_key($u)] ??= $u;
+                  foreach ($by_tags as $u):
+                      $tt = mk_ad_link_tags($u);
+                      $n4 = $w ? mk_ad_stats([$u], $w[0], $w[1]) : null; ?>
+            <div class="av-link">
+              <?php if ($tt['utm_source'] !== ''): ?><span class="av-tags" title="Source / medium / campaign / content"><?= $e(implode(' / ', array_filter([$tt['utm_source'], $tt['utm_medium'], $tt['utm_campaign']], 'strlen'))) ?><?php if ($tt['utm_content'] !== ''): ?> / <b><?= $e($tt['utm_content']) ?></b><?php endif; ?></span>
+              <?php else: ?><span class="av-tags none">No UTM tags</span><?php endif; ?>
+              <?php if ($n4): ?><span class="av-clicks"><?= $e(mk_ad_stats_text($n4)) ?></span><?php endif; ?>
+              <button type="button" class="av-file av-copy js-copy" data-copy="<?= $e($u) ?>" title="<?= $e($u) ?>"><i class="ti ti-copy"></i> Copy link</button>
+            </div>
+            <?php endforeach; ?>
+            <?php if (count($by_tags) > 1 && $n3): ?><div class="av-link"><span class="av-clicks"><?= $e(mk_ad_stats_text($n3)) ?> in all</span></div><?php endif; ?>
           </div>
           <?php endforeach; ?>
         </div>

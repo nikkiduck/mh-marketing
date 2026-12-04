@@ -4,23 +4,31 @@
  * website counted for it (Nikki, 2026-11-29: "I'd love to see how these ads
  * are really performing").
  *
- * The link. A creative's Target URL carries four UTM tags and, when the
- * Digital Ads tool made it (ad_place.php), `mh_ad` = the creative's own id
- * (marketing_campaign_assets.id). Her tags as they already ran in the papers
- * are kept: source = the outlet (vaildaily, adn), medium = web, campaign =
- * the ad size, content = the property.
+ * The link. An ad's Target URL carries four UTM tags: source = the outlet
+ * (vaildaily, adn, or the short word she types: vdn), medium = web,
+ * campaign = the position or the size, content = the property or the ad.
+ * A link the Digital Ads tool made (ad_place.php) also carries `mh_ad` = the
+ * file's id (marketing_campaign_assets.id).
  *
  * The counts. monthaus.com records every landing that carries the tags
  * (site webroot/_ads.php) and ties a lead to the click it came by; its
  * api/ad_clicks.php (Bearer AGENT_SYNC_TOKEN, beside boards.php) gives one
- * row per link per day. A link is matched BY RECORD: by `mh_ad` when it has
- * one, else by its four tags exactly. Never by a name or a file.
- * mk_ad_stats() sums a link's days inside a placement's run, so RoS August
- * and RoS September, which share a link, each show their own month.
+ * row per link per day, each with its four tags and its `mh_ad` when it had
+ * one. **Clicks belong to the link's four tags** (Nikki, 2026-12-04: "why
+ * are the clicks tied to the art file? We don't want that. They should be
+ * tied to the target url with UTMs so I can see the content tag"): a click
+ * counts for a link when its four tags are the link's, letter case aside,
+ * whatever file the link sits on and whether or not it carried an id. A link
+ * that has an `mh_ad` also counts the clicks that came in with that id (one
+ * the Digital Ads tool retagged, or a click that lost its tags on the way).
+ * Never by a name or a file. mk_ad_stats() sums a link's days inside a
+ * placement's run, so RoS August and RoS September, which share a link, each
+ * show their own month. Two ads with the same link in the same days each
+ * show its clicks: the tags are what tells links apart.
  *
  * Cache: CREATIVES_DIR/ads/ad_clicks.json (a page writes it, and Apache
  * cannot write /var/log/mh-marketing, where the cron-made caches are),
- * refreshed when it is older than fifteen minutes; the old copy is used when
+ * (the feed's rows, each with its tags) refreshed when it is older than fifteen minutes; the old copy is used when
  * the site does not answer. No database: agent.php includes it for the
  * Advertising tab.
  */
@@ -75,21 +83,42 @@ function mk_ad_retag(string $url, array $tags): string {
          . (isset($p['fragment']) ? '#' . $p['fragment'] : '');
 }
 
-/** True for a link the Digital Ads tool made: it carries the creative's id. */
+/** True for a link the Digital Ads tool made: it carries the file's id. */
 function mk_ad_link_is_ours(?string $url): bool {
-    return str_starts_with(mk_ad_link_key($url), 'ad:');
+    return mk_ad_link_id($url) > 0;
 }
 
-/** How the site files a link's clicks: "ad:123", or "utm:source|medium|campaign|content"; '' for a link with no tags. */
-function mk_ad_link_key(?string $url): string {
+/** A link's four tags as typed: ['utm_source' => 'vdn', 'utm_medium' => 'web', 'utm_campaign' => 'marquee', 'utm_content' => 'longlat']; '' for one it has not. */
+function mk_ad_link_tags(?string $url): array {
     $q = [];
     parse_str((string)parse_url((string)$url, PHP_URL_QUERY), $q);
-    if (isset($q['mh_ad']) && is_string($q['mh_ad']) && preg_match('/^[1-9][0-9]{0,8}$/', $q['mh_ad'])) return 'ad:' . (int)$q['mh_ad'];
     $t = [];
-    foreach (['utm_source', 'utm_medium', 'utm_campaign', 'utm_content'] as $k) $t[] = is_string($q[$k] ?? null) ? mb_substr(trim($q[$k]), 0, 100) : '';
-    return $t[0] === '' ? '' : 'utm:' . mb_strtolower(implode('|', $t));
+    foreach (['utm_source', 'utm_medium', 'utm_campaign', 'utm_content'] as $k) $t[$k] = is_string($q[$k] ?? null) ? mb_substr(trim($q[$k]), 0, 100) : '';
+    return $t;
 }
 
+/** A link's `mh_ad`, or 0. */
+function mk_ad_link_id(?string $url): int {
+    $q = [];
+    parse_str((string)parse_url((string)$url, PHP_URL_QUERY), $q);
+    return isset($q['mh_ad']) && is_string($q['mh_ad']) && preg_match('/^[1-9][0-9]{0,8}$/', $q['mh_ad']) ? (int)$q['mh_ad'] : 0;
+}
+
+/** Four tags as the counts are filed: "vdn|web|marquee|longlat", lower case. */
+function mk_ad_tags_key(array $t): string {
+    return mb_strtolower(implode('|', [(string)($t['utm_source'] ?? ''), (string)($t['utm_medium'] ?? ''), (string)($t['utm_campaign'] ?? ''), (string)($t['utm_content'] ?? '')]));
+}
+
+/**
+ * What a link's clicks are counted under: "utm:source|medium|campaign|content"
+ * (its tags, which is what tells one link from another), or "ad:123" for a
+ * link with an id and no tags; '' for a link with neither.
+ */
+function mk_ad_link_key(?string $url): string {
+    $t = mk_ad_link_tags($url);
+    if ($t['utm_source'] !== '') return 'utm:' . mk_ad_tags_key($t);
+    return ($id = mk_ad_link_id($url)) > 0 ? 'ad:' . $id : '';
+}
 /** The site's api/ad_clicks.php: AD_CLICKS_URL, else beside boards.php. */
 function mk_ad_clicks_url(): string {
     if (defined('AD_CLICKS_URL') && AD_CLICKS_URL !== '') return AD_CLICKS_URL;
@@ -100,9 +129,10 @@ function mk_ad_clicks_url(): string {
 }
 
 /**
- * The counts: ['ready' => bool, 'fetched' => unix time, 'links' => [key =>
- * [day => ['clicks', 'visitors', 'leads']]]], or null when there is no copy
- * at all. `ready` is false until the site's table exists.
+ * The counts: ['ready' => bool, 'fetched' => unix time, 'rows' => [['ad' =>
+ * id or null, 'utm' => "source|medium|campaign|content" in lower case, 'day',
+ * 'clicks', 'visitors', 'leads'], …]], or null when there is no copy at all.
+ * `ready` is false until the site's table exists.
  */
 function mk_ad_clicks(): ?array {
     static $memo = false;
@@ -110,7 +140,7 @@ function mk_ad_clicks(): ?array {
     $file = mk_ad_clicks_cache_file();
     $read = function () use ($file): ?array {
         $d = json_decode((string)@file_get_contents($file), true);
-        return is_array($d) && is_array($d['links'] ?? null) ? $d : null;
+        return is_array($d) && is_array($d['rows'] ?? null) ? $d : null;   // a copy from before 2026-12-04 has no rows: fetched again
     };
     $have = $read();
     if ($have && time() - (int)($have['fetched'] ?? 0) < AD_CLICKS_MAX_AGE) return $memo = $have;
@@ -133,18 +163,13 @@ function mk_ad_clicks(): ?array {
         error_log("ad clicks: {$url} answered HTTP {$code}; the last copy is used");
         return $memo = $have;
     }
-    $links = [];
+    $rows = [];
     foreach ($d['rows'] as $r) {
         if (!is_array($r) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($r['day'] ?? ''))) continue;
-        $key = ($r['ad_id'] ?? null) !== null
-             ? 'ad:' . (int)$r['ad_id']
-             : 'utm:' . mb_strtolower(implode('|', [(string)($r['utm_source'] ?? ''), (string)($r['utm_medium'] ?? ''), (string)($r['utm_campaign'] ?? ''), (string)($r['utm_content'] ?? '')]));
-        $day = &$links[$key][(string)$r['day']];
-        $day ??= ['clicks' => 0, 'visitors' => 0, 'leads' => 0];
-        foreach (['clicks', 'visitors', 'leads'] as $f) $day[$f] += max(0, (int)($r[$f] ?? 0));
-        unset($day);
+        $rows[] = ['ad' => ($r['ad_id'] ?? null) !== null ? (int)$r['ad_id'] : null, 'utm' => mk_ad_tags_key($r), 'day' => (string)$r['day'],
+                   'clicks' => max(0, (int)($r['clicks'] ?? 0)), 'visitors' => max(0, (int)($r['visitors'] ?? 0)), 'leads' => max(0, (int)($r['leads'] ?? 0))];
     }
-    $out = ['ready' => !empty($d['ready']), 'fetched' => time(), 'links' => $links];
+    $out = ['ready' => !empty($d['ready']), 'fetched' => time(), 'rows' => $rows];
     $tmp = $file . '.' . getmypid() . '.tmp';
     if (@file_put_contents($tmp, json_encode($out)) === false || !@rename($tmp, $file)) @unlink($tmp);
     else @chmod($file, 0664);
@@ -155,23 +180,48 @@ function mk_ad_clicks(): ?array {
  * What the site counted for these links between two dates (Y-m-d, either may
  * be null: no start = from the first click, no end = to today):
  * ['clicks', 'leads'], or null when none of the links carries tags or there
- * are no counts to read. A link named twice is counted once.
+ * are no counts to read. A click is counted once however many of the links
+ * it matches.
  */
 function mk_ad_stats(array $urls, ?string $from = null, ?string $to = null): ?array {
-    $keys = array_values(array_unique(array_filter(array_map('mk_ad_link_key', $urls), fn($k) => $k !== '')));
-    $feed = $keys ? mk_ad_clicks() : null;
+    return mk_ad_stats_sets([[$urls, $from, $to]]);
+}
+
+/**
+ * The same for several sets of links, each with its own dates ([[urls, from,
+ * to], …]): a click that fits more than one set is counted once. This is a
+ * month's total, where two ads may share one link.
+ */
+function mk_ad_stats_sets(array $sets): ?array {
+    $want = [];
+    foreach ($sets as $set) {
+        $utm = []; $ads = [];
+        foreach ((array)($set[0] ?? []) as $u) {
+            $t = mk_ad_link_tags((string)$u);
+            if ($t['utm_source'] !== '') $utm[mk_ad_tags_key($t)] = true;
+            if (($id = mk_ad_link_id((string)$u)) > 0) $ads[$id] = true;
+        }
+        if (!$utm && !$ads) continue;
+        $want[] = [$utm, $ads, !empty($set[1]) ? substr((string)$set[1], 0, 10) : null, !empty($set[2]) ? substr((string)$set[2], 0, 10) : null];
+    }
+    $feed = $want ? mk_ad_clicks() : null;
     if (!$feed || empty($feed['ready'])) return null;
-    $from = $from ? substr($from, 0, 10) : null;
-    $to   = $to   ? substr($to, 0, 10)   : null;
     $n = ['clicks' => 0, 'leads' => 0];
-    foreach ($keys as $k) {
-        foreach ($feed['links'][$k] ?? [] as $day => $c) {
-            if (($from !== null && $day < $from) || ($to !== null && $day > $to)) continue;
-            $n['clicks'] += (int)$c['clicks'];
-            $n['leads']  += (int)$c['leads'];
+    foreach ($feed['rows'] as $r) {
+        foreach ($want as [$utm, $ads, $from, $to]) {
+            if (($from !== null && $r['day'] < $from) || ($to !== null && $r['day'] > $to)) continue;
+            if (!isset($utm[$r['utm']]) && !($r['ad'] !== null && isset($ads[(int)$r['ad']]))) continue;
+            $n['clicks'] += (int)$r['clicks'];
+            $n['leads']  += (int)$r['leads'];
+            break;
         }
     }
     return $n;
+}
+
+/** A link's tags to read: "vdn / web / marquee / longlat" (a tag it has not is left out); '' for a link with none. */
+function mk_ad_tags_text(?string $url): string {
+    return implode(' / ', array_filter(mk_ad_link_tags($url), 'strlen'));
 }
 
 /** "42 clicks · 1 lead". */

@@ -666,12 +666,27 @@ of Site, Parallax and Aspen Daily News Impact, Leaderboard, Sticky Anchor.
   Art added by another page (ad_place.php) has no creative row yet: it is
   shown as one nameless piece and adopted on its first edit
   (`mkad_adopt_loose_art()`).
-- **Links and clicks: the contract with the site is unchanged.** Each file's
-  link carries `mh_ad` = its own `marketing_campaign_assets.id`
-  (`mkad_art_link()`: monthaus.com links only, typed tags kept, missing UTM
-  tags filled, `#section` kept last). A file with no link of its own uses its
-  art's link (`mkad_file_link()`). Two ads that share one link each show its
-  clicks; the month's total counts that link once.
+- **Clicks belong to the link's UTM tags, never to the art file**
+  (2026-12-04: "why are the clicks tied to the art file? We don't want
+  that. They should be tied to the target url with UTMs so I can see the
+  content tag and determine clicks"). A click counts for a link when its
+  four tags are the link's, letter case aside (`mk_ad_stats()`,
+  `mk_ad_stats_sets()` in inc/ad_clicks.php, which keeps the feed's rows
+  with their tags). So removing, replacing or re-adding a file changes no
+  count, and the link the paper runs is counted whether or not it has an id
+  on it. **`mkad_art_link()` adds no `mh_ad`** (monthaus.com links only,
+  typed tags kept, missing UTM tags filled, a pasted `mh_ad` taken off,
+  `#section` kept last); links saved before that day still carry one and are
+  left as the paper has them until the Link is changed, and a link with an
+  id also counts what came in with that id. A file with no link of its own
+  uses its art's link (`mkad_file_link()`). The month page prints each
+  art's link as its tags, content in dark ("vdn / web / marquee /
+  **longlat**"), with the clicks counted for those tags in the art's days
+  and Copy link; art whose files carry different tags has a row for each.
+  **Two ads with the same link each show its clicks** (the tags are what
+  tells links apart: a different content tag is how she separates them);
+  the month's total counts a click once. A link whose tags are not the ones
+  the paper runs shows 0: the cure is the Link, not the count.
 - **The link builder** (2026-12-03, "the UTM target URL builder ... as we
   have on the old version"): "Build with UTMs" beside every Link box opens
   agent.php's Target URL Builder under it (Destination: Homepage, Agent
@@ -684,14 +699,11 @@ of Site, Parallax and Aspen Daily News Impact, Leaderboard, Sticky Anchor.
   else the paper, `web`, the position and the art name. The listings are the
   chosen account's (`mkad_account_listings()` / `mkad_listings_map()`, found
   as agent.php finds them); the company's account has none, so Agent Listing
-  cannot be picked. Saving is unchanged: typed tags are kept and each file
-  gets its `mh_ad`.
-- **Copy link** on each piece of art in a month's row (2026-12-03) copies
-  the link its clicks are counted under: the first file's, which carries
-  that file's `mh_ad` (`mkad_creative_links()[0]`; the art's own link when
-  it has no files). Never offer the art's link without the id for an art
-  that has files: its clicks would be filed apart from the art. Each file's
-  own link stays on the paper's page.
+  cannot be picked. Saving: typed tags are kept and missing ones filled.
+- **Copy link** on each piece of art in a month's row (2026-12-03) is beside
+  the link's tags and clicks and copies that link (one row per set of tags:
+  `mkad_creative_links()`; the art's own link when it has no files). Each
+  file's own link stays on the paper's page.
 - **Copy to next month** (`mkad_copy_month()`): new rows with
   `copied_from_id`, the same who, dollars and who pays, the art still running
   at month end with files of its own and the SAME links (the paper changes
@@ -809,8 +821,8 @@ of Site, Parallax and Aspen Daily News Impact, Leaderboard, Sticky Anchor.
   position's size when it has only one and the art only one original; else
   the label as typed; else the file's name. Never a size read out of a file
   name. **A 2x file carries its original's link** (`mkad_pair_links()`,
-  run after every add and every Edit art save): one Target URL and one click
-  count per size, and `mh_ad` is the ORIGINAL file's id. Copy to next month
+  run after every add and every Edit art save): one Target URL per size.
+  Copy to next month
   carries `is_2x` (`mkad_copy_creative()`). `sql/ad_months_v6_2x.sql`
   (run 2026-12-03; `mkad_has_2x()` still guards for it) set the tick for
   the Vail Daily's positions. Files added before it, or through Other files,
@@ -5576,8 +5588,8 @@ the Advertising editor open with the ad and its link in place.
   `mk_ad_retag()`), mirrored to a shared placement's copies, and
   ad_place.php puts a filled box on an ad added later. An EMPTY box leaves
   that tag as each ad has it (its size, its address). A link she pasted or
-  tagged by hand is never rewritten. Clicks are counted by `mh_ad`, so a
-  retagged ad keeps its counts.
+  tagged by hand is never rewritten. A link with `mh_ad` also counts the
+  clicks that came in with that id, so a retagged ad keeps its counts.
 - **The counts.** The website records every tagged landing and ties a lead
   to its click (site `webroot/_ads.php`); `mk_ad_clicks()` reads the site's
   `api/ad_clicks.php` (Bearer AGENT_SYNC_TOKEN, beside boards.php), one row
@@ -5585,9 +5597,10 @@ the Advertising editor open with the ad and its link in place.
   (a page writes it; Apache cannot write /var/log/mh-marketing). agent.php
   shows "N clicks · M leads" on a placement's Target URL, on each creative
   that has a link of its own, and beside the Creatives heading (every link
-  on the placement, each once). **A link is matched by record**: by `mh_ad`
-  when it has one, else by its four tags exactly, so the ads tagged by hand
-  before this are counted too. **Counted inside the placement's run**
+  on the placement, each once). **A link is matched by its four tags**
+  (since 2026-12-04; letter case aside), and one that has `mh_ad` also by
+  that id; a click is counted once however many of the links it fits.
+  **Counted inside the placement's run**
   (start to end date; no dates = everything): RoS August and RoS September
   share a link and each shows its own month. Nothing is shown for a link
   with no tags, or while the site's table does not exist (`ready` false).
