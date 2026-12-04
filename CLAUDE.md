@@ -746,6 +746,23 @@ of Site, Parallax and Aspen Daily News Impact, Leaderboard, Sticky Anchor.
   Updated tag on each ticked ad. One time (`$now`) is printed in the email
   and stored, so both say the same minute. Posted keys that are not this
   paper's this month are dropped.
+- **Original and 2x** (2026-12-03: the Vail Daily "requires two sizes
+  (desktop and mobile) for the Marquee, 2x and original of all"). A position
+  says so with the "Original and 2x" tick on Buys
+  (`marketing_ad_buys.want_2x`); its art form then has two file boxes per
+  size, `art[size]` and `art2[size]` ("970x250", "970x250 2x"), and a file
+  from the second is marked `marketing_campaign_assets.is_2x`. **Which file
+  is the 2x is the box she chose, never a "_2x" in a file name.**
+  `mkad_file_rows()` pairs an art's files by size (label); the paper's page
+  draws one row per size with Original and 2x under Download Ad File and
+  View Ad, and "2x to come" / "Original to come" where a ticked position has
+  only one. **A 2x file carries its original's link** (`mkad_pair_links()`,
+  run after every add and every Edit art save): one Target URL and one click
+  count per size, and `mh_ad` is the ORIGINAL file's id. Copy to next month
+  carries `is_2x` (`mkad_copy_creative()`). `sql/ad_months_v6_2x.sql`
+  (`mkad_has_2x()`): before it has run nothing changes; it sets the tick for
+  the Vail Daily's positions. Files added before it, or through Other files,
+  are plain files however they are named.
 - **Times on the paper's page are Mountain time** (`mkad_when_mt()`): the
   database and PHP are UTC, and until 2026-12-03 "Updated ..." printed UTC.
 - **A share** (percent and impressions) is shown only for a position bought
@@ -760,7 +777,7 @@ of Site, Parallax and Aspen Daily News Impact, Leaderboard, Sticky Anchor.
   months; print and other ads are not on the month page; the agent portal
   lists one row per month (no grouping); no report across months.
 
-Before changing any of it: `php tests/test_ad_months.php` (190 assertions,
+Before changing any of it: `php tests/test_ad_months.php` (199 assertions,
 loads the real functions) and `php tests/test_campaign_billing.php`. To try
 the pages without touching live data (how it was tested, uploads included):
 on the server, a private MariaDB under /tmp (`mariadbd --no-defaults

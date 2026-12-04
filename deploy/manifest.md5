@@ -6,8 +6,8 @@
 2e6249b56be06a53afc70196d8237e19  ad_place.php
 568c9320faac600845db927aa32d99c9  ad_render.php
 8738cfc0a2395dbb5262945d7087cd65  ad_saved.php
-2a18f004bb9de776275db1c078a4dbab  ad_sheet.php
-17c2509b5e793cb182d15199dec32790  advertising.php
+f8e80c0a46c7fd560d4884ece296a620  ad_sheet.php
+4bcb51afaab46d1eaa27907e5630ff7c  advertising.php
 e653b6e817f77c5f7e8fdeb55838721f  agent.php
 b278395dc9903412ae848a37189d7ebe  agents.php
 cb8922862f6e9f15fa755bffd4807a61  anyprop_debug.php
@@ -57,7 +57,7 @@ f32e288def93742e583d55fb02ab9b18  forgot-password.php
 8cf7fab783d903989871994744bd76a0  inc/_onboarding.php
 1416650f629297e360a8ec92e459e0a8  inc/accounting_mail.php
 bad6ced8f991c5f440d5da38b6b109d6  inc/ad_clicks.php
-9ffffa712ca1c7a53cda7d371e730d65  inc/ad_months.php
+343bd458e4c80f3bf870825f19c1d7fb  inc/ad_months.php
 483abf8b5c660ab454647aa9426feb5f  inc/admin_tool_shell.php
 bb552c12f35e38e35ae816b1f16b7ccc  inc/ads.php
 c2ade751f77eb8ec7d09b98a1bc4584e  inc/ads_body.php

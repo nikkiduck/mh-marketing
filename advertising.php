@@ -90,6 +90,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $f = ['name' => $name, 'sold_by' => $sold, 'weekdays' => $days !== '' ? $days : null, 'rate' => $rate, 'impressions' => $sold === 'month' ? $imp : null,
                   'sizes' => $sizes !== '' ? mb_substr($sizes, 0, 255) : null];
             if ($has_qty) $f['qty'] = max(1, (int)$p('qty'));
+            if (mkad_has_2x($conn)) $f['want_2x'] = isset($_POST['want_2x']) ? 1 : 0;   // sql/ad_months_v6_2x.sql
             if ($action === 'buy_add') {
                 $r = $conn->query("SELECT COALESCE(MAX(sort_order), 0) + 10 FROM marketing_ad_buys WHERE platform = '" . $conn->real_escape_string($plat) . "'");
                 mkad_insert($conn, 'marketing_ad_buys', $f + ['platform' => $plat, 'sort_order' => (int)($r ? $r->fetch_row()[0] : 10)]);
@@ -160,7 +161,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($action === 'slot_add' || $action === 'slot_set') {
             $buy = $buys[(int)$p('buy_id')] ?? null;
             if (!$buy) $flash(false, 'That position was not found.', $back);
-            $files = $action === 'slot_add' ? array_merge(mkad_posted_files('art'), mkad_posted_files('more')) : [];
+            $files = $action === 'slot_add' ? array_merge(mkad_posted_files('art'), mkad_posted_files('art2', true), mkad_posted_files('more')) : [];
             if ($action === 'slot_set' && ($cur = mkad_slots($conn, 'c.id = ' . (int)$p('cid'))[(int)$p('cid')] ?? null)) $buy = mkad_form_terms($buy, $cur);
             $conn->begin_transaction();
             [$cid, $why] = mkad_slot_save($conn, $buy, $ym, $_POST, mkad_accounts($conn), $action === 'slot_set' ? (int)$p('cid') : 0);
@@ -191,7 +192,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         // ── Art: add it, or replace what is running from a day on ──
         if ($action === 'cr_add') {
-            $files = array_merge(mkad_posted_files('art'), mkad_posted_files('more'));
+            $files = array_merge(mkad_posted_files('art'), mkad_posted_files('art2', true), mkad_posted_files('more'));
             $name  = mb_substr($p('cr_name'), 0, 160);
             if (!$files) $flash(false, 'Choose the art files.', $here);
             $replace = isset($_POST['replace']);
@@ -262,9 +263,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     mkad_update($conn, 'marketing_campaign_assets', $aid, ['target_url' => $url !== '' ? $url : null]);
                 }
             }
-            $files = array_merge(mkad_posted_files('art'), mkad_posted_files('more'));
+            $files = array_merge(mkad_posted_files('art'), mkad_posted_files('art2', true), mkad_posted_files('more'));
             $why = $files ? mkad_add_art($conn, $slot, $buy, $crid, $name, $link, $files) : '';
             if ($why !== '') { $conn->rollback(); $flash(false, $why, $here); }
+            mkad_pair_links($conn, $cid, $crid);          // a 2x file keeps its original's link, whatever changed above
             $conn->commit();
             $flash(true, 'Saved.', $here);
         }
@@ -411,7 +413,8 @@ if ($view === 'buys') {
     /** A buy's form fields. $b: the row, or [] for a new one. */
     $week_ok = mk_enum_has($conn, 'marketing_ad_buys', 'sold_by', 'week');      // sql/ad_months_v2_week.sql
     $qty_ok  = mk_column_exists($conn, 'marketing_ad_buys', 'qty');           // sql/ad_months_v3_qty.sql
-    $buy_fields = function (array $b, string $n) use ($e, $outlets, $day_names, $week_ok, $qty_ok): string {
+    $x2_ok   = mkad_has_2x($conn);                                              // sql/ad_months_v6_2x.sql
+    $buy_fields = function (array $b, string $n) use ($e, $outlets, $day_names, $week_ok, $qty_ok, $x2_ok): string {
         $sold = (string)($b['sold_by'] ?? 'day');
         $on   = mkad_weekdays($b['weekdays'] ?? '');
         ob_start(); ?>
@@ -440,6 +443,7 @@ if ($view === 'buys') {
         </div>
         <div class="av-row">
           <label class="grow">Art sizes <input type="text" name="sizes" maxlength="255" value="<?= $e($b['sizes'] ?? '') ?>" placeholder="970x250, 320x50" autocomplete="off"></label>
+          <?php if ($x2_ok): ?><label class="tick"><input type="checkbox" name="want_2x" value="1"<?= !empty($b['want_2x']) ? ' checked' : '' ?>> Original and 2x</label><?php endif; ?>
           <?php if ($b): ?><label class="tick"><input type="checkbox" name="is_active" value="1"<?= !empty($b['is_active']) ? ' checked' : '' ?>> Still buying</label><?php endif; ?>
         </div>
         <?php return (string)ob_get_clean();
@@ -575,6 +579,9 @@ $art_fields = function (array $buy, string $name = '', string $link = '', bool $
       <div class="av-row">
         <?php foreach ($buy_sizes($buy) as $sz): ?>
         <label><?= $e($sz) ?> <input type="file" name="art[<?= $e($sz) ?>]" accept=".jpg,.jpeg,.png,.gif,.pdf"></label>
+        <?php if (!empty($buy['want_2x'])): /* this paper wants the original and the 2x of each size */ ?>
+        <label><?= $e($sz) ?> 2x <input type="file" name="art2[<?= $e($sz) ?>]" accept=".jpg,.jpeg,.png,.gif,.pdf"></label>
+        <?php endif; ?>
         <?php endforeach; ?>
         <label><?= $buy_sizes($buy) ? 'Other files' : 'Art files' ?> <input type="file" name="more[]" multiple accept=".jpg,.jpeg,.png,.gif,.pdf"></label>
       </div>
@@ -789,7 +796,7 @@ $money_fields = function (array $buy, ?array $s, ?float $left = null) use ($e, $
             <span class="nm"><?= $e(trim((string)($cr['name'] ?? '')) !== '' ? $cr['name'] : 'Art') ?></span><?php if ($w && !$whole): ?><span class="when"><?= $e(mkad_window_words($w)) ?></span><?php elseif (!$w): ?><span class="when">did not run</span><?php endif; ?>
             <div class="av-files">
               <?php foreach ($cr['assets'] as $a):
-                  $fl = trim((string)($a['label'] ?? '')) !== '' && $a['label'] !== 'Ad file' ? (string)$a['label'] : (string)($a['image_orig_name'] ?? 'File'); ?>
+                  $fl = mkad_file_label($a); ?>
               <?php if (!empty($a['image_file'])): ?><a class="av-file" href="creative.php?asset=<?= (int)$a['id'] ?>" target="_blank" rel="noopener"><?= $e($fl) ?></a>
               <?php elseif (trim((string)($a['file_url'] ?? '')) !== ''): ?><a class="av-file" href="<?= $e($a['file_url']) ?>" target="_blank" rel="noopener"><?= $e($fl) ?></a>
               <?php else: ?><span class="av-file"><?= $e($fl) ?></span><?php endif; ?>
@@ -846,7 +853,7 @@ $money_fields = function (array $buy, ?array $s, ?float $left = null) use ($e, $
                 <label>From <input type="date" name="run_from" value="<?= $e($cr['run_from'] ?? '') ?>" min="<?= $e($first) ?>" max="<?= $e($last) ?>"></label>
                 <label>To <input type="date" name="run_to" value="<?= $e($cr['run_to'] ?? '') ?>" min="<?= $e($first) ?>" max="<?= $e($last) ?>"></label>
                 <?php foreach ($cr['assets'] as $a):
-                    $fl = trim((string)($a['label'] ?? '')) !== '' && $a['label'] !== 'Ad file' ? (string)$a['label'] : (string)($a['image_orig_name'] ?? 'File'); ?>
+                    $fl = mkad_file_label($a); ?>
                 <label class="tick"><input type="checkbox" name="drop[]" value="<?= (int)$a['id'] ?>"> Remove <?= $e($fl) ?></label>
                 <?php endforeach; ?>
               </div>

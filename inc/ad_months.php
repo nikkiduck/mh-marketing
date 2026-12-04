@@ -520,30 +520,85 @@ function mkad_slot_save(mysqli $conn, array $buy, string $ym, array $in, array $
 }
 
 /** The uploaded files of one form field, flat: [['size' => key or '', 'tmp', 'name', 'error']]. `art[970x250]` gives size 970x250; `more[]` gives ''. */
-function mkad_posted_files(string $field): array {
+function mkad_posted_files(string $field, bool $x2 = false): array {
     $F = $_FILES[$field] ?? null;
     if (!is_array($F) || !isset($F['name'])) return [];
     $out = [];
     if (!is_array($F['name'])) {
-        if ((int)$F['error'] !== UPLOAD_ERR_NO_FILE) $out[] = ['size' => '', 'tmp' => (string)$F['tmp_name'], 'name' => (string)$F['name'], 'error' => (int)$F['error']];
+        if ((int)$F['error'] !== UPLOAD_ERR_NO_FILE) $out[] = ['size' => '', 'tmp' => (string)$F['tmp_name'], 'name' => (string)$F['name'], 'error' => (int)$F['error'], 'x2' => $x2];
         return $out;
     }
     foreach ($F['name'] as $k => $name) {
         if (is_array($name)) continue;
         $err = (int)($F['error'][$k] ?? UPLOAD_ERR_NO_FILE);
         if ($err === UPLOAD_ERR_NO_FILE) continue;
-        $out[] = ['size' => is_int($k) ? '' : mb_substr(trim((string)$k), 0, 80), 'tmp' => (string)($F['tmp_name'][$k] ?? ''), 'name' => (string)$name, 'error' => $err];
+        $out[] = ['size' => is_int($k) ? '' : mb_substr(trim((string)$k), 0, 80), 'tmp' => (string)($F['tmp_name'][$k] ?? ''), 'name' => (string)$name, 'error' => $err, 'x2' => $x2];
     }
     return $out;
 }
 
+// ── Original and 2x ────────────────────────────────────────────────────────
+// The Vail Daily wants every size as the original and at 2x (Nikki,
+// 2026-12-03). A position says so (marketing_ad_buys.want_2x, the "Original
+// and 2x" tick on Buys); its art form then has a second box per size, and a
+// file from that box is marked marketing_campaign_assets.is_2x. Which file is
+// the 2x is what she chose in the form, never read from a file name. A 2x
+// file is the same ad as its original, so it carries the original's link:
+// one link, and one click count, per size. sql/ad_months_v6_2x.sql.
+
+/** True once sql/ad_months_v6_2x.sql has run. */
+function mkad_has_2x(mysqli $conn): bool {
+    return mk_column_exists($conn, 'marketing_campaign_assets', 'is_2x') && mk_column_exists($conn, 'marketing_ad_buys', 'want_2x');
+}
+
+/** A file's name on screen: its size or label, else the name it was uploaded with; "2x" after it for a 2x file unless $plain. */
+function mkad_file_label(array $a, bool $plain = false): string {
+    $l  = trim((string)($a['label'] ?? ''));
+    $fl = $l !== '' && $l !== 'Ad file' ? $l : (trim((string)($a['image_orig_name'] ?? '')) !== '' ? (string)$a['image_orig_name'] : 'File');
+    return $fl . (!$plain && !empty($a['is_2x']) ? ' 2x' : '');
+}
+
+/**
+ * An art's files as the rows the paper sees: [['file' => the original or
+ * null, 'x2' => its 2x or null], …]. A 2x file sits with the first original
+ * of the same size that has none yet; with no original it is a row alone.
+ */
+function mkad_file_rows(array $assets): array {
+    $rows = []; $by = [];
+    $key  = fn(array $a) => strtolower(trim((string)($a['label'] ?? '')));
+    foreach ($assets as $a) {
+        if (!empty($a['is_2x'])) continue;
+        $rows[] = ['file' => $a, 'x2' => null];
+        if ($key($a) !== '') $by[$key($a)][] = count($rows) - 1;
+    }
+    foreach ($assets as $a) {
+        if (empty($a['is_2x'])) continue;
+        $hit = null;
+        foreach ($by[$key($a)] ?? [] as $i) if ($rows[$i]['x2'] === null) { $hit = $i; break; }
+        if ($hit !== null) $rows[$hit]['x2'] = $a; else $rows[] = ['file' => null, 'x2' => $a];
+    }
+    return $rows;
+}
+
+/** Give every 2x file of art $crid its original's link. */
+function mkad_pair_links(mysqli $conn, int $cid, int $crid): void {
+    if ($crid <= 0 || !mkad_has_2x($conn)) return;
+    $r = $conn->query("SELECT * FROM marketing_campaign_assets WHERE campaign_id = {$cid} AND creative_id = {$crid} ORDER BY id");
+    foreach (mkad_file_rows($r ? $r->fetch_all(MYSQLI_ASSOC) : []) as $row) {
+        if (!$row['file'] || !$row['x2'] || (string)$row['x2']['target_url'] === (string)$row['file']['target_url']) continue;
+        mkad_update($conn, 'marketing_campaign_assets', (int)$row['x2']['id'], ['target_url' => $row['file']['target_url']]);
+    }
+}
+
 /**
  * Store uploaded files as the art of creative $crid on month ad $slot, each
- * with its own tagged link. Returns '' or what was wrong (files already
- * stored by this call are removed again).
+ * with its own tagged link (a 2x file then takes its original's:
+ * mkad_pair_links()). Returns '' or what was wrong (files already stored by
+ * this call are removed again).
  */
 function mkad_add_art(mysqli $conn, array $slot, array $buy, int $crid, string $name, string $link, array $files): string {
     $made = [];
+    $can2 = mkad_has_2x($conn);
     $fail = function (string $why) use (&$made, $conn) {
         foreach ($made as [$aid, $f, $t]) { $conn->query("DELETE FROM marketing_campaign_assets WHERE id = " . (int)$aid); mk_delete_creative_files($f, $t); }
         return $why;
@@ -560,13 +615,14 @@ function mkad_add_art(mysqli $conn, array $slot, array $buy, int $crid, string $
                 'campaign_id' => (int)$slot['id'], 'label' => $up['size'] !== '' ? $up['size'] : null, 'file_url' => '', 'file_type' => 'file',
                 'image_file' => $st['file'], 'image_orig_name' => $st['orig'], 'image_thumb' => $st['thumb'], 'image_uploaded_at' => date('Y-m-d H:i:s'),
                 'creative_id' => $crid,
-            ]);
+            ] + ($can2 && !empty($up['x2']) && $up['size'] !== '' ? ['is_2x' => 1] : []));
         } catch (Throwable $e) { mk_delete_creative_files($st['file'], $st['thumb']); return $fail('The file could not be saved.'); }
         $made[] = [$aid, $st['file'], $st['thumb']];
         $url = mkad_art_link($link, (string)$slot['platform'], $up['size'] !== '' ? $up['size'] : (string)$buy['name'], $name, $aid);
         if (strlen($url) > 500) return $fail('That link is too long (500 characters at most).');
         if ($url !== '') mkad_update($conn, 'marketing_campaign_assets', $aid, ['target_url' => $url]);
     }
+    mkad_pair_links($conn, (int)$slot['id'], $crid);
     return '';
 }
 
@@ -619,7 +675,7 @@ function mkad_copy_creative(mysqli $conn, array $cr, int $to_cid, bool $dates = 
     ]);
     foreach ($cr['assets'] as $a) {
         $aid = mk_copy_asset_row($conn, $a, $to_cid);
-        if ($aid > 0) $conn->query("UPDATE marketing_campaign_assets SET creative_id = {$crid} WHERE id = {$aid}");
+        if ($aid > 0) $conn->query("UPDATE marketing_campaign_assets SET creative_id = {$crid}" . (!empty($a['is_2x']) ? ', is_2x = 1' : '') . " WHERE id = {$aid}");
     }
 }
 
