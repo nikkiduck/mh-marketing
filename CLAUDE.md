@@ -687,6 +687,15 @@ of Site, Parallax and Aspen Daily News Impact, Leaderboard, Sticky Anchor.
   tells links apart: a different content tag is how she separates them);
   the month's total counts a click once. A link whose tags are not the ones
   the paper runs shows 0: the cure is the Link, not the count.
+- **A tab per paper on the month page** (2026-12-04: "It's visually
+  confusing to scroll down through all the VD to see the ADN ads"). Each
+  paper's part of the page is a `section.av-pane` (`id="paper-{key}"`);
+  the tabs are the papers' names in the heading type and the paper's own
+  heading is hidden under them. A script shows one paper: the one holding
+  the row the address points at (`#slot-N`, `#buy-N` after a save), else the
+  one last looked at (sessionStorage `mhAdPaper`), else the first. With one
+  paper, or without the script, there are no tabs and every paper is shown.
+  The month's totals above the tabs stay for all papers. Buys has no tabs.
 - **Other links with clicks** (2026-12-04, "Yes, add it"): under each
   paper's positions, the tagged links that got clicks in the month and that
   no ad on the page uses, most clicks first (`mk_ad_other_links()`): an old

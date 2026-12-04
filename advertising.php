@@ -330,6 +330,14 @@ $css = '
     .av-paper { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:28px 0 10px; }
     .av-paper h3 { font-family:"Cormorant Garamond",Georgia,serif; font-weight:500; font-size:26px; margin:0; color:#1f242c; flex:1; }
     .av-paper form { margin:0; }
+    /* A tab per paper, in the heading type of the papers; the heading of each paper is then not repeated under it. */
+    .av-tabs { display:none; gap:26px; flex-wrap:wrap; margin:26px 0 0; border-bottom:1px solid #dfe3e8; }
+    .av-tabs.on { display:flex; }
+    .av-tab { font-family:"Cormorant Garamond",Georgia,serif; font-weight:500; font-size:26px; line-height:1.2; color:#8a94a3; background:none; border:0; border-bottom:3px solid transparent; margin:0 0 -1px; padding:0 2px 8px; cursor:pointer; }
+    .av-tab:hover { color:#4a5566; }
+    .av-tab.on { color:#1f242c; border-bottom-color:#4a5566; }
+    .av-pane.tabbed .av-paper { margin-top:16px; justify-content:flex-end; min-height:0; }
+    .av-pane.tabbed .av-paper h3 { display:none; }
     .av-sent { font-size:13px; color:#6b7a8f; }
     .av-send { margin:0 0 14px; }
     .av-send .av-row { margin:0; }
@@ -761,6 +769,21 @@ $money_fields = function (array $buy, ?array $s, ?float $left = null) use ($e, $
     <div class="av-box"><p class="av-empty" style="margin:0;">No positions yet. <a href="advertising.php?view=buys&amp;m=<?= $e($ym) ?>">Add the first on Buys.</a></p></div>
     <?php endif; ?>
 
+    <?php // A tab per paper (Nikki, 2026-12-04: "It's visually confusing to scroll down through all the VD to see the
+          // ADN ads"). The papers are the ones drawn below; with one paper there are no tabs. The script under the
+          // loop shows one paper at a time; without it every paper is shown, one under the other, as before.
+          $paper_tabs = [];
+          foreach ($outlets as $plat => $label) {
+              if (array_filter($buys, fn($b) => $b['platform'] === $plat && (!empty($b['is_active']) || !empty($by_buy[(int)$b['id']])))) $paper_tabs[$plat] = $label;
+          }
+          if (count($paper_tabs) > 1): ?>
+    <div class="av-tabs" role="tablist">
+      <?php foreach ($paper_tabs as $plat => $label): ?>
+      <button type="button" class="av-tab" role="tab" data-paper="<?= $e($plat) ?>" aria-controls="paper-<?= $e($plat) ?>"><?= $e($label) ?></button>
+      <?php endforeach; ?>
+    </div>
+    <?php endif; ?>
+
     <?php foreach ($outlets as $plat => $label):
         // A position shows while it is being bought, or when it has ads this month.
         $mine = array_filter($buys, fn($b) => $b['platform'] === $plat && (!empty($b['is_active']) || !empty($by_buy[(int)$b['id']])));
@@ -772,6 +795,7 @@ $money_fields = function (array $buy, ?array $s, ?float $left = null) use ($e, $
         $pslots = []; foreach ($mine as $b_id => $_b) $pslots += $by_buy[(int)$b_id] ?? [];
         $upd_items = mkad_update_items($mine, $pslots);
         $upd_on    = array_map('strval', mkad_changed_since($upd_items, $sent['sent_at'])); ?>
+    <section class="av-pane" id="paper-<?= $e($plat) ?>" data-paper="<?= $e($plat) ?>">
     <div class="av-paper">
       <h3><?= $e($label) ?></h3>
       <?php if ($has_ads): ?>
@@ -960,8 +984,36 @@ $money_fields = function (array $buy, ?array $s, ?float $left = null) use ($e, $
       <?php endforeach; ?>
     </div>
     <?php endif; ?>
+    </section>
     <?php endforeach; ?>
 
+    <script>
+    (function () {
+      // The paper tabs: one paper shown at a time. Which one: the paper holding the row the address points at
+      // (#slot-N after a save), else the one last looked at in this browser tab, else the first.
+      var tabs = [].slice.call(document.querySelectorAll('.av-tab')), panes = [].slice.call(document.querySelectorAll('.av-pane'));
+      if (tabs.length < 2) return;
+      document.querySelector('.av-tabs').classList.add('on');
+      panes.forEach(function (p) { p.classList.add('tabbed'); });
+      function show(paper) {
+        panes.forEach(function (p) { p.hidden = p.getAttribute('data-paper') !== paper; });
+        tabs.forEach(function (t) { var on = t.getAttribute('data-paper') === paper; t.classList.toggle('on', on); t.setAttribute('aria-selected', on ? 'true' : 'false'); });
+        try { sessionStorage.setItem('mhAdPaper', paper); } catch (e) {}
+      }
+      function ofHash() {
+        var el = null;
+        try { el = location.hash.length > 1 ? document.getElementById(decodeURIComponent(location.hash.slice(1))) : null; } catch (e) {}
+        var pane = el && el.closest ? el.closest('.av-pane') : null;
+        return pane ? pane.getAttribute('data-paper') : '';
+      }
+      var first = ofHash();
+      if (!first) { try { first = sessionStorage.getItem('mhAdPaper') || ''; } catch (e) {} }
+      if (!panes.some(function (p) { return p.getAttribute('data-paper') === first; })) first = tabs[0].getAttribute('data-paper');
+      show(first);
+      tabs.forEach(function (t) { t.addEventListener('click', function () { show(t.getAttribute('data-paper')); }); });
+      window.addEventListener('hashchange', function () { var p = ofHash(); if (p) show(p); });
+    })();
+    </script>
     <script>
     (function () {
       // Who pays: the company's own account has no choice to make; Split shows the two amounts.
