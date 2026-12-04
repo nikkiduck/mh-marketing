@@ -325,8 +325,8 @@ $us = [
 $ui = mkad_update_items($ub, $us, '2026-12-20');
 ok('in the order of the positions, art by art; art outside the month and another paper left out', array_map('strval', array_keys($ui)), ['s17', 'c7', 'c11', 's27']);
 ok('named for the position and the art', mkad_update_label($ui['c7']), 'Marquee · Marquee: Wed');
-ok('files with no art name are named for who', mkad_update_label($ui['s17']), 'Leaderboard · Weber Boxer Group');
-ok('an ad with art to come too', [mkad_update_label($ui['s27']), $ui['s27']['state']], ['Sticky Anchor · Jackson Horn', 'none']);
+ok('files with no art name are named for the position alone, never who', mkad_update_label($ui['s17']), 'Leaderboard');
+ok('an ad with art to come too', [mkad_update_label($ui['s27']), $ui['s27']['state']], ['Sticky Anchor', 'none']);
 ok('replaced art has ended, its replacement is running', [$ui['c7']['state'], $ui['c11']['state']], ['past', 'now']);
 ok('art changed when its newest file arrived', $ui['c11']['changed'], '2026-12-04 02:00:00');
 ok('nameless files by their upload', $ui['s17']['changed'], '2026-12-02 18:05:00');
@@ -356,5 +356,22 @@ ok('files with no 2x are as they were', $ids(mkad_file_rows([$fa, $fb, $fe])), [
 ok('a file is named for its size, the 2x says so', [mkad_file_label($fa), mkad_file_label($fc), mkad_file_label($fc, true)], ['970x250', '970x250 2x', '970x250']);
 ok('with no size, by the name it was uploaded with', mkad_file_label($fe), 'MH_LongLat_Vail-970x250_2x.jpg');
 ok('a row of mkad_posted_files() says which box it came from', array_column((function () { $_FILES = ['art2' => ['name' => ['970x250' => 'a.jpg'], 'tmp_name' => ['970x250' => '/tmp/x'], 'error' => ['970x250' => 0]]]; return mkad_posted_files('art2', true); })(), 'x2', 'size'), ['970x250' => true]);
+echo "\nThe paper's page: names and sizes\n";
+$pb = ['name' => 'Marquee', 'sold_by' => 'day'];
+ok('the Ad name, then the art name', mkad_paper_names($pb, ['name' => 'MH Corporate LongLat', 'unit_weekday' => 3], 'Marquee: Wed'), ['MH Corporate LongLat', 'Marquee: Wed']);
+ok('an automatic Ad name is left out', mkad_paper_names($pb, ['name' => 'Marquee Wednesday', 'unit_weekday' => 3], 'Marquee: Wed'), ['Marquee: Wed']);
+ok('a name that is only the position is left out', mkad_paper_names(['name' => 'Impact', 'sold_by' => 'week'], ['name' => 'MH Corporate LongLat', 'unit_weekday' => null], 'impact'), ['MH Corporate LongLat']);
+ok('the same text once', mkad_paper_names(['name' => 'Leaderboard', 'sold_by' => 'month'], ['name' => 'Clarendon Leaderboard'], 'Clarendon Leaderboard'), ['Clarendon Leaderboard']);
+ok('nothing typed: no name', mkad_paper_names(['name' => 'Leaderboard', 'sold_by' => 'month'], ['name' => 'Leaderboard'], ''), []);
+ok('an ad with art to come goes by its Ad name', mkad_paper_names(['name' => 'Sticky Anchor', 'sold_by' => 'month'], ['name' => 'Sticky Anchor / Sneaker']), ['Sticky Anchor / Sneaker']);
+ok('a send names the ad as the paper reads it', mkad_update_label(['position' => 'Marquee', 'who' => 'Mont Haus Corporate', 'name' => 'Marquee: Wed', 'names' => ['MH Corporate LongLat', 'Marquee: Wed']]), 'Marquee · MH Corporate LongLat · Marquee: Wed');
+$two = ['970x250', '320x50'];
+ok('a size, and its 2x', [mkad_size_text($fa, $two), mkad_size_text($fc, $two)], ['970x250', '970x250 @ 2x']);
+ok('a file with no size, in a position with two: the name it was uploaded with', mkad_size_text($fe, $two, true), 'MH_LongLat_Vail-970x250_2x.jpg');
+ok('a position with one size: that size, whatever the file was called', mkad_size_text(['label' => '30 Smith Hill', 'image_orig_name' => 'a.gif'], ['728x90'], true), '728x90');
+ok('but not when the art has several files', mkad_size_text(['label' => '30 Smith Hill', 'image_orig_name' => 'a.gif'], ['728x90'], false), '30 Smith Hill');
+ok('a position with no sizes: the label as typed', mkad_size_text(['label' => 'Foreground'], [], true), 'Foreground');
+ok('no label, no sizes: the file name', mkad_size_text(['label' => null, 'image_orig_name' => 'x_1920x400.jpg'], [], true), 'x_1920x400.jpg');
+
 echo "\n{$pass} passed, {$fail} failed\n";
 exit($fail ? 1 : 0);

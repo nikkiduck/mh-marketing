@@ -559,6 +559,43 @@ function mkad_file_label(array $a, bool $plain = false): string {
 }
 
 /**
+ * A file's size as the paper's page prints it (Nikki, 2026-12-04: a Size
+ * column, "970x250", then "970x250 @ 2x"). Its label when that is one of the
+ * position's sizes ($sizes, as typed on Buys); else the position's size when
+ * it has only one and the art has only this original ($alone); else the
+ * label as it was typed; else the name the file was uploaded with. Never a
+ * size read out of a file name.
+ */
+function mkad_size_text(array $a, array $sizes, bool $alone = false): string {
+    $l = trim((string)($a['label'] ?? ''));
+    if ($l === 'Ad file') $l = '';
+    $hit = '';
+    foreach ($sizes as $s) if ($l !== '' && strcasecmp(trim((string)$s), $l) === 0) { $hit = trim((string)$s); break; }
+    if ($hit === '' && $alone && count($sizes) === 1) $hit = trim((string)$sizes[0]);
+    if ($hit === '') $hit = $l !== '' ? $l : (trim((string)($a['image_orig_name'] ?? '')) !== '' ? (string)$a['image_orig_name'] : 'File');
+    return $hit . (!empty($a['is_2x']) ? ' @ 2x' : '');
+}
+
+/**
+ * The names an ad's art goes by on the paper's page and in a send: the Ad
+ * name (the ad's Edit form), then the art's own when it says something more.
+ * Until 2026-12-04 only the art's name was printed, so a changed Ad name
+ * showed nowhere (Nikki: "The Ad Name isn't updating when I change and hit
+ * save"). A name that is only the position's, or the ad's automatic one
+ * (mkad_slot_name()), is left out, and the same text is not printed twice.
+ * Never who the ad is for: the paper is not told (Nikki, 2026-12-04).
+ */
+function mkad_paper_names(array $buy, array $slot, string $art = ''): array {
+    $same = fn(string $a, string $b) => $a !== '' && strcasecmp($a, trim($b)) === 0;
+    $pos  = trim((string)($buy['name'] ?? ''));
+    $ad   = trim((string)($slot['name'] ?? ''));
+    if ($same($ad, $pos) || $same($ad, mkad_slot_name(['name' => $pos] + $buy, $slot['unit_weekday'] ?? null))) $ad = '';
+    $art  = trim($art);
+    if ($same($art, $pos) || $same($art, $ad)) $art = '';
+    return array_values(array_filter([$ad, $art], 'strlen'));
+}
+
+/**
  * An art's files as the rows the paper sees: [['file' => the original or
  * null, 'x2' => its 2x or null], …]. A 2x file sits with the first original
  * of the same size that has none yet; with no original it is a row alone.
@@ -899,7 +936,8 @@ function mkad_creative_changed(array $cr): string {
 /**
  * What a send can point at, from one paper's positions ($buys, id => row)
  * and its month ads ($slots, as mkad_slots()), in the order of the page:
- * [key => buy_id, position, who, name (the art's, '' for none), changed
+ * [key => buy_id, position, who, name (the art's, '' for none), names
+ * (what the paper reads: mkad_paper_names()), changed
  * (UTC), state (now | next | past | none)]. The key is 'c{art id}', or
  * 's{ad id}' for an ad whose art is still to come or has no name of its own.
  * These are the rows the paper's page draws, so a key can be marked there.
@@ -918,17 +956,18 @@ function mkad_update_items(array $buys, array $slots, ?string $today = null): ar
                 if (!$w) continue;
                 $drawn++;
                 $out[(int)$cr['id'] > 0 ? 'c' . (int)$cr['id'] : 's' . (int)$cid] = $base + [
-                    'name' => trim((string)($cr['name'] ?? '')), 'changed' => mkad_creative_changed($cr) ?: $made,
+                    'name' => trim((string)($cr['name'] ?? '')), 'names' => mkad_paper_names($buy, $s, (string)($cr['name'] ?? '')),
+                    'changed' => mkad_creative_changed($cr) ?: $made,
                     'state' => $w[1] < $today ? 'past' : ($w[0] > $today ? 'next' : 'now')];
             }
-            if (!$drawn) $out['s' . (int)$cid] = $base + ['name' => '', 'changed' => $made, 'state' => 'none'];
+            if (!$drawn) $out['s' . (int)$cid] = $base + ['name' => '', 'names' => mkad_paper_names($buy, $s), 'changed' => $made, 'state' => 'none'];
         }
     }
     return $out;
 }
 
-/** One of those in a few words: "Marquee · Marquee: Wed"; with no art name, who it is for. */
-function mkad_update_label(array $it): string { return $it['position'] . ' · ' . ($it['name'] !== '' ? $it['name'] : $it['who']); }
+/** One of those as the paper reads it, in the email and on its page: "Marquee · MH Corporate LongLat · Marquee: Wed". Never who it is for. */
+function mkad_update_label(array $it): string { return implode(' · ', array_merge([$it['position']], $it['names'] ?? ($it['name'] !== '' ? [$it['name']] : []))); }
 
 /** The keys the form ticks by itself: what changed after the last send; everything when nothing was ever sent. */
 function mkad_changed_since(array $items, string $sent_at): array {

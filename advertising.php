@@ -345,6 +345,7 @@ $css = '
     .av-who a { font-size:15px; font-weight:600; color:#1f242c; text-decoration:none; }
     .av-who a:hover { text-decoration:underline; }
     .av-sub { font-size:13px; color:#6b7a8f; margin-top:2px; }
+    .av-adn { font-size:14px; color:#1f242c; margin-top:2px; }
     .av-cr { margin:0 0 8px; }
     .av-cr:last-child { margin-bottom:0; }
     .av-cr .nm { font-size:14px; font-weight:600; color:#1f242c; }
@@ -740,7 +741,7 @@ $money_fields = function (array $buy, ?array $s, ?float $left = null) use ($e, $
         <span class="av-upd-h">This update</span>
         <?php foreach ($upd_items as $uk => $it): ?>
         <label><input type="checkbox" name="upd[]" value="<?= $e($uk) ?>"<?= in_array((string)$uk, $upd_on, true) ? ' checked' : '' ?>> <?= $e(mkad_update_label($it)) ?><?php
-            if ($it['name'] !== ''): ?> <span><?= $e($it['who']) ?></span><?php endif;
+            ?> <span><?= $e($it['who']) ?></span><?php
             if ($it['state'] === 'past'): ?> <span>Ended</span><?php elseif ($it['state'] === 'none'): ?> <span>Art to come</span><?php endif; ?></label>
         <?php endforeach; ?>
       </div>
@@ -782,6 +783,7 @@ $money_fields = function (array $buy, ?array $s, ?float $left = null) use ($e, $
       <div class="av-slot" id="slot-<?= (int)$cid ?>">
         <div class="av-who">
           <a href="agent.php?id=<?= (int)$s['intake_id'] ?>&amp;tab=advertising#camp-<?= (int)$cid ?>"><?= $e($s['who']) ?></a>
+          <?php if (trim((string)($s['name'] ?? '')) !== ''): ?><div class="av-adn"><?= $e($s['name']) ?></div><?php endif; /* the Ad name of its Edit form (2026-12-04: a changed one showed nowhere here) */ ?>
           <?php if ($part !== ''): ?><div class="av-sub"><?= $e($part) ?></div><?php endif; ?>
           <?php if (trim((string)($s['row']['note'] ?? '')) !== ''): ?><div class="av-sub"><?= $e($s['row']['note']) ?></div><?php endif; ?>
         </div>

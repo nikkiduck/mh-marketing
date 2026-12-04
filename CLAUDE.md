@@ -707,11 +707,24 @@ of Site, Parallax and Aspen Daily News Impact, Leaderboard, Sticky Anchor.
 - **The paper's page** (`ad_sheet.php?k=<key>`, PUBLIC, no sign-in, noindex,
   no-store): one key per paper in `marketing_ad_sheets`, made the first time
   "Sheet for the paper" is pressed. Each position is a table (2026-12-03:
-  "more of a table style ... a little more clear for them"): Ad (who, the
-  art with Running / Ended / Starts, the days or the share, when it last
-  changed), File, Download Ad File, View Ad, Target URL (Copy and Open; the
-  long address is not printed, hovering shows it). One row per file; under
-  760px the rows stack. Icons are inline SVG: the page loads no icon font.
+  "more of a table style ... a little more clear for them"), and since
+  2026-12-04 ("too many pill buttons") its columns are Size, Download, View,
+  Target URL (Copy only; the long address is not printed, hovering shows
+  it). Each ad is a heading row: its names (`mkad_paper_names()`), Active /
+  Ended / Starts, what was bought in dark text ("Wednesdays", never the
+  dates; "4 weeks"; the share) and when it last changed. Under it **one row
+  per file**: a size's original, then its 2x ("970x250", "970x250 @ 2x":
+  `mkad_size_text()`). **Never who an ad is for** ("they don't need to
+  know"): not on the page, not in the email. Under 760px the rows stack.
+  Icons are inline SVG: the page loads no icon font.
+- **An ad has two names**: the Ad name (`marketing_campaigns.name`, the
+  ad's Edit form; also what the agent's Advertising tab, the portal and
+  Billing call it) and each art's own (Edit art). The paper's page and a
+  send print the Ad name, then the art's when it says something more; a
+  name that is only the position's, or the automatic one
+  (`mkad_slot_name()`), is left out. The month page prints the Ad name under
+  who has the ad. (Until 2026-12-04 only the art's name was printed, so a
+  changed Ad name showed nowhere: "The Ad Name isn't updating".)
   **Never a cost, who pays or a click count.** `&file=` serves a file only when it
   belongs to a month ad at that paper. A wrong key is a 404.
 - **Send to {paper}** (2026-12-03, a button beside each paper on the month
@@ -754,11 +767,13 @@ of Site, Parallax and Aspen Daily News Impact, Leaderboard, Sticky Anchor.
   from the second is marked `marketing_campaign_assets.is_2x`. **Which file
   is the 2x is the box she chose, never a "_2x" in a file name.**
   `mkad_file_rows()` pairs an art's files by size (label); the paper's page
-  draws one row per size with Original and 2x under Download Ad File and
-  View Ad; a size with only one of the two shows that one and nothing else
-  (no "2x to come": the Parallax never has a 2x). The page has no File
-  column (Nikki, 2026-12-03); an ad with several files says the size in
-  small text before its buttons. **A 2x file carries its original's link** (`mkad_pair_links()`,
+  draws the original's row, then the 2x's, each with its own Download and
+  View; a size with only one of the two has the one row (no "2x to come":
+  the Parallax never has a 2x). The Size column (`mkad_size_text()`) is the
+  file's label when that is one of the position's sizes; else the
+  position's size when it has only one and the art only one original; else
+  the label as typed; else the file's name. Never a size read out of a file
+  name. **A 2x file carries its original's link** (`mkad_pair_links()`,
   run after every add and every Edit art save): one Target URL and one click
   count per size, and `mh_ad` is the ORIGINAL file's id. Copy to next month
   carries `is_2x` (`mkad_copy_creative()`). `sql/ad_months_v6_2x.sql`
