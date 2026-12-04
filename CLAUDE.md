@@ -710,11 +710,17 @@ of Site, Parallax and Aspen Daily News Impact, Leaderboard, Sticky Anchor.
   "more of a table style ... a little more clear for them"), and since
   2026-12-04 ("too many pill buttons") its columns are Size, Download, View,
   Target URL (Copy only; the long address is not printed, hovering shows
-  it). Each ad is a heading row: its names (`mkad_paper_names()`), Active /
-  Ended / Starts, what was bought in dark text ("Wednesdays", never the
-  dates; "4 weeks"; the share) and when it last changed. Under it **one row
-  per file**: a size's original, then its 2x ("970x250", "970x250 @ 2x":
-  `mkad_size_text()`). **Never who an ad is for** ("they don't need to
+  it). **Nothing on it is squeezed** (2026-12-04: "no reason to try to
+  compress this paper view ... as simple and clear as possible"): a
+  position is a box with a slate band for its name; **each ad is a block of
+  its own**: a tinted panel with the Ad name (`mkad_paper_names()`) and
+  Active / Ended / Starts, under it what was bought in dark text
+  ("Wednesdays", never the dates; "4 weeks"; the share), under that when it
+  last changed, one to a line; then **its own table with its own headers**,
+  set in from the name it belongs to, **one row per file**: a size's
+  original, then its 2x ("970x250", "970x250 @ 2x": `mkad_size_text()`).
+  Color is used to tell positions and ads apart ("use some color to
+  delineate items"). **Never who an ad is for** ("they don't need to
   know"): not on the page, not in the email. Under 760px the rows stack.
   Icons are inline SVG: the page loads no icon font.
 - **An ad has one name: the Ad name** (`marketing_campaigns.name`; the box

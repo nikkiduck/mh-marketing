@@ -84,27 +84,37 @@ $told_note = $sent['sent_ym'] === $ym ? trim($sent['sent_note']) : '';
     .months { display:flex; gap:6px; flex-wrap:wrap; margin:0 0 22px; }
     .months a { font-size:13px; font-weight:600; color:#4a5569; background:#fff; border:1px solid #dfe3e8; border-radius:999px; padding:5px 12px; text-decoration:none; }
     .months a.on { background:#4a5566; border-color:#4a5566; color:#fff; }
-    .box { background:#fff; border:1px solid #dfe3e8; border-radius:14px; padding:16px 20px; margin:0 0 14px; }
-    .box h2 { font-size:18px; font-weight:600; margin:0; }
-    .terms { font-size:13px; color:#6b7a8f; margin:2px 0 0; }
-    /* One table per position (Nikki, 2026-12-03: "more of a table style ... make it a little more clear for them"). */
-    table.ads { width:100%; border-collapse:collapse; margin-top:12px; table-layout:fixed; }
-    .ads th { text-align:left; font-size:11px; font-weight:700; letter-spacing:.07em; text-transform:uppercase; color:#6b7a8f; padding:0 14px 8px 0; border-bottom:1px solid #dfe3e8; white-space:nowrap; width:20%; }
+    .box { background:#fff; border:1px solid #dfe3e8; border-radius:14px; padding:22px 26px 26px; margin:0 0 18px; }
+    .box h2 { font-size:22px; font-weight:700; margin:0; }
+    .terms { font-size:14px; color:#6b7a8f; margin:3px 0 0; }
+    /* Color to tell things apart (Nikki, 2026-12-04: "use some color to delineate items if that helps"): a position is a
+       slate band across the top of its box, an ad's name and details a tinted panel with a slate edge. */
+    .box.pos { padding:0; overflow:hidden; }
+    .pos .ph { background:#4a5566; padding:16px 26px; }
+    .pos .ph h2 { color:#fff; }
+    .pos .ph .terms { color:#d3d9e1; }
+    .pos .pb { padding:2px 26px 28px; }
+    /* Nothing here is squeezed (Nikki, 2026-12-04: "no reason to try to compress this paper view ... as simple and clear as
+       possible"). A position, then each of its ads as a block of its own: the Ad name, its details under it one to a line,
+       and under those its own table, set in a little so it plainly belongs to the name above. The next ad starts again
+       with its own name and its own table headers. */
+    .adb { margin-top:24px; }
+    .adb + .adb { margin-top:34px; }
+    .adh { background:#f1f4f7; border-left:4px solid #4a5566; border-radius:6px; padding:14px 18px; }
+    .adn { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; font-size:18px; font-weight:600; }
+    .part { font-size:15px; font-weight:600; color:#1f242c; margin:8px 0 0; }   /* the buy, dark: "this is important" */
+    .upd { font-size:13px; color:#6b7a8f; margin:4px 0 0; }
+    table.ads { width:calc(100% - 28px); margin:16px 0 0 28px; border-collapse:collapse; table-layout:fixed; }
+    .ads th { text-align:left; font-size:11px; font-weight:700; letter-spacing:.07em; text-transform:uppercase; color:#6b7a8f; padding:0 14px 9px 0; border-bottom:1px solid #dfe3e8; white-space:nowrap; width:20%; }
     .ads th:first-child { width:40%; }
-    .ads td { padding:9px 14px 9px 0; border-top:1px solid #eef0f3; font-size:14px; vertical-align:middle; }
+    .ads td { padding:12px 14px 12px 0; border-bottom:1px solid #eef0f3; font-size:15px; vertical-align:middle; }
     .ads th:last-child, .ads td:last-child { padding-right:0; }
-    /* An ad: its name, whether it is running, what was bought, when it last changed. Its files follow, one row each. */
-    .ads td.ad { padding:16px 0 10px; border-top:1px solid #dfe3e8; }
-    .ads tbody tr:first-child td.ad { border-top:0; padding-top:12px; }
-    .gh { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 10px; }
-    .gh .nm { font-size:15px; font-weight:600; }
-    .gh .part { font-weight:600; color:#1f242c; }   /* the buy, dark: "this is important" (Nikki, 2026-12-04) */
-    .gh .upd { margin-left:auto; font-size:13px; color:#6b7a8f; }
     .ads td.szc { font-weight:600; overflow-wrap:anywhere; }
     .ads td.act { white-space:nowrap; }
-    .ads tr.past td { opacity:.6; }
+    .adb.past table.ads, .adb.past .tocome, .adb.past .adh { opacity:.6; }
+    .tocome { margin:14px 0 0 28px; font-size:15px; color:#6b7a8f; }
     .btn .m { display:none; }
-    .tag { display:inline-block; font-size:11px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; border-radius:4px; padding:2px 7px; background:#e9f3ec; color:#1f5a35; align-self:center; }
+    .tag { display:inline-block; font-size:11px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; border-radius:4px; padding:3px 8px; background:#e9f3ec; color:#1f5a35; }
     .tag.past { background:#eceff3; color:#555f6d; }
     .tag.next { background:#fdf3d6; color:#7a5200; }
     .tag.new { background:#4a5566; color:#fff; }
@@ -120,14 +130,16 @@ $told_note = $sent['sent_ym'] === $ym ? trim($sent['sent_note']) : '';
     .btn + .btn { margin-left:6px; }
     .none { color:#6b7a8f; }
     @media (max-width:760px) {
+      .pos .ph { padding:14px 16px; }
+      .pos .pb { padding:0 16px 20px; }
+      table.ads { width:calc(100% - 14px); margin-left:14px; }
+      .tocome { margin-left:14px; }
       table.ads thead { display:none; }
-      table.ads, .ads tbody, .ads td.ad { display:block; width:auto; }
-      .ads tr { display:block; }
-      .ads tr.f { display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:8px 0; border-top:1px solid #eef0f3; }
-      .ads tr.f td { border:0; padding:0; }
-      .ads tr.f td:empty { display:none; }
-      .ads tr.f td.szc, .ads tr.f td.none { flex:0 0 100%; }
-      .gh .upd { margin-left:0; flex:0 0 100%; }
+      table.ads, .ads tbody { display:block; }
+      .ads tr { display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:10px 0; border-bottom:1px solid #eef0f3; }
+      .ads tr td { border:0; padding:0; }
+      .ads tr td:empty { display:none; }
+      .ads tr td.szc { flex:0 0 100%; }
       .btn .m { display:inline; }
     }
     .empty { font-size:14px; color:#6b7a8f; margin:10px 0 0; }
@@ -158,23 +170,22 @@ $told_note = $sent['sent_ym'] === $ym ? trim($sent['sent_note']) : '';
 
   <?php
   $ico = fn(string $id) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-' . $id . '"/></svg>';
-  /** An ad's heading row: its Ad name, its tags, what was bought and when it runs or last changed. */
+  /** The top of an ad's block: the Ad name with its tags, then what was bought, then when it runs or last changed, one to a line. */
   $head = function (array $names, string $tags, string $part, string $when) use ($e): string {
-      return '<td colspan="4" class="ad"><div class="gh">'
-           . ($names ? '<span class="nm">' . $e($names[0]) . '</span>' : '') . $tags
-           . ($part !== '' ? '<span class="part">' . $e($part) . '</span>' : '')
-           . ($when !== '' ? '<span class="upd">' . $e($when) . '</span>' : '') . '</div></td>';
+      return '<div class="adh">' . ($names || $tags !== '' ? '<div class="adn">' . ($names ? '<span>' . $e($names[0]) . '</span>' : '') . $tags . '</div>' : '')
+           . ($part !== '' ? '<p class="part">' . $e($part) . '</p>' : '')
+           . ($when !== '' ? '<p class="upd">' . $e($when) . '</p>' : '') . '</div>';
   };
   foreach ($buys as $bid => $buy):
       $rows = $by_buy[$bid] ?? [];
       if (!$rows) continue;
       $sizes = array_values(array_filter(array_map('trim', explode(',', (string)($buy['sizes'] ?? ''))), 'strlen')); ?>
-  <div class="box" id="pos-<?= (int)$bid ?>">
-    <h2><?= $e($buy['name']) ?></h2>
-    <?php if ($sizes): ?><p class="terms"><?= $e(implode(', ', $sizes)) ?><?= !empty($buy['want_2x']) ? ' · original and 2x of each' : '' ?></p><?php endif; ?>
-    <table class="ads">
-      <thead><tr><th>Size</th><th>Download</th><th>View</th><th>Target URL</th></tr></thead>
-      <tbody>
+  <div class="box pos" id="pos-<?= (int)$bid ?>">
+    <div class="ph">
+      <h2><?= $e($buy['name']) ?></h2>
+      <?php if ($sizes): ?><p class="terms"><?= $e(implode(', ', $sizes)) ?><?= !empty($buy['want_2x']) ? ' · original and 2x of each' : '' ?></p><?php endif; ?>
+    </div>
+    <div class="pb">
     <?php foreach ($rows as $cid => $s):
         // What was bought: the day of the week ("Wednesdays", the dates came off 2026-12-04), a number of weeks, or a share.
         if (($own = mkad_ad_terms($s)) !== 'month') {
@@ -204,11 +215,6 @@ $told_note = $sent['sent_ym'] === $ym ? trim($sent['sent_note']) : '';
           // Art that ran part of the month says which days, short ("12/15 to 12/31"); art that ran all of it says nothing ("All month" came out 2026-12-03).
           $days_w = $whole ? '' : date('n/j', strtotime($w[0])) . ($w[0] === $w[1] ? '' : ' to ' . date('n/j', strtotime($w[1])));
           $when = implode(' · ', array_filter([$days_w, $upd !== '' ? 'Updated ' . mkad_when_mt($upd, 'M j, Y, g:i a') : ''], 'strlen'));
-          $past = $state === 'past' ? ' past' : ''; ?>
-        <tr class="g<?= $past ?>"><?= $head(mkad_paper_names($buy, $s), $tags, $part, $when) ?></tr>
-          <?php if (!$cr['assets']): ?>
-        <tr class="f<?= $past ?>"><td colspan="4" class="none">Files to come.</td></tr>
-          <?php endif;
           // One row per file (Nikki, 2026-12-04: "a row for each available size: 970x250, 970x250 @ 2x"): a size's original, then
           // its 2x, which carries the original's link (mkad_file_rows()). A size with no 2x has the one row.
           $files = [];
@@ -216,27 +222,38 @@ $told_note = $sent['sent_ym'] === $ym ? trim($sent['sent_note']) : '';
               if ($fr['file']) $files[] = [$fr['file'], $fr['file']];
               if ($fr['x2'])   $files[] = [$fr['x2'], $fr['file'] ?? $fr['x2']];
           }
-          $alone = count(array_filter($cr['assets'], fn($x) => empty($x['is_2x']))) <= 1;
-          foreach ($files as [$a, $lf]):
+          $alone = count(array_filter($cr['assets'], fn($x) => empty($x['is_2x']))) <= 1; ?>
+    <div class="adb<?= $state === 'past' ? ' past' : '' ?>">
+      <?= $head(mkad_paper_names($buy, $s), $tags, $part, $when) ?>
+      <?php if (!$files): ?><p class="tocome">Files to come.</p><?php else: ?>
+      <table class="ads">
+        <thead><tr><th>Size</th><th>Download</th><th>View</th><th>Target URL</th></tr></thead>
+        <tbody>
+          <?php foreach ($files as [$a, $lf]):
               $url = mkad_file_link($lf, $cr);
               $ext = trim((string)($a['file_url'] ?? ''));
               $has = !empty($a['image_file']);
               $src = $self . '&file=' . (int)$a['id']; ?>
-        <tr class="f<?= $past ?>">
-          <td class="szc"><?= $e(mkad_size_text($a, $sizes, $alone)) ?></td>
-          <td class="act"><?php if ($has): ?><a class="btn" href="<?= $e($src) ?>"><?= $ico('download') ?> Download</a><?php elseif ($ext === ''): ?><span class="none">File to come</span><?php endif; ?></td>
-          <td class="act"><?php if ($has): ?><a class="btn" href="<?= $e($src . '&view=1') ?>" target="_blank" rel="noopener"><?= $ico('eye') ?> View</a><?php elseif ($ext !== ''): ?><a class="btn" href="<?= $e($ext) ?>" target="_blank" rel="noopener"><?= $ico('eye') ?> View</a><?php endif; ?></td>
-          <td class="act"><?php if ($url !== ''): ?><button type="button" class="btn js-copy" data-copy="<?= $e($url) ?>" title="<?= $e($url) ?>"><?= $ico('copy') ?> <span><span class="lbl">Copy</span><span class="m"> link</span></span></button><?php else: ?><span class="none">No link</span><?php endif; ?></td>
-        </tr>
-          <?php endforeach;
-        endforeach;
+          <tr>
+            <td class="szc"><?= $e(mkad_size_text($a, $sizes, $alone)) ?></td>
+            <td class="act"><?php if ($has): ?><a class="btn" href="<?= $e($src) ?>"><?= $ico('download') ?> Download</a><?php elseif ($ext === ''): ?><span class="none">File to come</span><?php endif; ?></td>
+            <td class="act"><?php if ($has): ?><a class="btn" href="<?= $e($src . '&view=1') ?>" target="_blank" rel="noopener"><?= $ico('eye') ?> View</a><?php elseif ($ext !== ''): ?><a class="btn" href="<?= $e($ext) ?>" target="_blank" rel="noopener"><?= $ico('eye') ?> View</a><?php endif; ?></td>
+            <td class="act"><?php if ($url !== ''): ?><button type="button" class="btn js-copy" data-copy="<?= $e($url) ?>" title="<?= $e($url) ?>"><?= $ico('copy') ?> <span><span class="lbl">Copy</span><span class="m"> link</span></span></button><?php else: ?><span class="none">No link</span><?php endif; ?></td>
+          </tr>
+          <?php endforeach; ?>
+        </tbody>
+      </table>
+      <?php endif; ?>
+    </div>
+        <?php endforeach;
         if (!$drawn): ?>
-        <tr class="g"><?= $head(mkad_paper_names($buy, $s), isset($told['s' . (int)$cid]) ? '<span class="tag new">Updated</span>' : '', $part, '') ?></tr>
-        <tr class="f"><td colspan="4" class="none">Art to come.</td></tr>
+    <div class="adb">
+      <?= $head(mkad_paper_names($buy, $s), isset($told['s' . (int)$cid]) ? '<span class="tag new">Updated</span>' : '', $part, '') ?>
+      <p class="tocome">Art to come.</p>
+    </div>
         <?php endif;
     endforeach; ?>
-      </tbody>
-    </table>
+    </div>
   </div>
   <?php endforeach; ?>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
