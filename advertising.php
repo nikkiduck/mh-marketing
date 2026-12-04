@@ -366,6 +366,9 @@ $css = '
     .av-tags { font-size:12px; color:#4a5569; overflow-wrap:anywhere; }
     .av-tags b { color:#1f242c; font-weight:600; }
     .av-tags.none { color:#9aa4b2; }
+    .av-clicks.grey { color:#4a5569; background:#eef0f3; }
+    .av-other .av-head { margin-bottom:4px; }
+    .av-other .av-tags { font-size:13px; }
     .av-none { font-size:13px; color:#9a6700; }
     .av-cost { text-align:right; }
     .av-cost b { font-size:17px; font-weight:600; color:#1f242c; }
@@ -555,6 +558,7 @@ if ($slots && mk_table_exists($conn, 'marketing_billing_months')) {
 // The month in figures, and each creative's clicks inside the days it ran.
 $tot = ['all' => 0.0, 'mh' => 0.0, 'broker' => 0.0, 'unassigned' => 0.0, 'unset' => 0];
 $clicks = ['clicks' => 0, 'leads' => 0]; $any_clicks = false; $click_sets = [];
+$page_links = [];                               // every link an ad on this page uses, whatever its days
 $stats = [];                                    // [cid][creative id] => ['clicks', 'leads'] or null
 foreach ($slots as $cid => $s) {
     if ($s['cost']) {
@@ -564,6 +568,7 @@ foreach ($slots as $cid => $s) {
     }
     foreach ($s['creatives'] as $cr) {
         $w = mkad_creative_window($cr, $s);
+        foreach (mkad_creative_links($cr) as $u) $page_links[$u] = true;
         $n = $w ? mk_ad_stats(mkad_creative_links($cr), $w[0], $w[1]) : null;
         $stats[$cid][(int)$cr['id']] = $n;
         if (!$n) continue;
@@ -935,6 +940,26 @@ $money_fields = function (array $buy, ?array $s, ?float $left = null) use ($e, $
       <?php endif; ?>
     </div>
     <?php endforeach; ?>
+    <?php // Links with this paper's source that got clicks this month and that no ad on the page uses (Nikki,
+          // 2026-12-04, "Yes, add it"): an old ad's link the paper still runs, or tags typed one way here and
+          // another at the paper. The paper's sources are its own word and the ones its ads' links carry.
+          $psrc = [mk_ad_source((string)$plat) => true];
+          foreach ($pslots as $_s) foreach ($_s['creatives'] as $_cr) foreach (mkad_creative_links($_cr) as $_u) {
+              if (($_t = mk_ad_link_tags($_u)['utm_source']) !== '') $psrc[mb_strtolower($_t)] = true;
+          }
+          $pm = mkad_month_bounds($ym);
+          $others = mk_ad_other_links(array_keys($page_links), array_keys($psrc), $pm[0], $pm[1]);
+          if ($others): ?>
+    <div class="av-box av-other">
+      <div class="av-head"><h4>Other links with clicks</h4></div>
+      <?php foreach ($others as $o): $tt = $o['tags']; ?>
+      <div class="av-link">
+        <span class="av-tags" title="Source / medium / campaign / content"><?= $e(implode(' / ', array_filter([$tt['utm_source'], $tt['utm_medium'], $tt['utm_campaign']], 'strlen'))) ?><?php if ($tt['utm_content'] !== ''): ?> / <b><?= $e($tt['utm_content']) ?></b><?php endif; ?></span>
+        <span class="av-clicks grey"><?= $e(mk_ad_stats_text($o)) ?></span>
+      </div>
+      <?php endforeach; ?>
+    </div>
+    <?php endif; ?>
     <?php endforeach; ?>
 
     <script>

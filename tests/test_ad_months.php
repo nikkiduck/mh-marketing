@@ -143,6 +143,13 @@ ok('a link with no tags counts nothing', mk_ad_stats(['https://monthaus.com/sear
 ok('a month total counts a shared link once', mk_ad_stats_sets([[[$plain . '&mh_ad=55'], '2026-12-01', '2026-12-31'], [[$plain], '2026-12-01', '2026-12-31']]), ['clicks' => 43, 'leads' => 1]);
 ok('and adds links that differ', mk_ad_stats_sets([[[$plain], '2026-12-01', '2026-12-31'], [['https://monthaus.com/x?utm_source=adn&utm_medium=web&utm_campaign=leaderboard&utm_content=clarendon-12'], '2026-12-01', '2026-12-31']]), ['clicks' => 53, 'leads' => 1]);
 ok('the tags to read', mk_ad_tags_text($plain . '&mh_ad=55'), 'vdn / web / marquee / longlat');
+$oth = fn(array $l) => array_map(fn($o) => implode('/', $o['tags']) . ' ' . $o['clicks'], $l);
+ok('other links: this paper\'s source, used by no ad, most clicks first', $oth(mk_ad_other_links([$plain . '&mh_ad=55'], ['adn'], '2026-12-01', '2026-12-31')), ['adn/web/leaderboard/clarendon-12 10']);
+ok('other links: a link an ad uses is not listed', $oth(mk_ad_other_links([$plain], ['vdn', 'vaildaily'], '2026-12-01', '2026-12-31')), []);
+ok('other links: nor one whose id an ad\'s link carries', $oth(mk_ad_other_links(['https://monthaus.com/x?utm_source=adn&utm_medium=web&utm_campaign=728x90&utm_content=New&mh_ad=32'], ['adn'], '2026-12-01', '2026-12-31')), []);
+ok('other links: another source is left out', $oth(mk_ad_other_links([], ['vdn'], '2026-12-01', '2026-12-31')), ['vdn/web/marquee/longlat 43']);
+ok('other links: only this month', $oth(mk_ad_other_links([], ['vdn'], '2027-01-01', '2027-01-31')), ['vdn/web/marquee/longlat 7']);
+ok('other links: a click with no tags is never listed', $oth(mk_ad_other_links([], [''], '2026-12-01', '2026-12-31')), []);
 ok('a link the Digital Ads tool made is still known by its id', [mk_ad_link_is_ours($plain . '&mh_ad=55'), mk_ad_link_is_ours($plain)], [true, false]);
 @unlink($ccf);
 putenv('MH_AD_CLICKS_CACHE');

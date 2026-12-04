@@ -131,7 +131,8 @@ function mk_ad_clicks_url(): string {
 /**
  * The counts: ['ready' => bool, 'fetched' => unix time, 'rows' => [['ad' =>
  * id or null, 'utm' => "source|medium|campaign|content" in lower case, 'day',
- * 'clicks', 'visitors', 'leads'], …]], or null when there is no copy at all.
+ * 'tags' => the four as the visitor's link had them, 'clicks', 'visitors',
+ * 'leads'], …]], or null when there is no copy at all.
  * `ready` is false until the site's table exists.
  */
 function mk_ad_clicks(): ?array {
@@ -167,6 +168,7 @@ function mk_ad_clicks(): ?array {
     foreach ($d['rows'] as $r) {
         if (!is_array($r) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($r['day'] ?? ''))) continue;
         $rows[] = ['ad' => ($r['ad_id'] ?? null) !== null ? (int)$r['ad_id'] : null, 'utm' => mk_ad_tags_key($r), 'day' => (string)$r['day'],
+                   'tags' => [(string)($r['utm_source'] ?? ''), (string)($r['utm_medium'] ?? ''), (string)($r['utm_campaign'] ?? ''), (string)($r['utm_content'] ?? '')],
                    'clicks' => max(0, (int)($r['clicks'] ?? 0)), 'visitors' => max(0, (int)($r['visitors'] ?? 0)), 'leads' => max(0, (int)($r['leads'] ?? 0))];
     }
     $out = ['ready' => !empty($d['ready']), 'fetched' => time(), 'rows' => $rows];
@@ -217,6 +219,46 @@ function mk_ad_stats_sets(array $sets): ?array {
         }
     }
     return $n;
+}
+
+/**
+ * Tagged links that got clicks between two dates and that none of $urls
+ * uses: what a paper is running that no ad on the page has (an old ad's
+ * link, or tags typed one way on the page and another at the paper). Only
+ * links whose source is one of $sources (a paper's own, "vdn", "adn"), so a
+ * link in an Instagram bio is not listed with the newspapers. A link is used
+ * when one of $urls has its four tags, or its id. [['tags' => ['utm_source'
+ * => …, …], 'clicks', 'leads'], …], most clicks first; [] when there are no
+ * counts to read.
+ */
+function mk_ad_other_links(array $urls, array $sources, ?string $from = null, ?string $to = null): array {
+    $src = [];
+    foreach ($sources as $s) if (($s = mb_strtolower(trim((string)$s))) !== '') $src[$s] = true;
+    $feed = $src ? mk_ad_clicks() : null;
+    if (!$feed || empty($feed['ready'])) return [];
+    $utm = []; $ads = [];
+    foreach ($urls as $u) {
+        $t = mk_ad_link_tags((string)$u);
+        if ($t['utm_source'] !== '') $utm[mk_ad_tags_key($t)] = true;
+        if (($id = mk_ad_link_id((string)$u)) > 0) $ads[$id] = true;
+    }
+    $from = $from ? substr($from, 0, 10) : null;
+    $to   = $to   ? substr($to, 0, 10)   : null;
+    $out = [];
+    foreach ($feed['rows'] as $r) {
+        if (($from !== null && $r['day'] < $from) || ($to !== null && $r['day'] > $to)) continue;
+        if (isset($utm[$r['utm']]) || ($r['ad'] !== null && isset($ads[(int)$r['ad']]))) continue;
+        $t = is_array($r['tags'] ?? null) && count($r['tags']) === 4 ? array_values($r['tags']) : array_pad(explode('|', (string)$r['utm'], 4), 4, '');
+        if (!isset($src[mb_strtolower(trim((string)$t[0]))])) continue;
+        $o = &$out[$r['utm']];
+        $o ??= ['tags' => ['utm_source' => (string)$t[0], 'utm_medium' => (string)$t[1], 'utm_campaign' => (string)$t[2], 'utm_content' => (string)$t[3]], 'clicks' => 0, 'leads' => 0];
+        $o['clicks'] += (int)$r['clicks'];
+        $o['leads']  += (int)$r['leads'];
+        unset($o);
+    }
+    $out = array_values(array_filter($out, fn($o) => $o['clicks'] > 0 || $o['leads'] > 0));
+    usort($out, fn($a, $b) => [$b['clicks'], mk_ad_tags_key($a['tags'])] <=> [$a['clicks'], mk_ad_tags_key($b['tags'])]);
+    return $out;
 }
 
 /** A link's tags to read: "vdn / web / marquee / longlat" (a tag it has not is left out); '' for a link with none. */

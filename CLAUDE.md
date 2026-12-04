@@ -687,6 +687,15 @@ of Site, Parallax and Aspen Daily News Impact, Leaderboard, Sticky Anchor.
   tells links apart: a different content tag is how she separates them);
   the month's total counts a click once. A link whose tags are not the ones
   the paper runs shows 0: the cure is the Link, not the count.
+- **Other links with clicks** (2026-12-04, "Yes, add it"): under each
+  paper's positions, the tagged links that got clicks in the month and that
+  no ad on the page uses, most clicks first (`mk_ad_other_links()`): an old
+  ad's link the paper still runs, or tags typed one way here and another at
+  the paper. Only links whose source is the paper's (`mk_ad_source()` and
+  the sources its ads' links carry: "vdn", "vaildaily"), so an Instagram
+  bio link is not listed with the newspapers. Nothing is shown when there
+  are none. The cache's rows keep the tags as the visitor's link had them
+  (`tags`) for this.
 - **The link builder** (2026-12-03, "the UTM target URL builder ... as we
   have on the old version"): "Build with UTMs" beside every Link box opens
   agent.php's Target URL Builder under it (Destination: Homepage, Agent
