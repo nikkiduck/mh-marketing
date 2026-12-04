@@ -1,5 +1,5 @@
 -- ad_months_v4_send.sql
--- STATUS: not yet run
+-- STATUS: run 2026-12-03 (Nikki, TablePlus; checked: marketing_ad_sheets.send_to and sent_at are there, empty for both papers)
 --
 -- Advertising by month: "Send to {paper}" (Nikki, 2026-12-03: "a button to
 -- 'Send to {paper name}' that sends an email saying 'Mont Haus digital ads

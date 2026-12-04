@@ -722,9 +722,9 @@ of Site, Parallax and Aspen Daily News Impact, Leaderboard, Sticky Anchor.
   (`mkad_emails()`, up to eight); `MKAD_SHEET_CC` (marketing@monthaus.com) is
   always copied; From is the signed-in admin (inc/mailer.php), so a reply
   reaches them. The first address is the To, the paper's others are copied.
-  `sql/ad_months_v4_send.sql` (`marketing_ad_sheets.send_to`, `sent_at` UTC)
-  makes the page remember the addresses and show "Sent {when}"; without it
-  the email still goes. A paper with no ads in the month is refused; a paper
+  `sql/ad_months_v4_send.sql` (run 2026-12-03; `marketing_ad_sheets.send_to`,
+  `sent_at` UTC) makes the page remember the addresses and show "Sent
+  {when}"; the code still guards for it (`mkad_sheet_remembers()`). A paper with no ads in the month is refused; a paper
   with no key gets one on its first send. The email carries no cost, payer or
   click count, as the page. `MH_AD_MAIL_DIR` in the environment (tests only)
   writes the message to that folder and sends nothing.
