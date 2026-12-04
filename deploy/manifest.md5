@@ -23,7 +23,7 @@ e21f7ff6086fdea2b3fec475c3bf1a73  assets/css/elevation.css
 bc3a09f0c1d9434b199705a14369bc95  assets/css/market.css
 8a2a74ec355f843cd6a3cbd028ef31b6  assets/css/mh-theme.css
 a1a73d437b8c973fe9533a972c0b52e8  assets/css/portal.css
-5812016abfc049c0d650693ee0f160f9  assets/css/social.css
+8e0187ff0d7b68da371af8ec9c3d5e17  assets/css/social.css
 95da7276160a3d0c1d095d7c681311a8  assets/images/email/header-aspen-slate.jpg
 cbad249ac20aa7c9ada1b0625da8b0bf  assets/js/market-report.js
 a6f26b13856ee0b10270c907e0bc81bd  assets/js/mh-qr.js
@@ -102,10 +102,10 @@ a0bb1b42388bd0a60acd9eb694130b0a  inc/market_page.php
 5d461821bd57dfba63e198c4244d2eed  inc/market_report_body.php
 d5901571211e70f8128ab96893c8bc5e  inc/photos.php
 600643feb5c7758e5152774fa64b5b63  inc/pipeline.php
-648f526766e55184d100c7a7d4068a0a  inc/plan.php
+0c92a421de50d2d270808773e930c948  inc/plan.php
 91b15a5615ae3febfcde266bf5d142e4  inc/plan_admin_extras.php
 d741fec25850f0da5208d55ba77b08c5  inc/plan_agent_render.php
-7f3c15b2a8a7e8f38efe2a7dbc8e3723  inc/plan_body.php
+ca45273ee9a14deec99054987d719975  inc/plan_body.php
 a2299b1b7c24795c470eac1d77a03df7  inc/plan_render.php
 d984908991d6f1b5bc1b02cf2cae940f  inc/plan_store.php
 678ed1c22f49cec21a8a3053cf8a98dc  inc/portal.php
@@ -116,7 +116,7 @@ a3981c4f73d7aeeb99f132002f3ab4a5  inc/roster_alerts.php
 37a433c2e199c8b974b78eaa958707cf  inc/schema.php
 74aa0b20783093705cf5507c4526dd5b  inc/site_sync.php
 84b01b613fe012847c6eb1306650c6a4  inc/social.php
-91f09e40ae80e616b65d47dcda452f20  inc/social_body.php
+d23f8e1ad91c8ac75b0acf14ef9849bf  inc/social_body.php
 33b12d2ba947bebd26ff8d0a114a8853  inc/social_render.php
 b3e1949ec8c009c7f17380f820e86130  inc/sso.php
 68a7becde8f05eefe2e578d677c659db  inc/team_pages.php
@@ -141,7 +141,7 @@ b6b13d82e0f8adb87cc9ba58ce1f748d  oauth_start.php
 563b65b80512ab80b9c238c4b176a0a0  pipeline_events.php
 ab0708b85839fd127685b4c3d62e1e43  pipeline_review.php
 f37370f551d61473964df818d1fe574a  plan_export.php
-6e64ed5365e46601a611fb46b172d583  plan_photos.php
+a96e1653fc226e96ba5cd5ff96090c09  plan_photos.php
 be9db15841fca3e1bb424a51382e2bc1  plan_render.php
 9b37b86b23e49500ba46f0e4809a6a5b  plan_save.php
 b944f7c7c209cc061be3287b2404f712  plan_video_save.php
@@ -160,7 +160,7 @@ c631051215ccc3c7f229af2015586264  portal/elevation_save.php
 255a7082d937ff387c5bd1ef59ae8b17  portal/flyer.php
 db23d66a8116c2f179a76d4ceb1c9ed0  portal/flyer_export.php
 aff8fb917f9a92e9cd1a9db8c2d37652  portal/flyer_render.php
-252fab8817cab60cebe01a6842d7c664  portal/general.php
+268811edc646487b08bfe2cbaa45a038  portal/general.php
 1a848496d229059a6f0a0990bd565175  portal/hotsheets.php
 004a50df3505281ee3b675db37b57137  portal/index.php
 7eb83c3fc68c3e762f9578680ff9f245  portal/market.php
@@ -185,8 +185,8 @@ b7158aa8f6c40e6372c5d9cc2f623277  portal/post_render.php
 9bacb7970835708f8daf70c93192c5d0  portal/social_render.php
 6639aad2bfc0f75d2efb6d2e6f80285d  portal/social_upload.php
 7da856d11afb908a4a11c8aced958bfc  portal/spend.php
-a74b5b989ef3dd01c26f0ae27d1eb180  portal/templates.php
-22994b9ebb8cbde5c53e0880d37645c0  portal/video.php
+c93909270784d47db81016c2c5ad9706  portal/templates.php
+4a4ec4fed824f824790f2135e346b0b4  portal/video.php
 4bbcd073851b5435f2c2a87f99f31e2c  portal/video_caption.php
 8b4de7a7dc32d4329b7dec9f208f602c  portal/video_clip.php
 a4d0be8bb466375177281a826ef2017d  portal/video_export.php
