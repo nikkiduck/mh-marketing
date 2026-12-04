@@ -3115,7 +3115,8 @@ pickers group the library by region, 2026-10-19: `social_stock_region()`
 in social_render.php reads the place from the start of the file name
 (aspen-, vail-, steamboat-, ...) into nine groups in
 `social_stock_region_order()`, mountain markets first, then Front Range,
-Colorado, Beyond Colorado; `social_stock_grouped()` returns the library
+Southern Colorado (2026-12-04, the site's ninth area: `pueblo-`, `trinidad-`
+and its other towns), Colorado, Beyond Colorado; `social_stock_grouped()` returns the library
 in that order; a new place prefix goes in the map or lands under Beyond
 Colorado; since 2026-11-14 a tenth group, Lifestyle, comes last: people and
 things rather than a place, file names starting `lifestyle-`, and an
