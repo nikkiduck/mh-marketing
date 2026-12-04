@@ -2907,6 +2907,11 @@ a posted `mark=faint` falls back to the triangle.
   social_render.php): Slate (default, the look's own), Charcoal, White, Brick.
 - Phones (under 560px): smaller pills so a row stays on one line where it
   can; step numbers are white.
+- **Pills are one size everywhere, the admin builders' size** (`.sp-pillopt
+  span` in social.css: 12.5px, 4px 11px, a 1.5px line; the Templates
+  page's choices, `.tp-opt`, the same). Nikki, 2026-12-03, of the larger
+  pills the agents' builders had: "None of the pill buttons should be this
+  big". A new builder does not set its own pill size.
 - **Saving on an iPhone or iPad** (assets/js/template-save.js, also on the
   Market Snapshot): a page cannot write to Photos and iOS Chrome's download
   lands in Files, so there Download fetches the PNG and shows it with a

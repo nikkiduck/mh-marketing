@@ -15,16 +15,15 @@
 .tp-create .sp-step-h { margin-bottom: 6px; }
 .tp-row { margin-top: 16px; }
 .tp-row[hidden] { display: none; }
-.tp-q { margin: 0 0 8px; font-size: 14px; color: var(--muted); }
-.tp-opts { display: flex; flex-wrap: wrap; gap: 8px; }
+.tp-q { margin: 0 0 6px; font-size: 13px; color: var(--muted); }
+.tp-opts { display: flex; flex-wrap: wrap; gap: 6px; }
 /* The choices are pills the size of every builder's (Nikki, 2026-12-03: "None of the pill buttons should be this big"). */
-.tp-opt { display: inline-block; font: inherit; font-size: 15px; line-height: inherit; color: var(--text); background: #fff; border: 2px solid var(--line); border-radius: 999px;
-          padding: 7px 16px; white-space: nowrap; cursor: pointer; text-decoration: none; transition: border-color .15s, background .15s; }
+.tp-opt { display: inline-block; font: inherit; font-size: 12.5px; line-height: inherit; color: var(--text); background: #fff; border: 1.5px solid var(--line); border-radius: 999px;
+          padding: 4px 11px; white-space: nowrap; cursor: pointer; text-decoration: none; transition: border-color .15s, background .15s; }
 .tp-opt[hidden] { display: none; }
 .tp-opt:hover { border-color: var(--gold); text-decoration: none; }
 .tp-opt.on { border-color: var(--gold-deep); background: #eceff3; color: var(--gold-deep); font-weight: 500; }
 a.tp-opt::after { content: " ›"; color: var(--gold-deep); }
-@media (max-width: 560px) { .tp-opt { padding: 4px 10px; border-width: 1.5px; font-size: 14px; } }
 .tp-opt:focus-visible { outline: 2px solid var(--gold-deep); outline-offset: 2px; }
 .tp-saved { margin: 18px 0 0; font-size: 15px; }
 /* Saved designs (inc/designs.php, 2026-12-03): the Templates page's list, and Save for later in a builder. */
@@ -81,20 +80,21 @@ a.tp-opt::after { content: " ›"; color: var(--gold-deep); }
 .sp-choice-in small { color: var(--muted); font-size: 14px; display: block; }
 .sp-choice input:checked + .sp-choice-in { border-color: var(--gold-deep); background: #eceff3; }
 .sp-choice input:focus-visible + .sp-choice-in, .sp-photo input:focus-visible + img, .sp-pillopt input:focus-visible + span { outline: 2px solid var(--gold-deep); outline-offset: 2px; }
-.sp-look { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }   /* wraps on a phone; the pills stay one line each (2026-10-15) */
+.sp-look { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; }   /* wraps on a phone; the pills stay one line each (2026-10-15) */
 .sp-look:first-of-type { margin-top: 0; }
 .sp-kind { margin-top: 14px; max-width: 360px; }
-.sp-look-l { color: var(--muted); font-size: 15px; margin-right: 4px; }
-.sp-pillopt span { display: inline-block; padding: 7px 16px; border: 2px solid var(--line); border-radius: 999px; font-size: 15px; white-space: nowrap; }
+.sp-look-l { color: var(--muted); font-size: 13px; margin-right: 4px; }
+/* The pills are the size of the admin builders' on every page (Nikki, 2026-12-03, of the larger ones the agents' pages had: "None of the pill buttons should be this big"). */
+.sp-pillopt span { display: inline-block; padding: 4px 11px; border: 1.5px solid var(--line); border-radius: 999px; font-size: 12.5px; white-space: nowrap; }
 .sp-pillopt input:checked + span { border-color: var(--gold-deep); background: #eceff3; color: var(--gold-deep); font-weight: 500; }
 /* The badge's color pills: a dot of the color before its name (2026-11-24). */
 .sp-swatch { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin: 0 6px -1px 0; border: 1px solid rgba(31,36,44,.3); }
 /* Phones (Nikki, 2026-11-24): smaller pills, so a row of choices stays on one line where it can. */
 @media (max-width: 559px) {
   .sp-step { padding: 16px 14px 18px; }
-  .sp-look { gap: 5px; margin-top: 12px; }
-  .sp-look-l { font-size: 13px; margin-right: 1px; }
-  .sp-pillopt span { padding: 4px 8px; border-width: 1.5px; font-size: 13px; }
+  .sp-look { gap: 5px; }
+  .sp-look-l { margin-right: 1px; }
+  .sp-pillopt span { padding: 4px 8px; }
   .sp-badgecolor .sp-look-l { flex-basis: 100%; }   /* four colors: the label on its own line, the pills on one */
   .sp-swatch { width: 10px; height: 10px; margin-right: 4px; }
 }
