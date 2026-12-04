@@ -120,7 +120,9 @@ function plan_render_split(array $p, ?string $base = null, bool $export = false)
 
     $logo     = ($p['logo'] ?? 'top') === 'none' ? 'none' : 'top';
     $logoKind = ($p['logo_kind'] ?? 'full') === 'mark' ? 'mark' : 'full';
-    $badge    = in_array((string)($p['badge'] ?? 'left'), ['left', 'right', 'body'], true) ? (string)$p['badge'] : 'left';
+    $badge    = (string)($p['badge'] ?? 'left');
+    if ($badge === 'center' || $badge === 'bottom') $badge = 'body';   // the agents' Center and Lower left (2026-12-03): with the text here
+    if (!in_array($badge, ['left', 'right', 'body'], true)) $badge = 'left';
     $label    = trim((string)($p['label'] ?? ''));
     $mark     = isset(social_marks()[(string)($p['mark'] ?? '')]) ? (string)$p['mark'] : 'triangle';
     $logoH    = (int)round($g['logo'] * ($logoKind === 'mark' ? 0.8 : 1) * $opt['scale']);

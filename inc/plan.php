@@ -693,6 +693,13 @@ function plan_layouts(): array { return ['photo' => 'Lower Left', 'split' => 'Fr
 /** Where the label badge may sit in the plan tools: the Instagram tool's two corners, or above the headline (2026-11-02: a badge in the corner covered a broker's face). */
 function plan_badge_places(): array { return social_badge_places() + ['body' => 'Above headline']; }
 
+/**
+ * The agents' badge places (Nikki, 2026-12-03: "Badge can be center/upper right/lower left"), the logo's own three.
+ * Center is above the centred headline (offered on the Centered text only); Lower left is above the headline when
+ * the text is lower left, and the picture's lower left corner when the text is centred (social_render()).
+ */
+function plan_portal_badge_places(): array { return ['center' => 'Center', 'right' => 'Upper right', 'bottom' => 'Lower left']; }
+
 /** The looks a tool offers: both, everywhere. (The Broker Feature was dark only for a few hours on 2026-11-02, until its designs stopped fading the photo.) */
 function plan_themes(string $kind): array { return social_themes(); }
 
@@ -734,7 +741,7 @@ function plan_post_from_request(mysqli $conn, array $ctx, array $in): array|stri
     if ($layout === 'split' && !in_array($logo, ['top', 'none'], true)) $logo = 'top';
     if ($logo === 'center' && $layout !== 'center') $logo = 'top';
     if (($in['logo_kind'] ?? '') === 'none') $logo = 'none';   // None is one of the Logo pills since 2026-11-12; a piece saved before posts it as the place, which still reads
-    $badge  = isset(plan_badge_places()[(string)($in['badge'] ?? '')]) ? (string)$in['badge'] : ($format === 'story' && $logo !== 'top' ? 'right' : 'left');
+    $badge  = isset((plan_badge_places() + plan_portal_badge_places())[(string)($in['badge'] ?? '')]) ? (string)$in['badge'] : ($format === 'story' && $logo !== 'top' ? 'right' : 'left');
     // The logo's colour, size, nudge and the shadows (2026-11-02): checked by social_logo_options() in the renderers; carried as posted.
     $logoOpts = ['logo_color' => (string)($in['logo_color'] ?? 'auto'), 'logo_scale' => round((int)($in['logo_scale'] ?? 130) / 100, 2),   // 130 since 2026-11-05 (Nikki: the starting size was too small)
                  'logo_dx' => (int)($in['logo_dx'] ?? 0), 'logo_dy' => (int)($in['logo_dy'] ?? 0),
@@ -874,7 +881,7 @@ function plan_post_from_request(mysqli $conn, array $ctx, array $in): array|stri
             $endLines = [['text' => $lines[1]['text'] ?? '', 'style' => 'price'],
                          ['text' => $agentName !== '' ? 'Listed by ' . $agentName : 'Mont Haus International Realty', 'style' => 'note']];
             $set[] = ['renderer' => 'social', 'name' => sprintf('%02d-end', $n),
-                      'post' => $common + ['type' => plan_social_type($format), 'layout' => 'center', 'logo' => 'center', 'label' => $label, 'badge' => $badge === 'body' ? 'body' : 'left',
+                      'post' => $common + ['type' => plan_social_type($format), 'layout' => 'center', 'logo' => 'center', 'label' => $label, 'badge' => in_array($badge, ['body', 'center', 'bottom'], true) ? $badge : 'left',
                                            'photo' => $frames[0]['id'], 'photo_url' => $frames[0]['url'], 'photo_file' => $frames[0]['file'],
                                            'headline' => trim($addrLine . "\n" . trim((string)$listing['city'])),
                                            'lines' => $endLines, 'date_text' => '', 'time_text' => '', 'when_text' => '']];

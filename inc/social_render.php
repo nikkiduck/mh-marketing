@@ -401,7 +401,12 @@ function social_render(array $p, ?string $base = null, bool $export = false): st
     // The logo itself (Nikki, 2026-10-28): the full vertical stack, or the M mark alone, in the same place.
     $logoKind = ($p['logo_kind'] ?? 'full') === 'mark' ? 'mark' : 'full';
     $badge = (string)($p['badge'] ?? '');
-    if (!isset(social_badge_places()[$badge]) && $badge !== 'body') $badge = ($format === 'story' && $logo !== 'top') ? 'right' : 'left';   // 'body': above the headline (the plan tools, 2026-11-02)
+    // The agents' three places (2026-12-03, Nikki: "Badge can be center/upper right/lower left", the logo's own three):
+    // Center is above the centred headline; Lower left is above the headline when the text is lower left, and the
+    // picture's lower left corner when the text is centred.
+    if ($badge === 'center') $badge = 'body';
+    if ($badge === 'bottom' && ($layout !== 'center' || !$full)) $badge = 'body';
+    if (!isset(social_badge_places()[$badge]) && $badge !== 'body' && $badge !== 'bottom') $badge = ($format === 'story' && $logo !== 'top') ? 'right' : 'left';   // 'body': above the headline (the plan tools, 2026-11-02)
     // The admin plan tools (logo_corner, 2026-11-12, Nikki: "selecting Lower Left for logo position should always place it
     // lower left, even if the general layout selected is Center"): on the centred layout the Lower left logo sits in the
     // picture's lower left corner. Without the flag (the agents' General Social) it stays above the centred words.
@@ -454,7 +459,8 @@ function social_render(array $p, ?string $base = null, bool $export = false): st
             . ".rule{margin:0 auto 30px}.addr{text-wrap:balance}.lines{padding:0}.ln{white-space:normal}"
             . ".slogo{margin:0 0 36px}.clogo{display:block;height:200px;margin:0 auto 40px}"
             . ($logoLL ? ".logo.ll{top:auto;right:auto;left:64px;bottom:" . (64 + $bot) . "px}" : '')
-            . (($logo !== 'top' && (trim((string)($p['label'] ?? '')) === '' || $badge === 'body')) ? ".photo::before{display:none}" : '')   // nothing up top: no top fade either
+            . ($badge === 'bottom' ? ".pill{top:auto;left:64px;right:auto;bottom:" . (64 + $bot + ($logoLL ? ($logoKind === 'mark' ? 118 : 152) + 28 : 0)) . "px}" : '')
+            . (($logo !== 'top' && (trim((string)($p['label'] ?? '')) === '' || $badge === 'body' || $badge === 'bottom')) ? ".photo::before{display:none}" : '')   // nothing up top: no top fade either
             : '')
         // The M mark is one glyph, nearly square: a touch shorter than the stack in each place.
         . ($logoKind === 'mark' ? ".logo{height:118px}.slogo{height:126px}.clogo{height:166px}" : '')
@@ -525,7 +531,7 @@ CSS;
                 ? array_values(array_filter(array_map('trim', preg_split('/\r?\n/', $when)), fn($x) => $x !== ''))
                 : ($format === 'story' ? array_values(array_filter([$date, $time], fn($s) => $s !== '')) : array_filter([implode('  ·  ', array_filter([$date, $time], fn($s) => $s !== ''))], fn($s) => $s !== ''));
             $whenHtml = implode('<br>', array_map($e, $whenLines));
-            if ($whenHtml !== '' && $format === 'story' && $badge !== 'body') $whenTop = '<p class="whentop">' . $whenHtml . '</p>';   // under the badge in its corner; with the badge above the headline (the plan tools), the time sits there too
+            if ($whenHtml !== '' && $format === 'story' && $badge !== 'body' && $badge !== 'bottom') $whenTop = '<p class="whentop">' . $whenHtml . '</p>';   // under the badge in its corner; with the badge above the headline (the plan tools), the time sits there too
             elseif ($whenHtml !== '') $body .= '<p class="whenline">' . $whenHtml . '</p>';
         } else {
             if ($date !== '') $body .= '<h1 class="when" style="font-size:' . social_fit_size($date, 66, [24 => 56, 30 => 48]) . 'px">' . $e($date) . '</h1>';

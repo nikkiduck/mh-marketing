@@ -68,6 +68,9 @@ if ($pk_general) {
     $default_logo = $default_size === 'story' ? 'bottom' : 'top';
     $default_badge = $default_size === 'story' ? 'right' : 'left';
 }
+// The agents' badge: Center, Upper right or Lower left (plan_portal_badge_places(), 2026-12-03). It opens with the text.
+$badge_places = $pk_portal ? plan_portal_badge_places() : plan_badge_places();
+if ($pk_portal) $default_badge = $default_layout === 'center' ? 'center' : 'bottom';
 ?>
   <div class="sp-grid">
     <form id="spForm" class="sp-form" method="post" action="<?= $e($export_url) ?>" autocomplete="off">
@@ -294,11 +297,11 @@ if ($pk_general) {
         </div>
         <div class="sp-look" id="spBadgePlace">
           <span class="sp-look-l">Badge position</span>
-          <?php foreach (plan_badge_places() as $k => $t): ?>
-          <label class="sp-pillopt"><input type="radio" name="badge" value="<?= $e($k) ?>"<?= $k === $default_badge ? ' checked' : '' ?>><span><?= $e($t) ?></span></label>
+          <?php foreach ($badge_places as $k => $t): ?>
+          <label class="sp-pillopt" data-badge="<?= $e($k) ?>"><input type="radio" name="badge" value="<?= $e($k) ?>"<?= $k === $default_badge ? ' checked' : '' ?>><span><?= $e($t) ?></span></label>
           <?php endforeach; ?>
         </div>
-        <?php if ($pk === 'property'): /* the badge's color, as the agents' Listing Post has had it since 2026-11-24 (here 2026-11-28) */ ?>
+        <?php if ($pk === 'property'): /* the badge's color, as the agents' Listing Post has had it since 2026-11-24 (here 2026-11-28); always on show, badge or not (Nikki, 2026-12-03: she saw it on reels only) */ ?>
         <div class="sp-look sp-badgecolor" id="spBadgeColor">
           <span class="sp-look-l">Badge color</span>
           <?php foreach (social_badge_colors() as $k => [$t, $bg]): ?>
@@ -419,7 +422,7 @@ if ($pk_general) {
 <script src="/assets/js/template-save.js?v=<?= (int)@filemtime(__DIR__ . '/../assets/js/template-save.js') ?>"></script>
 <script>
 (function () {
-  const KIND = <?= json_encode($pk) ?>, GENERAL = <?= json_encode($pk_general) ?>;   // GENERAL: the agents' General post, the property builder with no listing
+  const KIND = <?= json_encode($pk) ?>, GENERAL = <?= json_encode($pk_general) ?>, PORTAL = <?= json_encode($pk_portal) ?>;   // GENERAL: the agents' General post, the property builder with no listing
   const AGENT_WINDOWS = <?= json_encode($agent_windows) ?>;   // the Broker Feature's photo window per style and size
   // The backdrop follows the broker's region (its first stock photo) until the admin picks one.
   const figureUrl = () => { const o = f('agent') && f('agent').selectedOptions[0]; return o ? (o.dataset.figure || '') : ''; };   // the broker's cutout (the headshot when none), the framer's image
@@ -458,7 +461,8 @@ if ($pk_general) {
   const lineStyle = i => form.querySelectorAll('select[name="line_style[]"]')[i];
   const subject = () => document.getElementById('spSubject') ? document.getElementById('spSubject').value : '';
   const LOGO_DEFAULT = s => (s === 'story' && KIND !== 'broker') ? 'bottom' : 'top';   // the Broker Feature's logo sits with the words at every size (2026-11-05); None is a Logo pill, not a place (2026-11-12)
-  const BADGE_DEFAULT = s => (KIND === 'property' && !GENERAL) ? 'body' : (s === 'story' ? 'right' : 'left');
+  const BADGE_DEFAULT = s => PORTAL ? (layout() === 'center' ? 'center' : 'bottom') : ((KIND === 'property' && !GENERAL) ? 'body' : (s === 'story' ? 'right' : 'left'));
+  let badgeMoved = false;   // the agents' Center badge went lower left with the text: it comes back with it
   let prevSize = fmt();
   let frames = [];          // the set's photo ids, in order (property only)
   let frameLogos = {};      // photo id → auto | none | full | mark: the logo on that frame (2026-11-02)
@@ -560,7 +564,15 @@ if ($pk_general) {
   function syncLayout() {
     const L = layout(), logo = f('logo');
     if (logo.value === LOGO_DEFAULT(prevSize) && prevSize !== fmt()) logo.value = LOGO_DEFAULT(fmt());
-    if (f('badge').value === BADGE_DEFAULT(prevSize) && prevSize !== fmt()) f('badge').value = BADGE_DEFAULT(fmt());
+    if (!PORTAL && f('badge').value === BADGE_DEFAULT(prevSize) && prevSize !== fmt()) f('badge').value = BADGE_DEFAULT(fmt());
+    if (PORTAL) {   // Center, Upper right, Lower left: Center is with the centred text only
+      const b = f('badge');
+      if (b.value === 'body' || b.value === '') b.value = L === 'center' ? 'center' : 'bottom';   // a design saved before 2026-12-03
+      else if (b.value === 'left') b.value = 'right';
+      if (L !== 'center' && b.value === 'center') { b.value = 'bottom'; badgeMoved = true; }
+      else if (L === 'center' && b.value === 'bottom' && badgeMoved) { b.value = 'center'; badgeMoved = false; }
+      form.querySelectorAll('[data-badge="center"]').forEach(el => el.hidden = L !== 'center');
+    }
     prevSize = fmt();
     const agent = KIND === 'broker';   // the Broker Feature places the logo in the band (Upper right) or at the lower right (its Lower right pill is the bottom value), or None
     form.querySelectorAll('[data-logo]').forEach(el => {
@@ -578,7 +590,6 @@ if ($pk_general) {
     if (agent && bdFramer) bdFramer.style.aspectRatio = framer.style.aspectRatio;
     else framer.style.aspectRatio = '1080 / ' + (L === 'split' ? ({ post: 780, square: 520, story: 860 })[fmt()] : fmtH());
     customWrap.hidden = labelSel.value !== '__custom';
-    const bc = document.getElementById('spBadgeColor'); if (bc) bc.hidden = labelSel.value === '__none';   // no badge, no color to pick
   }
 
   // ── The words, from the subject ──
@@ -943,6 +954,7 @@ if ($pk_general) {
     if (n === 'size') { syncLayout(); scale(); syncSet(); syncTextSizes(); capShow(); syncOH(); }
     if (n === 'oh_when') e.target.dataset.touched = '1';
     if (n === 'oh_date' || n === 'oh_start' || n === 'oh_end') syncOH();
+    if (n === 'badge') badgeMoved = false;   // picked by hand: it stays
     if (n === 'openhouse') { syncOH(); if (ohOn()) setLabel('Open House'); else if (labelSel.value === 'Open House') setLabel(variantLabel()); syncLayout(); }
     if (n === 'hook_size') { const c = f('call_size'); if (!c.dataset.touched) { c.value = Math.round(+e.target.value * 0.9); showRange(c); } }
     if (n === 'layout' || n === 'style' || n === 'arrange' || n === 'logo_kind') { syncLayout(); framerApply(); }

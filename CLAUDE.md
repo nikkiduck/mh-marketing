@@ -4260,13 +4260,25 @@ licensed track cannot be baked in; it is added in Instagram.
   "Listing Post" or "Listing Story" with the Make a set tick, as on the
   admin side (her words: "a post (or story) with a set option"); never
   "Listing Post + Set".
+- **The agents' badge places are Center, Upper right, Lower left** (Nikki,
+  2026-12-03: "Badge can be center/upper right/lower left", the logo's own
+  three; `plan_portal_badge_places()` in inc/plan.php, values `center`,
+  `right`, `bottom`). Center is offered with the Centered text only and is
+  the badge above the headline; Lower left is above the headline when the
+  text is lower left, and the picture's lower left corner when the text is
+  centered (social_render(); above the logo when the logo has that corner).
+  The admin tools keep Upper left, Upper right, Above headline; `left` and
+  `body` from a design saved earlier still draw, and the page moves them to
+  the nearest of the three when it opens one.
 - **Property Post + Set took four things from the agents' old Listing
   Post, on both sides** (2026-11-28): an **Open house** tick with the date
   and time (`openhouse`, `oh_date`, `oh_start`, `oh_end`, `oh_when`; drawn
   by social_render() from the `openhouse` flag on the post, at any size
   and layout: above the headline, or under the badge when a story's badge
   sits in a corner; ticking it sets the badge to Open House), the
-  **badge's color** (`badge_color`, slate is the look's own), the **stock
+  **badge's color** (`badge_color`, slate is the look's own; the row is on
+  show with or without a badge since 2026-12-03, Nikki had only seen it on
+  reels), the **stock
   library** under the listing's photos and the person's uploads (tiles
   marked `stock`, folded by region; a new set and + Add photo take the
   listing's own first), and **Save to Photos on an iPhone** for one
