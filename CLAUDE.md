@@ -2193,8 +2193,22 @@ they are for the servers.
   again, which is what vbor and summit did), the agent page's identity form
   accepts only registry slugs, and check_health.php emails when the roster
   log carries a ⚠, the cache is > 3 h old, or agent_mls_ids holds a market
-  that is not a registry slug. A new board is therefore one entry on the
-  site; this portal follows within the hour.
+  that is not a registry slug.
+- **A board is added or changed on the Boards screen (2026-12-03):
+  `boards.php`**, super admins, the MLS Boards button on the Agent Roster
+  (Nikki: "I'd rather have this be a system I can update from the Marketing
+  Admin"). The list still lives on the site (its `data/boards.json`, read by
+  its `mh_boards()`); the page shows it and saves ONE board at a time
+  through the site's `api/boards_admin.php`, beside api/boards.php with the
+  same token (`mk_boards_admin()` in inc/boards.php). Nothing about a board
+  is stored here. Per board: short name, full name, status, default office,
+  area, order, other spellings, towns, disclaimer, disclaimer on sold pages.
+  The site checks a save and its message is shown as it comes. A board
+  Anyprop sends that is not set up shows on top with a Set Up form filled
+  from Anyprop's profile; its key is its Anyprop name, so nothing is renamed.
+  A key and an Anyprop name never change and no board is removed (Pending
+  instead). The website has a saved board at once; this portal's cache and
+  the board's agents follow at the next roster sync (:20).
 - Boards in Anyprop today: agsmls (aspen), ppmls (elevate), tridemls
   (telluride), vbor (vail), summit (altitude), ccbr_idx (recolorado, live
   2026-10-05), cren (live 2026-10-05). REcolorado's member ids are the plain

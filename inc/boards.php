@@ -22,8 +22,9 @@
  * A board the registry does not know is NOT a slug: the roster sync skips its
  * members and logs a ⚠ (cron/check_health.php emails it), instead of storing
  * identities under a raw OSN that the site will never match (vbor and summit,
- * 2026-10-01/02). Adding a board = one entry on the site; this portal follows
- * on its next roster sync.
+ * 2026-10-01/02). A board is added on this portal's Boards screen (boards.php,
+ * since 2026-12-03), which saves it to the site's list; the roster follows on
+ * its next sync.
  *
  * MK_BOARDS_FALLBACK is a copy of the registry as of 2026-10-02, used ONLY
  * while the cache has never been written (first deploy, test harnesses). It
@@ -189,6 +190,48 @@ function mk_boards_cache_age(): ?int {
     clearstatcache(true, BOARDS_CACHE_FILE);
     $t = @filemtime(BOARDS_CACHE_FILE);
     return $t ? max(0, time() - $t) : null;
+}
+
+/* ── The Boards screen (2026-12-03) ──────────────────────────────────────────
+ * boards.php (super admins) shows the site's list and saves a board back to
+ * it through the site's api/boards_admin.php, beside api/boards.php, with the
+ * same token. The list still lives on the site (its data/boards.json); this
+ * portal keeps no copy to edit and reads it back as before.
+ */
+
+/** The site's api/boards_admin.php ('' when the site's address is not set). */
+function mk_boards_admin_url(): string {
+    $u = mk_boards_url();
+    return $u === '' ? '' : preg_replace('~/[^/]*$~', '/boards_admin.php', $u);
+}
+
+/**
+ * Ask the site for the list as the Boards screen shows it (no $post), or send
+ * one board to be added or changed ($post: slug | osn, board, position, by).
+ * The site's decoded answer, or ['error' => why] when it could not be reached.
+ */
+function mk_boards_admin(?array $post = null): array {
+    $url = mk_boards_admin_url();
+    if ($url === '') return ['error' => 'The website\'s address is not set in inc/config.php.'];
+    if (!defined('AGENT_SYNC_TOKEN') || strlen((string)AGENT_SYNC_TOKEN) < 24) return ['error' => 'AGENT_SYNC_TOKEN is missing from inc/db.php.'];
+    $ch = curl_init($url);
+    $head = ['Authorization: Bearer ' . AGENT_SYNC_TOKEN, 'Accept: application/json'];
+    $opt = [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 75, CURLOPT_FOLLOWLOCATION => false];
+    if ($post !== null) {
+        $head[] = 'Content-Type: application/json';
+        $opt += [CURLOPT_POST => true, CURLOPT_POSTFIELDS => json_encode($post, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)];
+    }
+    curl_setopt_array($ch, $opt + [CURLOPT_HTTPHEADER => $head]);
+    $body = (string)curl_exec($ch);
+    $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $err  = curl_error($ch);
+    curl_close($ch);
+    $d = json_decode($body, true);
+    if ($err || !is_array($d) || ($code !== 200 && !isset($d['message']))) {
+        error_log('mk_boards_admin: ' . ($err ?: "HTTP {$code}"));
+        return ['error' => 'The website did not answer (' . ($err ?: "HTTP {$code}") . ').'];
+    }
+    return $d;
 }
 
 /** Lower-case letters and digits only, as the site normalises board names. */

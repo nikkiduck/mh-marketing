@@ -705,7 +705,8 @@ function e($v): string { return htmlspecialchars((string)$v, ENT_QUOTES); }
               // <a class="btn btn-outline btn-sm" href="website_order.php"><i class="ti ti-arrows-sort"></i> Website Order</a> ?>
         <a class="btn btn-outline btn-sm" href="teams.php" title="The team accounts and who is on each"><i class="ti ti-friends"></i> Teams</a>
         <a class="btn btn-outline btn-sm" href="leadership.php"><i class="ti ti-crown"></i> Leadership &amp; Staff</a>
-        <?php if (is_super_admin()): // users.php admits super admins only ?>
+        <?php if (is_super_admin()): // users.php and boards.php admit super admins only ?>
+        <a class="btn btn-outline btn-sm" href="boards.php" title="The MLS boards in the listings feed: add one, change its towns or its disclaimer"><i class="ti ti-building-community"></i> MLS Boards</a>
         <a class="btn btn-outline btn-sm" href="users.php" title="Portal logins: who may sign in, their role, and which marketing account they see"><i class="ti ti-key"></i> Portal Users</a>
         <?php endif; ?>
         <?php // Anyprop Feed / Spark Feed buttons removed 2026-10-06 (Nikki); the
