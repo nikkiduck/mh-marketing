@@ -187,13 +187,14 @@ $told_note = $sent['sent_ym'] === $ym ? trim($sent['sent_note']) : '';
     </div>
     <div class="pb">
     <?php foreach ($rows as $cid => $s):
-        // What was bought: the day of the week ("Wednesdays", the dates came off 2026-12-04), a number of weeks, or a share.
+        // What was bought: the day of the week ("Wednesdays", the dates came off 2026-12-04) or a share. An ad bought by
+        // the week says nothing here (Nikki, 2026-12-04: "remove 4 weeks ... this page is really for the papers' reps to
+        // get the files ... it's possible it will run into next month"): how long it was bought for is ours, not theirs.
         if (($own = mkad_ad_terms($s)) !== 'month') {
             $days = $own === 'day' ? mkad_run_days($s) : [];
             $n    = $s['cost'] ? (float)$s['cost']['units'] : 0.0;
             $nd   = rtrim(rtrim(number_format($n, 2, '.', ''), '0'), '.');
-            $part = $days ? $day_names[(int)$s['unit_weekday']] . 's'
-                          : ($n > 0 ? $nd . ' ' . $own . ($n == 1.0 ? '' : 's') : '');
+            $part = $days ? $day_names[(int)$s['unit_weekday']] . 's' : '';
             // Fewer days bought than the month has of that weekday: say how many.
             if ($days && $n > 0 && abs($n - count($days)) > 0.001) $part = $nd . ($n == 1.0 ? ' day' : ' days') . ' on a ' . $day_names[(int)$s['unit_weekday']];
         } else {

@@ -745,7 +745,9 @@ of Site, Parallax and Aspen Daily News Impact, Leaderboard, Sticky Anchor.
   position is a box with a slate band for its name; **each ad is a block of
   its own**: a tinted panel with the Ad name (`mkad_paper_names()`) and
   Active / Ended / Starts, under it what was bought in dark text
-  ("Wednesdays", never the dates; "4 weeks"; the share), under that when it
+  ("Wednesdays", never the dates; the share; **never a number of weeks**:
+  Nikki, 2026-12-04, the reps only fetch files and an ad may run into the
+  next month), under that when it
   last changed, one to a line; then **its own table with its own headers**,
   set in from the name it belongs to, **one row per file**: a size's
   original, then its 2x ("970x250", "970x250 @ 2x": `mkad_size_text()`).
