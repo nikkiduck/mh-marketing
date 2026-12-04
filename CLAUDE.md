@@ -755,8 +755,10 @@ of Site, Parallax and Aspen Daily News Impact, Leaderboard, Sticky Anchor.
   is the 2x is the box she chose, never a "_2x" in a file name.**
   `mkad_file_rows()` pairs an art's files by size (label); the paper's page
   draws one row per size with Original and 2x under Download Ad File and
-  View Ad, and "2x to come" / "Original to come" where a ticked position has
-  only one. **A 2x file carries its original's link** (`mkad_pair_links()`,
+  View Ad; a size with only one of the two shows that one and nothing else
+  (no "2x to come": the Parallax never has a 2x). The page has no File
+  column (Nikki, 2026-12-03); an ad with several files says the size in
+  small text before its buttons. **A 2x file carries its original's link** (`mkad_pair_links()`,
   run after every add and every Edit art save): one Target URL and one click
   count per size, and `mh_ad` is the ORIGINAL file's id. Copy to next month
   carries `is_2x` (`mkad_copy_creative()`). `sql/ad_months_v6_2x.sql`

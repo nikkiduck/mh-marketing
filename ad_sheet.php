@@ -94,9 +94,7 @@ $told_note = $sent['sent_ym'] === $ym ? trim($sent['sent_note']) : '';
     .ads tbody tr:first-child td { border-top:0; }
     .ads th:last-child, .ads td:last-child { padding-right:0; }
     .ads tr.past td { opacity:.6; }
-    .ads td.ad { width:28%; }
-    .ads td.fl { font-weight:600; word-break:break-word; min-width:84px; }
-    .ads td.fl div + div { margin-top:6px; }
+    .ads .sz { font-size:12px; font-weight:600; color:#6b7a8f; margin-right:8px; }
     .ads td.act { white-space:nowrap; width:1%; }
     .who { font-size:15px; font-weight:600; }
     .nm { margin-top:2px; }
@@ -116,7 +114,6 @@ $told_note = $sent['sent_ym'] === $ym ? trim($sent['sent_note']) : '';
     .btn svg { width:15px; height:15px; flex:none; }
     .btn + .btn { margin-left:6px; }
     .none { color:#6b7a8f; }
-    .none.tc { font-size:13px; margin-left:6px; white-space:nowrap; }
     @media (max-width:760px) {
       table.ads thead { display:none; }
       table.ads, .ads tbody, .ads tr, .ads td { display:block; width:auto; }
@@ -168,7 +165,7 @@ $told_note = $sent['sent_ym'] === $ym ? trim($sent['sent_note']) : '';
     <h2><?= $e($buy['name']) ?></h2>
     <?php if ($sizes): ?><p class="terms"><?= $e(implode(', ', $sizes)) ?><?= !empty($buy['want_2x']) ? ' · original and 2x of each' : '' ?></p><?php endif; ?>
     <table class="ads">
-      <thead><tr><th>Ad</th><th>File</th><th>Download Ad File</th><th>View Ad</th><th>Target URL</th></tr></thead>
+      <thead><tr><th>Ad</th><th>Download Ad File</th><th>View Ad</th><th>Target URL</th></tr></thead>
       <tbody>
     <?php foreach ($rows as $cid => $s):
         if (($own = mkad_ad_terms($s)) !== 'month') {
@@ -201,7 +198,7 @@ $told_note = $sent['sent_ym'] === $ym ? trim($sent['sent_note']) : '';
           $when = $bits ? '<p class="upd">' . $e(implode(' · ', $bits)) . '</p>' : '';
           $tr = 'first' . ($state === 'past' ? ' past' : '');
           if (!$cr['assets']): ?>
-        <tr class="<?= $tr ?>"><?= $ad_cell($s, $part, 1, $art, $when) ?><td colspan="4" class="none">Files to come.</td></tr>
+        <tr class="<?= $tr ?>"><?= $ad_cell($s, $part, 1, $art, $when) ?><td colspan="3" class="none">Files to come.</td></tr>
           <?php endif;
           // One row per size: the original and its 2x share it, and share one link (mkad_file_rows()).
           $frows = mkad_file_rows($cr['assets']);
@@ -211,17 +208,17 @@ $told_note = $sent['sent_ym'] === $ym ? trim($sent['sent_note']) : '';
               $only = !$fr['file'];                             // a 2x whose original has not come
               $url  = mkad_file_link($a, $cr);
               $ext  = trim((string)($a['file_url'] ?? ''));
-              // "to come" is said only where the position asks for both and the file was added for a size.
-              $want = !empty($buy['want_2x']) && trim((string)($a['label'] ?? '')) !== '' && !$x2;
-              $miss = $want ? '<span class="none tc">' . ($only ? 'Original' : '2x') . ' to come</span>' : '';
+              // No File column and no "2x to come" (Nikki, 2026-12-03: "remove the File name entirely"; a position such as the
+              // Parallax never has a 2x, so a missing one is left blank). An ad with several files says which size each row is.
+              $lb = trim((string)($a['label'] ?? ''));
+              $sz = count($frows) > 1 && $lb !== '' && $lb !== 'Ad file' ? '<span class="sz">' . $e($lb) . '</span>' : '';
               $dl = fn(array $f, string $t) => !empty($f['image_file']) ? '<a class="btn" href="' . $e($self . '&file=' . (int)$f['id']) . '">' . $ico('download') . ' ' . $t . '</a>' : '';
               $vw = fn(array $f, string $t) => !empty($f['image_file']) ? '<a class="btn" href="' . $e($self . '&file=' . (int)$f['id'] . '&view=1') . '" target="_blank" rel="noopener">' . $ico('eye') . ' ' . $t . '</a>' : ''; ?>
         <tr class="<?= $i === 0 ? $tr : ($state === 'past' ? 'past' : '') ?>">
           <?= $i === 0 ? $ad_cell($s, $part, count($frows), $art, $when) : '' ?>
-          <td class="fl" data-label="File"><div><?= $e(mkad_file_name($a)) ?></div><?php if ($x2): ?><div><?= $e(mkad_file_name($x2)) ?></div><?php endif; ?></td>
           <td class="act" data-label="Download Ad File">
-            <?php if (!empty($a['image_file'])): ?><?= $x2 ? $dl($a, 'Original') . $dl($x2, '2x') : $dl($a, $only ? '2x' : 'Download') . $miss ?>
-            <?php else: ?><span class="none"><?= $ext !== '' ? '' : 'File to come' ?></span><?php endif; ?>
+            <?php if (!empty($a['image_file'])): ?><?= $sz ?><?= $x2 ? $dl($a, 'Original') . $dl($x2, '2x') : $dl($a, $only ? '2x' : 'Download') ?>
+            <?php else: ?><?= $sz ?><span class="none"><?= $ext !== '' ? '' : 'File to come' ?></span><?php endif; ?>
           </td>
           <td class="act" data-label="View Ad">
             <?php if (!empty($a['image_file'])): ?><?= $x2 ? $vw($a, 'Original') . $vw($x2, '2x') : $vw($a, $only ? '2x' : 'View') ?>
@@ -235,7 +232,7 @@ $told_note = $sent['sent_ym'] === $ym ? trim($sent['sent_note']) : '';
           <?php endforeach;
         endforeach;
         if (!$drawn): ?>
-        <tr class="first"><?= $ad_cell($s, $part, 1, isset($told['s' . (int)$cid]) ? '<div class="nm"><span class="tag new" style="margin-left:0;">Updated</span></div>' : '') ?><td colspan="4" class="none">Art to come.</td></tr>
+        <tr class="first"><?= $ad_cell($s, $part, 1, isset($told['s' . (int)$cid]) ? '<div class="nm"><span class="tag new" style="margin-left:0;">Updated</span></div>' : '') ?><td colspan="3" class="none">Art to come.</td></tr>
         <?php endif;
     endforeach; ?>
       </tbody>

@@ -559,19 +559,6 @@ function mkad_file_label(array $a, bool $plain = false): string {
 }
 
 /**
- * The name the file was uploaded with, extension and all: what the paper's
- * page calls it (Nikki, 2026-12-03: "The File should be the actual filename
- * with the jpg or gif extension", not the size it was added under). A file
- * that is only a link has no name of its own: its label, else "File".
- */
-function mkad_file_name(array $a): string {
-    $n = trim((string)($a['image_orig_name'] ?? ''));
-    if ($n !== '') return $n;
-    $l = trim((string)($a['label'] ?? ''));
-    return $l !== '' && $l !== 'Ad file' ? $l : 'File';
-}
-
-/**
  * An art's files as the rows the paper sees: [['file' => the original or
  * null, 'x2' => its 2x or null], …]. A 2x file sits with the first original
  * of the same size that has none yet; with no original it is a row alone.
