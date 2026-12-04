@@ -149,7 +149,8 @@ $fields = function (array $v, int $count, string $n) use ($e, $areas, $offices, 
 };
 
 /** Anyprop's lower-case name for a board ("telluride mls") in title case, MLS kept in capitals. */
-$title = fn(string $s) => preg_replace_callback('/\b(mls|idx|ccbr)\b/i', fn($m) => strtoupper($m[0]), ucwords($s));
+$title = fn(string $s) => preg_replace_callback('/\b(mls|idx|realtors)\b/i', fn($m) => strtoupper($m[0]),
+                                                preg_replace_callback('/(?<=\s)(Of|And|The|For)(?=\s)/', fn($m) => strtolower($m[0]), ucwords($s)));
 
 admin_tool_header([
     'title'   => 'MLS Boards',
