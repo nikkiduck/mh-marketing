@@ -4258,9 +4258,10 @@ licensed track cannot be baked in; it is added in Instagram.
   Video's list uses too), the caption is to edit and copy (no Save
   Changes, no All captions), and a week's saved piece cannot be asked for.
   **`PLAN_PORTAL_OPEN` in inc/social.php is the switch for this and for
-  the whole new Templates flow below (`tpl_flow($ctx)`): false, and only an
-  admin previewing an agent's portal (View as agent) sees any of it, until
-  Nikki has looked (2026-12-03: "I'd like to see it first myself").** It sat
+  the whole new Templates flow below (`tpl_flow($ctx)`): TRUE since
+  2026-12-03 evening, every agent has it (Nikki looked in View as agent
+  first, then "Yes"). False, only an admin previewing an agent's portal
+  sees any of it.** It sat
   false for five days after the first build and she could not show Sets at
   a demonstration: **a finished agent feature is not left switched off
   without asking her again, each time the work is touched, and what her
