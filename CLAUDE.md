@@ -739,8 +739,8 @@ of Site, Parallax and Aspen Daily News Impact, Leaderboard, Sticky Anchor.
   send (the art's `updated_at` or its newest file; everything when nothing
   was ever sent). **The ticks are hers to change: what the paper is told is
   what was ticked, never what the page worked out.** Ticked art and the note
-  go in the email under "This update" and, once `sql/ad_months_v5_update.sql`
-  has run (`sent_ym`, `sent_keys`, `sent_note`; `mkad_sheet_keeps_update()`),
+  go in the email under "This update" and, since `sql/ad_months_v5_update.sql`
+  (run 2026-12-03: `sent_ym`, `sent_keys`, `sent_note`; `mkad_sheet_keeps_update()`),
   on the paper's page for that month until the next send: a "This update"
   box at the top (each item jumps to its position, `#pos-{buy id}`) and an
   Updated tag on each ticked ad. One time (`$now`) is printed in the email

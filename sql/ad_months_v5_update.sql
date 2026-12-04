@@ -1,5 +1,5 @@
 -- ad_months_v5_update.sql
--- STATUS: not yet run
+-- STATUS: run 2026-12-03 (Nikki, TablePlus; checked: marketing_ad_sheets.sent_ym, sent_keys and sent_note are there, empty for both papers)
 --
 -- Advertising by month: what a "Send to {paper}" pointed at (Nikki,
 -- 2026-12-03: "I somehow need to indicate to the paper's recipient which
