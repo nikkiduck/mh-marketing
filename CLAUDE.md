@@ -2926,8 +2926,11 @@ a posted `mark=faint` falls back to the triangle.
   builders keep every option; the pick only sets the start and the page's
   title (Listing Post, Listing Story, General Post, General Story, Market
   Report Post, Market Report Story, Listing Reel, Listing Video Story,
-  General Video Story). A reel is a listing video. There is no market
-  report video, so Story > Video offers Listing and General only. Under
+  General Video Story, General Reel). A reel or a video story is of a
+  listing or of the person's own photos or clip (General Reel since
+  2026-12-03, her word). There is no market report video. The choices are
+  pills the size of every builder's (`.tp-opt`; she, of the first, larger
+  ones: "None of the pill buttons should be this big"). Under
   the chooser: Saved Designs, a Saved videos link and the two Print
   Templates cards. The admin's Templates page is unchanged. While
   `tpl_flow()` is false an agent gets the cards page and the old titles
@@ -2938,9 +2941,9 @@ a posted `mark=faint` falls back to the triangle.
   the FORM as posted, one JSON file per design in the person's own folder
   beside their uploads (CREATIVES_DIR/social/users/{user id}/designs/, no
   table), written by portal/design_saved.php. `?open=<id>` puts it back:
-  the listing builder through `$pk_saved` as a week's piece is,
-  the other two through `mhDesignApply()` and a `SAVED` branch at the end
-  of the body's script (a new control with a name is kept by itself; one
+  the listing and general builders through `$pk_saved` as a week's piece
+  is, the market card through `mhDesignApply()` and a `SAVED` branch at
+  the end of its script (a new control with a name is kept by itself; one
   that needs a sync function called is added there). The Templates page
   lists them with Open, Duplicate (a second file, "{name} copy", opened at
   once), Rename and Delete. A design is named from its headline or place;
@@ -2948,6 +2951,21 @@ a posted `mark=faint` falls back to the triangle.
   no longer the agent's opens the builder empty with a note. Videos keep
   their own list (Saved videos). The admin side has no Save for later:
   its Weekly Plans keep pieces.
+- **The General post is the Listing Post's builder with no listing**
+  (Nikki, 2026-12-03: "Carousel sets should be available on General
+  template as well"). In the new flow portal/general.php includes
+  inc/plan_body.php with `$pk_general`: the form's listing is
+  `PLAN_GENERAL_ID` and `plan_general_listing()` (inc/plan.php) stands in
+  for one, on the agents' side only (`plan_is_general()`). So it has Make
+  a set, the closing card (the logo and the headline) and every placement
+  the listing builder has; it keeps what General Social had: the text
+  lower left to start, the logo on, no badge, four texts, the Mont Haus
+  mountains until a photo is picked (a `placeholder` tile from
+  plan_photos.php), no open house, no caption. Its endpoints are the
+  listing builder's (portal/post_render.php, post_export.php,
+  post_photos.php). While `tpl_flow()` is false agents get the old
+  General Social (inc/social_body.php), which goes when the flow opens.
+  A set's Add photo shows with one photo too.
 - **Every agent builder takes the agent's own upload and the stock
   library, folded by area and shut** (the same day). A listing's video
   now lists the listing's photos, then the person's uploads, then the

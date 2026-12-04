@@ -16,17 +16,15 @@
 .tp-row { margin-top: 16px; }
 .tp-row[hidden] { display: none; }
 .tp-q { margin: 0 0 8px; font-size: 14px; color: var(--muted); }
-.tp-opts { display: grid; grid-template-columns: 1fr; gap: 10px; }
-@media (min-width: 560px) { .tp-opts { grid-template-columns: repeat(3, 1fr); } }
-.tp-opt { display: block; text-align: left; font: inherit; color: var(--text); background: #fff; border: 2px solid var(--line); border-radius: 12px; padding: 12px 14px;
-          cursor: pointer; text-decoration: none; transition: border-color .15s, background .15s; }
+.tp-opts { display: flex; flex-wrap: wrap; gap: 8px; }
+/* The choices are pills the size of every builder's (Nikki, 2026-12-03: "None of the pill buttons should be this big"). */
+.tp-opt { display: inline-block; font: inherit; font-size: 15px; line-height: inherit; color: var(--text); background: #fff; border: 2px solid var(--line); border-radius: 999px;
+          padding: 7px 16px; white-space: nowrap; cursor: pointer; text-decoration: none; transition: border-color .15s, background .15s; }
 .tp-opt[hidden] { display: none; }
-.tp-opt b { display: block; font-size: 17px; font-weight: 500; }
-.tp-opt small { display: block; margin-top: 2px; font-size: 13.5px; color: var(--muted); }
 .tp-opt:hover { border-color: var(--gold); text-decoration: none; }
-.tp-opt.on { border-color: var(--gold-deep); background: #eceff3; }
-.tp-opt.on b { color: var(--gold-deep); }
-a.tp-opt b::after { content: " ›"; color: var(--gold-deep); }
+.tp-opt.on { border-color: var(--gold-deep); background: #eceff3; color: var(--gold-deep); font-weight: 500; }
+a.tp-opt::after { content: " ›"; color: var(--gold-deep); }
+@media (max-width: 560px) { .tp-opt { padding: 4px 10px; border-width: 1.5px; font-size: 14px; } }
 .tp-opt:focus-visible { outline: 2px solid var(--gold-deep); outline-offset: 2px; }
 .tp-saved { margin: 18px 0 0; font-size: 15px; }
 /* Saved designs (inc/designs.php, 2026-12-03): the Templates page's list, and Save for later in a builder. */

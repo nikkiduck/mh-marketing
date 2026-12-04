@@ -119,6 +119,21 @@ function plan_portal(): bool { return defined('PLAN_PORTAL') && PLAN_PORTAL; }
 /** May this portal context open the agents' Property Post + Set: everyone once it is open, until then an admin previewing an agent's portal. */
 function plan_portal_allowed(array $ctx): bool { return PLAN_PORTAL_OPEN || !empty($ctx['preview']); }
 
+/**
+ * A GENERAL post on the agents' side (Nikki, 2026-12-03: "Carousel sets should be available on General template as
+ * well"): portal/general.php is the same builder as the Listing Post with no listing. The form's listing is
+ * PLAN_GENERAL_ID and this row stands in for one: nothing of a listing to print, no photos of its own (the person's
+ * uploads and the stock library), the Mont Haus words to start from. The agents' side only.
+ */
+const PLAN_GENERAL_ID = '__general';
+function plan_general_listing(): array {
+    return ['id' => PLAN_GENERAL_ID, 'general' => true, 'market' => '', 'listing_key' => '', 'address' => '', 'city' => '', 'status' => '', 'list_price' => 0,
+            'is_rental' => 0, 'closed' => false, 'new' => false, 'headline' => 'Alpine Roots. Global Vision.', 'town' => 'Mont Haus International Realty',
+            'price_text' => '', 'specs_text' => '', 'agent' => '', 'primary_photo' => '', 'thumb' => '', 'beds' => null, 'baths' => null, 'sqft' => null];
+}
+/** Is this posted listing id the General stand-in (the agents' side alone)? */
+function plan_is_general(string $id): bool { return plan_portal() && $id === PLAN_GENERAL_ID; }
+
 /** The address of the agents' page, with ?preview= carried as every portal link does. */
 function plan_portal_href(array $ctx, array $q = []): string { return portal_url($ctx, '/portal/post.php', $q); }
 
@@ -728,7 +743,7 @@ function plan_post_from_request(mysqli $conn, array $ctx, array $in): array|stri
     // The subject.
     $listing = null; $loc = null; $team = [];
     if ($kind === 'property') {
-        $listing = plan_listings_for($conn, $ctx)[(string)($in['listing'] ?? '')] ?? null;
+        $listing = plan_is_general((string)($in['listing'] ?? '')) ? plan_general_listing() : (plan_listings_for($conn, $ctx)[(string)($in['listing'] ?? '')] ?? null);
         if (!$listing) return 'Choose a listing to see the post.';
     } elseif ($kind === 'broker') {
         $agent = plan_agents($conn)[(int)($in['agent'] ?? 0)] ?? null;
@@ -751,7 +766,7 @@ function plan_post_from_request(mysqli $conn, array $ctx, array $in): array|stri
     // layout and in Text 1 (2026-11-11, Nikki: "give me the ability to add line breaks"); Text 1 runs to four rows.
     $styles = social_line_styles(); $defaults = social_line_defaults();
     $texts = (array)($in['line_text'] ?? []); $kinds = (array)($in['line_style'] ?? []);
-    $nlines = $kind === 'broker' ? 0 : ($layout === 'split' ? 4 : 2);   // the Broker Feature draws no lines (2026-11-05 evening)
+    $nlines = $kind === 'broker' ? 0 : (($layout === 'split' || !empty($listing['general'])) ? 4 : 2);   // a General post keeps the four texts the agents' General Social had   // the Broker Feature draws no lines (2026-11-05 evening)
     $lines = [];
     for ($i = 0; $i < $nlines; $i++) {
         $s = (string)($kinds[$i] ?? $defaults[$i]);
@@ -867,7 +882,7 @@ function plan_post_from_request(mysqli $conn, array $ctx, array $in): array|stri
         $out['set'] = true;
         $out['frames'] = $set;
         $out['preview'] = max(0, min(count($set) - 1, (int)($in['frame'] ?? 0)));
-        $out['name'] = $slug((string)$listing['headline']) . '-' . ($format === 'story' ? 'story' : ($format === 'square' ? 'square' : 'post')) . '-set';
+        $out['name'] = $slug(!empty($listing['general']) && $headline !== '' ? $headline : (string)$listing['headline']) . '-' . ($format === 'story' ? 'story' : ($format === 'square' ? 'square' : 'post')) . '-set';
     }
     return $out;
 }

@@ -60,6 +60,14 @@ $default_badge = $pk === 'property' ? 'body' : (($default_size === 'story' && $d
 $themes = plan_themes($pk); $labels = plan_labels(); $styles = social_line_styles(); $defaults = social_line_defaults();
 $line_names = ['Text 1', 'Text 2', 'Text 3', 'Text 4'];   // the Broker Feature draws none (2026-11-05 evening)
 $pk_portal = plan_portal();   // the agents' side (property only)
+// A General post (portal/general.php, 2026-12-03): the property builder with no listing (plan_general_listing()). The words
+// lower left as the agents' General Social opened, the logo on, no badge, four texts, no open house and no caption.
+$pk_general = $pk_portal && !empty($pk_general);
+if ($pk_general) {
+    $offered_layouts = ['photo', 'center']; $default_layout = 'photo'; $default_logo_kind = 'full';
+    $default_logo = $default_size === 'story' ? 'bottom' : 'top';
+    $default_badge = $default_size === 'story' ? 'right' : 'left';
+}
 ?>
   <div class="sp-grid">
     <form id="spForm" class="sp-form" method="post" action="<?= $e($export_url) ?>" autocomplete="off">
@@ -78,7 +86,17 @@ $pk_portal = plan_portal();   // the agents' side (property only)
 
       <?php // The sections (Nikki, 2026-11-05: "forget the 1, 2, 3 steps ... remove all the explanatory text"): the subject with
             // its own framer (the broker's figure), the size, the text, the elements (logo, watermark, badge), the photo or backdrop. ?>
-      <?php if ($pk === 'property'): ?>
+      <?php if ($pk_general): ?>
+      <section class="sp-step">
+        <h2 class="sp-step-h">Set</h2>
+        <input type="hidden" name="listing" id="spSubject" value="<?= $e(PLAN_GENERAL_ID) ?>">
+        <input type="hidden" name="variant" value="featured">
+        <div class="sp-set">
+          <label class="sp-check"><input type="checkbox" name="set" value="1"> Make a set (several photos as one story or carousel)</label>
+          <label class="sp-check sp-only-set"><input type="checkbox" name="endcard" value="1"> Add a closing card (the logo and your headline)</label>
+        </div>
+      </section>
+      <?php elseif ($pk === 'property'): ?>
       <section class="sp-step">
         <h2 class="sp-step-h">Listing</h2>
         <label class="sp-field"><?= $pk_portal ? 'Which listing' : 'Which listing (every Mont Haus listing in the feed)' ?>
@@ -352,7 +370,7 @@ $pk_portal = plan_portal();   // the agents' side (property only)
       </section>
 
       <?php // The caption is the last section, under the photo (Nikki, 2026-11-12).
-      if ($pk === 'property'): /* The Suggested Caption (Nikki, 2026-11-12): the listing's caption from inc/captions.php, to edit, copy and keep. Not drawn. A set's ZIP carries it as caption.txt. */ ?>
+      if ($pk === 'property' && !$pk_general): /* The Suggested Caption (Nikki, 2026-11-12): the listing's caption from inc/captions.php, to edit, copy and keep. Not drawn. A set's ZIP carries it as caption.txt. */ ?>
       <section class="sp-step" id="spCapStep">
         <h2 class="sp-step-h">Suggested Caption</h2>
         <label class="sp-field"><span id="spCapHint">Prefilled for the listing. Not drawn on the picture.</span>
@@ -401,7 +419,7 @@ $pk_portal = plan_portal();   // the agents' side (property only)
 <script src="/assets/js/template-save.js?v=<?= (int)@filemtime(__DIR__ . '/../assets/js/template-save.js') ?>"></script>
 <script>
 (function () {
-  const KIND = <?= json_encode($pk) ?>;
+  const KIND = <?= json_encode($pk) ?>, GENERAL = <?= json_encode($pk_general) ?>;   // GENERAL: the agents' General post, the property builder with no listing
   const AGENT_WINDOWS = <?= json_encode($agent_windows) ?>;   // the Broker Feature's photo window per style and size
   // The backdrop follows the broker's region (its first stock photo) until the admin picks one.
   const figureUrl = () => { const o = f('agent') && f('agent').selectedOptions[0]; return o ? (o.dataset.figure || '') : ''; };   // the broker's cutout (the headshot when none), the framer's image
@@ -413,7 +431,7 @@ $pk_portal = plan_portal();   // the agents' side (property only)
   <?php if ($pk === 'property'): ?>
   const LISTINGS = <?= json_encode(array_values(array_map(fn($l) => ['id' => $l['id'], 'headline' => $l['headline'], 'town' => $l['town'], 'price_text' => $l['price_text'], 'specs_text' => $l['specs_text'],
       'is_rental' => (int)$l['is_rental'], 'closed' => (bool)$l['closed'], 'new' => (bool)$l['new'], 'agent' => $l['agent'], 'city' => trim((string)$l['city'])], $pk_listings)), JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS) ?>;
-  const CAPTIONS = <?php $cap_store = captions_store(); echo json_encode(array_map(fn($l) => caption_for($conn, $l, $pk_portal, $cap_store)['caption'], $pk_listings), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS) ?>;   // by listing id (2026-11-12)
+  const CAPTIONS = <?php $cap_store = captions_store(); echo json_encode($pk_general ? [] : array_map(fn($l) => caption_for($conn, $l, $pk_portal, $cap_store)['caption'], $pk_listings), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS) ?>;   // by listing id (2026-11-12)
   <?php elseif ($pk === 'broker'): ?>
   const AGENTS = <?= json_encode(array_values(array_map(fn($a) => ['id' => $a['id'], 'name' => $a['name'], 'first' => $a['first'], 'title' => $a['title'], 'market' => $a['market'], 'region' => $a['region']], $pk_agents)), JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS) ?>;
   <?php elseif ($pk === 'location'): ?>
@@ -440,7 +458,7 @@ $pk_portal = plan_portal();   // the agents' side (property only)
   const lineStyle = i => form.querySelectorAll('select[name="line_style[]"]')[i];
   const subject = () => document.getElementById('spSubject') ? document.getElementById('spSubject').value : '';
   const LOGO_DEFAULT = s => (s === 'story' && KIND !== 'broker') ? 'bottom' : 'top';   // the Broker Feature's logo sits with the words at every size (2026-11-05); None is a Logo pill, not a place (2026-11-12)
-  const BADGE_DEFAULT = s => KIND === 'property' ? 'body' : (s === 'story' ? 'right' : 'left');
+  const BADGE_DEFAULT = s => (KIND === 'property' && !GENERAL) ? 'body' : (s === 'story' ? 'right' : 'left');
   let prevSize = fmt();
   let frames = [];          // the set's photo ids, in order (property only)
   let frameLogos = {};      // photo id → auto | none | full | mark: the logo on that frame (2026-11-02)
@@ -497,7 +515,7 @@ $pk_portal = plan_portal();   // the agents' side (property only)
     });
     const end = f('endcard') && f('endcard').checked;
     const n = on ? frames.length + (end ? 1 : 0) : 1;
-    pills.hidden = !on || n < 2;
+    pills.hidden = !on;   // with one photo too (2026-12-03): Add photo is how a set that starts with one grows (a General post, a listing with one photo)
     if (on) {
       let cur = +f('frame').value; if (cur >= n) cur = 0; f('frame').value = cur;
       let html = '';
@@ -553,8 +571,8 @@ $pk_portal = plan_portal();   // the agents' side (property only)
     if (L === 'split' && (logo.value === 'bottom' || logo.value === 'center')) logo.value = 'top';
     if (L !== 'center' && logo.value === 'center') logo.value = 'top';
     document.getElementById('spLogoPlace').hidden = f('logo_kind').value === 'none';   // no logo: no position to pick
-    form.querySelectorAll('.sp-only-long').forEach(el => el.hidden = agent ? true : L !== 'split');
-    form.querySelectorAll('.sp-only-3').forEach(el => el.hidden = !agent);
+    form.querySelectorAll('.sp-only-long').forEach(el => el.hidden = agent ? true : (L !== 'split' && !GENERAL));
+    form.querySelectorAll('.sp-only-3').forEach(el => el.hidden = !agent && !GENERAL);
     if (agent) { const w = (AGENT_WINDOWS[f('style').value] || {})[fmt()] || [1080, 1440]; framer.style.aspectRatio = w[0] + ' / ' + w[1]; }
     if (agent) document.getElementById('spBadgePlace').hidden = f('arrange').value !== 'left';   // the stack places the badge itself
     if (agent && bdFramer) bdFramer.style.aspectRatio = framer.style.aspectRatio;
@@ -588,6 +606,7 @@ $pk_portal = plan_portal();   // the agents' side (property only)
   function fill() {
     if (KIND === 'property') {
       const l = LISTINGS.find(x => x.id === subject()); if (!l) return;
+      if (GENERAL) { f('headline').value = l.headline; setLines([[l.town, 'town'], ['', 'price'], ['', 'details'], ['', 'note']]); setLabel('__none'); return; }
       const v = f('variant').value;
       f('headline').value = l.headline;
       setLines([[l.town, 'town'], [l.price_text, 'price'], [l.specs_text, 'details'], [l.agent ? 'Listed by ' + l.agent : '', 'note']]);
@@ -992,4 +1011,4 @@ $pk_portal = plan_portal();   // the agents' side (property only)
   });
 })();
 </script>
-<?php if ($pk_ds) echo design_script($ctx, 'listing', 'spForm', $pk_design ?? null, ['[name="headline"]', 'select[name="listing"] option:checked'], '.sp-photo input:checked');
+<?php if ($pk_ds) echo design_script($ctx, $pk_general ? 'general' : 'listing', 'spForm', $pk_design ?? null, ['[name="headline"]', 'select[name="listing"] option:checked'], '.sp-photo input:checked');

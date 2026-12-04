@@ -23,7 +23,13 @@ $kind = (string)($_GET['kind'] ?? '');
 $subject = (string)($_GET['subject'] ?? '');
 $out = []; $suggest = '';
 if (plan_portal() && $kind !== 'property') { http_response_code(400); echo json_encode(['error' => 'kind?']); exit; }
-if ($kind === 'property') {
+if ($kind === 'property' && plan_is_general($subject)) {
+    // A General post (2026-12-03): no listing. The Mont Haus mountains to start on, then the person's uploads and the stock library by area.
+    $ph = '/assets/images/social-placeholder.jpg';
+    $out = array_merge([plan_tile('placeholder', $ph, $ph, 'Mont Haus', 'Aspen Highlands and the Maroon Bells, early snow on fall color')],
+                       plan_upload_tiles($ctx), array_map(fn($t) => $t + ['stock' => true], plan_stock_tiles()));
+    $suggest = 'placeholder';
+} elseif ($kind === 'property') {
     $l = plan_listings_for($conn, $ctx)[$subject] ?? null;
     if (!$l) { http_response_code(404); echo json_encode(['error' => plan_portal() ? 'not one of your listings' : 'not a Mont Haus listing in the feed']); exit; }
     $out = plan_listing_tiles($l);

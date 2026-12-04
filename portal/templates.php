@@ -12,8 +12,8 @@
  *   of anything else                      portal/general.php
  *   a video story, a reel                 portal/video.php (?new=1)
  *
- * A reel is of a listing; a video story is of a listing or the person's own
- * photos or clip (there is no market report video). The print templates
+ * A reel or a video story is of a listing or of the person's own photos or
+ * clip (there is no market report video). The print templates
  * (portal/flyer.php) keep their cards under it.
  */
 require_once __DIR__ . '/../inc/portal.php';
@@ -39,6 +39,7 @@ $tp_go = [
     'story|video|listing'  => $u('video.php', ['new' => 1, 'kind' => 'listing', 'for' => 'story']),
     'story|video|general'  => $u('video.php', ['new' => 1, 'kind' => 'mine', 'for' => 'story']),
     'reel||listing'        => $u('video.php', ['new' => 1, 'kind' => 'listing', 'for' => 'reel']),
+    'reel||general'        => $u('video.php', ['new' => 1, 'kind' => 'mine', 'for' => 'reel']),   // Nikki, 2026-12-03: "We need a General reel template as well"
 ];
 $tp_print = [
     ['Listing Flyer', $u('flyer.php'), 'A printed letter-sized flyer for a window or a sign: up to six photos, the details, your contact info and a QR code. Download the PDF.', 'Make a flyer ›'],
@@ -56,24 +57,24 @@ portal_header($ctx, 'Templates', 'social');
     <div class="tp-row" data-row="what">
       <p class="tp-q">What are you making?</p>
       <div class="tp-opts">
-        <button type="button" class="tp-opt" data-v="post"><b>Post</b><small>A picture or a carousel</small></button>
-        <button type="button" class="tp-opt" data-v="story"><b>Story</b><small>A picture, a set or a video</small></button>
-        <button type="button" class="tp-opt" data-v="reel"><b>Reel</b><small>A video</small></button>
+        <button type="button" class="tp-opt" data-v="post">Post</button>
+        <button type="button" class="tp-opt" data-v="story">Story</button>
+        <button type="button" class="tp-opt" data-v="reel">Reel</button>
       </div>
     </div>
     <div class="tp-row" data-row="how" hidden>
       <p class="tp-q">Video or static?</p>
       <div class="tp-opts">
-        <button type="button" class="tp-opt" data-v="static"><b>Static</b><small>A picture or a set</small></button>
-        <button type="button" class="tp-opt" data-v="video"><b>Video</b><small>Photos in motion, or a clip</small></button>
+        <button type="button" class="tp-opt" data-v="static">Static</button>
+        <button type="button" class="tp-opt" data-v="video">Video</button>
       </div>
     </div>
     <div class="tp-row" data-row="about" hidden>
       <p class="tp-q">What is it about?</p>
       <div class="tp-opts">
-        <a class="tp-opt" data-v="listing"><b>Listing</b><small>One of your listings</small></a>
-        <a class="tp-opt" data-v="market"><b>Market Report</b><small>A place's month in figures</small></a>
-        <a class="tp-opt" data-v="general"><b>General / Other</b><small>Your own photo or video, or the stock library</small></a>
+        <a class="tp-opt" data-v="listing">Listing</a>
+        <a class="tp-opt" data-v="market">Market Report</a>
+        <a class="tp-opt" data-v="general">General / Other</a>
       </div>
     </div>
   </section>
