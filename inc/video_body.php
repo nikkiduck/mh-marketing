@@ -100,8 +100,10 @@ $vd_kind0 = in_array($vd_kind ?? '', ['mine', 'clip'], true) ? $vd_kind : ($vd_l
           <select name="label">
             <option value="">None</option>
             <?php foreach (plan_labels() as $t): ?><option value="<?= $e($t) ?>"><?= $e($t) ?></option><?php endforeach; ?>
+            <option value="__custom">Custom…</option>
           </select>
         </label>
+        <label class="sp-field" id="vdCustomWrap" style="margin-top:10px" hidden>Your badge text <input name="label_custom" maxlength="28"></label>
         <div class="sp-look">
           <span class="sp-look-l">Badge place</span>
           <?php foreach (video_badge_places() as $k => $t): ?>
@@ -591,6 +593,8 @@ $vd_kind0 = in_array($vd_kind ?? '', ['mine', 'clip'], true) ? $vd_kind : ($vd_l
   });
 
   // ── The listing fills the words and the broker (until the broker is chosen by hand) ──
+  // Badge > Custom shows a box for the badge's own text (Nikki, 2026-12-04), as the picture templates have.
+  function syncBadge() { document.getElementById('vdCustomWrap').hidden = f('label').value !== '__custom'; }
   function fromListing() {
     const o = listing.selectedOptions[0] || { dataset: {} }, d = o.dataset;
     if (listing.value) {
@@ -598,6 +602,7 @@ $vd_kind0 = in_array($vd_kind ?? '', ['mine', 'clip'], true) ? $vd_kind : ($vd_l
       f('label').value = Array.from(f('label').options).some(x => x.value === d.label) ? d.label : '';
     }
     if (!addrTouched) f('end_address').value = d.end || '';
+    syncBadge();
     fillCaption(false);
     if (!agentTouched) {
       const set = (n, v) => { f(n).value = f(n).querySelector('option[value="' + (v || '0') + '"]') ? (v || '0') : '0'; };
@@ -717,6 +722,7 @@ $vd_kind0 = in_array($vd_kind ?? '', ['mine', 'clip'], true) ? $vd_kind : ($vd_l
     if (n === 'agent2') { agentTouched = true; by2Touched = false; fromAgent(2); syncBy(); }
     if (n === 'end') { endTouched = true; document.getElementById('vdEndFields').hidden = !f('end').checked; }
     if (n === 'end_bg') endBg = order[+e.target.value - 1] || '';
+    if (n === 'label') syncBadge();
     if (n === 'words_all') syncAll();
     if (n === 'logo_kind') { document.getElementById('vdLogoRanges').hidden = val('logo_kind') === 'none'; syncAll(); }
     if (n === 'clip') { f('clip_start').value = 0; }
@@ -889,6 +895,7 @@ $vd_kind0 = in_array($vd_kind ?? '', ['mine', 'clip'], true) ? $vd_kind : ($vd_l
     if (isListing() && !listing.value) order = [];   // the listing has left the feed: its photos cannot be shown
     agentTouched = byTouched = by2Touched = addrTouched = endTouched = true;   // everything is as it was saved: nothing is filled in again
     document.getElementById('vdEndFields').hidden = !f('end').checked;
+    syncBadge();
     document.getElementById('vdLogoRanges').hidden = val('logo_kind') === 'none';
     document.querySelectorAll('#vdLogoRanges input').forEach(i => { i.nextElementSibling.textContent = i.value + (i.name === 'logo_scale' ? '%' : ''); });
     syncBy();

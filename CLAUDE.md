@@ -3187,7 +3187,11 @@ mechanics: `docs/HANDOFF-social-posts.md`. The rules that must hold:
   closings, below), the photo one the site
   listed for it (session-cached by `social_photos()`) or an upload under
   THIS account's folder (`upload:<hex>`), else its primary; labels from
-  `social_labels()` or 28 custom chars; line styles from
+  `social_labels()` or 28 custom chars (`social_labels()` is the ONE badge
+  list: the picture templates and, through `plan_labels()`, the plan tools
+  and the Video page all read it, so a badge is added there once; the Video
+  page's Badge has "Custom…" with `label_custom` too, 2026-12-04; the Listing
+  Flyer's banners are their own list, `flyer_banners()`); line styles from
   `social_line_styles()`; lengths capped.
 - **A closing stays in the listing dropdowns for a week (Nikki, 2026-10-24).**
   Allison Decent's Brett Trl closed in the MLS the morning she wanted its

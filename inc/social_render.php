@@ -199,7 +199,7 @@ function social_badge_colors(): array {
 
 /** The ready-made labels for the pill on the photo (the form adds "No label" and "Custom"). */
 function social_labels(): array {
-    return ['Featured Listing', 'Just Listed', 'New Price', 'Under Contract', 'Just Sold', 'Featured Rental', 'Coming Soon', 'Open House'];
+    return ['Featured Listing', 'Just Listed', 'New Price', 'Under Contract', 'Just Sold', 'Just Closed', 'Featured Rental', 'Coming Soon', 'Open House'];
 }
 
 /** The styles a sub line can take: key => what the dropdown says (short descriptors: Nikki, 2026-10-12; "Gold" dropped with the slate scheme, 2026-10-28). */

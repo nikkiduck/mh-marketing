@@ -532,7 +532,7 @@ function video_from_request(mysqli $conn, array $ctx, array $in): array|string {
                       'audio' => !empty($c['audio']), 'mute' => !empty($in['clip_mute']), 'hdr' => !empty($c['hdr']), 'w' => (int)$c['w'], 'h' => (int)$c['h']];
     }
 
-    $v['label'] = $one('label', 28);
+    $v['label'] = ($in['label'] ?? '') === '__custom' ? $one('label_custom', 28) : $one('label', 28);   // Badge > Custom: the text typed beside it
     $v['headline'] = mb_substr(trim(implode("\n", array_slice(array_map('trim', explode("\n", str_replace("\r", '', (string)($in['headline'] ?? '')))), 0, 2))), 0, 70);
     $v['lines'] = [$one('line1', 60), $one('line2', 60), $one('line3', 60)];
     // The cover text is on the cover alone, or kept for the whole video: one tick on the form, beside the photos' own text
@@ -629,7 +629,7 @@ function video_property_form(array $saved): ?array {
         $p = is_array($focus[$id] ?? null) ? array_values($focus[$id]) : [];
         return [max(0, min(100, (int)round(is_numeric($p[0] ?? null) ? (float)$p[0] : 50))), max(0, min(100, (int)round(is_numeric($p[1] ?? null) ? (float)$p[1] : 50)))];
     };
-    $label = $s('label');
+    $label = $s('label') === '__custom' ? $s('label_custom') : $s('label');
     $form = [
         'kind' => 'property', 'listing' => $s('listing'), 'variant' => 'featured', 'size' => 'post', 'set' => '1',
         'layout' => 'center', 'theme' => 'dark',
