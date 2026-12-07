@@ -50,9 +50,11 @@ require_once __DIR__ . '/../inc/db.php';
 if (!defined('ROSTER_FEED_TOKEN') || strlen((string)ROSTER_FEED_TOKEN) < 24) {
     feed_fail(503, 'feed not configured');
 }
+$for_send = false;   // MH Send is asking: its agents also carry alt_email (2026-12-07)
 $ok = $bearer !== '' && hash_equals((string)ROSTER_FEED_TOKEN, $bearer);
 if (!$ok && $bearer !== '' && defined('SEND_ROSTER_TOKEN') && strlen((string)SEND_ROSTER_TOKEN) >= 24) {
     $ok = hash_equals((string)SEND_ROSTER_TOKEN, $bearer);   // the B2B tool (send.monthaus.com)
+    $for_send = $ok;
 }
 if (!$ok) {
     feed_fail(401, 'unauthorized');
@@ -94,7 +96,7 @@ if (mk_table_exists($conn, 'listing_photos')) {
 // ── Agents ───────────────────────────────────────────────────────────────────
 $res = $conn->query("
     SELECT id, slug, web_status, is_active, agent_name, mls_full_name, agent_title, bio_text,
-           mh_email, mls_email, cell_phone, mls_phone, sort_order, in_fub, office, service_area," . ($has_fub_areas ? ' fub_areas,' : '') . "
+           mh_email, mls_email, alt_email, cell_phone, mls_phone, sort_order, in_fub, office, service_area," . ($has_fub_areas ? ' fub_areas,' : '') . "
            social_instagram, social_facebook, social_linkedin, social_tiktok, website_url,
            headshot_url, headshot_face_url, updated_at
       FROM marketing_intakes
@@ -219,6 +221,9 @@ foreach ($rows as $a) {
         $fa = json_decode((string)$a['fub_areas'], true);
         $entry['fub_areas'] = is_array($fa) ? array_values(array_map('strval', $fa)) : [];
     }
+    // The Alt Email on the profile, for MH Send alone (Nikki, 2026-12-07: Sierrah and Emma "exclusively use their alt emails"): its
+    // recurring emails to the agents go there instead. Present, even empty, so Send knows the feed carries it. The website never gets it.
+    if ($for_send) { $alt = strtolower(trim((string)($a['alt_email'] ?? ''))); $entry['alt_email'] = filter_var($alt, FILTER_VALIDATE_EMAIL) ? $alt : ''; }
     if ($has_credits) $entry['listing_credits'] = $credits_by[(int)$a['id']] ?? [];   // 2026-11-05
     if ($former_by !== null) $entry['former_keys'] = $former_by[(int)$a['id']] ?? [];   // old web addresses (2026-11-14): present, even empty = the site replaces its list
     $agents[] = $entry;

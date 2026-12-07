@@ -2359,6 +2359,9 @@ they are for the servers.
   the constant. The flash shows the tally, anything that went wrong, and the
   full log; a run with no `✓` tally is reported as failed whatever the HTTP
   code said.
+  **For MH Send's token alone each agent also carries `alt_email`** (2026-12-07): the Alt Email on the profile, '' when there is none.
+  MH Send's recurring emails to the agents go to it instead of the Mont Haus address (Send inc/newsletter_recurring.php). The website's
+  token never gets it.
 
 ## Hot Sheets (in progress)
 
