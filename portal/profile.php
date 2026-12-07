@@ -236,9 +236,26 @@ portal_header($ctx, 'My Profile', 'profile', $jump);
       <input type="hidden" name="csrf_token" value="<?= ph($_SESSION['csrf_token']) ?>">
       <input type="hidden" name="action" value="towns">
       <div id="ptTowns" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px 22px;margin:0 0 1rem;">
-        <?php foreach (mk_areas() as $ai => $area): $akeys = array_column($area['towns'], 'key'); $all_on = $akeys && !array_diff($akeys, $pt_ticked); ?>
+        <?php
+        // Each area is a cell; to fill whole rows of four, the two shortest neighbors share a cell, the earlier one underneath (2026-12-07: Lake County under Gunnison Valley, so Southern Colorado fits the second row).
+        $pt_cells = [];
+        foreach (mk_areas() as $ai => $area) $pt_cells[] = [$ai => $area];
+        $pt_rows = fn($cell) => array_sum(array_map(fn($a) => count($a['towns']) + 1, $cell));
+        $pt_tall = $pt_cells ? max(array_map($pt_rows, $pt_cells)) : 0;
+        while (count($pt_cells) % 4 !== 0 && count($pt_cells) > 1) {
+          $best = -1; $best_n = PHP_INT_MAX;
+          for ($i = 0; $i + 1 < count($pt_cells); $i++) {
+            $n = $pt_rows($pt_cells[$i]) + $pt_rows($pt_cells[$i + 1]);
+            if ($n < $best_n) { $best_n = $n; $best = $i; }
+          }
+          if ($best < 0 || $best_n > $pt_tall) break;
+          array_splice($pt_cells, $best, 2, [$pt_cells[$best + 1] + $pt_cells[$best]]);
+        }
+        ?>
+        <?php foreach ($pt_cells as $cell): ?>
           <div>
-            <label style="display:flex;align-items:center;gap:8px;font-weight:600;margin-bottom:6px;">
+          <?php $ci = 0; foreach ($cell as $ai => $area): $akeys = array_column($area['towns'], 'key'); $all_on = $akeys && !array_diff($akeys, $pt_ticked); ?>
+            <label style="display:flex;align-items:center;gap:8px;font-weight:600;margin:<?= $ci++ ? '14px' : '0' ?> 0 6px;">
               <input type="checkbox" class="pt-area-head" data-area="<?= $ai ?>" <?= $all_on ? 'checked' : '' ?>> <?= ph($area['area']) ?>
             </label>
             <?php foreach ($area['towns'] as $t): ?>
@@ -246,6 +263,7 @@ portal_header($ctx, 'My Profile', 'profile', $jump);
                 <input type="checkbox" name="fub_areas[]" class="pt-town" data-area="<?= $ai ?>" value="<?= ph($t['key']) ?>" <?= in_array($t['key'], $pt_ticked, true) ? 'checked' : '' ?>> <?= ph($t['label']) ?>
               </label>
             <?php endforeach; ?>
+          <?php endforeach; ?>
           </div>
         <?php endforeach; ?>
       </div>

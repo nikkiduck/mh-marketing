@@ -5564,7 +5564,8 @@ its sync, its lead push). This portal holds no FUB key and no FUB ids. The
   sql/agent_fub_areas.sql). **Since 2026-10-28 its own card on the Profile
   tab (action `update_areas`), above Follow Up Boss, and a "Towns you serve"
   grid under Service areas on the agent portal profile (portal/profile.php,
-  action `towns`): Nikki, after finding only the 9 FUB-ticked agents showed
+  action `towns`); since 2026-12-07 the areas fill whole rows of four, the two shortest
+  neighbors sharing a cell (Lake County under Gunnison Valley): Nikki, after finding only the 9 FUB-ticked agents showed
   under "Agents Who Know" on the website's community pages. The ticks are
   the ONE record of where an agent works: the website lists every agent who
   ticked a town on that town's page (an area page, anyone who ticked one of
