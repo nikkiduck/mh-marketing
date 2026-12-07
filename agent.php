@@ -4001,6 +4001,18 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
               </button>
             </form>
           <?php endif; ?>
+          <?php // Split with agent(s) (2026-12-07): an order already entered is divided among agents on
+                // order_split.php, which opens filled from this order. One that is already on a split
+                // invoice reopens that invoice. Not offered on an order billed with another (it holds no
+                // cost of its own), one with no cost yet, or the company's own account.
+                global $is_corp;
+                if (empty($is_corp) && array_key_exists('vendor_invoice_id', $o) && empty($o['billed_with_order_id'])):
+                  if (!empty($o['vendor_invoice_id'])): ?>
+            <a class="btn btn-outline btn-xs" href="order_split.php?id=<?= (int)$o['vendor_invoice_id'] ?>" title="This order is part of an invoice split among agents"><i class="ti ti-arrows-split-2"></i> Open the Split</a>
+          <?php   elseif ((float)($o['cost'] ?? 0) > 0): ?>
+            <a class="btn btn-outline btn-xs" href="order_split.php?from_order=<?= (int)$o['id'] ?>" title="Divide this order's cost among two or more agents"><i class="ti ti-arrows-split-2"></i> Split with Agent(s)</a>
+          <?php   endif;
+                endif; ?>
           <?php if (!empty($o['receipt_file'])): ?>
             <!-- Sits here rather than inside the edit form — HTML forms can't nest -->
             <form method="POST" style="margin:0;" onsubmit="return confirm('Remove the receipt from this order?')">

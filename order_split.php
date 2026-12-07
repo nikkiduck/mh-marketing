@@ -131,6 +131,38 @@ $invoice_id = (int)($_GET['id'] ?? 0);
 $error      = '';
 $saved      = !empty($_GET['saved']);
 
+// ── Splitting an order that is already entered (2026-12-07) ──────────────────
+//
+// Nikki: "I need to be able to do this after the fact; after I've already
+// entered an order for one agent." order_split.php?from_order={id} opens the
+// form filled from that order: its vendor, number and date, its cost as both
+// the merchandise subtotal and the grand total, and one line for its agent.
+// She adds the other agent(s) and divides the amount. On save the order joins
+// the new invoice as its agent's line (it keeps its id, notes, proof, receipt
+// and Sent to Accounting stamp) and each agent added gets an order of their
+// own with a copy of the receipt, the proof and the Final Files link.
+$from_order = (int)($_GET['from_order'] ?? 0);
+$from_src   = null;
+
+/**
+ * The order a split starts from, with its agent's name, or a sentence saying
+ * why it cannot be split here. An order that is "Billed with" another holds no
+ * cost of its own, and one already on an invoice is reopened there instead.
+ */
+function os_split_source(mysqli $conn, int $oid): array {
+    $s = $conn->prepare("SELECT o.*, mi.agent_name FROM marketing_collateral_orders o
+                           JOIN marketing_intakes mi ON mi.id = o.intake_id
+                          WHERE o.id = ? LIMIT 1");
+    if (!$s) return ['error' => 'That order could not be read.'];
+    $s->bind_param('i', $oid); $s->execute();
+    $o = $s->get_result()->fetch_assoc(); $s->close();
+    if (!$o)                                 return ['error' => 'That order no longer exists.'];
+    if (!empty($o['billed_with_order_id']))  return ['error' => 'That order is billed with another order and holds no cost of its own. Split the order that holds the cost.'];
+    if (!empty($o['vendor_invoice_id']))     return ['error' => 'That order is already on a split invoice.', 'invoice_id' => (int)$o['vendor_invoice_id']];
+    if ((float)($o['cost'] ?? 0) <= 0)       return ['error' => 'That order has no cost yet. Enter its cost first, then split it.'];
+    return ['order' => $o];
+}
+
 /**
  * Store an uploaded invoice receipt. Same rules as mk_store_receipt() in
  * agent.php: PDF/JPG/PNG only, 10 MB cap, outside the document root.
@@ -219,6 +251,7 @@ if ($schema_ready && $_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     $action     = $_POST['_action'] ?? '';
     $invoice_id = (int)($_POST['invoice_id'] ?? 0);
+    $from_order = $invoice_id === 0 ? (int)($_POST['from_order'] ?? 0) : 0;
 
     // ── Delete an invoice ────────────────────────────────────────────────────
     //
@@ -266,8 +299,19 @@ if ($schema_ready && $_SERVER['REQUEST_METHOD'] === 'POST') {
                 'label'     => trim((string)($pr['label'] ?? '')),
                 'qty'       => trim((string)($pr['qty'] ?? '')),
                 'merch'     => $merch,
-                'paid_by'   => in_array($pr['paid_by'] ?? '', ['broker','mont_haus'], true) ? $pr['paid_by'] : '',
+                // 'split' (the agent and Mont Haus share this order) is kept only
+                // on an order that already has it: see the order update below.
+                'paid_by'   => in_array($pr['paid_by'] ?? '', ['broker','mont_haus','split'], true) ? $pr['paid_by'] : '',
             ];
+        }
+
+        // Splitting an order already entered: it must still be there, and its
+        // own line must still be on the form under its own agent. Without that
+        // line the order would keep its full cost while the lines were written
+        // as new orders, and the money would be counted twice.
+        if ($from_order > 0) {
+            $got = os_split_source($conn, $from_order);
+            if (isset($got['order'])) $from_src = $got['order'];
         }
 
         // ── Validate ─────────────────────────────────────────────────────────
@@ -279,7 +323,13 @@ if ($schema_ready && $_SERVER['REQUEST_METHOD'] === 'POST') {
         foreach ($rows as $r) $line_merch += $r['merch'];
         $pool = $line_merch + (float)$inv['house_merch'];
 
-        if (!$rows) {
+        if ($from_order > 0 && !$from_src) {
+            $error = $got['error'] ?? 'That order could not be read.';
+        } elseif ($from_src && !array_filter($rows, fn($r) => $r['order_id'] === $from_order
+                                                          && $r['intake_id'] === (int)$from_src['intake_id'])) {
+            $error = 'Keep the line for ' . $from_src['agent_name'] . ': it is the order being split. '
+                   . 'Change its amount and add the other agent(s) on their own lines.';
+        } elseif (!$rows) {
             $error = 'Add at least one line and tag it to an agent.';
         } elseif (array_filter($rows, fn($r) => $r['intake_id'] === 0)) {
             $error = 'Every line needs an agent. Merchandise that belongs to nobody goes in the House line instead.';
@@ -329,6 +379,7 @@ if ($schema_ready && $_SERVER['REQUEST_METHOD'] === 'POST') {
                 $trkn_inv = $inv['tracking_number'] !== '' ? $inv['tracking_number'] : null;
                 $trku_inv = $inv['tracking_url']    !== '' ? $inv['tracking_url']    : null;
 
+                $made_receipts = []; $made_creatives = [];      // file copies, removed again if the save is rolled back
                 $conn->begin_transaction();
                 try {
                     // ── the invoice row ──
@@ -400,7 +451,7 @@ if ($schema_ready && $_SERVER['REQUEST_METHOD'] === 'POST') {
                     }
 
                     // ── the agent orders ──
-                    $keep = [];
+                    $keep = []; $new_ids = [];
                     foreach ($rows as $i => $r) {
                         $a      = $alloc['rows'][(string)$i];
                         $landed = $a['landed'];
@@ -414,17 +465,30 @@ if ($schema_ready && $_SERVER['REQUEST_METHOD'] === 'POST') {
                         // for someone else's order, or for one using
                         // billed_with_order_id, is treated as new rather than
                         // quietly overwritten.
-                        $adoptable = false;
+                        // The one exception is the order this split started
+                        // from (from_order): it is on no invoice yet and joins
+                        // this one as its own agent's line.
+                        $adoptable = false; $ex = null; $joining = false;
                         if ($oid > 0) {
-                            $c = $conn->prepare("SELECT intake_id, vendor_invoice_id, billed_with_order_id
+                            $c = $conn->prepare("SELECT intake_id, vendor_invoice_id, billed_with_order_id,
+                                                        cost, paid_by, paid_broker_amount, paid_mh_amount
                                                    FROM marketing_collateral_orders WHERE id=? LIMIT 1");
                             $c->bind_param('i', $oid); $c->execute();
                             $ex = $c->get_result()->fetch_assoc(); $c->close();
+                            $joining = $ex && $from_src && $oid === $from_order
+                                && empty($ex['vendor_invoice_id']);
                             $adoptable = $ex
                                 && (int)$ex['intake_id'] === $r['intake_id']
-                                && (int)($ex['vendor_invoice_id'] ?? 0) === $invoice_id
+                                && ((int)($ex['vendor_invoice_id'] ?? 0) === $invoice_id || $joining)
                                 && empty($ex['billed_with_order_id']);
                         }
+                        // Who Pays "Split" (the agent and Mont Haus share the
+                        // order) is not offered on a line; it is kept on an
+                        // order that already has it, its two amounts moved in
+                        // step with the new cost. Anywhere else it is "not
+                        // decided".
+                        $keep_split = $paid === 'split' && $adoptable && ($ex['paid_by'] ?? '') === 'split';
+                        if ($paid === 'split' && !$keep_split) $paid = null;
 
                         if ($adoptable) {
                             // status and tracking_* ARE written, because the form
@@ -457,6 +521,20 @@ if ($schema_ready && $_SERVER['REQUEST_METHOD'] === 'POST') {
                                 $oid, $r['intake_id']);
                             if (!$u->execute()) throw new RuntimeException('An order failed to update.');
                             $u->close();
+                            if ($joining) {
+                                $u = $conn->prepare("UPDATE marketing_collateral_orders SET vendor_invoice_id=? WHERE id=?");
+                                $u->bind_param('ii', $invoice_id, $oid);
+                                if (!$u->execute()) throw new RuntimeException('The order could not join the invoice.');
+                                $u->close();
+                            }
+                            $old_cost = (float)($ex['cost'] ?? 0);
+                            if ($keep_split && $old_cost > 0 && abs($old_cost - $landed) >= 0.005) {
+                                $nb = round((float)$ex['paid_broker_amount'] * $landed / $old_cost, 2);
+                                $nm = round($landed - $nb, 2);
+                                $u = $conn->prepare("UPDATE marketing_collateral_orders SET paid_broker_amount=?, paid_mh_amount=? WHERE id=?");
+                                $u->bind_param('ddi', $nb, $nm, $oid);
+                                $u->execute(); $u->close();
+                            }
                         } else {
                             $note = mh_invoice_row_note((string)$inv['vendor'],
                                                         (string)$inv['order_number'], $r['merch']);
@@ -486,6 +564,7 @@ if ($schema_ready && $_SERVER['REQUEST_METHOD'] === 'POST') {
                             $oid = (int)$conn->insert_id;
                             $ins->close();
                             if ($oid <= 0) throw new RuntimeException('An order saved without an id.');
+                            $new_ids[] = $oid;
                         }
 
                         // Each order gets its OWN copy of the receipt — see
@@ -505,6 +584,51 @@ if ($schema_ready && $_SERVER['REQUEST_METHOD'] === 'POST') {
                             }
                         }
                         $keep[] = $oid;
+                    }
+
+                    // An order split after the fact: what it already carries
+                    // goes with the split. Its receipt becomes the invoice's
+                    // (unless a new one was uploaded just now, which the loop
+                    // above already gave to every order), and each agent added
+                    // gets their own copy of the receipt, the proof and the
+                    // Final Files link. The order itself keeps its own files.
+                    if ($from_src) {
+                        $src_rec = trim((string)($from_src['receipt_file'] ?? ''));
+                        if (!$rec && $src_rec !== '') {
+                            $orig = (string)($from_src['receipt_orig_name'] ?? '');
+                            $ic = os_copy_receipt_for_order($src_rec);
+                            if ($ic !== null) {
+                                $made_receipts[] = $ic;
+                                $u = $conn->prepare("UPDATE marketing_vendor_invoices
+                                                        SET receipt_file=?, receipt_orig_name=?, receipt_uploaded_at=NOW() WHERE id=?");
+                                $u->bind_param('ssi', $ic, $orig, $invoice_id); $u->execute(); $u->close();
+                            }
+                            foreach ($new_ids as $nid) {
+                                $copy = os_copy_receipt_for_order($src_rec);
+                                if ($copy === null) continue;
+                                $made_receipts[] = $copy;
+                                $u = $conn->prepare("UPDATE marketing_collateral_orders
+                                                        SET receipt_file=?, receipt_orig_name=?, receipt_uploaded_at=NOW() WHERE id=?");
+                                $u->bind_param('ssi', $copy, $orig, $nid); $u->execute(); $u->close();
+                            }
+                        }
+                        $src_url = trim((string)($from_src['file_url'] ?? ''));
+                        if ($src_url !== '') foreach ($new_ids as $nid) {
+                            $u = $conn->prepare("UPDATE marketing_collateral_orders SET file_url=? WHERE id=?");
+                            $u->bind_param('si', $src_url, $nid); $u->execute(); $u->close();
+                        }
+                        if (!empty($from_src['proof_file'])) {          // sql/creatives_v1.sql
+                            require_once __DIR__ . '/inc/creatives.php';
+                            $pname = (string)($from_src['proof_orig_name'] ?? '');
+                            foreach ($new_ids as $nid) {
+                                [$pf, $pt] = mk_copy_creative_files($from_src['proof_file'], $from_src['proof_thumb'] ?? null);
+                                if ($pf === null) continue;
+                                $made_creatives[] = [$pf, $pt];
+                                $u = $conn->prepare("UPDATE marketing_collateral_orders
+                                                        SET proof_file=?, proof_orig_name=?, proof_thumb=?, proof_uploaded_at=NOW() WHERE id=?");
+                                $u->bind_param('sssi', $pf, $pname, $pt, $nid); $u->execute(); $u->close();
+                            }
+                        }
                     }
 
                     // Rows removed from the form. Unlinked and zeroed rather
@@ -530,6 +654,8 @@ if ($schema_ready && $_SERVER['REQUEST_METHOD'] === 'POST') {
                     // The receipt was written to disk before the transaction, so
                     // it has to be cleaned up by hand on a rollback.
                     if ($rec) os_unlink_receipt($rec['file']);
+                    foreach ($made_receipts as $mf) os_unlink_receipt($mf);
+                    foreach ($made_creatives as [$pf, $pt]) mk_delete_creative_files($pf, $pt);
                     $error = 'Nothing was saved — ' . $e->getMessage()
                            . ' No agent was changed.';
                 }
@@ -617,11 +743,43 @@ if ($schema_ready) {
     }
 }
 
+// A split started from an order already entered: the form is that order.
+if ($schema_ready && $from_order > 0 && $invoice_id === 0 && $_SERVER['REQUEST_METHOD'] !== 'POST') {
+    $got = os_split_source($conn, $from_order);
+    if (!empty($got['invoice_id'])) { header('Location: order_split.php?id=' . (int)$got['invoice_id']); exit; }
+    if (isset($got['order']) && !isset($agents[(int)$got['order']['intake_id']])) {
+        $got = ['error' => 'That order belongs to the company or to staff, and an invoice is split among agents.'];
+    }
+    if (isset($got['order'])) {
+        $from_src = $o = $got['order'];
+        foreach (['vendor', 'order_number', 'vendor_url', 'tracking_number', 'tracking_url'] as $f) $inv[$f] = (string)($o[$f] ?? '');
+        $inv['ordered_at']     = (string)($o['ordered_at'] ?? '');
+        $inv['status']         = in_array($o['status'] ?? '', OS_STATUSES, true) ? (string)$o['status'] : 'ordered';
+        $inv['merch_subtotal'] = (float)$o['cost'];
+        $inv['grand_total']    = (float)$o['cost'];
+        $rows[] = ['order_id' => (int)$o['id'], 'intake_id' => (int)$o['intake_id'], 'type' => (string)$o['type'],
+                   'label' => (string)($o['label'] ?? ''), 'qty' => (string)($o['qty'] ?? ''),
+                   'merch' => (float)$o['cost'], 'paid_by' => (string)($o['paid_by'] ?? '')];
+    } else {
+        $error = $got['error'];
+        $from_order = 0;
+    }
+}
+
+// The lines still to fill start as the order being split: same type, label and
+// who pays, so only the agent and the amount are left to enter.
+$spare = os_blank_row();
+if ($from_src) {
+    $spare['type']  = (string)$from_src['type'];
+    $spare['label'] = (string)($from_src['label'] ?? '');
+    if (in_array($from_src['paid_by'] ?? '', ['broker', 'mont_haus'], true)) $spare['paid_by'] = (string)$from_src['paid_by'];
+}
+
 // One spare row to type into, always — plus enough to fill out a new invoice.
 // Written as two statements rather than one clever condition: the obvious
 // version, `count($rows) < max(3, count($rows) + 1)`, never terminates.
-$rows[] = os_blank_row();
-while (count($rows) < 4) $rows[] = os_blank_row();
+$rows[] = $spare;
+while (count($rows) < 4) $rows[] = $from_src ? $spare : os_blank_row();
 
 // Server-computed allocation for display. This — not the JavaScript — is what
 // was written to the agents.
@@ -844,10 +1002,22 @@ $page_title = $invoice_id > 0 ? 'Split an Invoice — ' . ($inv['vendor'] ?: 'In
       <div class="os-alert warn"><i class="ti ti-alert-triangle"></i> <?= os_e($orphan_note) ?></div>
     <?php endif; ?>
 
+    <?php if ($from_src && $invoice_id === 0): ?>
+      <div class="os-alert good">
+        <i class="ti ti-arrows-split-2"></i>
+        Splitting <strong><?= os_e(trim((string)($from_src['label'] ?? '')) !== '' ? $from_src['label'] : mk_coll_type_label((string)$from_src['type'])) ?></strong>,
+        <?= os_money((float)$from_src['cost']) ?>, entered for <?= os_e($from_src['agent_name']) ?>.
+        Pick the other agent(s) under Who gets what, then Split equally or type each amount.
+      </div>
+    <?php endif; ?>
+
     <form method="post" enctype="multipart/form-data" id="osForm">
       <input type="hidden" name="csrf_token" value="<?= os_e($CSRF) ?>">
       <input type="hidden" name="_action" value="save_invoice">
       <input type="hidden" name="invoice_id" value="<?= (int)$invoice_id ?>">
+      <?php if ($from_src && $invoice_id === 0): ?>
+        <input type="hidden" name="from_order" value="<?= (int)$from_order ?>">
+      <?php endif; ?>
 
       <!-- ── The invoice ─────────────────────────────────────────────────── -->
       <div class="os-card">
@@ -999,6 +1169,9 @@ $page_title = $invoice_id > 0 ? 'Split an Invoice — ' . ($inv['vendor'] ?: 'In
                     <option value=""          <?= $r['paid_by'] === ''          ? 'selected' : '' ?>>— not decided —</option>
                     <option value="broker"    <?= $r['paid_by'] === 'broker'    ? 'selected' : '' ?>>Broker</option>
                     <option value="mont_haus" <?= $r['paid_by'] === 'mont_haus' ? 'selected' : '' ?>>Mont Haus</option>
+                    <?php if ($r['paid_by'] === 'split'): // an order the agent and Mont Haus already share: kept, its two amounts follow the new cost ?>
+                    <option value="split" selected>Split (agent + Mont Haus)</option>
+                    <?php endif; ?>
                   </select>
                 </td>
                 <td class="share" data-share><?= $a ? number_format($a['share'] * 100, 2) . '%' : '—' ?></td>
@@ -1037,6 +1210,7 @@ $page_title = $invoice_id > 0 ? 'Split an Invoice — ' . ($inv['vendor'] ?: 'In
         </div>
         <div class="os-card-body" style="border-top:1px solid #f3f4f6;">
           <button type="button" class="os-btn ghost" id="osAdd"><i class="ti ti-plus"></i> Add a line</button>
+          <button type="button" class="os-btn ghost" id="osEqual"><i class="ti ti-equal"></i> Split equally</button>
         </div>
       </div>
 
@@ -1064,6 +1238,8 @@ $page_title = $invoice_id > 0 ? 'Split an Invoice — ' . ($inv['vendor'] ?: 'In
           <?= $invoice_id > 0 ? 'Save and re-split' : 'Save and write to the agents' ?></button>
         <?php if ($invoice_id > 0): ?>
           <a class="os-btn ghost" href="order_split.php"><i class="ti ti-x"></i> Cancel</a>
+        <?php elseif ($from_src): ?>
+          <a class="os-btn ghost" href="agent.php?id=<?= (int)$from_src['intake_id'] ?>&amp;tab=collateral#order-<?= (int)$from_src['id'] ?>"><i class="ti ti-x"></i> Cancel</a>
         <?php endif; ?>
       </div>
     </form>
@@ -1300,6 +1476,24 @@ $page_title = $invoice_id > 0 ? 'Split an Invoice — ' . ($inv['vendor'] ?: 'In
     clone.querySelector('[data-share]').textContent  = '—';
     clone.querySelector('[data-landed]').textContent = '—';
     last.parentNode.insertBefore(clone, last.nextSibling);
+    recalc();
+  });
+
+  /* Split equally: the merchandise subtotal, less the house line, in equal
+     parts over the lines that have an agent picked. The odd cents go to the
+     first lines, so the parts always add up to the subtotal. It only fills the
+     amount boxes; Save still checks everything on the server. */
+  var eqBtn = document.getElementById('osEqual');
+  if (eqBtn) eqBtn.addEventListener('click', function () {
+    var picked = [];
+    form.querySelectorAll('tr[data-row]').forEach(function (tr) {
+      var sel = tr.querySelector('select[name$="[intake_id]"]');
+      if (sel && sel.value !== '0') picked.push(tr.querySelector('[data-merch]'));
+    });
+    var cents = Math.round((num(f('merch_subtotal')) - num(f('house_merch'))) * 100);
+    if (!picked.length || cents <= 0) return;
+    var each = Math.floor(cents / picked.length), extra = cents - each * picked.length;
+    picked.forEach(function (el, i) { el.value = ((each + (i < extra ? 1 : 0)) / 100).toFixed(2); });
     recalc();
   });
 

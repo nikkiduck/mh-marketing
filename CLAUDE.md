@@ -1530,6 +1530,38 @@ Both halves of that matter:
   `merch_subtotal`, so reopening the invoice would either refuse to load its own
   saved data or silently inflate everyone's share.
 
+### Splitting an order that is already entered (2026-12-07)
+
+Nikki: "I need to be able to do this after the fact; after I've already
+entered an order for one agent." Every collateral order card (agent.php) has
+**Split with Agent(s)**, which opens `order_split.php?from_order={id}` filled
+from that order: its vendor, number, date, status and tracking, its cost as
+both the merchandise subtotal and the grand total, and one line for its
+agent. She picks the other agent(s) and types each amount or presses **Split
+equally** (the subtotal less the house line, in equal parts over the lines
+with an agent; odd cents to the first lines). The spare lines start with the
+order's type, label and who pays.
+
+- On save the order **joins** the new invoice as its own agent's line: it
+  keeps its id, notes, proof, receipt and Sent to Accounting stamp, and its
+  cost becomes its share. Each agent added gets an order of their own with
+  their own copy of the receipt, the proof and the Final Files link
+  (`os_split_source()`, `$from_src`, `$joining` in order_split.php). The
+  order's receipt becomes the invoice's unless a new one is uploaded.
+- The save is refused unless the order's line is still on the form under its
+  own agent: without it the order would keep its full cost beside the new
+  lines and the money would be counted twice.
+- Not offered on an order that is Billed with another, has no cost, or is on
+  the company's account. An order already on an invoice shows **Open the
+  Split** instead, and `?from_order=` for it redirects to that invoice.
+- **Who Pays "Split"** (the agent and Mont Haus share an order) is not a
+  choice on a line, but an order that already has it keeps it and its two
+  amounts move in step with the new cost. Before this a re-saved invoice
+  set such an order to "not decided".
+- The order was probably sent to accounting at its full cost: Resend to
+  Accounting on either agent's card lists every order on the invoice.
+- Advertising has had this since 2026-10-05: Share on a placement.
+
 ### `billed_with_order_id` does not combine with this
 
 Two mechanisms, opposite directions, and an order must never carry both:
