@@ -581,6 +581,8 @@ CSS;
             default => '<img class="ghost" src="' . $e($base . ($theme === 'light' ? '/assets/images/triangle_mark-dark.svg' : '/assets/images/triangle_mark-white.svg')) . '" alt="">',
         };
     }
+    // Presented by, under a closing card's text (inc/presenters.php, 2026-12-07): the centered layout only.
+    if ($full && $layout === 'center' && !empty($p['presenters']) && function_exists('mhp_end_html')) $body .= mhp_end_html((array)$p['presenters'], $export, $theme !== 'light');
     // Top-right logo over the photo, when the logo is set there.
     $topLogo = ($full && $logo === 'top') ? $logoHtml : (($full && $logoLL) ? str_replace('class="logo"', 'class="logo ll"', $logoHtml) : '');
     if (!$full) $body .= $logoHtml;

@@ -10,6 +10,7 @@
 require_once __DIR__ . '/social.php';          // social_export_png(), social_stock(), social_marks(), the portal gates
 require_once __DIR__ . '/market_data.php';
 require_once __DIR__ . '/market_card_render.php';
+require_once __DIR__ . '/own_logo.php';           // a person's own logo on the card (2026-12-07)
 require_once __DIR__ . '/boards.php';              // mk_areas(): the Communities towns
 
 // ── Access ───────────────────────────────────────────────────────────────────
@@ -59,7 +60,8 @@ function market_card_options_from_request(array $in, ?array $ctx = null): array 
         $backdrop = ($bd !== '' && preg_match('/^[a-z0-9-]+$/', $bd) && isset(social_stock()[$bd])) ? $bd : '';
     }
     return ['market' => $market, 'month' => $month, 'format' => $format, 'theme' => $theme,
-            'ptype' => $ptype, 'mark' => $mark, 'stats' => $stats, 'backdrop' => $backdrop];
+            'ptype' => $ptype, 'mark' => $mark, 'stats' => $stats, 'backdrop' => $backdrop,
+            'own_logo' => $ctx ? ownlogo_from_request($ctx, $in, 'tr') : null];   // beside the Mont Haus logo, never in place of it (inc/own_logo.php)
 }
 
 /** The stock photo's (or the person's own photo's) URL for the preview, or its file on disk for the export (Chromium has no session). */
@@ -93,6 +95,7 @@ function market_card_html(array $o, bool $export = false, ?array $ctx = null): s
     if (!$card) return (market_cards($data)[$o['market']]['title'] ?? $o['market']) . ' has no figures for ' . market_month_label($o['month']) . '.';
     $html = market_card_render($card, ['format' => $o['format'], 'theme' => $o['theme'], 'mark' => $o['mark'],
                                        'backdrop' => market_backdrop_src($o['backdrop'], $export, $ctx)], null, $export);
+    if (!empty($o['own_logo'])) { [$top, $bot] = market_card_insets($o['format']); $html = ownlogo_inject($html, $o['own_logo'], $export, 120, 64, $top, $bot); }
     return ['html' => $html, 'card' => $card];
 }
 

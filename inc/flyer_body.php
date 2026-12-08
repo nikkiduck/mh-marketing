@@ -110,6 +110,10 @@
           <label class="sp-field">QR code opens <select name="qr" id="flQr"></select></label>
           <label class="sp-field" id="flQrUrlWrap" hidden>Web address <input name="qr_url" inputmode="url" autocapitalize="off" spellcheck="false" maxlength="1000" placeholder="https://">
             <small class="fl-desc-note" id="flQrNote"></small></label>
+          <?php // The person's own logo in the footer, beside the Mont Haus logo (inc/own_logo.php, 2026-12-07).
+          if (!empty($ctx['user']['id']) && function_exists('ownlogo_controls')): ?>
+          <div class="ol-wrap"><?= ownlogo_controls($ctx, 'flForm', 'In the footer', 'right', true) ?></div>
+          <?php endif; ?>
         </div>
       </section>
 

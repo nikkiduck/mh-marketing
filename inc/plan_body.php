@@ -97,6 +97,7 @@ if ($pk_portal) $default_badge = $default_layout === 'center' ? 'center' : 'bott
         <div class="sp-set">
           <label class="sp-check"><input type="checkbox" name="set" value="1"> Make a set (several photos as one story or carousel)</label>
           <label class="sp-check sp-only-set"><input type="checkbox" name="endcard" value="1"> Add a closing card (the logo and your headline)</label>
+          <?php if ($pk_portal && function_exists('mhp_end_controls')) echo mhp_end_controls($conn, $ctx);   /* Presented by on the closing card, as on a reel's (2026-12-07) */ ?>
         </div>
       </section>
       <?php elseif ($pk === 'property'): ?>
@@ -119,6 +120,7 @@ if ($pk_portal) $default_badge = $default_layout === 'center' ? 'center' : 'bott
         <div class="sp-set">
           <label class="sp-check"><input type="checkbox" name="set" value="1"<?= $default_size === 'story' ? ' checked' : '' ?>> Make a set (several photos as one story or carousel)</label>
           <label class="sp-check sp-only-set"><input type="checkbox" name="endcard" value="1"> Add a closing card (the logo, the address, who listed it)</label>
+          <?php if ($pk_portal && function_exists('mhp_end_controls')) echo mhp_end_controls($conn, $ctx);   /* Presented by on the closing card, as on a reel's (2026-12-07) */ ?>
           <label class="sp-check"><input type="checkbox" name="openhouse" value="1"> Open house (the date and time above the headline)</label>
         </div>
         <div class="sp-when sp-only-oh" hidden>
@@ -349,6 +351,13 @@ if ($pk_portal) $default_badge = $default_layout === 'center' ? 'center' : 'bott
           <label class="sp-pillopt"><input type="radio" name="mark" value="<?= $e($k) ?>"<?= $k === 'triangle' ? ' checked' : '' ?>><span><?= $e($t) ?></span></label>
           <?php endforeach; ?>
         </div>
+        <?php // The person's own logo, beside the Mont Haus logo and never in place of it (inc/own_logo.php, 2026-12-07): the agents' side.
+        if ($pk_portal && function_exists('ownlogo_controls')): ?>
+        <div class="ol-wrap"><?= ownlogo_controls($ctx, 'spForm', 'On a set: the opening and closing cards') ?></div>
+        <?php // A headshot on the opening card (inc/presenters.php, 2026-12-07).
+        $pk_face = function_exists('mhp_face_controls') ? mhp_face_controls($conn, $ctx, 'On a set: the opening card') : '';
+        if ($pk_face !== ''): ?><div class="ol-wrap"><?= $pk_face ?></div><?php endif; ?>
+        <?php endif; ?>
       </section>
 
       <section class="sp-step">
@@ -503,6 +512,7 @@ if ($pk_portal) $default_badge = $default_layout === 'center' ? 'center' : 'bott
   const setOn = () => KIND === 'property' && f('set') && f('set').checked;   // any size since 2026-11-02 (a post or square set is a carousel)
   function syncSet() {
     form.querySelectorAll('.sp-only-set').forEach(el => el.hidden = !setOn());
+    form.querySelectorAll('.sp-only-end').forEach(el => el.hidden = !(setOn() && f('endcard') && f('endcard').checked));   // the closing card's Presented by
     const on = setOn();
     if (on && !coverFx) coverFx = framingRead();   // the set just switched on: the controls hold the cover's framing
     syncFrameInputs();
@@ -989,7 +999,7 @@ if ($pk_portal) $default_badge = $default_layout === 'center' ? 'center' : 'bott
     };
     for (const [k, v] of Object.entries(SAVED)) { if (skip.has(k) || Array.isArray(v)) continue; setField(k, v); }
     if (SAVED.logo === 'none') setField('logo_kind', 'none');   // a piece saved before 2026-11-12 kept None as the logo's place
-    ['set', 'endcard', 'openhouse'].forEach(n => { if (f(n)) f(n).checked = !!SAVED[n]; });   // unticked boxes are absent from a post
+    ['set', 'endcard', 'openhouse', 'own_logo', 'own_logo_white', 'face', 'by_pic'].forEach(n => { if (f(n)) f(n).checked = !!SAVED[n]; });   // unticked boxes are absent from a post
     if (f('oh_when') && SAVED.oh_when) f('oh_when').dataset.touched = '1';
     (SAVED.line_text || []).forEach((t, i) => { if (lineText(i)) lineText(i).value = t; });
     (SAVED.line_style || []).forEach((t, i) => { if (lineStyle(i)) lineStyle(i).value = t; });
@@ -1012,6 +1022,8 @@ if ($pk_portal) $default_badge = $default_layout === 'center' ? 'center' : 'bott
   new ResizeObserver(scale).observe(stage); scale();
   if (KIND === 'broker') { const o = f('agent').selectedOptions[0]; f('market').value = o ? o.dataset.market : ''; }
   const restored = restoreSaved();
+  if (window.mhOwnLogoSync) window.mhOwnLogoSync();   // the Your logo rows follow a saved design's tick
+  if (window.mhFaceSync) window.mhFaceSync();
   if (!restored) { fillTaglines(); fillTeam(true); }
   syncLayout(); syncTextSizes(); syncOH();
   if (!restored) fill();

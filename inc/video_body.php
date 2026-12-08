@@ -134,6 +134,9 @@ $vd_kind0 = in_array($vd_kind ?? '', ['mine', 'clip'], true) ? $vd_kind : ($vd_l
           <label class="sp-pillopt"><input type="radio" name="mark" value="<?= $e($k) ?>"<?= $k === 'none' ? ' checked' : '' ?>><span><?= $e($t) ?></span></label>
           <?php endforeach; ?>
         </div>
+        <?php // A headshot on the opening (inc/presenters.php, 2026-12-07): the agents' side.
+        $vd_face = (video_portal() && function_exists('mhp_face_controls')) ? mhp_face_controls($conn, $ctx, 'On the opening', 'tl') : '';
+        if ($vd_face !== ''): ?><div class="ol-wrap"><?= $vd_face ?></div><?php endif; ?>
       </section>
 
       <section class="sp-step" id="vdPhotosStep">
@@ -230,7 +233,7 @@ $vd_kind0 = in_array($vd_kind ?? '', ['mine', 'clip'], true) ? $vd_kind : ($vd_l
             <label class="sp-field">Name <input name="end_name" maxlength="50"></label>
             <label class="sp-field">Phone <input name="end_phone" maxlength="40"></label>
           </div>
-          <label class="sp-field" style="margin-top:12px">Add second broker (optional)
+          <label class="sp-field" style="margin-top:12px">Add a second broker or team (optional)
             <select name="agent2" id="vdAgent2"><?= $vd_by_options() ?></select>
           </label>
           <div class="sp-two" id="vdBy2" style="margin-top:12px" hidden>
@@ -249,6 +252,10 @@ $vd_kind0 = in_array($vd_kind ?? '', ['mine', 'clip'], true) ? $vd_kind : ($vd_l
             <label class="sp-field">More contact text (optional) <input name="end_extra" maxlength="50" placeholder="An email or an Instagram name"></label>
             <label class="sp-field">Website <input name="end_site" maxlength="40" value="monthaus.com"></label>
           </div>
+          <?php // The person's own logo on the closing card, beside the Mont Haus logo (inc/own_logo.php, 2026-12-07): the agents' side.
+          if (video_portal() && function_exists('ownlogo_controls')): ?>
+          <div class="ol-wrap"><?= ownlogo_controls($ctx, 'vdForm', 'On the closing card', 'bc') ?></div>
+          <?php endif; ?>
         </div>
       </section>
 
@@ -735,6 +742,7 @@ $vd_kind0 = in_array($vd_kind ?? '', ['mine', 'clip'], true) ? $vd_kind : ($vd_l
     if (n === 'end_name' || n === 'end_phone') byTouched = true;
     if (n === 'end_name2' || n === 'end_phone2') by2Touched = true;
     if (n === 'end_address') addrTouched = true;
+    if (n.indexOf('own_logo') === 0 || n.indexOf('face') === 0 || e.target === form) { update(); return; }   // Your logo: its rows, or an upload or removal (the form's own event)
     if (['headline', 'line1', 'line2', 'line3', 'clip_start', 'clip_length', 'end_address', 'end_name', 'end_phone', 'end_name2', 'end_phone2', 'end_extra', 'end_site'].includes(n)) update();
   });
 
@@ -899,6 +907,8 @@ $vd_kind0 = in_array($vd_kind ?? '', ['mine', 'clip'], true) ? $vd_kind : ($vd_l
     document.getElementById('vdLogoRanges').hidden = val('logo_kind') === 'none';
     document.querySelectorAll('#vdLogoRanges input').forEach(i => { i.nextElementSibling.textContent = i.value + (i.name === 'logo_scale' ? '%' : ''); });
     syncBy();
+    if (window.mhOwnLogoSync) window.mhOwnLogoSync();
+    if (window.mhFaceSync) window.mhFaceSync();
     // The caption is as it was saved. A video saved before there was a caption box gets its listing's.
     capSeq++; capFrom = ''; capFill.hidden = !listing.value || !CAPTION;
     if (!('caption' in fl) && listing.value) fillCaption(false);

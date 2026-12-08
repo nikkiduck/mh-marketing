@@ -57,6 +57,8 @@ if ($agent['name'] === '') {
 
 $f = market_flyer_model($data, $market, $pt, $agent, $place);
 if (!$f) portal_stop('Nothing to print', 'There are no figures for that market in ' . ph(market_month_label($month)) . '.');
+// The person's own logo in the footer when they ticked Add my logo on the report (inc/own_logo.php, 2026-12-07).
+if (!empty($_GET['logo']) && $ctx) $f['own_logo'] = ownlogo_from_request($ctx, ['own_logo' => 1], 'right', true);
 
 if (isset($_GET['html']) && is_elevated_admin()) {
     header('Content-Type: text/html; charset=utf-8');

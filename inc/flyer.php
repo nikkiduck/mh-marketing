@@ -19,6 +19,7 @@
 require_once __DIR__ . '/social.php';
 require_once __DIR__ . '/qr.php';
 require_once __DIR__ . '/flyer_render.php';
+require_once __DIR__ . '/own_logo.php';   // a person's own logo in the footer (2026-12-07)
 
 if (!defined('FLYER_QRENCODE')) define('FLYER_QRENCODE', '/usr/bin/qrencode');
 
@@ -200,6 +201,7 @@ function flyer_post_from_request(mysqli $conn, array $ctx, array $in): array|str
         'qr'      => $qk,
         'qr_url'  => $qurl,
         'qr_svg'  => flyer_qr_svg($qurl),
+        'own_logo' => ownlogo_from_request($ctx, $in, 'right', true),   // in the footer, beside the Mont Haus logo and never in place of it
     ];
 }
 

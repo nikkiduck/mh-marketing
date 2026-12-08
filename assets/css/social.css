@@ -220,3 +220,11 @@ a.tp-opt::after { content: " ›"; color: var(--gold-deep); }
 .sv-over p { margin: 0; font-size: 14.5px; line-height: 1.45; max-width: 320px; color: #e3e8ee; }
 .sv-over .sp-btn { background: #fff; color: #1f242c; }
 .sv-close { font: inherit; font-size: 15px; color: #e3e8ee; background: none; border: 0; padding: 8px 14px; text-decoration: underline; cursor: pointer; }
+
+/* Your logo (inc/own_logo.php, 2026-12-07): the person's own logo or mark, uploaded once, offered on every template beside the Mont Haus logo. */
+.ol-wrap { margin-top: 12px; padding-top: 2px; border-top: 1px solid var(--line); }
+.ol-thumb { height: 34px; max-width: 120px; object-fit: contain; padding: 3px 6px; border: 1px solid var(--line); border-radius: 6px;
+            background: repeating-conic-gradient(#e9ecf0 0% 25%, #fff 0% 50%) 50% / 12px 12px; }
+.ol-btn { display: inline-block; font: inherit; font-size: 12.5px; color: #4a5569; background: #fff; border: 1.5px solid var(--line); border-radius: 999px; padding: 4px 11px; cursor: pointer; white-space: nowrap; }
+.ol-btn:hover { border-color: #4a5566; }
+.ol-note { color: var(--muted); font-size: 12.5px; margin-left: 4px; }

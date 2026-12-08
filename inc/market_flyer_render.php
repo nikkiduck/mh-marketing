@@ -478,6 +478,6 @@ CSS;
          . '<h1 class="title">' . $e($f['name']) . '</h1><p class="sub">' . $e($f['ptwords']) . '</p></div>'
          . '<img class="logo" src="' . $e($logo) . '" alt="Mont Haus International Realty"></header>'
          . '<main class="body">' . $body . '</main>'
-         . '<footer class="foot">' . $who . $credit . '</footer>'
+         . '<footer class="foot">' . $who . ((!empty($f['own_logo']) && function_exists('ownlogo_print_html')) ? ownlogo_print_html($f['own_logo'], $export, 40) : '') . $credit . '</footer>'
          . '</body></html>';
 }

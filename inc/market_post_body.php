@@ -167,6 +167,10 @@ foreach ($defs as $k => $d) if (!empty($d['photo']) && isset($stock[$d['photo']]
           <label class="sp-pillopt"><input type="radio" name="mark" value="<?= $e($k) ?>"<?= $k === 'triangle' ? ' checked' : '' ?>><span><?= $e($t) ?></span></label>
           <?php endforeach; ?>
         </div>
+        <?php // The person's own logo, beside the Mont Haus logo (inc/own_logo.php, 2026-12-07).
+        if (!empty($mp_flow) && function_exists('ownlogo_controls')): ?>
+        <div class="ol-wrap ol-wrap-mid"><?= ownlogo_controls($ctx, 'mpForm', '', 'tr') ?></div>
+        <?php endif; ?>
         <?php // None is a pill beside the step's name; the photos are two tabs, as on the Instagram tool (2026-12-01).
         $mp_tabs = $upload_url !== '' ? ['own' => 'Upload Your Own', 'stock' => 'Stock Library'] : ['stock' => 'Stock Library']; ?>
         <div class="sp-look">
@@ -356,6 +360,7 @@ foreach ($defs as $k => $d) if (!empty($d['photo']) && isset($stock[$d['photo']]
   if (SAVED) {
     // A saved design: every box as it was left (the month is the page's: the saved one while it is still on file).
     mhDesignApply(form, SAVED, ['month', 'market']);
+    if (window.mhOwnLogoSync) window.mhOwnLogoSync();
     backdropTouched = true;
     let b = form.querySelector('input[name="backdrop"]:checked');
     if (!b) { b = form.querySelector('input[name="backdrop"][value=""]'); if (b) b.checked = true; }   // a photo since removed: None

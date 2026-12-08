@@ -208,7 +208,7 @@
     const post = $('#mr-mk-post');
     if (post) { const u = new URL(B.urls.post, location.origin); u.searchParams.set('market', b.market); u.searchParams.set('month', B.month); post.href = u.pathname + u.search; }
     // The PDF flyer for a client (2026-11-08): this market or one place in it (the cards' list), this property type, this month.
-    const fly = $('#mr-mk-flyer'), placeSel = $('#mr-mk-place');
+    const fly = $('#mr-mk-flyer'), placeSel = $('#mr-mk-place'), logoBox = $('#mr-mk-logo');
     if (fly && B.urls.flyer) {
       if (placeSel && placeSel.dataset.market !== b.market) {
         placeSel.dataset.market = b.market;
@@ -217,8 +217,9 @@
         (B.places || []).filter((p) => p.market === b.market).forEach((p) => { const o = h('option', null, p.title); o.value = p.key; placeSel.appendChild(o); });
         placeSel.onchange = () => setFlyerHref();
       }
-      var setFlyerHref = () => { const u = new URL(B.urls.flyer, location.origin); u.searchParams.set('market', b.market); u.searchParams.set('m', B.month); u.searchParams.set('pt', state.ptype === 'Single family' ? 'SF' : 'TC'); if (placeSel && placeSel.value) u.searchParams.set('place', placeSel.value); fly.href = u.pathname + u.search; };
+      var setFlyerHref = () => { const u = new URL(B.urls.flyer, location.origin); u.searchParams.set('market', b.market); u.searchParams.set('m', B.month); u.searchParams.set('pt', state.ptype === 'Single family' ? 'SF' : 'TC'); if (placeSel && placeSel.value) u.searchParams.set('place', placeSel.value); if (logoBox && logoBox.checked) u.searchParams.set('logo', '1'); fly.href = u.pathname + u.search; };
       if (placeSel) placeSel.onchange = setFlyerHref;
+      if (logoBox) logoBox.onchange = setFlyerHref;   // Add my logo: the person's own logo in the flyer's footer
       setFlyerHref();
     }
     const rows = B.county;

@@ -561,6 +561,8 @@ function video_from_request(mysqli $conn, array $ctx, array $in): array|string {
     $v['end_bg'] = ($v['end'] && $kind === 'photos' && $bg >= 1 && isset($v['photos'][$bg - 1])) ? $bg - 1 : null;
     $v['agent'] = null;
     $v['agent2'] = null;
+    // A headshot on the opening (inc/presenters.php, 2026-12-07): the agents' side.
+    if (video_portal() && ($face = mhp_face_from_request($conn, $ctx, $in, 'tl'))) $v['face'] = $face;
     if ($v['end']) {
         $v['end_address'] = mb_substr(trim(implode("\n", array_slice(array_values(array_filter(array_map('trim', explode("\n", str_replace("\r", '', (string)($in['end_address'] ?? '')))), 'strlen')), 0, 2))), 0, 90);
         $v['end_site'] = $one('end_site', 40);
@@ -587,6 +589,8 @@ function video_from_request(mysqli $conn, array $ctx, array $in): array|string {
                                            $who((string)($in['agent2'] ?? '0'), $one('end_name2', 50), $one('end_phone2', 40))]));
         $v['agent'] = $both[0] ?? null;
         $v['agent2'] = $both[1] ?? null;
+        // The person's own logo on the closing card, beside the Mont Haus logo (inc/own_logo.php, 2026-12-07): the agents' side.
+        if (video_portal() && ($own = ownlogo_from_request($ctx, $in, 'bc'))) $v['own_logo'] = $own;
     }
     $v['name'] = 'MH_' . ($listing && trim((string)$listing['address']) !== '' ? ads_slug((string)$listing['address']) : ($kind === 'clip' ? 'clip' : ($mine ? 'photos' : 'listing'))) . '_video';
     return $v;

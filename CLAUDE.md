@@ -4443,6 +4443,42 @@ licensed track cannot be baked in; it is added in Instagram.
   The admin tools keep Upper left, Upper right, Above headline; `left` and
   `body` from a design saved earlier still draw, and the page moves them to
   the nearest of the three when it opens one.
+- **A person's own logo on every template** (Nikki, 2026-12-07: "upload
+  their own logo or mark and have similar controls as to placement, size
+  etc as the MH logo. It shouldn't replace the mh logo, but be another
+  addition for the opening and closing cards"). `inc/own_logo.php`: one
+  logo per signed-in person at CREATIVES_DIR/social/users/{user id}/logo/
+  (PNG, JPG, WebP, SVG, 2 MB), uploaded and served by
+  `portal/own_logo.php`; `ownlogo_controls()` draws Upload / Replace /
+  Remove, the Add my logo tick, Position (six places), Size, Nudge and
+  Show in white; fields `own_logo`, `own_logo_place`, `own_logo_size`,
+  `own_logo_white`, `own_logo_dx`, `own_logo_dy`
+  (`ownlogo_from_request()`). It is ADDED, never in place of the Mont Haus
+  logo. Portal only. Drawn on: a post or story (on a set, the opening and
+  closing cards only; inc/plan.php `plan_render_frame()`), the Market
+  Report post (inc/market.php), a reel's closing card
+  (inc/video_render.php), the Listing Flyer's footer (print places: beside
+  the Mont Haus logo, or right of the contact info; inc/flyer_render.php)
+  and the Market Report flyer's footer (the Add my logo tick on the Market
+  Report page, shown once a logo is uploaded; `logo=1` on
+  portal/market_flyer.php). The file has no top-level require because the
+  video worker loads inc/video_render.php by itself, which requires it:
+  keep it that way, or the finished MP4 loses the logo and the headshot.
+- **Headshot on the opening card, Presented by on the closing card**
+  (Nikki, 2026-12-07: "Headshot and/or logo on the Closing Card of posts
+  and stories, just like Reels", "Headshot on the Opening card for Posts,
+  Stories, Reels"). `inc/presenters.php`, portal only. Opening: the Add a
+  headshot tick with who, position, size and nudge (`face`, `face_who`,
+  `face_place`, `face_size`, `face_dx`, `face_dy`;
+  `mhp_face_from_request()`), a SQUARE headshot drawn like the own logo;
+  on a post or story it is the single picture or a set's opening card, on
+  a reel a layer of its own (`face`) for the length of the opening. Closing
+  card of a post or story set: Presented by, a second (optional), and Show
+  the headshot or team logo (`by`, `by2`, `by_pic`;
+  `mhp_end_from_request()`, drawn by `mhp_end_html()` in social_render()),
+  which takes the place of the "Listed by" text. Who may be picked is
+  `mhp_lists()`: an agent sees themself and their teams. The reel's closing
+  card keeps its own Presented by fields.
 - **Property Post + Set took four things from the agents' old Listing
   Post, on both sides** (2026-11-28): an **Open house** tick with the date
   and time (`openhouse`, `oh_date`, `oh_start`, `oh_end`, `oh_when`; drawn

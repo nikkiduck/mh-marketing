@@ -45,6 +45,8 @@ require_once __DIR__ . '/boards.php';          // mk_areas(): the website's Comm
 require_once __DIR__ . '/market_data.php';     // market_card_defs(): the Market Snapshot's places, for the stats rotation
 require_once __DIR__ . '/plan_store.php';      // the Weekly Plans store: saved pieces per week (2026-11-03)
 require_once __DIR__ . '/cutout.php';          // the broker cutouts: found by the headshot's name, made by remove.bg on upload (2026-11-05)
+require_once __DIR__ . '/own_logo.php';        // a person's own logo on the opening and closing cards (2026-12-07)
+require_once __DIR__ . '/presenters.php';      // a headshot on the opening card, Presented by on a set's closing card (2026-12-07)
 require_once __DIR__ . '/linkinbio.php';       // the Link in Bio store: the covers on monthaus.com/linkinbio (2026-11-12)
 
 const PLAN_NEW_DAYS    = 21;   // a listing is "new" this long after the feed first saw it (or its new_listing change)
@@ -832,6 +834,14 @@ function plan_post_from_request(mysqli $conn, array $ctx, array $in): array|stri
         : ['renderer' => 'social', 'post' => $common + ['type' => plan_social_type($format), 'layout' => $layout === 'center' ? 'center' : 'corner', 'multiline' => true, 'logo_corner' => true,
                                                          'headline' => $headline, 'lines' => $lines] + $oh]);
     $main['name'] = $slug($headline !== '' ? $headline : ($label ?: $kind));
+    // The person's own logo (inc/own_logo.php, 2026-12-07), the agents' side: on the post, and on a set's opening and
+    // closing cards only. Never in $common: the photo frames between take everything in it.
+    $own = plan_portal() ? ownlogo_from_request($ctx, $in) : null;
+    if ($own) $main['post']['own_logo'] = $own;
+    // A headshot on the opening card (inc/presenters.php): the post itself, or a set's cover; never the closing card,
+    // which has Presented by.
+    $face = plan_portal() ? mhp_face_from_request($conn, $ctx, $in) : null;
+    if ($face) $main['post']['face'] = $face;
 
     $out = ['kind' => $kind, 'set' => false, 'preview' => 0, 'frames' => [$main]];
 
@@ -879,13 +889,16 @@ function plan_post_from_request(mysqli $conn, array $ctx, array $in): array|stri
         }
         if (!empty($in['endcard'])) {
             $agentName = (string)$listing['agent'];
-            $endLines = [['text' => $lines[1]['text'] ?? '', 'style' => 'price'],
-                         ['text' => $agentName !== '' ? 'Listed by ' . $agentName : 'Mont Haus International Realty', 'style' => 'note']];
+            // Presented by (inc/presenters.php, 2026-12-07, "just like Reels"): one or two, a headshot or a team's logo
+            // each. It takes the place of the "Listed by" text.
+            $by = plan_portal() ? mhp_end_from_request($conn, $ctx, $in) : [];
+            $endLines = [['text' => $lines[1]['text'] ?? '', 'style' => 'price']];
+            if (!$by) $endLines[] = ['text' => $agentName !== '' ? 'Listed by ' . $agentName : 'Mont Haus International Realty', 'style' => 'note'];
             $set[] = ['renderer' => 'social', 'name' => sprintf('%02d-end', $n),
                       'post' => $common + ['type' => plan_social_type($format), 'layout' => 'center', 'logo' => 'center', 'label' => $label, 'badge' => in_array($badge, ['body', 'center', 'bottom'], true) ? $badge : 'left',
                                            'photo' => $frames[0]['id'], 'photo_url' => $frames[0]['url'], 'photo_file' => $frames[0]['file'],
                                            'headline' => trim($addrLine . "\n" . trim((string)$listing['city'])),
-                                           'lines' => $endLines, 'date_text' => '', 'time_text' => '', 'when_text' => '']];
+                                           'lines' => $endLines, 'date_text' => '', 'time_text' => '', 'when_text' => ''] + ($own ? ['own_logo' => $own] : []) + ($by ? ['presenters' => $by] : [])];
         }
         $out['set'] = true;
         $out['frames'] = $set;
@@ -909,12 +922,16 @@ function plan_team_for_render(array $team): array {
 
 /** One frame as HTML through its renderer (the preview, or the export with the photo read from disk). */
 function plan_render_frame(array $frame, ?string $base = null, bool $export = false): string {
-    return match ($frame['renderer']) {
+    $html = match ($frame['renderer']) {
         'agent' => plan_render_agent($frame['post'], $base, $export),
         'split' => plan_render_split($frame['post'], $base, $export),
         'frame' => plan_render_photo_frame($frame['post'], $base, $export),
         default => social_render($frame['post'], $base, $export),
     };
+    if (empty($frame['post']['own_logo']) && empty($frame['post']['face'])) return $html;
+    [$top, $bot] = social_format_insets((string)($frame['post']['format'] ?? 'post'));   // a story keeps its top and bottom clear
+    $html = ownlogo_inject($html, $frame['post']['own_logo'] ?? null, $export, 130, 64, $top, $bot);
+    return ownlogo_inject($html, $frame['post']['face'] ?? null, $export, 220, 64, $top, $bot);   // the opening card's headshot
 }
 
 /** The frame's height in px. */

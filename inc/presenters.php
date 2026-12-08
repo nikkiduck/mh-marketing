@@ -1,0 +1,201 @@
+<?php
+/**
+ * inc/presenters.php — a headshot or team logo on the agents' posts, stories
+ * and reels (Nikki, 2026-12-07: "Headshot and/or logo on the Closing Card of
+ * posts and stories, just like Reels" and "Headshot on the Opening card for
+ * Posts, Stories, Reels").
+ *
+ * Who may be shown is who the Video tool's Presented by offers an agent
+ * (inc/video.php, video_agents() / video_teams()): themselves, their teams,
+ * and the brokers and teams their own listings name. mhp_lists() gives that
+ * list on any agent page, whichever tool it is.
+ *
+ *   The opening card: one square headshot, placed like the person's own logo
+ *   (inc/own_logo.php draws it). Fields: face (tick), face_who (a broker's
+ *   id), face_place, face_size, face_dx, face_dy.
+ *
+ *   A post or story set's closing card: "Presented by" with one or two, each
+ *   a broker (headshot, name, phone) or a team (its logo, or its name when
+ *   it has no logo). Fields: by, by2 (a broker's id or t:{team key}),
+ *   by_pic (tick: show the headshot or team logo).
+ *
+ * The reel's closing card keeps its own fields (inc/video.php): it had them
+ * first.
+ */
+require_once __DIR__ . '/own_logo.php';
+
+/** ['agents' => [id => roster row], 'teams' => [team], 'self' => the account's own id or 0], for the agent whose portal this is. */
+function mhp_lists(mysqli $conn, array $ctx): array {
+    static $cache = [];
+    $k = (int)($ctx['acct']['id'] ?? 0);
+    if (isset($cache[$k])) return $cache[$k];
+    require_once __DIR__ . '/video.php';   // video_listing_presenters(), the team logos, the phones (inc/ads.php)
+    $all = plan_agents($conn);
+    $own = plan_own_listings($conn, $ctx);
+    $ids = array_fill_keys(array_map('intval', (array)($ctx['ids'] ?? [])), true);
+    $named = [];
+    foreach ($own as $l) {
+        foreach (video_listing_presenters($l, $all) as $i => $p) {
+            if (ctype_digit($p) && $p !== '0') $ids[(int)$p] = true;
+            if ($i === 0 && str_starts_with($p, 't:')) $named[substr($p, 2)] = true;
+        }
+    }
+    $slug = (string)($ctx['acct']['slug'] ?? '');
+    $mine = array_map(fn($t) => strtolower(trim((string)$t['name'])), (array)($ctx['teams'] ?? []));
+    $teams = array_values(array_filter(mk_site_teams(), fn($t) => ($slug !== '' && in_array($slug, $t['members'], true)) || in_array(strtolower($t['name']), $mine, true) || isset($named[$t['key']])));
+    $agents = array_intersect_key($all, $ids);
+    return $cache[$k] = ['agents' => $agents, 'teams' => $teams, 'self' => isset($agents[$k]) ? $k : 0];
+}
+
+/** The <option>s of a Presented by dropdown: nobody, the teams, the brokers. $teams false leaves the teams out (a headshot is a person's). */
+function mhp_options(mysqli $conn, array $ctx, string $picked = '0', bool $teams = true): string {
+    $e = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
+    $L = mhp_lists($conn, $ctx);
+    $sel = fn(string $v) => $v === $picked ? ' selected' : '';
+    $h = '<option value="0"' . $sel('0') . '>None</option>';
+    $withTeams = $teams && $L['teams'];
+    if ($withTeams) {
+        $h .= '<optgroup label="Teams">';
+        foreach ($L['teams'] as $t) $h .= '<option value="t:' . $e($t['key']) . '"' . $sel('t:' . $t['key']) . '>' . $e($t['name']) . '</option>';
+        $h .= '</optgroup><optgroup label="Brokers">';
+    }
+    foreach ($L['agents'] as $a) $h .= '<option value="' . (int)$a['id'] . '"' . $sel((string)(int)$a['id']) . '>' . $e($a['name']) . '</option>';
+    return $h . ($withTeams ? '</optgroup>' : '');
+}
+
+/**
+ * One pick as it is drawn: ['name', 'phone', 'headshot_url', 'headshot_file',
+ * 'logo' (a team's logo, not a face), 'dark'], or null when the pick is not
+ * one this agent may show. $pic false = the name alone.
+ */
+function mhp_pick(mysqli $conn, array $ctx, string $pick, bool $pic = true): ?array {
+    $L = mhp_lists($conn, $ctx);
+    $by = ['name' => '', 'phone' => '', 'headshot_url' => '', 'headshot_file' => null, 'logo' => false, 'dark' => false];
+    if (str_starts_with($pick, 't:')) {
+        $key = substr($pick, 2);
+        $t = null; foreach ($L['teams'] as $x) if ($x['key'] === $key) $t = $x;
+        if (!$t) return null;
+        $lg = $pic ? video_team_logo($key) : null;
+        if ($lg) return ['headshot_url' => social_url($ctx, '/portal/video_team_logo.php', ['team' => $key, 'v' => $lg['v']]), 'headshot_file' => $lg['file'], 'logo' => true, 'dark' => $lg['dark']] + $by;
+        return ['name' => (string)$t['name']] + $by;   // no logo on file: the team's name
+    }
+    $a = $L['agents'][(int)$pick] ?? null;
+    if (!$a) return null;
+    $by['name'] = (string)$a['name'];
+    $by['phone'] = (string)(ads_agent_phones($conn)[$a['id']] ?? '');
+    if ($pic) {
+        $u = $a['face_url'] !== '' ? $a['face_url'] : $a['headshot_url'];   // the square crop first: a headshot is always square
+        $f = $u !== '' ? mk_photo_file($u) : '';
+        $by['headshot_url'] = $u;
+        $by['headshot_file'] = ($f !== '' && is_file($f)) ? (realpath($f) ?: $f) : null;
+    }
+    return $by;
+}
+
+// ── The opening card's headshot ──────────────────────────────────────────────
+
+/** What a renderer is given for the opening card's headshot (ownlogo_html() draws it), or null. */
+function mhp_face_from_request(mysqli $conn, array $ctx, array $in, string $default_place = 'bl'): ?array {
+    if (empty($in['face'])) return null;
+    $who = (string)($in['face_who'] ?? '');
+    if (!ctype_digit($who) || !($p = mhp_pick($conn, $ctx, $who)) || $p['headshot_url'] === '') return null;
+    $place = (string)($in['face_place'] ?? '');
+    return [
+        'url' => $p['headshot_url'], 'file' => $p['headshot_file'], 'square' => true, 'white' => false,
+        'place' => isset(ownlogo_places()[$place]) ? $place : $default_place,
+        'size'  => max(OWNLOGO_SIZE_MIN, min(OWNLOGO_SIZE_MAX, (int)($in['face_size'] ?? 100))),
+        'dx'    => max(-300, min(300, (int)($in['face_dx'] ?? 0))),
+        'dy'    => max(-300, min(300, (int)($in['face_dy'] ?? 0))),
+    ];
+}
+
+/** The builder's Headshot rows. $note says where it is drawn. */
+function mhp_face_controls(mysqli $conn, array $ctx, string $note = '', string $default_place = 'bl'): string {
+    $e = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
+    $L = mhp_lists($conn, $ctx);
+    $with = array_filter($L['agents'], fn($a) => ($a['face_url'] !== '' ? $a['face_url'] : $a['headshot_url']) !== '');
+    if (!$with) return '';
+    $self = isset($with[$L['self']]) ? $L['self'] : (int)array_key_first($with);
+    $h  = '<div class="ol-box" id="fcBox">';
+    $h .= '<div class="sp-look"><label class="sp-check"><input type="checkbox" name="face" value="1"> Add a headshot' . ($note !== '' ? ' <span class="ol-note">' . $e($note) . '</span>' : '') . '</label></div>';
+    $h .= '<div class="sp-look fc-on"' . (count($with) > 1 ? '' : ' style="display:none"') . '><span class="sp-look-l">Whose</span><label class="sp-field sp-inline"><select name="face_who" aria-label="Whose headshot">';
+    foreach ($with as $a) $h .= '<option value="' . (int)$a['id'] . '"' . ((int)$a['id'] === $self ? ' selected' : '') . '>' . $e($a['name']) . '</option>';
+    $h .= '</select></label></div>';
+    $h .= '<div class="sp-look fc-on"><span class="sp-look-l">Position</span>';
+    foreach (ownlogo_places() as $k => $t) $h .= '<label class="sp-pillopt"><input type="radio" name="face_place" value="' . $e($k) . '"' . ($k === $default_place ? ' checked' : '') . '><span>' . $e($t) . '</span></label>';
+    $h .= '</div>';
+    $h .= '<div class="sp-look fc-on"><label class="sp-range">Size <input type="range" name="face_size" min="' . OWNLOGO_SIZE_MIN . '" max="' . OWNLOGO_SIZE_MAX . '" step="5" value="100"><output>100%</output></label></div>';
+    $h .= '<div class="sp-look fc-on"><label class="sp-range">Nudge across <input type="range" name="face_dx" min="-300" max="300" step="5" value="0"><output>0</output></label>'
+        . '<label class="sp-range">Nudge down <input type="range" name="face_dy" min="-300" max="300" step="5" value="0"><output>0</output></label></div>';
+    $h .= '</div>';
+    $h .= <<<'JS'
+<script>
+(function () {
+  const box = document.getElementById('fcBox'); if (!box) return;
+  function sync() {
+    const on = box.querySelector('[name="face"]').checked;
+    box.querySelectorAll('.fc-on').forEach(x => x.hidden = !on);
+    box.querySelectorAll('.sp-range input').forEach(r => { r.parentElement.querySelector('output').textContent = r.value + (r.name === 'face_size' ? '%' : ''); });
+  }
+  window.mhFaceSync = sync;   // a saved design put back into the form calls it
+  box.addEventListener('input', sync); box.addEventListener('change', sync);
+  sync();
+})();
+</script>
+JS;
+    return $h;
+}
+
+// ── A post or story set's closing card ───────────────────────────────────────
+
+/** The closing card's presenters from the form: a list of none, one or two (mhp_pick() rows). */
+function mhp_end_from_request(mysqli $conn, array $ctx, array $in): array {
+    $pic = !empty($in['by_pic']);
+    $out = [];
+    foreach (['by', 'by2'] as $n) {
+        $v = (string)($in[$n] ?? '0');
+        if ($v === '0' || $v === '') continue;
+        if ($p = mhp_pick($conn, $ctx, $v, $pic)) $out[] = $p;
+    }
+    return $out;
+}
+
+/** The closing card's Presented by rows, shown with the closing card's tick. */
+function mhp_end_controls(mysqli $conn, array $ctx): string {
+    $L = mhp_lists($conn, $ctx);
+    if (!$L['agents'] && !$L['teams']) return '';
+    return '<div class="sp-only-end mhp-end" id="mhpEnd">'
+         . '<div class="sp-two"><label class="sp-field">Presented by <select name="by">' . mhp_options($conn, $ctx, '0') . '</select></label>'
+         . '<label class="sp-field">Add a second (optional) <select name="by2">' . mhp_options($conn, $ctx, '0') . '</select></label></div>'
+         . '<label class="sp-check"><input type="checkbox" name="by_pic" value="1" checked> Show the headshot or team logo</label>'
+         . '</div>';
+}
+
+/**
+ * The closing card's "Presented by" block for social_render()'s centered
+ * layout, with its own CSS. $dark = a dark card: a team's dark logo is shown
+ * in white, as on the reel's closing card.
+ */
+function mhp_end_html(array $list, bool $export, bool $dark, string $accent = ''): string {
+    $list = array_values(array_slice($list, 0, 2));
+    if (!$list) return '';
+    $e = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
+    $two = count($list) === 2;
+    $s = $two ? 150 : 180;
+    $css = '.by{margin-top:44px;display:flex;flex-direction:column;align-items:center;text-align:center}'
+         . '.by small{font-size:20px;letter-spacing:.24em;text-transform:uppercase;opacity:.75}'
+         . '.by .pair{display:flex;justify-content:center;align-items:flex-start;gap:36px;margin-top:22px}'
+         . '.by .who{display:flex;flex-direction:column;align-items:center;width:' . ($two ? 400 : 760) . 'px}'
+         . ".by img.shot{display:block;width:{$s}px;height:{$s}px;object-fit:cover;margin-bottom:18px}"   // square, never a circle
+         . '.by img.tlogo{display:block;max-width:' . ($two ? 340 : 460) . "px;max-height:{$s}px;width:auto;height:auto;margin-bottom:18px}"
+         . '.by img.tlogo.inv{filter:grayscale(1) invert(1) contrast(1.15);mix-blend-mode:screen}'
+         . ".by b{font-family:'Cormorant Garamond',serif;font-weight:500;font-size:" . ($two ? 40 : 48) . 'px;line-height:1.15}'
+         . '.by span{font-size:' . ($two ? 24 : 27) . 'px;letter-spacing:.08em;margin-top:6px;font-variant-numeric:lining-nums}';
+    $h = '';
+    foreach ($list as $a) {
+        $src = ($export && !empty($a['headshot_file'])) ? 'file://' . $a['headshot_file'] : (string)$a['headshot_url'];
+        $pic = $src === '' ? '' : (!empty($a['logo']) ? '<img class="tlogo' . ((!empty($a['dark']) && $dark) ? ' inv' : '') . '" src="' . $e($src) . '" alt="">' : '<img class="shot" src="' . $e($src) . '" alt="">');
+        $h .= '<div class="who">' . $pic . (trim($a['name']) !== '' ? '<b>' . $e($a['name']) . '</b>' : '') . (trim($a['phone']) !== '' ? '<span>' . $e($a['phone']) . '</span>' : '') . '</div>';
+    }
+    return '<style>' . $css . '</style><div class="by"><small>Presented by</small><div class="pair">' . $h . '</div></div>';
+}

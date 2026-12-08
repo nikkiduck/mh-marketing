@@ -183,9 +183,12 @@ CSS;
 
     $a = (array)($p['agent'] ?? []);
     $lines = array_filter([(string)($a['phone'] ?? ''), 'monthaus.com', (string)($a['email'] ?? '')], fn($s) => trim($s) !== '');
-    $foot  = '<div class="foot"><img class="logo" src="' . $e($logo) . '" alt="Mont Haus International Realty">'
+    // The person's own logo (inc/own_logo.php, 2026-12-07): one more item of the footer row, at the side they chose.
+    $own = (!empty($p['own_logo']) && function_exists('ownlogo_print_html')) ? ownlogo_print_html($p['own_logo'], $export, 40) : '';
+    $ownLeft = $own !== '' && ($p['own_logo']['place'] ?? '') === 'left';
+    $foot  = '<div class="foot"><img class="logo" src="' . $e($logo) . '" alt="Mont Haus International Realty">' . ($ownLeft ? $own : '')
            . '<div class="who"><div class="name">' . $e($a['name'] ?? '') . '</div>'
-           . '<div class="contact">' . implode('<br>', array_map($e, $lines)) . '</div></div>';
+           . '<div class="contact">' . implode('<br>', array_map($e, $lines)) . '</div></div>' . ($ownLeft ? '' : $own);
     if ((string)($p['qr_svg'] ?? '') !== '') {
         $foot .= '<div class="qr">' . $p['qr_svg'] . '<span class="mark"><img src="' . $e($mark) . '" alt=""></span></div>';
     }

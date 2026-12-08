@@ -38,6 +38,7 @@
  *   the card's contact is typed on the form), name (the file name, no extension).
  */
 require_once __DIR__ . '/social_render.php';
+require_once __DIR__ . '/own_logo.php';   // ownlogo_html(): the person's own logo on the closing card, a headshot on the opening (2026-12-07)
 
 const VIDEO_W = 1080;
 const VIDEO_H = 1920;
@@ -212,7 +213,7 @@ function video_timeline(array $v): array {
     }
     if (($v['words_show'] ?? 'open') === 'open') $wordsOut = $coverOut;
     // The watermark belongs to the cover alone, whatever the text does.
-    $layers = ['mark' => [0.3, $coverOut], 'words' => [0.6, $wordsOut]];
+    $layers = ['mark' => [0.3, $coverOut], 'words' => [0.6, $wordsOut], 'face' => [0.3, $coverOut]];   // face: a headshot on the opening (inc/presenters.php), the cover's alone
     // The logo: on the photos ticked for it (Nikki, 2026-11-26: a "Logo?" tick on each photo), one layer for each run of
     // them, on with the run's first photo and off before the photo after its last. A clip carries it throughout.
     foreach (video_logo_runs($v) as [$a, $b]) {
@@ -277,7 +278,7 @@ function video_layers(array $v): array {
     $caps = video_captions($v);
     $words = video_has_words($v);
     return array_merge(($words || $caps) ? ['shade'] : [], $k['mark'] !== 'none' ? ['mark'] : [], array_map(fn($r) => 'logo' . $r[0], video_logo_runs($v)),
-                       $words ? ['words'] : [], array_map(fn($i) => 'cap' . $i, array_keys($caps)));
+                       $words ? ['words'] : [], !empty($v['face']) ? ['face'] : [], array_map(fn($i) => 'cap' . $i, array_keys($caps)));
 }
 /** The CSS of every layer and the closing card, scoped by the wrapper's class (.L-logo, .L-words, .L-end). */
 function video_layer_css(): string {
@@ -358,6 +359,8 @@ function video_layer_html(array $v, string $key, ?string $base = null, bool $exp
     $mid = video_text_mid($v);
     if ($key === 'shade') return '<div class="L L-shade center"><div class="fade" style="top:' . ($mid - 650) . 'px"></div></div>';
     if ($key === 'mark') return '<div class="L L-mark"><img class="ghost' . ($k['mark'] === 'mmark' ? ' m' : '') . '" src="' . $e($img($k['mark'] === 'mmark' ? 'M-mark_white.svg' : 'triangle_mark-white.svg')) . '" alt=""></div>';
+    // A headshot on the opening (inc/presenters.php, 2026-12-07): placed like the person's own logo, inside the parts of the frame the apps leave clear.
+    if ($key === 'face') return '<div class="L L-face">' . (function_exists('ownlogo_html') ? ownlogo_html($v['face'] ?? null, $export, 240, 70, VIDEO_SAFE_TOP, VIDEO_SAFE_BOTTOM) : '') . '</div>';
     if (str_starts_with($key, 'logo')) {
         $h = '';
         if ($k['logo'] !== 'none') {
@@ -433,7 +436,9 @@ function video_layer_html(array $v, string $key, ?string $base = null, bool $exp
         [$fx, $fy] = video_photo_focus($v, (int)$at);
         if ($src !== '') $bg = '<img class="bg" src="' . $e($src) . '" alt="" style="object-position:' . ($fx * 100) . '% ' . ($fy * 100) . '%">';
     }
-    return '<div class="L L-end">' . $bg . $h . '</div>';
+    // The person's own logo, in the corner or edge they chose, inside the parts of the frame the apps leave clear (inc/own_logo.php).
+    $own = (!empty($v['own_logo']) && function_exists('ownlogo_html')) ? ownlogo_html($v['own_logo'], $export, 150, 70, VIDEO_SAFE_TOP, VIDEO_SAFE_BOTTOM) : '';
+    return '<div class="L L-end">' . $bg . $h . $own . '</div>';
 }
 
 /** One layer as a complete document on a transparent ground, for the export's screenshot. */
