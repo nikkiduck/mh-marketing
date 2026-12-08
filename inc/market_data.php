@@ -221,6 +221,8 @@ function market_boot(array $data, array $urls): array {
         'feed_note'  => (string)($data['feed_note'] ?? ''),
         // The places a flyer can be made for, per market (the cards' list; portal/market_flyer.php, 2026-11-08).
         'places'     => array_values(array_map(fn($k, $d) => ['key' => $k, 'market' => $d['market'], 'title' => $d['title']], array_keys(market_cards($data)), market_cards($data))),
+        // A county shown in a second market as well (MARKET_ALSO): [market => [[key, county, market (its own), title]]].
+        'also'       => array_map(fn($cards) => array_values(array_map(fn($k, $d) => ['key' => $k, 'county' => (string)($d['county'] ?? ''), 'market' => $d['market'], 'title' => $d['title']], array_keys($cards), $cards)), market_also_cards(market_cards($data))),
     ];
 }
 
@@ -288,6 +290,42 @@ function market_stock_location(string $name, string $caption): string {
     $first = trim(explode(',', $caption)[0]);
     return $first !== '' ? $first : $name;
 }
+/**
+ * A county that belongs to a second market as well as its own: card key =>
+ * the other markets. Eagle County runs from Vail to Basalt and El Jebel, so
+ * it is listed in the Roaring Fork Valley too (Nikki, 2026-12-08: "I see it
+ * is under Vail Valley but Eagle is unique"). The report's market page, the
+ * snapshot's Location list and the public pages' Area list read this; the
+ * card itself (its figures, its flyer, its page) stays its own market's.
+ */
+const MARKET_ALSO = ['eagle' => ['aspen']];
+
+/** The cards listed in a market that is not their own: [market => [card key => def]]. */
+function market_also_cards(array $defs): array {
+    $out = [];
+    foreach (MARKET_ALSO as $k => $markets) if (isset($defs[$k])) foreach ($markets as $mk) $out[$mk][$k] = $defs[$k];
+    return $out;
+}
+
+/**
+ * The cards by market for a picker, a card of MARKET_ALSO in its other
+ * markets too, placed after their counties: [market => [card key => def]].
+ */
+function market_card_groups(array $defs): array {
+    $groups = [];
+    foreach ($defs as $k => $d) $groups[$d['market']][$k] = $d;
+    foreach (market_also_cards($defs) as $mk => $extra) {
+        if (!isset($groups[$mk])) continue;
+        $g = []; $done = false;
+        foreach ($groups[$mk] as $k => $d) {
+            if (!$done && empty($d['county'])) { $g += $extra; $done = true; }
+            $g[$k] = $d;
+        }
+        $groups[$mk] = $done ? $g : $g + $extra;
+    }
+    return $groups;
+}
+
 /** Every card for a month: the static defs plus the feed towns (market_feed_card_defs(); none until market_attach_feed() ran). */
 function market_cards(array $data): array {
     $static = market_card_defs();

@@ -208,6 +208,8 @@
     const post = $('#mr-mk-post');
     if (post) { const u = new URL(B.urls.post, location.origin); u.searchParams.set('market', b.market); u.searchParams.set('month', B.month); post.href = u.pathname + u.search; }
     // The PDF flyer for a client (2026-11-08): this market or one place in it (the cards' list), this property type, this month.
+    // A county of two markets is shown in its other market too (MARKET_ALSO: Eagle County in the Roaring Fork Valley, 2026-12-08).
+    const also = (B.also && B.also[b.market]) || [];
     const fly = $('#mr-mk-flyer'), placeSel = $('#mr-mk-place'), logoBox = $('#mr-mk-logo');
     if (fly && B.urls.flyer) {
       if (placeSel && placeSel.dataset.market !== b.market) {
@@ -215,15 +217,16 @@
         const whole = h('option', null, 'Whole market'); whole.value = '';   // no value = the option's text would be sent as the place
         placeSel.replaceChildren(whole);
         (B.places || []).filter((p) => p.market === b.market).forEach((p) => { const o = h('option', null, p.title); o.value = p.key; placeSel.appendChild(o); });
+        also.forEach((p) => { const o = h('option', null, p.title); o.value = p.key; o.dataset.market = p.market; placeSel.appendChild(o); });   // its flyer is its own market's
         placeSel.onchange = () => setFlyerHref();
       }
-      var setFlyerHref = () => { const u = new URL(B.urls.flyer, location.origin); u.searchParams.set('market', b.market); u.searchParams.set('m', B.month); u.searchParams.set('pt', state.ptype === 'Single family' ? 'SF' : 'TC'); if (placeSel && placeSel.value) u.searchParams.set('place', placeSel.value); if (logoBox && logoBox.checked) u.searchParams.set('logo', '1'); fly.href = u.pathname + u.search; };
+      var setFlyerHref = () => { const u = new URL(B.urls.flyer, location.origin); const po = placeSel && placeSel.selectedOptions[0]; u.searchParams.set('market', (po && po.dataset.market) || b.market); u.searchParams.set('m', B.month); u.searchParams.set('pt', state.ptype === 'Single family' ? 'SF' : 'TC'); if (placeSel && placeSel.value) u.searchParams.set('place', placeSel.value); if (logoBox && logoBox.checked) u.searchParams.set('logo', '1'); fly.href = u.pathname + u.search; };
       if (placeSel) placeSel.onchange = setFlyerHref;
       if (logoBox) logoBox.onchange = setFlyerHref;   // Add my logo: the person's own logo in the flyer's footer
       setFlyerHref();
     }
     const rows = B.county;
-    const counties = rows.filter((r) => r.market === b.market && r.ptype === state.ptype);
+    const counties = rows.filter((r) => r.ptype === state.ptype && (r.market === b.market || also.some((a) => a.county === r.county)));
     // The headline names the market's county with the most single-family sales this month (the artifact's rule).
     const sf = rows.filter((r) => r.market === b.market && r.ptype === 'Single family').sort((a, z) => (z.sold || 0) - (a.sold || 0))[0];
     const take = $('#mr-take');

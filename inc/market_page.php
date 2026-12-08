@@ -407,6 +407,17 @@ function market_page_month(array $data, array $history): array {
     $areas = [];
     foreach ((array)($data['towns_feed'] ?? []) as $t) $areas[(string)$t['area']] = [];
     foreach ($out as $slug => $pl) $areas[$pl['area'] !== '' ? $pl['area'] : 'Colorado'][] = $slug;
+    // A county of two markets is in its other area's list as well (MARKET_ALSO: Eagle County in the Roaring Fork Valley).
+    $bySlugKey = array_column($places, 'slug', 'key');
+    foreach (MARKET_ALSO as $key => $markets) {
+        $slug = $bySlugKey[$key] ?? '';
+        if ($slug === '' || !isset($out[$slug])) continue;
+        foreach ($markets as $mk) {
+            $name = '';
+            foreach ($out as $pl) if ($pl['market'] === $mk && $pl['kind'] === 'county' && $pl['area'] !== '') { $name = $pl['area']; break; }
+            if ($name !== '' && isset($areas[$name]) && !in_array($slug, $areas[$name], true)) $areas[$name][] = $slug;
+        }
+    }
     $kindOrder = ['metro' => 0, 'county' => 1, 'town' => 2];
     $menu = [];
     foreach ($areas as $name => $slugs) {

@@ -33,6 +33,19 @@ the portal needs.
   `/tests/market-preview/` to look at them; the figures it prints are the
   ones to check against the artifact's CLAUDE.md, section 10.
 
+## A county in two markets (2026-12-08)
+
+Eagle County runs from Vail to Basalt and El Jebel, so it is listed in the
+Roaring Fork Valley as well as the Vail Valley (Nikki: "I see it is under
+Vail Valley but Eagle is unique"). The one record is `MARKET_ALSO` in
+`inc/market_data.php` (card key => its other markets). It is read by the
+report's market page (the county's tiles and charts after Pitkin and
+Garfield, and its flyer in the Flyer for list; market-report.js, `B.also`),
+the snapshot's Location list (`market_card_groups()`) and the public pages'
+Area list and month tables (`market_page_month()`, which Send's Market Report
+block reads too). The card, its figures, its flyer and its page stay the
+Vail Valley's; nothing is counted twice.
+
 ## The data: one folder per month
 
 `inc/market_data/<YYYY-MM>/` holds:

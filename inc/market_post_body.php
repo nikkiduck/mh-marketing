@@ -99,11 +99,10 @@ foreach ($defs as $k => $d) if (!empty($d['photo']) && isset($stock[$d['photo']]
         <h2 class="sp-step-h"><span>1</span>Location</h2>
         <label class="sp-field sp-kind">Location
           <select name="market" id="mpMarket">
-            <?php $groups = []; foreach ($defs as $k => $d) $groups[$d['market']][$k] = $d;
-            foreach ($groups as $mk => $cards): ?>
+            <?php foreach (market_card_groups($defs) as $mk => $cards):   // Eagle County is in the Roaring Fork Valley's group too (MARKET_ALSO) ?>
             <optgroup label="<?= $e($boards[$mk] ?? $mk) ?>">
               <?php foreach ($cards as $k => $d): ?>
-              <option value="<?= $e($k) ?>"<?= $k === $market ? ' selected' : '' ?> data-suggest="<?= $e($suggest[$k] ?? '') ?>" data-sf="<?= $e(implode(',', $avail[$k]['SF'])) ?>" data-tc="<?= $e(implode(',', $avail[$k]['TC'])) ?>"><?= $e($d['title']) ?></option>
+              <option value="<?= $e($k) ?>"<?= $k === $market && $d['market'] === $mk ? ' selected' : '' ?> data-suggest="<?= $e($suggest[$k] ?? '') ?>" data-sf="<?= $e(implode(',', $avail[$k]['SF'])) ?>" data-tc="<?= $e(implode(',', $avail[$k]['TC'])) ?>"><?= $e($d['title']) ?></option>
               <?php endforeach; ?>
             </optgroup>
             <?php endforeach; ?>
