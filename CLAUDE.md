@@ -4472,7 +4472,11 @@ licensed track cannot be baked in; it is added in Instagram.
   `face_place`, `face_size`, `face_dx`, `face_dy`;
   `mhp_face_from_request()`), a SQUARE headshot drawn like the own logo;
   on a post or story it is the single picture or a set's opening card, on
-  a reel a layer of its own (`face`) for the length of the opening. Closing
+  a reel a layer of its own (`face`) for the length of the opening. On a
+  post or story, a headshot and an own logo given the SAME place share it
+  as one row, headshot then logo with a gap (`ownlogo_row_html()`, Nikki,
+  2026-12-07: "the spacing should find a way to accommodate"); never one
+  over the other. Closing
   card of a post or story set: Presented by, a second (optional), and Show
   the headshot or team logo (`by`, `by2`, `by_pic`;
   `mhp_end_from_request()`, drawn by `mhp_end_html()` in social_render()),

@@ -149,6 +149,38 @@ function ownlogo_html(?array $ol, bool $export, float $unit = 130, float $edge =
     return '<img class="ownlogo" alt="" src="' . htmlspecialchars($src, ENT_QUOTES, 'UTF-8') . '" style="' . $style . '">';
 }
 
+/**
+ * Two pictures given the same place (Nikki, 2026-12-07: "If I select bottom center for both headshot and logo, the
+ * spacing should find a way to accommodate"): one row in that place, side by side with a gap, centered on each
+ * other, instead of one on top of the other. $items is a list of [overlay, unit] in the order drawn, left to right;
+ * each keeps its own size and nudge. Null when they do not share a place (each is then drawn by ownlogo_html()).
+ */
+function ownlogo_row_html(array $items, bool $export, float $edge = 64, float $top = 0, float $bot = 0, float $gap = 32): ?string {
+    $items = array_values(array_filter($items, fn($it) => !empty($it[0]) && (($export && !empty($it[0]['file'])) || (string)$it[0]['url'] !== '')));
+    if (count($items) < 2) return null;
+    $place = (string)$items[0][0]['place'];
+    foreach ($items as $it) if ((string)$it[0]['place'] !== $place) return null;
+    $n = fn(float $v) => rtrim(rtrim(number_format($v, 3, '.', ''), '0'), '.') . 'px';
+    $v = $place[0] === 't' ? 'top:' . $n($edge + $top) : 'bottom:' . $n($edge + $bot);
+    $hpos = match ($place[1]) {
+        'l' => 'left:' . $n($edge) . ';justify-content:flex-start',
+        'r' => 'right:' . $n($edge) . ';justify-content:flex-end',
+        default => 'left:' . $n($edge) . ';right:' . $n($edge) . ';justify-content:center',
+    };
+    $out = '<div class="ownrow" style="position:absolute;z-index:5;' . $v . ';' . $hpos . ';display:flex;align-items:center;gap:' . $n($gap) . ';max-width:calc(100% - ' . $n(2 * $edge) . ')">';
+    foreach ($items as [$ol, $unit]) {
+        $src = ($export && !empty($ol['file'])) ? 'file://' . $ol['file'] : (string)$ol['url'];
+        $h = $unit * $ol['size'] / 100;
+        $dx = (int)($ol['dx'] ?? 0); $dy = (int)($ol['dy'] ?? 0);
+        $style = 'display:block;height:' . $n($h) . ';'
+               . (!empty($ol['square']) ? 'width:' . $n($h) . ';flex:none;object-fit:cover;' : 'width:auto;max-width:' . $n($h * 3.2) . ';min-width:0;flex:0 1 auto;object-fit:contain;')
+               . (($dx || $dy) ? "transform:translate({$dx}px,{$dy}px);" : '')
+               . (!empty($ol['white']) ? 'filter:brightness(0) invert(1);' : '');
+        $out .= '<img class="ownlogo" alt="" src="' . htmlspecialchars($src, ENT_QUOTES, 'UTF-8') . '" style="' . $style . '">';
+    }
+    return $out . '</div>';
+}
+
 /** The picture as one item of a printed page's footer row (a flex row): $pt is its height at 100 %, in points. */
 function ownlogo_print_html(?array $ol, bool $export, float $pt = 40): string {
     if (!$ol) return '';

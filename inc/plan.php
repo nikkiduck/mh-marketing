@@ -930,6 +930,9 @@ function plan_render_frame(array $frame, ?string $base = null, bool $export = fa
     };
     if (empty($frame['post']['own_logo']) && empty($frame['post']['face'])) return $html;
     [$top, $bot] = social_format_insets((string)($frame['post']['format'] ?? 'post'));   // a story keeps its top and bottom clear
+    // The headshot and the logo in the same place share it, side by side (2026-12-07), never one over the other.
+    $row = ownlogo_row_html([[$frame['post']['face'] ?? null, 220], [$frame['post']['own_logo'] ?? null, 130]], $export, 64, $top, $bot);
+    if ($row !== null) { $at = strripos($html, '</body>'); return $at === false ? $html . $row : substr($html, 0, $at) . $row . substr($html, $at); }
     $html = ownlogo_inject($html, $frame['post']['own_logo'] ?? null, $export, 130, 64, $top, $bot);
     return ownlogo_inject($html, $frame['post']['face'] ?? null, $export, 220, 64, $top, $bot);   // the opening card's headshot
 }
