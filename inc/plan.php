@@ -834,8 +834,8 @@ function plan_post_from_request(mysqli $conn, array $ctx, array $in): array|stri
         : ['renderer' => 'social', 'post' => $common + ['type' => plan_social_type($format), 'layout' => $layout === 'center' ? 'center' : 'corner', 'multiline' => true, 'logo_corner' => true,
                                                          'headline' => $headline, 'lines' => $lines] + $oh]);
     $main['name'] = $slug($headline !== '' ? $headline : ($label ?: $kind));
-    // The person's own logo (inc/own_logo.php, 2026-12-07), the agents' side: on the post, and on a set's opening and
-    // closing cards only. Never in $common: the photo frames between take everything in it.
+    // The person's own logo (inc/own_logo.php, 2026-12-07), the agents' side: on the post, or a set's opening card (the
+    // closing card has its own tick, end_logo). Never in $common: the photo frames between take everything in it.
     $own = plan_portal() ? ownlogo_from_request($ctx, $in) : null;
     if ($own) $main['post']['own_logo'] = $own;
     // A headshot on the opening card (inc/presenters.php): the post itself, or a set's cover; never the closing card,
@@ -892,13 +892,15 @@ function plan_post_from_request(mysqli $conn, array $ctx, array $in): array|stri
             // Presented by (inc/presenters.php, 2026-12-07, "just like Reels"): one or two, a headshot or a team's logo
             // each. It takes the place of the "Listed by" text.
             $by = plan_portal() ? mhp_end_from_request($conn, $ctx, $in) : [];
+            // The closing card's own logo tick and place (fields end_logo…; Nikki, 2026-12-07: each card asks for its own).
+            $endLogo = plan_portal() ? ownlogo_from_request($ctx, $in, 'bc', false, 'end_logo') : null;
             $endLines = [['text' => $lines[1]['text'] ?? '', 'style' => 'price']];
             if (!$by) $endLines[] = ['text' => $agentName !== '' ? 'Listed by ' . $agentName : 'Mont Haus International Realty', 'style' => 'note'];
             $set[] = ['renderer' => 'social', 'name' => sprintf('%02d-end', $n),
                       'post' => $common + ['type' => plan_social_type($format), 'layout' => 'center', 'logo' => 'center', 'label' => $label, 'badge' => in_array($badge, ['body', 'center', 'bottom'], true) ? $badge : 'left',
                                            'photo' => $frames[0]['id'], 'photo_url' => $frames[0]['url'], 'photo_file' => $frames[0]['file'],
                                            'headline' => trim($addrLine . "\n" . trim((string)$listing['city'])),
-                                           'lines' => $endLines, 'date_text' => '', 'time_text' => '', 'when_text' => ''] + ($own ? ['own_logo' => $own] : []) + ($by ? ['presenters' => $by] : [])];
+                                           'lines' => $endLines, 'date_text' => '', 'time_text' => '', 'when_text' => ''] + ($endLogo ? ['own_logo' => $endLogo] : []) + ($by ? ['presenters' => $by] : [])];
         }
         $out['set'] = true;
         $out['frames'] = $set;

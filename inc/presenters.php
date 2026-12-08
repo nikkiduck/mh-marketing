@@ -17,7 +17,7 @@
  *   A post or story set's closing card: "Presented by" with one or two, each
  *   a broker (headshot, name, phone) or a team (its logo, or its name when
  *   it has no logo). Fields: by, by2 (a broker's id or t:{team key}),
- *   by_pic (tick: show the headshot or team logo).
+ *   by_on (the closing card's Add a headshot tick).
  *
  * The reel's closing card keeps its own fields (inc/video.php): it had them
  * first.
@@ -142,7 +142,7 @@ function mhp_face_controls(mysqli $conn, array $ctx, string $note = '', string $
     box.querySelectorAll('.fc-on').forEach(x => x.hidden = !on);
     box.querySelectorAll('.sp-range input').forEach(r => { r.parentElement.querySelector('output').textContent = r.value + (r.name === 'face_size' ? '%' : ''); });
   }
-  window.mhFaceSync = sync;   // a saved design put back into the form calls it
+  const prev = window.mhFaceSync; window.mhFaceSync = () => { if (prev) prev(); sync(); };   // a saved design put back into the form calls it
   box.addEventListener('input', sync); box.addEventListener('change', sync);
   sync();
 })();
@@ -155,7 +155,8 @@ JS;
 
 /** The closing card's presenters from the form: a list of none, one or two (mhp_pick() rows). */
 function mhp_end_from_request(mysqli $conn, array $ctx, array $in): array {
-    $pic = !empty($in['by_pic']);
+    if (empty($in['by_on'])) return [];   // the closing card's own Add a headshot tick (2026-12-07)
+    $pic = true;
     $out = [];
     foreach (['by', 'by2'] as $n) {
         $v = (string)($in[$n] ?? '0');
@@ -165,15 +166,20 @@ function mhp_end_from_request(mysqli $conn, array $ctx, array $in): array {
     return $out;
 }
 
-/** The closing card's Presented by rows, shown with the closing card's tick. */
+/** The closing card's Add a headshot rows: the tick, then who (one or two, a broker's headshot or a team's logo, drawn under Presented by). */
 function mhp_end_controls(mysqli $conn, array $ctx): string {
     $L = mhp_lists($conn, $ctx);
     if (!$L['agents'] && !$L['teams']) return '';
-    return '<div class="sp-only-end mhp-end" id="mhpEnd">'
-         . '<div class="sp-two"><label class="sp-field">Presented by <select name="by">' . mhp_options($conn, $ctx, '0') . '</select></label>'
+    $self = $L['self'] ? (string)$L['self'] : '0';
+    return '<div class="ol-box mhp-end" id="mhpEnd">'
+         . '<div class="sp-look"><label class="sp-check"><input type="checkbox" name="by_on" value="1"> Add a headshot</label></div>'
+         . '<div class="sp-two by-on" hidden><label class="sp-field">Presented by <select name="by">' . mhp_options($conn, $ctx, $self) . '</select></label>'
          . '<label class="sp-field">Add a second (optional) <select name="by2">' . mhp_options($conn, $ctx, '0') . '</select></label></div>'
-         . '<label class="sp-check"><input type="checkbox" name="by_pic" value="1" checked> Show the headshot or team logo</label>'
-         . '</div>';
+         . '</div>'
+         . '<script>(function () { const box = document.getElementById("mhpEnd"); if (!box) return;'
+         . ' const sync = () => { box.querySelector(".by-on").hidden = !box.querySelector("[name=by_on]").checked; };'
+         . ' const prev = window.mhFaceSync; window.mhFaceSync = () => { if (prev) prev(); sync(); };'
+         . ' box.addEventListener("input", sync); box.addEventListener("change", sync); sync(); })();</script>';
 }
 
 /**

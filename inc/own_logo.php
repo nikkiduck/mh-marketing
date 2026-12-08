@@ -104,18 +104,18 @@ function ownlogo_remove(array $ctx): void {
  * not ticked or the person has no logo.
  * ['url', 'file', 'place', 'size' (percent), 'white'].
  */
-function ownlogo_from_request(array $ctx, array $in, string $default_place = 'tl', bool $print = false): ?array {
-    if (empty($in['own_logo']) || !($lg = ownlogo($ctx))) return null;
-    $place = (string)($in['own_logo_place'] ?? '');
+function ownlogo_from_request(array $ctx, array $in, string $default_place = 'tl', bool $print = false, string $p = 'own_logo'): ?array {
+    if (empty($in[$p]) || !($lg = ownlogo($ctx))) return null;
+    $place = (string)($in["{$p}_place"] ?? '');
     $places = $print ? ownlogo_print_places() : ownlogo_places();
     return [
         'url'   => ownlogo_url($ctx, $lg),
         'file'  => $lg['file'],
         'place' => isset($places[$place]) ? $place : $default_place,
-        'size'  => max(OWNLOGO_SIZE_MIN, min(OWNLOGO_SIZE_MAX, (int)($in['own_logo_size'] ?? 100))),
-        'white' => !empty($in['own_logo_white']),
-        'dx'    => $print ? 0 : max(-300, min(300, (int)($in['own_logo_dx'] ?? 0))),
-        'dy'    => $print ? 0 : max(-300, min(300, (int)($in['own_logo_dy'] ?? 0))),
+        'size'  => max(OWNLOGO_SIZE_MIN, min(OWNLOGO_SIZE_MAX, (int)($in["{$p}_size"] ?? 100))),
+        'white' => !empty($in["{$p}_white"]),
+        'dx'    => $print ? 0 : max(-300, min(300, (int)($in["{$p}_dx"] ?? 0))),
+        'dy'    => $print ? 0 : max(-300, min(300, (int)($in["{$p}_dy"] ?? 0))),
     ];
 }
 
@@ -199,60 +199,65 @@ function ownlogo_inject(string $html, ?array $ol, bool $export, float $unit = 13
 }
 
 /**
- * The builder's "Your logo" rows: the upload (or the logo with Replace and
- * Remove), then the tick, the place, the size and the white tick. $form_id is
- * the builder's form: a change fires its `input`, which redraws the preview.
- * $note says where it is drawn on that template.
+ * The builder's "Add my logo" rows: the tick first, and under it once it is
+ * ticked the logo itself (Upload, or the logo with Replace and Remove), the
+ * place, the size, the nudge and the white tick. $form_id is the builder's
+ * form: a change fires its `input`, which redraws the preview. $note says
+ * where it is drawn on that template. $prefix names the fields: a form with
+ * a logo on two cards (a post's opening and closing cards) calls this twice,
+ * 'own_logo' and 'end_logo'; an upload or removal in one shows in the other.
  */
-function ownlogo_controls(array $ctx, string $form_id, string $note = '', string $default_place = 'tl', bool $print = false): string {
+function ownlogo_controls(array $ctx, string $form_id, string $note = '', string $default_place = 'tl', bool $print = false, string $prefix = 'own_logo'): string {
     $e = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
     $lg = ownlogo($ctx);
     $post = social_url($ctx, '/portal/own_logo.php');
-    $cfg = json_encode(['url' => $post, 'form' => $form_id, 'csrf' => (string)($_SESSION['csrf_token'] ?? ''), 'src' => $lg ? ownlogo_url($ctx, $lg) : ''],
+    $p = preg_replace('/[^a-z_]/', '', $prefix);
+    $cfg = json_encode(['url' => $post, 'form' => $form_id, 'csrf' => (string)($_SESSION['csrf_token'] ?? ''), 'p' => $p],
                        JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS);
-    $h  = '<div class="ol-box" id="olBox"' . ($lg ? ' data-has="1"' : '') . '>';
+    $f = ' form="' . $e($form_id) . '"';
+    $h  = '<div class="ol-box" id="olBox_' . $p . '">';
+    $h .= '<div class="sp-look"><label class="sp-check"><input type="checkbox" name="' . $p . '" value="1"' . $f . '> Add my logo' . ($note !== '' ? ' <span class="ol-note">' . $e($note) . '</span>' : '') . '</label></div>';
+    $h .= '<div class="ol-in" hidden>';
     $h .= '<div class="sp-look"><span class="sp-look-l">Your logo</span>'
-        . '<img class="ol-thumb" id="olThumb" alt="Your logo"' . ($lg ? ' src="' . $e(ownlogo_url($ctx, $lg)) . '"' : ' hidden') . '>'
-        . '<label class="ol-btn ol-up"><input type="file" id="olFile" accept="image/png,image/jpeg,image/webp,image/svg+xml,.svg" hidden><span id="olUpText">' . ($lg ? 'Replace' : 'Upload your logo') . '</span></label>'
-        . '<button type="button" class="ol-btn" id="olRemove"' . ($lg ? '' : ' hidden') . '>Remove</button>'
-        . '<span class="ds-msg" id="olMsg" role="status"></span></div>';
-    $h .= '<div id="olOpts"' . ($lg ? '' : ' hidden') . '>';
-    $h .= '<div class="sp-look"><label class="sp-check"><input type="checkbox" name="own_logo" value="1" form="' . $e($form_id) . '"> Add my logo' . ($note !== '' ? ' <span class="ol-note">' . $e($note) . '</span>' : '') . '</label></div>';
-    $h .= '<div class="sp-look ol-on"><span class="sp-look-l">Position</span>';
+        . '<img class="ol-thumb" alt="Your logo"' . ($lg ? ' src="' . $e(ownlogo_url($ctx, $lg)) . '"' : ' hidden') . '>'
+        . '<label class="ol-btn ol-up"><input type="file" class="ol-file" accept="image/png,image/jpeg,image/webp,image/svg+xml,.svg" hidden><span class="ol-uptext">' . ($lg ? 'Replace' : 'Upload your logo') . '</span></label>'
+        . '<button type="button" class="ol-btn ol-remove"' . ($lg ? '' : ' hidden') . '>Remove</button>'
+        . '<span class="ds-msg ol-msg" role="status"></span></div>';
+    $h .= '<div class="ol-has"' . ($lg ? '' : ' hidden') . '>';
+    $h .= '<div class="sp-look"><span class="sp-look-l">Position</span>';
     foreach (($print ? ownlogo_print_places() : ownlogo_places()) as $k => $t) {
-        $h .= '<label class="sp-pillopt"><input type="radio" name="own_logo_place" value="' . $e($k) . '" form="' . $e($form_id) . '"' . ($k === $default_place ? ' checked' : '') . '><span>' . $e($t) . '</span></label>';
+        $h .= '<label class="sp-pillopt"><input type="radio" name="' . $p . '_place" value="' . $e($k) . '"' . $f . ($k === $default_place ? ' checked' : '') . '><span>' . $e($t) . '</span></label>';
     }
     $h .= '</div>';
-    $h .= '<div class="sp-look ol-on"><label class="sp-range">Size <input type="range" name="own_logo_size" min="' . OWNLOGO_SIZE_MIN . '" max="' . OWNLOGO_SIZE_MAX . '" step="5" value="100" form="' . $e($form_id) . '"><output>100%</output></label>'
-        . ($print ? '' : '<label class="sp-check"><input type="checkbox" name="own_logo_white" value="1" form="' . $e($form_id) . '"> Show in white</label>') . '</div>';   // paper is white: the logo prints as it is
+    $h .= '<div class="sp-look"><label class="sp-range">Size <input type="range" name="' . $p . '_size" min="' . OWNLOGO_SIZE_MIN . '" max="' . OWNLOGO_SIZE_MAX . '" step="5" value="100"' . $f . '><output>100%</output></label>'
+        . ($print ? '' : '<label class="sp-check"><input type="checkbox" name="' . $p . '_white" value="1"' . $f . '> Show in white</label>') . '</div>';   // paper is white: the logo prints as it is
     if (!$print) {
-        $h .= '<div class="sp-look ol-on"><label class="sp-range">Nudge across <input type="range" name="own_logo_dx" min="-300" max="300" step="5" value="0" form="' . $e($form_id) . '"><output>0</output></label>'
-            . '<label class="sp-range">Nudge down <input type="range" name="own_logo_dy" min="-300" max="300" step="5" value="0" form="' . $e($form_id) . '"><output>0</output></label></div>';
+        $h .= '<div class="sp-look"><label class="sp-range">Nudge across <input type="range" name="' . $p . '_dx" min="-300" max="300" step="5" value="0"' . $f . '><output>0</output></label>'
+            . '<label class="sp-range">Nudge down <input type="range" name="' . $p . '_dy" min="-300" max="300" step="5" value="0"' . $f . '><output>0</output></label></div>';
     }
-    $h .= '</div></div>';
+    $h .= '</div></div></div>';
     $h .= <<<JS
 <script>
 (function () {
-  const C = {$cfg}, form = document.getElementById(C.form), box = document.getElementById('olBox');
+  const C = {$cfg}, form = document.getElementById(C.form), box = document.getElementById('olBox_' + C.p);
   if (!form || !box) return;
-  const \$ = id => document.getElementById(id), msg = \$('olMsg'), thumb = \$('olThumb');
-  const el = n => form.elements[n];
+  const q = s => box.querySelector(s), msg = q('.ol-msg'), thumb = q('.ol-thumb'), tick = q('input[name="' + C.p + '"]');
   const redraw = () => form.dispatchEvent(new Event('input', { bubbles: true }));
   const say = (t, bad) => { msg.textContent = t || ''; msg.classList.toggle('err', !!bad); };
   function sync() {
-    const on = el('own_logo') && el('own_logo').checked;
-    box.querySelectorAll('.ol-on').forEach(x => x.hidden = !on);
-    box.querySelectorAll('.sp-range input').forEach(r => { r.parentElement.querySelector('output').textContent = r.value + (r.name === 'own_logo_size' ? '%' : ''); });
+    q('.ol-in').hidden = !tick.checked;
+    box.querySelectorAll('.sp-range input').forEach(r => { r.parentElement.querySelector('output').textContent = r.value + (/_size$/.test(r.name) ? '%' : ''); });
   }
-  window.mhOwnLogoSync = sync;   // a saved design put back into the form calls it
+  const prev = window.mhOwnLogoSync;   // a saved design put back into the form calls it: every "Add my logo" on the page follows
+  window.mhOwnLogoSync = () => { if (prev) prev(); sync(); };
   function has(src) {
-    box.dataset.has = src ? '1' : '';
     thumb.hidden = !src; if (src) thumb.src = src;
-    \$('olUpText').textContent = src ? 'Replace' : 'Upload your logo';
-    \$('olRemove').hidden = !src; \$('olOpts').hidden = !src;
-    if (!src && el('own_logo')) el('own_logo').checked = false;
+    q('.ol-uptext').textContent = src ? 'Replace' : 'Upload your logo';
+    q('.ol-remove').hidden = !src; q('.ol-has').hidden = !src;
     sync();
   }
+  document.addEventListener('mh-ownlogo', e => has(e.detail || ''));   // an upload or a removal, here or in the page's other "Add my logo"
+  const tell = src => document.dispatchEvent(new CustomEvent('mh-ownlogo', { detail: src }));
   async function send(fd) {
     fd.append('csrf_token', C.csrf);
     const r = await fetch(C.url, { method: 'POST', body: fd, credentials: 'same-origin' });
@@ -260,16 +265,16 @@ function ownlogo_controls(array $ctx, string $form_id, string $note = '', string
     if (!r.ok || !j || j.error) throw new Error((j && j.error) || 'That did not work. Please try again.');
     return j;
   }
-  \$('olFile').addEventListener('change', async e => {
+  q('.ol-file').addEventListener('change', async e => {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return;
     e.stopPropagation(); say('Uploading…');
-    try { const fd = new FormData(); fd.append('logo', f); const j = await send(fd); has(j.src); if (el('own_logo')) el('own_logo').checked = true; sync(); say(''); redraw(); }
+    try { const fd = new FormData(); fd.append('logo', f); const j = await send(fd); tell(j.src); say(''); redraw(); }
     catch (err) { say(err.message, true); }
   });
-  \$('olFile').addEventListener('input', e => e.stopPropagation());
-  \$('olRemove').addEventListener('click', async () => {
+  q('.ol-file').addEventListener('input', e => e.stopPropagation());
+  q('.ol-remove').addEventListener('click', async () => {
     if (!confirm('Remove your logo? It comes off every template until you upload one again.')) return;
-    try { const fd = new FormData(); fd.append('remove', '1'); await send(fd); has(''); say(''); redraw(); }
+    try { const fd = new FormData(); fd.append('remove', '1'); await send(fd); tell(''); say(''); redraw(); }
     catch (err) { say(err.message, true); }
   });
   box.addEventListener('input', sync); box.addEventListener('change', sync);

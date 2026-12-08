@@ -60,6 +60,7 @@ $default_badge = $pk === 'property' ? 'body' : (($default_size === 'story' && $d
 $themes = plan_themes($pk); $labels = plan_labels(); $styles = social_line_styles(); $defaults = social_line_defaults();
 $line_names = ['Text 1', 'Text 2', 'Text 3', 'Text 4'];   // the Broker Feature draws none (2026-11-05 evening)
 $pk_portal = plan_portal();   // the agents' side (property only)
+$pk_cards = $pk_portal && function_exists('ownlogo_controls') && function_exists('mhp_face_controls');   // the Opening Card and Closing Card sections (2026-12-07)
 // A General post (portal/general.php, 2026-12-03): the property builder with no listing (plan_general_listing()). The words
 // lower left as the agents' General Social opened, the logo on, no badge, four texts, no open house and no caption.
 $pk_general = $pk_portal && !empty($pk_general);
@@ -96,8 +97,9 @@ if ($pk_portal) $default_badge = $default_layout === 'center' ? 'center' : 'bott
         <input type="hidden" name="variant" value="featured">
         <div class="sp-set">
           <label class="sp-check"><input type="checkbox" name="set" value="1"> Make a set (several photos as one story or carousel)</label>
+          <?php if (!$pk_cards): /* the agents' side has the Closing Card section below */ ?>
           <label class="sp-check sp-only-set"><input type="checkbox" name="endcard" value="1"> Add a closing card (the logo and your headline)</label>
-          <?php if ($pk_portal && function_exists('mhp_end_controls')) echo mhp_end_controls($conn, $ctx);   /* Presented by on the closing card, as on a reel's (2026-12-07) */ ?>
+          <?php endif; ?>
         </div>
       </section>
       <?php elseif ($pk === 'property'): ?>
@@ -119,8 +121,9 @@ if ($pk_portal) $default_badge = $default_layout === 'center' ? 'center' : 'bott
         <input type="hidden" name="variant" value="<?= $e(isset(plan_property_variants()[$pv]) ? $pv : 'featured') ?>">
         <div class="sp-set">
           <label class="sp-check"><input type="checkbox" name="set" value="1"<?= $default_size === 'story' ? ' checked' : '' ?>> Make a set (several photos as one story or carousel)</label>
+          <?php if (!$pk_cards): /* the agents' side has the Closing Card section below */ ?>
           <label class="sp-check sp-only-set"><input type="checkbox" name="endcard" value="1"> Add a closing card (the logo, the address, who listed it)</label>
-          <?php if ($pk_portal && function_exists('mhp_end_controls')) echo mhp_end_controls($conn, $ctx);   /* Presented by on the closing card, as on a reel's (2026-12-07) */ ?>
+          <?php endif; ?>
           <label class="sp-check"><input type="checkbox" name="openhouse" value="1"> Open house (the date and time above the headline)</label>
         </div>
         <div class="sp-when sp-only-oh" hidden>
@@ -351,14 +354,26 @@ if ($pk_portal) $default_badge = $default_layout === 'center' ? 'center' : 'bott
           <label class="sp-pillopt"><input type="radio" name="mark" value="<?= $e($k) ?>"<?= $k === 'triangle' ? ' checked' : '' ?>><span><?= $e($t) ?></span></label>
           <?php endforeach; ?>
         </div>
-        <?php // The person's own logo, beside the Mont Haus logo and never in place of it (inc/own_logo.php, 2026-12-07): the agents' side.
-        if ($pk_portal && function_exists('ownlogo_controls')): ?>
-        <div class="ol-wrap"><?= ownlogo_controls($ctx, 'spForm', 'On a set: the opening and closing cards') ?></div>
-        <?php // A headshot on the opening card (inc/presenters.php, 2026-12-07).
-        $pk_face = function_exists('mhp_face_controls') ? mhp_face_controls($conn, $ctx, 'On a set: the opening card') : '';
-        if ($pk_face !== ''): ?><div class="ol-wrap"><?= $pk_face ?></div><?php endif; ?>
-        <?php endif; ?>
       </section>
+
+      <?php // The opening and closing cards, a section each (Nikki, 2026-12-07: "Have each as an option on its own card. Each
+            // should have a tick to include. Each should ask for headshot and logo"). The agents' side. The opening card is
+            // the post itself when it is not a set (the heading says so); the closing card exists on a set only.
+      if ($pk_cards): $pk_face = mhp_face_controls($conn, $ctx); ?>
+      <section class="sp-step sp-cardsec">
+        <h2 class="sp-step-h" id="spOpenH">Headshot and Logo</h2>
+        <?php if ($pk_face !== ''): ?><div class="ol-row"><?= $pk_face ?></div><?php endif; ?>
+        <div class="ol-row"><?= ownlogo_controls($ctx, 'spForm') ?></div>
+      </section>
+      <section class="sp-step sp-cardsec sp-only-set" hidden>
+        <h2 class="sp-step-h">Closing Card</h2>
+        <label class="sp-check"><input type="checkbox" name="endcard" value="1"> Add a closing card (<?= $pk_general ? 'the logo and your headline' : 'the logo, the address, who listed it' ?>)</label>
+        <div class="sp-only-end" hidden>
+          <?php $pk_end = mhp_end_controls($conn, $ctx); if ($pk_end !== ''): ?><div class="ol-row"><?= $pk_end ?></div><?php endif; ?>
+          <div class="ol-row"><?= ownlogo_controls($ctx, 'spForm', '', 'bc', false, 'end_logo') ?></div>
+        </div>
+      </section>
+      <?php endif; ?>
 
       <section class="sp-step">
         <h2 class="sp-step-h"><?= $pk === 'broker' ? 'Backdrop' : 'Photo' ?></h2>
@@ -512,7 +527,8 @@ if ($pk_portal) $default_badge = $default_layout === 'center' ? 'center' : 'bott
   const setOn = () => KIND === 'property' && f('set') && f('set').checked;   // any size since 2026-11-02 (a post or square set is a carousel)
   function syncSet() {
     form.querySelectorAll('.sp-only-set').forEach(el => el.hidden = !setOn());
-    form.querySelectorAll('.sp-only-end').forEach(el => el.hidden = !(setOn() && f('endcard') && f('endcard').checked));   // the closing card's Presented by
+    form.querySelectorAll('.sp-only-end').forEach(el => el.hidden = !(setOn() && f('endcard') && f('endcard').checked));   // the closing card's headshot and logo
+    const openH = document.getElementById('spOpenH'); if (openH) openH.textContent = setOn() ? 'Opening Card' : 'Headshot and Logo';
     const on = setOn();
     if (on && !coverFx) coverFx = framingRead();   // the set just switched on: the controls hold the cover's framing
     syncFrameInputs();
@@ -999,7 +1015,14 @@ if ($pk_portal) $default_badge = $default_layout === 'center' ? 'center' : 'bott
     };
     for (const [k, v] of Object.entries(SAVED)) { if (skip.has(k) || Array.isArray(v)) continue; setField(k, v); }
     if (SAVED.logo === 'none') setField('logo_kind', 'none');   // a piece saved before 2026-11-12 kept None as the logo's place
-    ['set', 'endcard', 'openhouse', 'own_logo', 'own_logo_white', 'face', 'by_pic'].forEach(n => { if (f(n)) f(n).checked = !!SAVED[n]; });   // unticked boxes are absent from a post
+    ['set', 'endcard', 'openhouse', 'own_logo', 'own_logo_white', 'end_logo', 'end_logo_white', 'face', 'by_on'].forEach(n => { if (f(n)) f(n).checked = !!SAVED[n]; });   // unticked boxes are absent from a post
+    // A design saved on 2026-12-07 before each card had its own ticks: Presented by with its picture, and the one logo on both cards.
+    if (f('by_on') && !('by_on' in SAVED) && SAVED.by_pic && SAVED.by && SAVED.by !== '0') f('by_on').checked = true;
+    if (f('end_logo') && SAVED.own_logo && SAVED.endcard && !('end_logo_place' in SAVED)) {
+      f('end_logo').checked = true;
+      ['place', 'size', 'dx', 'dy'].forEach(k => { if (SAVED['own_logo_' + k] != null) setField('end_logo_' + k, SAVED['own_logo_' + k]); });
+      if (f('end_logo_white')) f('end_logo_white').checked = !!SAVED.own_logo_white;
+    }
     if (f('oh_when') && SAVED.oh_when) f('oh_when').dataset.touched = '1';
     (SAVED.line_text || []).forEach((t, i) => { if (lineText(i)) lineText(i).value = t; });
     (SAVED.line_style || []).forEach((t, i) => { if (lineStyle(i)) lineStyle(i).value = t; });

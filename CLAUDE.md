@@ -4486,6 +4486,27 @@ licensed track cannot be baked in; it is added in Instagram.
   members"; the reel's `video_agents()` too) and the brokers their own
   listings name. The reel's closing
   card keeps its own Presented by fields.
+- **Opening Card and Closing Card, a section each** (Nikki, 2026-12-07:
+  "The opening/closing card setup is way too confusing right now. Have
+  each as an option on its own card. Each should have a tick to include.
+  Each should ask for headshot and logo"). On the agents' post and story
+  builder (inc/plan_body.php, `$pk_cards`) two sections follow Elements.
+  Opening Card (headed "Headshot and Logo" when the post is not a set, as
+  the post is then the one picture): the Add a headshot tick and the Add
+  my logo tick, each with its own rows under it. Closing Card (a set
+  only): the Add a closing card tick, moved here from beside Make a set,
+  then its own Add a headshot tick (`by_on`: Presented by and an optional
+  second, always with the headshot or team logo; the Show the headshot or
+  team logo tick `by_pic` is gone) and its own Add my logo tick with its
+  own place, size and nudge (fields `end_logo…`, read by
+  `ownlogo_from_request(…, 'end_logo')`). `own_logo…` is the opening card
+  alone now. `ownlogo_controls()` leads with the tick, shows the logo with
+  Upload / Replace / Remove under it, and takes a field prefix so a form
+  can hold two; an upload in one shows in the other (the `mh-ownlogo`
+  event). A design saved earlier that day opens with the same result.
+  This replaces what the two bullets above say about one logo for both
+  cards and about `by_pic`. The reel keeps its own Cover Design and
+  closing card sections.
 - **Property Post + Set took four things from the agents' old Listing
   Post, on both sides** (2026-11-28): an **Open house** tick with the date
   and time (`openhouse`, `oh_date`, `oh_start`, `oh_end`, `oh_when`; drawn
