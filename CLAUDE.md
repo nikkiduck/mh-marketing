@@ -641,6 +641,35 @@ of Site, Parallax and Aspen Daily News Impact, Leaderboard, Sticky Anchor.
   name of one piece of art.
   The company's account is forced to Mont Haus pays; anyone else needs a
   choice (Agent, Mont Haus, Split with both amounts).
+- **One ad shared among agents** (2026-12-07; Nikki: "Whether the agent
+  pays or Mont Haus pays, I need to be able to split the cost between two
+  (or more) agents", and the Share on the agent's tab is not offered on a
+  month ad). **Share** on any month ad: who, their amount (opens at half)
+  and who pays. They get a row of their own in the same position and month
+  (`mkad_share_with()`), this ad's amount comes down by theirs, and it can
+  be pressed again for a third agent. Each row is an ordinary month ad, so
+  Billing, Financials, the agent's tab ("Shared ad: ...") and the portal
+  ("The amount is your share") read each part with no change, and each
+  row's own Edit changes only that agent's amount and who pays.
+  - The rows carry one `split_group`: the id of the ad that **holds the
+    art** (`mkad_lead_id()`). The others hold none and show that ad's
+    (`mkad_slots()` gives every row `lead_id`, `sharing` and the lead's
+    `creatives`; agent.php, portal/advertising.php and portal/asset.php
+    read the art through `split_group` too). One set of files and links;
+    the art buttons are on the lead only, and an art action posted for
+    another row acts on the lead.
+  - The paper sees it once: ad_sheet.php and Send's list go through
+    `mkad_fold_shared()` (the lead, at the whole ad's dollars). Clicks are
+    counted on the lead only.
+  - The Ad name is one name: saving it on any row sets it on all.
+  - Remove takes one agent off and changes nobody else's amount (the page
+    says so). Removing the ad that holds the art moves the art to the next
+    agent's row (`mkad_share_release()`); one agent left = an ordinary ad.
+  - Copy to next month keeps them shared (the copies point at the copy of
+    the lead).
+  - Different from the old Share (agent.php `share_campaign`), whose copies
+    each have art of their own; `mkad_lead_id()` is 0 for a row with no
+    `buy_id`.
 - **A position bought more than once** (2026-12-02, "x 2" for the footer's
   two rotations; `sql/ad_months_v3_qty.sql`): the "How many" box on Buys
   writes `marketing_ad_buys.qty` (`mkad_qty()`, 1 without the column), and

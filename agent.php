@@ -1774,7 +1774,9 @@ $r = $conn->query("SELECT * FROM marketing_campaigns WHERE intake_id={$id}
 if ($r) {
     while ($row = $r->fetch_assoc()) {
         $cid = $row['id'];
-        $ar  = $conn->query("SELECT * FROM marketing_campaign_assets WHERE campaign_id={$cid} ORDER BY uploaded_at ASC");
+        // A month ad shared among agents (advertising.php, 2026-12-07) has one set of art, on the ad its split_group names.
+        $art_cid = !empty($row['buy_id']) && (int)($row['split_group'] ?? 0) > 0 ? (int)$row['split_group'] : (int)$cid;
+        $ar  = $conn->query("SELECT * FROM marketing_campaign_assets WHERE campaign_id={$art_cid} ORDER BY uploaded_at ASC");
         $row['assets'] = $ar ? $ar->fetch_all(MYSQLI_ASSOC) : [];
         // A month ad (advertising.php, 2026-12-02: this account's part of a position in one month) is
         // Active, Planned or Ended by its month, whatever the row was last saved as.

@@ -323,6 +323,25 @@ function mkad_slots(mysqli $conn, string $where): array {
     $r = $conn->query("SELECT m.* FROM marketing_campaign_months m JOIN marketing_campaigns c ON c.id = m.campaign_id AND c.ym = m.ym WHERE m.campaign_id IN ({$in})");
     foreach ($r ? $r->fetch_all(MYSQLI_ASSOC) : [] as $m) $slots[(int)$m['campaign_id']]['row'] = $m;
 
+    // One ad shared among agents (2026-12-07): the art is on one of them (mkad_lead_id()); the others show it.
+    $leads = [];
+    foreach ($slots as $s) if (($l = mkad_lead_id($s)) > 0 && !isset($slots[$l])) $leads[$l] = true;
+    $crs = mkad_creatives_of($conn, array_merge(array_keys($slots), array_keys($leads)));
+    $sharing = mkad_sharing($conn, $slots);
+    foreach ($slots as $cid => &$s) {
+        $s['cost']      = mkad_slot_cost($s, $s['row']);
+        $s['lead_id']   = mkad_lead_id($s);
+        $s['creatives'] = $crs[$s['lead_id'] ?: $cid] ?? [];
+        $s['sharing']   = $sharing[(int)($s['split_group'] ?? 0)] ?? [];
+    }
+    unset($s);
+    return $slots;
+}
+
+/** The art of month ads: [campaign id => its creatives, each with its assets; files with no creative yet are one nameless creative with id 0]. */
+function mkad_creatives_of(mysqli $conn, array $cids): array {
+    if (!$cids) return [];
+    $in = implode(',', array_map('intval', $cids));
     $crs = [];
     $r = $conn->query("SELECT * FROM marketing_ad_creatives WHERE campaign_id IN ({$in}) ORDER BY campaign_id, COALESCE(run_from, '0000-01-01'), id");
     foreach ($r ? $r->fetch_all(MYSQLI_ASSOC) : [] as $cr) $crs[(int)$cr['campaign_id']][(int)$cr['id']] = $cr + ['assets' => []];
@@ -336,12 +355,118 @@ function mkad_slots(mysqli $conn, string $where): array {
         }
         $crs[$cid][$crid]['assets'][] = $a;
     }
-    foreach ($slots as $cid => &$s) {
-        $s['cost']      = mkad_slot_cost($s, $s['row']);
-        $s['creatives'] = array_values($crs[$cid] ?? []);
+    return array_map('array_values', $crs);
+}
+
+// ── One ad shared among agents (2026-12-07) ────────────────────────────────
+//
+// Nikki: "Whether the agent pays or Mont Haus pays, I need to be able to split
+// the cost between two (or more) agents." A shared month ad is one row per
+// agent in the same position and month, each with its own amount and who
+// pays, so Billing, Financials, the agent's tab and the portal read each
+// agent's part with no change. The rows carry one split_group: the id of the
+// ad that HOLDS THE ART (the lead). The others hold none and show the lead's,
+// so there is one set of files and links to keep, the paper's page lists the
+// ad once and its clicks are counted once. (The ads shared the old way on
+// the agent's tab are copies with art of their own; these are not.)
+
+/** The ad holding a shared month ad's art, when that is another ad; 0 for an ad that holds its own. */
+function mkad_lead_id(array $c): int {
+    $g = (int)($c['split_group'] ?? 0);
+    return !empty($c['buy_id']) && $g > 0 && $g !== (int)($c['id'] ?? 0) ? $g : 0;
+}
+
+/** Who shares each shared ad among $slots: [split_group => [ad id => ['id', 'intake_id', 'who']]], the lead first; only groups of two or more. */
+function mkad_sharing(mysqli $conn, array $slots): array {
+    $g = [];
+    foreach ($slots as $s) if (!empty($s['buy_id']) && (int)($s['split_group'] ?? 0) > 0) $g[(int)$s['split_group']] = true;
+    if (!$g) return [];
+    $out = [];
+    $r = $conn->query("SELECT c.id, c.intake_id, c.split_group, mi.agent_name AS who
+                         FROM marketing_campaigns c JOIN marketing_intakes mi ON mi.id = c.intake_id
+                        WHERE c.buy_id IS NOT NULL AND c.split_group IN (" . implode(',', array_keys($g)) . ")
+                        ORDER BY (c.id = c.split_group) DESC, mi.agent_name, c.id");
+    foreach ($r ? $r->fetch_all(MYSQLI_ASSOC) : [] as $m) $out[(int)$m['split_group']][(int)$m['id']] = ['id' => (int)$m['id'], 'intake_id' => (int)$m['intake_id'], 'who' => (string)$m['who']];
+    return array_filter($out, fn($m) => count($m) > 1);
+}
+
+/**
+ * $slots as the paper sees them: a shared ad once, as the ad that holds the
+ * art, its dollars the sum of everyone's part (so its share of a position
+ * bought by impressions is the whole ad's). Who shares it is ours, not theirs.
+ */
+function mkad_fold_shared(array $slots): array {
+    foreach ($slots as $cid => $s) {
+        $l = (int)($s['lead_id'] ?? 0);
+        if ($l <= 0) continue;
+        if (isset($slots[$l]) && $s['cost'] && $slots[$l]['cost']) $slots[$l]['cost']['amount'] = (float)$slots[$l]['cost']['amount'] + (float)$s['cost']['amount'];
+        if (isset($slots[$l])) unset($slots[$cid]);
     }
-    unset($s);
     return $slots;
+}
+
+/**
+ * Share month ad $slot (a row of mkad_slots()) with account $iid: they get an
+ * ad of their own in the same position and month at $amount (dollars for the
+ * month, or the rate per day or per week of an ad charged that way, with the
+ * same day and the same number of days or weeks), and this ad's figure comes
+ * down by as much. $paid: broker | mont_haus. Returns [new ad id, ''] or
+ * [0, what was wrong]. Caller wraps it in a transaction.
+ */
+function mkad_share_with(mysqli $conn, array $slot, array $buy, int $iid, $amount, string $paid, array $accounts): array {
+    $cid = (int)$slot['id']; $ym = (string)$slot['ym'];
+    if (!isset($accounts[$iid])) return [0, 'Choose who to share it with.'];
+    foreach (($slot['sharing'] ?: [[ 'intake_id' => (int)$slot['intake_id'] ]]) as $m) {
+        if ((int)$m['intake_id'] === $iid) return [0, $accounts[$iid]['name'] . ' already has this ad.'];
+    }
+    $amt = mkad_num($amount);
+    if ($amt === false || $amt === null || (float)$amt <= 0) return [0, 'Type their amount.'];
+    $own  = mkad_ad_terms($slot);                                   // day | week | month: how THIS ad is charged
+    $base = $own === 'month' ? ($slot['row']['amount'] ?? null) : ($slot['unit_rate'] ?? null);
+    if ($base === null || $base === '') return [0, 'This ad has no amount yet. Edit it first, then share it.'];
+    if ((float)$amt > (float)$base + 0.004) return [0, 'Their amount is more than the ad costs (' . mkad_money((float)$base) . ').'];
+    $rest = round((float)$base - (float)$amt, 2);
+
+    $in = ['intake_id' => $iid, 'paid_by' => $paid, 'name' => (string)($slot['name'] ?? ''), 'note' => ''];
+    if ($own === 'month') $in['amount'] = $amt;
+    else $in += ['rate' => $amt, 'weekday' => (string)($slot['unit_weekday'] ?? ''), 'days' => $slot['row']['units'] ?? '', 'weeks' => $slot['row']['units'] ?? ''];
+    [$new, $why] = mkad_slot_save($conn, ['sold_by' => $own] + $buy, $ym, $in, $accounts);
+    if ($why !== '') return [0, $why];
+
+    // This ad's own figure comes down; a split between its agent and Mont Haus keeps its proportions.
+    $f = $own === 'month' ? ['budget' => $rest] : ['unit_rate' => $rest];
+    if (($slot['paid_by'] ?? '') === 'split' && (float)$base > 0) {
+        $pb = round((float)$slot['paid_broker_amount'] * $rest / (float)$base, 2);
+        $f += ['paid_broker_amount' => $pb, 'paid_mh_amount' => round($rest - $pb, 2)];
+    }
+    $lead = (int)($slot['lead_id'] ?? 0) ?: $cid;
+    mkad_update($conn, 'marketing_campaigns', $cid, $f + ['split_group' => $lead]);
+    if ($own === 'month') mkad_set_month_row($conn, $cid, $ym, ['amount' => $rest, 'units' => $slot['row']['units'] ?? null, 'note' => $slot['row']['note'] ?? null]);
+    mkad_update($conn, 'marketing_campaigns', $lead, ['split_group' => $lead]);
+    $f2 = ['split_group' => $lead, 'start_date' => $slot['start_date'], 'end_date' => $slot['end_date']];
+    mkad_update($conn, 'marketing_campaigns', $new, $f2);
+    return [$new, ''];
+}
+
+/**
+ * Before month ad $cid is removed: when it holds a shared ad's art, the art
+ * (rows and files, untouched) moves to the next agent's ad, which becomes
+ * the one that holds it; and an ad left with nobody to share with is an
+ * ordinary ad again. Nobody's amount changes.
+ */
+function mkad_share_release(mysqli $conn, int $cid): void {
+    $r = $conn->query("SELECT split_group FROM marketing_campaigns WHERE id = {$cid} AND buy_id IS NOT NULL");
+    $g = (int)(($r ? $r->fetch_assoc() : null)['split_group'] ?? 0);
+    if ($g <= 0) return;
+    $r = $conn->query("SELECT id FROM marketing_campaigns WHERE split_group = {$g} AND buy_id IS NOT NULL AND id <> {$cid} ORDER BY id");
+    $others = array_map(fn($x) => (int)$x['id'], $r ? $r->fetch_all(MYSQLI_ASSOC) : []);
+    if ($g === $cid && $others) {
+        $new = $others[0];
+        $conn->query("UPDATE marketing_ad_creatives SET campaign_id = {$new} WHERE campaign_id = {$cid}");
+        $conn->query("UPDATE marketing_campaign_assets SET campaign_id = {$new} WHERE campaign_id = {$cid}");
+        $conn->query("UPDATE marketing_campaigns SET split_group = {$new} WHERE split_group = {$g} AND buy_id IS NOT NULL");
+    }
+    if (count($others) === 1) $conn->query("UPDATE marketing_campaigns SET split_group = NULL WHERE id = {$others[0]}");
 }
 
 /** One month's ads. */
@@ -828,6 +953,7 @@ function mkad_delete_creative(mysqli $conn, int $cid, int $crid): void {
 
 /** Remove a month ad: its row (month row, creatives and file rows go with it), its art files and its receipt. */
 function mkad_delete_slot(mysqli $conn, int $cid): void {
+    mkad_share_release($conn, $cid);          // a shared ad's art stays with the agents who still have it
     $r = $conn->query("SELECT image_file, image_thumb FROM marketing_campaign_assets WHERE campaign_id = {$cid}");
     $gone = $r ? $r->fetch_all(MYSQLI_ASSOC) : [];
     $rc = null;
@@ -874,7 +1000,7 @@ function mkad_copy_month(mysqli $conn, string $ym, array $buys): int {
     $r = $conn->query("SELECT copied_from_id FROM marketing_campaigns WHERE ym = '" . $conn->real_escape_string($next) . "' AND buy_id IS NOT NULL AND copied_from_id IS NOT NULL");
     foreach ($r ? $r->fetch_all(MYSQLI_ASSOC) : [] as $x) $done[(int)$x['copied_from_id']] = true;
 
-    $n = 0;
+    $n = 0; $made = [];
     $has_medium = mk_column_exists($conn, 'marketing_campaigns', 'medium');
     $conn->begin_transaction();
     try {
@@ -891,11 +1017,24 @@ function mkad_copy_month(mysqli $conn, string $ym, array $buys): int {
             $new = mkad_insert($conn, 'marketing_campaigns', $f);
             // The dollars are what she is copying; a typed day count belonged to the month it was typed for.
             mkad_set_month_row($conn, $new, $next, ['amount' => $s['row']['amount'] ?? null, 'units' => null, 'note' => null]);
-            foreach ($s['creatives'] as $cr) {
+            $made[$cid] = $new;
+            // A shared ad's art is copied once, with the ad that holds it.
+            if (empty($s['lead_id'])) foreach ($s['creatives'] as $cr) {
                 if (!$cr['assets'] || !mkad_creative_runs_on($cr, $s)) continue;
                 mkad_copy_creative($conn, $cr, $new);
             }
             $n++;
+        }
+        // Shared ads stay shared: each copy points at the copy of the ad that holds the art (made now or earlier).
+        foreach ($made as $cid => $new) {
+            $g = (int)($slots[$cid]['split_group'] ?? 0);
+            if ($g <= 0 || empty($slots[$cid]['sharing'])) continue;
+            $to = $made[$g] ?? 0;
+            if (!$to) {
+                $r = $conn->query("SELECT id FROM marketing_campaigns WHERE copied_from_id = {$g} AND buy_id IS NOT NULL AND ym = '" . $conn->real_escape_string($next) . "' ORDER BY id LIMIT 1");
+                $to = (int)(($r ? $r->fetch_assoc() : null)['id'] ?? 0);
+            }
+            if ($to) { mkad_update($conn, 'marketing_campaigns', $new, ['split_group' => $to]); mkad_update($conn, 'marketing_campaigns', $to, ['split_group' => $to]); }
         }
         $conn->commit();
     } catch (Throwable $e) {

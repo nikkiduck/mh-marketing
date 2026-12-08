@@ -30,7 +30,12 @@ if ($aid > 0 && mk_column_exists($conn, 'marketing_campaign_assets', 'image_file
     $st = $conn->prepare("SELECT a.image_file, a.image_orig_name, a.image_thumb
                             FROM marketing_campaign_assets a
                             JOIN marketing_campaigns c ON c.id = a.campaign_id
-                           WHERE a.id = ? AND c.intake_id IN ({$in}) LIMIT 1");
+                           WHERE a.id = ?
+                             AND (c.intake_id IN ({$in})
+                                  -- a month ad shared among agents: the art is on the ad their own row's split_group names (2026-12-07)
+                                  OR c.id IN (SELECT g FROM (SELECT split_group AS g FROM marketing_campaigns
+                                                              WHERE intake_id IN ({$in}) AND buy_id IS NOT NULL AND split_group IS NOT NULL) x))
+                           LIMIT 1");
     $st->bind_param('i', $aid);
     $st->execute();
     $row = $st->get_result()->fetch_assoc();

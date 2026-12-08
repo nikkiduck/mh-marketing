@@ -177,7 +177,7 @@ class mysqli {
             return self::s(array_values(array_filter($D['assets'], fn($a) => in_array((int)$a['campaign_id'], $in, true))));
         }
         // Files (asset.php, receipt.php): the id from the request, the owners from the context (the person and their teams).
-        if (preg_match('/FROM marketing_campaign_assets a\s+JOIN marketing_campaigns c ON c\.id = a\.campaign_id\s+WHERE a\.id = \? AND c\.intake_id IN \(([0-9, ]+)\)/', $sql, $m)) {
+        if (preg_match('/FROM marketing_campaign_assets a\s+JOIN marketing_campaigns c ON c\.id = a\.campaign_id\s+WHERE a\.id = \?\s+AND \(c\.intake_id IN \(([0-9, ]+)\)/', $sql, $m)) {
             $in = array_map('intval', explode(',', $m[1]));
             $camps = array_column($D['campaigns'], null, 'id');
             return self::s(array_values(array_filter($D['assets'], fn($a) => (int)$a['id'] === (int)$p[0]

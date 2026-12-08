@@ -42,11 +42,19 @@ foreach ($ctx['scopes'] as $scope) {
 
 // Their creatives, in one query over the ids the scoped list gave us.
 if ($campaigns) {
-    $in = implode(',', array_map('intval', array_keys($campaigns)));
+    // A month ad shared among agents (advertising.php, 2026-12-07) has one set of art, on the ad its
+    // split_group names: each agent's own row shows that art. [the ad holding the art => their rows]
+    $art_of = [];
+    foreach ($campaigns as $cid => $c) {
+        $g = (int)($c['split_group'] ?? 0);
+        if (!empty($c['buy_id']) && $g > 0 && $g !== $cid) $art_of[$g][] = $cid;
+    }
+    $in = implode(',', array_map('intval', array_merge(array_keys($campaigns), array_keys($art_of))));
     $r = $conn->query("SELECT * FROM marketing_campaign_assets WHERE campaign_id IN ({$in}) ORDER BY campaign_id, uploaded_at ASC, id ASC");
     foreach ($r ? $r->fetch_all(MYSQLI_ASSOC) : [] as $a) {
         $cid = (int)$a['campaign_id'];
         if (isset($campaigns[$cid])) $campaigns[$cid]['assets'][] = $a;   // never a row the IN list did not ask for
+        foreach ($art_of[$cid] ?? [] as $mine) $campaigns[$mine]['assets'][] = $a;
     }
 }
 

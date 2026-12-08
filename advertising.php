@@ -123,7 +123,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (count($send_to) > 8) $flash(false, 'That is more than eight addresses. Nothing was sent.', $back);
             // What she ticked, kept to what this paper really has this month, in the order of the page.
             $items = mkad_update_items(array_filter($buys, fn($b) => $b['platform'] === $plat),
-                                       mkad_slots($conn, "c.ym = '" . $conn->real_escape_string($ym) . "' AND c.platform = '" . $conn->real_escape_string($plat) . "'"));
+                                       mkad_fold_shared(mkad_slots($conn, "c.ym = '" . $conn->real_escape_string($ym) . "' AND c.platform = '" . $conn->real_escape_string($plat) . "'")));
             if (!$items) $flash(false, $outlets[$plat] . ' has no ads in ' . mkad_month_label($ym) . '. Nothing was sent.', $back);
             $ticked = array_filter((array)($_POST['upd'] ?? []), 'is_string');
             $keys   = array_values(array_filter(array_map('strval', array_keys($items)), fn($k) => in_array($k, $ticked, true)));
@@ -173,6 +173,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $why  = mkad_add_art($conn, $slot, $buy, $crid, (string)$slot['name'], $p('cr_link'), $files);
             }
             if ($why !== '') { $conn->rollback(); $flash(false, $why, $back . '#buy-' . (int)$buy['id']); }
+            // A shared ad is one ad: its name is the same for everyone who has it.
+            if ($action === 'slot_set' && ($sv = mkad_slots($conn, "c.id = {$cid}")[$cid] ?? null) && $sv['sharing']) {
+                foreach ($sv['sharing'] as $m) if ($m['id'] !== $cid) mkad_update($conn, 'marketing_campaigns', $m['id'], ['name' => $sv['name']]);
+            }
             $conn->commit();
             $flash(true, $action === 'slot_add' ? 'Added.' : 'Saved.', $back . '#slot-' . $cid);
         }
@@ -187,8 +191,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         [$first, $last] = mkad_month_bounds((string)$slot['ym']);
 
         if ($action === 'slot_del') {
+            $conn->begin_transaction();
             mkad_delete_slot($conn, $cid);
-            $flash(true, 'Removed.', $back . '#buy-' . (int)$slot['buy_id']);
+            $conn->commit();
+            $stay = array_filter($slot['sharing'], fn($m) => $m['id'] !== $cid);
+            $flash(true, 'Removed.' . ($stay ? ' ' . implode(' and ', array_column($stay, 'who')) . ' still ' . (count($stay) > 1 ? 'have' : 'has') . ' the ad, at the same amount as before.' : ''),
+                   $back . '#buy-' . (int)$slot['buy_id']);
+        }
+
+        // ── Share an ad with another agent (2026-12-07): they get their part, this ad's amount comes down by it ──
+        if ($action === 'slot_share') {
+            $accounts = mkad_accounts($conn);
+            $iid  = (int)$p('share_intake');
+            $paid = in_array($p('share_paid_by'), ['broker', 'mont_haus'], true) ? $p('share_paid_by') : '';
+            $conn->begin_transaction();
+            [$new, $why] = mkad_share_with($conn, $slot, $buy, $iid, $p('share_amount'), $paid, $accounts);
+            if ($why !== '') { $conn->rollback(); $flash(false, $why . ' Nothing was changed.', $here); }
+            $conn->commit();
+            $now = mkad_slots($conn, "c.id IN ({$cid}, {$new})");
+            $fig = fn(array $s) => !$s['cost'] ? '' : mkad_money(mkad_ad_terms($s) === 'month' ? (float)$s['cost']['amount'] : (float)$s['cost']['rate']) . (mkad_ad_terms($s) === 'month' ? '' : ' per ' . mkad_ad_terms($s));
+            $flash(true, 'Shared with ' . $now[$new]['who'] . ': ' . $fig($now[$new]) . '. ' . $now[$cid]['who'] . ' now has ' . $fig($now[$cid]) . '.', $back . '#slot-' . $new);
+        }
+
+        // A shared ad's art is on the ad that holds it, whichever agent's row was used.
+        if (str_starts_with($action, 'cr_') && $slot['lead_id'] > 0 && ($lead = mkad_slots($conn, 'c.id = ' . (int)$slot['lead_id'])[(int)$slot['lead_id']] ?? null)) {
+            $slot = $lead; $cid = (int)$lead['id']; $here = $back . '#slot-' . $cid;
         }
 
         // ── Art: add it, or replace what is running from a day on ──
@@ -576,6 +603,7 @@ foreach ($slots as $cid => $s) {
         foreach (['mh', 'broker', 'unassigned'] as $k) $tot[$k] += (float)$s['cost']['parts'][$k];
         if (!$s['cost']['set']) $tot['unset']++;
     }
+    if ($s['lead_id'] > 0) continue;            // a shared ad's art is drawn and counted on the ad that holds it
     foreach ($s['creatives'] as $cr) {
         $w = mkad_creative_window($cr, $s);
         foreach (mkad_creative_links($cr) as $u) $page_links[$u] = true;
@@ -863,10 +891,15 @@ $money_fields = function (array $buy, ?array $s, ?float $left = null) use ($e, $
           <?php if (trim((string)($s['name'] ?? '')) !== ''): ?><div class="av-adn"><?= $e($s['name']) ?></div><?php endif; /* the Ad name of its Edit form: the one name an ad has on this page (2026-12-04) */ ?>
           <?php if ($part !== ''): ?><div class="av-sub"><?= $e($part) ?></div><?php endif; ?>
           <?php if (trim((string)($s['row']['note'] ?? '')) !== ''): ?><div class="av-sub"><?= $e($s['row']['note']) ?></div><?php endif; ?>
+          <?php // One ad shared among agents (2026-12-07): each has a row here with their own amount; the art is drawn once, on the ad that holds it.
+                $with = array_filter($s['sharing'], fn($m) => $m['id'] !== (int)$cid);
+                $is_follower = $s['lead_id'] > 0;
+                if ($with): ?><div class="av-sub">Shared with <?= implode(', ', array_map(fn($m) => '<a href="#slot-' . (int)$m['id'] . '">' . $e($m['who']) . '</a>', $with)) ?></div><?php endif; ?>
         </div>
         <div>
-          <?php if (!$s['creatives']): ?><span class="av-none">No art yet</span><?php endif; ?>
-          <?php foreach ($s['creatives'] as $cr):
+          <?php if ($is_follower): ?><span class="av-none">The same ad as <a href="#slot-<?= (int)$s['lead_id'] ?>"><?= $e($s['sharing'][$s['lead_id']]['who'] ?? 'the ad it is shared with') ?></a>: one set of art and one link</span>
+          <?php elseif (!$s['creatives']): ?><span class="av-none">No art yet</span><?php endif; ?>
+          <?php foreach ($is_follower ? [] : $s['creatives'] as $cr):
               $w = mkad_creative_window($cr, $s);
               $whole = $w && $w[0] === max($first, (string)($s['start_date'] ?: $first)) && $w[1] === min($last, (string)($s['end_date'] ?: $last));
               $past = !$w || ($w[1] < min($last, (string)($s['end_date'] ?: $last)) && ($ym < date('Y-m') || $w[1] < $today));
@@ -919,6 +952,33 @@ $money_fields = function (array $buy, ?array $s, ?float $left = null) use ($e, $
               <div class="av-go"><button type="submit" class="av-btn">Save</button></div>
             </form>
           </details>
+          <?php // Share: another agent takes part of this ad. They get a row of their own; this ad's amount comes down by theirs.
+                $sh_own  = mkad_ad_terms($s);
+                $sh_base = $sh_own === 'month' ? ($s['row']['amount'] ?? null) : ($s['unit_rate'] ?? null);
+                $sh_has  = array_column($s['sharing'] ?: [['intake_id' => (int)$s['intake_id']]], 'intake_id');
+                if ($sh_base !== null && (float)$sh_base > 0): ?>
+          <details><summary class="av-btn soft">Share</summary>
+            <form method="post" action="advertising.php?m=<?= $e($ym) ?>" class="av-form">
+              <?= $hid ?><input type="hidden" name="ad_action" value="slot_share"><input type="hidden" name="cid" value="<?= (int)$cid ?>">
+              <div class="av-row">
+                <label class="grow">Share with
+                  <select name="share_intake" required>
+                    <option value="">Choose</option>
+                    <?php foreach ($accounts as $aid => $a): if (in_array((int)$aid, $sh_has, true) || $a['type'] === 'corporate') continue; ?><option value="<?= (int)$aid ?>"><?= $e($a['name']) ?></option><?php endforeach; ?>
+                  </select></label>
+                <label>Their amount<?= $sh_own === 'month' ? '' : ' per ' . $sh_own ?> <input type="text" name="share_amount" class="num" inputmode="decimal" value="<?= $e(rtrim(rtrim(number_format(floor((float)$sh_base * 50) / 100, 2, '.', ''), '0'), '.')) ?>" autocomplete="off" required></label>
+                <label>Who pays
+                  <select name="share_paid_by">
+                    <option value="broker"<?= ($s['paid_by'] ?? '') !== 'mont_haus' ? ' selected' : '' ?>>Agent</option>
+                    <option value="mont_haus"<?= ($s['paid_by'] ?? '') === 'mont_haus' ? ' selected' : '' ?>>Mont Haus</option>
+                  </select></label>
+              </div>
+              <p class="av-sub" style="margin:0 0 10px;"><?= $e($s['who']) ?> has <?= $e(mkad_money((float)$sh_base)) ?><?= $sh_own === 'month' ? '' : ' per ' . $sh_own ?> now and keeps the rest.</p>
+              <div class="av-go"><button type="submit" class="av-btn">Share</button></div>
+            </form>
+          </details>
+          <?php endif; ?>
+          <?php if (!$is_follower): ?>
           <details><summary class="av-btn soft"><?= $running ? 'Replace art' : 'Add art' ?></summary>
             <form method="post" action="advertising.php?m=<?= $e($ym) ?>" enctype="multipart/form-data" class="av-form">
               <?= $hid ?><input type="hidden" name="ad_action" value="cr_add"><input type="hidden" name="cid" value="<?= (int)$cid ?>">
@@ -947,7 +1007,8 @@ $money_fields = function (array $buy, ?array $s, ?float $left = null) use ($e, $
             </form>
           </details>
           <?php endforeach; ?>
-          <form method="post" action="advertising.php?m=<?= $e($ym) ?>" style="margin:0;" onsubmit="return confirm('Remove <?= $e(addslashes((string)$s['who'])) ?> from <?= $e(addslashes((string)$buy['name'])) ?> in <?= $e(mkad_month_label($ym)) ?>, with its art?<?= !empty($invoiced[(int)$s['intake_id']]) ? ' This month is already invoiced.' : '' ?>')">
+          <?php endif; // !$is_follower ?>
+          <form method="post" action="advertising.php?m=<?= $e($ym) ?>" style="margin:0;" onsubmit="return confirm('Remove <?= $e(addslashes((string)$s['who'])) ?> from <?= $e(addslashes((string)$buy['name'])) ?> in <?= $e(mkad_month_label($ym)) ?><?= $with ? '? The ad and its art stay with ' . $e(addslashes(implode(' and ', array_column($with, 'who')))) . ', whose amount does not change.' : ', with its art?' ?><?= !empty($invoiced[(int)$s['intake_id']]) ? ' This month is already invoiced.' : '' ?>')">
             <?= $hid ?><input type="hidden" name="ad_action" value="slot_del"><input type="hidden" name="cid" value="<?= (int)$cid ?>">
             <button type="submit" class="av-btn danger">Remove</button></form>
         </div>

@@ -433,5 +433,15 @@ ok('a file posted to replace another is keyed by the file it replaces', (functio
     return array_map(fn($u) => $u['name'], mkad_posted_swaps());
 })(), [55 => 'new.jpg']);
 
+echo "\nOne ad shared among agents\n";
+ok('an ad that holds its own art has no lead', mkad_lead_id(['id' => 27, 'buy_id' => 6, 'split_group' => null]), 0);
+ok('the ad that holds a shared ad\'s art is its own lead', mkad_lead_id(['id' => 27, 'buy_id' => 6, 'split_group' => 27]), 0);
+ok('another agent\'s part points at it', mkad_lead_id(['id' => 38, 'buy_id' => 6, 'split_group' => 27]), 27);
+ok('an ad shared the old way (not a month ad) is left alone', mkad_lead_id(['id' => 38, 'buy_id' => null, 'split_group' => 27]), 0);
+$sh = [27 => ['lead_id' => 0, 'cost' => ['amount' => 375.0]], 38 => ['lead_id' => 27, 'cost' => ['amount' => 250.0]],
+       39 => ['lead_id' => 27, 'cost' => ['amount' => 125.0]], 28 => ['lead_id' => 0, 'cost' => ['amount' => 750.0]]];
+ok('the paper sees a shared ad once, at the whole ad\'s dollars', array_map(fn($x) => $x['cost']['amount'], mkad_fold_shared($sh)), [27 => 750.0, 28 => 750.0]);
+ok('a part whose lead is not among them stays', array_keys(mkad_fold_shared([38 => ['lead_id' => 27, 'cost' => null]])), [38]);
+
 echo "\n{$pass} passed, {$fail} failed\n";
 exit($fail ? 1 : 0);

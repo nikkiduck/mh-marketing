@@ -54,7 +54,8 @@ if (isset($_GET['file'])) {
 $ym     = mkad_ym_ok((string)($_GET['m'] ?? '')) ? (string)$_GET['m'] : date('Y-m');
 $months = mkad_months_with_ads($conn, $plat);
 $buys   = array_filter(mkad_buys($conn), fn($b) => $b['platform'] === $plat);
-$slots  = mkad_slots($conn, "c.ym = '" . $conn->real_escape_string($ym) . "' AND c.platform = '" . $conn->real_escape_string($plat) . "'");
+// An ad shared among agents is one ad to the paper: listed once, with the whole ad's part of its position (2026-12-07).
+$slots  = mkad_fold_shared(mkad_slots($conn, "c.ym = '" . $conn->real_escape_string($ym) . "' AND c.platform = '" . $conn->real_escape_string($plat) . "'"));
 $by_buy = [];
 foreach ($slots as $cid => $s) $by_buy[(int)$s['buy_id']][$cid] = $s;
 $day_names = mkad_weekday_names();
