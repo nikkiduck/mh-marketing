@@ -130,7 +130,7 @@ c49834591e100a83289c777201f61858  inc/video_ai.php
 99901e918407882b67c67f697b8ef208  inc/video_export.php
 3a836b72e1358ead4007d6e456b0acc7  inc/video_list.php
 5ae4d9e5dc4233258e5fa5fca4f3f1aa  inc/video_render.php
-7a36f2831fc80bb7153aae9c63aad9f8  inc/whats_new.php
+812527cd6ebfce267814a2b800dea40a  inc/whats_new.php
 5e22e9baf5ac895a54c394608171dda0  index.php
 7252208e5e47725327561af1db631a51  intake.php
 8f6be1c42e88a04ef79e36ec5c400837  leadership.php
@@ -235,4 +235,4 @@ cc4adbd509af875f6c3c9fab6996dcf9  video_saved.php
 98c4f72c2cb5fb888ddff0dc451ff83f  video_suggest.php
 e97d98a2d1250298deb0074605c7731f  video_team_logo.php
 2fbe5bfbd7ccc2372e40932a5fe83c15  website_order.php
-80e9e2a36252a271dd10bdd36c88b5ae  whats_new.php
+d252a89b9e2981175f2e0adfc36012fb  whats_new.php

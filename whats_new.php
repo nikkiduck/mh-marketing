@@ -57,7 +57,11 @@ $flash = $_SESSION['wn_flash'] ?? null; unset($_SESSION['wn_flash']);
 $keep = is_array($flash['keep'] ?? null) ? $flash['keep'] : ['area' => '', 'icon' => '', 'title' => '', 'message' => ''];
 $items = wn_items(null, false);
 $hid = '<input type="hidden" name="csrf_token" value="' . $e($csrf) . '">';
-$icons = ['✨', '📣', '📧', '📊', '🏡', '🏘️', '🗓️', '📷', '🎨', '🔗', '⏱️', '✅'];
+// The icons offered; any other emoji can be typed or pasted into "Or your own" (2026-12-07).
+$icons = ['✨', '📣', '📧', '📊', '🏡', '🏘️', '🗓️', '📷', '🎨', '🔗', '⏱️', '✅',
+          '🎉', '🆕', '⭐', '💡', '🔔', '📌', '📝', '📰', '📈', '💰', '🏷️', '🔑',
+          '🏔️', '⛷️', '🎥', '🎬', '📱', '💻', '🖨️', '📮', '🤝', '👋', '🙌', '❤️',
+          '⚠️', '🛠️', '🔒', '🎁', '🎄', '☀️', '❄️', '🍂'];
 
 /** The fields of one notification form (add, or change): $v holds the values, $n keeps the ids apart. */
 $fields = function (array $v, string $n) use ($e, $icons): string {
@@ -69,9 +73,11 @@ $fields = function (array $v, string $n) use ($e, $icons): string {
         <?php endforeach; ?>
       </div>
       <div class="wn-fields">
-        <div class="wn-icon"><label for="wnIcon<?= $e($n) ?>">Icon</label>
-          <input type="text" id="wnIcon<?= $e($n) ?>" name="icon" maxlength="4" value="<?= $e(($v['icon'] ?? '') ?: WN_ICON_DEFAULT) ?>" autocomplete="off">
-          <div class="wn-picks" aria-label="Icons to choose from"><?php foreach ($icons as $ic): ?><button type="button" data-icon="<?= $e($ic) ?>" data-for="wnIcon<?= $e($n) ?>" title="Use this icon"><?= $e($ic) ?></button><?php endforeach; ?></div></div>
+        <?php $cur = ($v['icon'] ?? '') ?: WN_ICON_DEFAULT; ?>
+        <div class="wn-icon"><label>Icon</label>
+          <div class="wn-picks" aria-label="Icons to choose from"><?php foreach ($icons as $ic): ?><button type="button" data-icon="<?= $e($ic) ?>" data-for="wnIcon<?= $e($n) ?>" title="Use this icon"<?= $ic === $cur ? ' class="on"' : '' ?>><?= $e($ic) ?></button><?php endforeach; ?></div>
+          <div class="wn-own"><label for="wnIcon<?= $e($n) ?>">Or your own</label>
+            <input type="text" id="wnIcon<?= $e($n) ?>" name="icon" maxlength="16" value="<?= $e($cur) ?>" autocomplete="off"></div></div>
         <div><label for="wnTitle<?= $e($n) ?>">Title</label>
           <input type="text" id="wnTitle<?= $e($n) ?>" name="title" maxlength="<?= WN_TITLE_MAX ?>" value="<?= $e($v['title'] ?? '') ?>" placeholder="Open House Tours" required></div>
         <div><label for="wnMsg<?= $e($n) ?>">Message</label>
@@ -107,12 +113,13 @@ admin_tool_header([
     .wn-fields textarea { resize:vertical; line-height:1.5; }
     .wn-fields input:focus, .wn-fields textarea:focus { border-color:#4a5566; outline:0; }
     .wn-fields small { display:block; font-size:12.5px; color:#6b7a8f; margin-top:4px; }
-    .wn-icon { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; }
-    .wn-icon label { flex-basis:100%; }
     .wn-icon input[type=text] { width:64px; text-align:center; font-size:20px; padding:4px 6px; }
+    .wn-own { display:flex; align-items:center; gap:10px; margin-top:10px; }
+    .wn-own label { margin:0; }
     .wn-picks { display:flex; flex-wrap:wrap; gap:4px; }
     .wn-picks button { font-size:18px; line-height:1; width:34px; height:34px; border:1px solid #dfe3e8; border-radius:8px; background:#fff; cursor:pointer; padding:0; }
     .wn-picks button:hover { border-color:#4a5566; }
+    .wn-picks button.on { border-color:#4a5566; background:#eef1f5; box-shadow:0 0 0 1px #4a5566 inset; }
     .wn-go { margin-top:14px; display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
     .wn-go small { font-size:12.5px; color:#6b7a8f; }
     .wn-btn { font:inherit; font-size:13px; font-weight:600; color:#fff; background:#4a5566; border:0; border-radius:999px; padding:8px 16px; cursor:pointer; text-decoration:none; }
@@ -185,12 +192,20 @@ admin_tool_header([
     </div>
 
     <script>
-    // An icon button fills its form's Icon field.
+    // An icon button fills its form's "Or your own" box; the box takes any emoji typed or pasted. The button that
+    // matches the box is the one marked.
+    function wnMark(f) {
+      f.closest('.wn-icon').querySelectorAll('.wn-picks button').forEach(function (b) { b.classList.toggle('on', b.dataset.icon === f.value.trim()); });
+    }
     document.addEventListener('click', function (ev) {
       var b = ev.target.closest('.wn-picks button');
       if (!b) return;
       var f = document.getElementById(b.dataset.for);
-      if (f) { f.value = b.dataset.icon; f.focus(); }
+      if (f) { f.value = b.dataset.icon; wnMark(f); }
+    });
+    document.querySelectorAll('.wn-own input').forEach(function (f) {
+      f.addEventListener('focus', function () { f.select(); });   // typing replaces what is there
+      f.addEventListener('input', function () { wnMark(f); });
     });
     </script>
 <?php admin_tool_footer();

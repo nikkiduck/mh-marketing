@@ -122,9 +122,14 @@ function wn_clean_text(string $s, int $max): string {
     $s = trim((string)preg_replace('/\n{3,}/', "\n\n", $s));
     return mb_substr($s, 0, $max);
 }
-/** The picture beside a notice: one emoji (a few characters at most), or the default. */
+/**
+ * The picture beside a notice: ONE emoji, or the default. Any emoji may be typed or pasted (Nikki, 2026-12-07), so
+ * the first whole one is taken (\X: a person at a laptop or a flag is several characters joined; cutting at four
+ * characters broke those).
+ */
 function wn_clean_icon(string $s): string {
-    $s = mb_substr(trim(strip_tags($s)), 0, 4);
+    $s = trim(strip_tags($s));
+    $s = preg_match('/^\X/u', $s, $m) ? mb_substr($m[0], 0, 16) : '';
     return ($s === '' || preg_match('/[\p{L}\p{N}<>&"\']/u', $s)) ? WN_ICON_DEFAULT : $s;   // letters and digits are not an icon
 }
 
