@@ -101,10 +101,10 @@ bf3eb8d702fd488204970f846d1217bf  inc/market_flyer_render.php
 a0bb1b42388bd0a60acd9eb694130b0a  inc/market_page.php
 041e357bfc89881c10324fcc337039b7  inc/market_post_body.php
 65a6103145c0f321dceb3bba07498189  inc/market_report_body.php
-89245f48ba9ef82246f05f9abc95be61  inc/own_logo.php
+aea8b4af38e81308e39876c3a4498dd1  inc/own_logo.php
 d5901571211e70f8128ab96893c8bc5e  inc/photos.php
 600643feb5c7758e5152774fa64b5b63  inc/pipeline.php
-8a7301f9277cb3e845705803ac3ed111  inc/plan.php
+952b283a7503c297b037fd978f6e97d3  inc/plan.php
 91b15a5615ae3febfcde266bf5d142e4  inc/plan_admin_extras.php
 d741fec25850f0da5208d55ba77b08c5  inc/plan_agent_render.php
 8ea46db9902db9a87f5c1e70e990e0e5  inc/plan_body.php
