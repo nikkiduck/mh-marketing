@@ -4481,7 +4481,10 @@ licensed track cannot be baked in; it is added in Instagram.
   the headshot or team logo (`by`, `by2`, `by_pic`;
   `mhp_end_from_request()`, drawn by `mhp_end_html()` in social_render()),
   which takes the place of the "Listed by" text. Who may be picked is
-  `mhp_lists()`: an agent sees themself and their teams. The reel's closing
+  `mhp_lists()`: an agent sees themself, their teams, EVERY member of
+  those teams (Nikki, 2026-12-07: "The weber boxer group should show all
+  members"; the reel's `video_agents()` too) and the brokers their own
+  listings name. The reel's closing
   card keeps its own Presented by fields.
 - **Property Post + Set took four things from the agents' old Listing
   Post, on both sides** (2026-11-28): an **Open house** tick with the date

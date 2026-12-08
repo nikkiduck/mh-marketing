@@ -43,6 +43,11 @@ function mhp_lists(mysqli $conn, array $ctx): array {
     $slug = (string)($ctx['acct']['slug'] ?? '');
     $mine = array_map(fn($t) => strtolower(trim((string)$t['name'])), (array)($ctx['teams'] ?? []));
     $teams = array_values(array_filter(mk_site_teams(), fn($t) => ($slug !== '' && in_array($slug, $t['members'], true)) || in_array(strtolower($t['name']), $mine, true) || isset($named[$t['key']])));
+    // Every member of those teams may be picked too (Nikki, 2026-12-07: "The weber boxer group should show all members
+    // in this option for a second broker"), whether or not one of the person's own listings names them.
+    $members = [];
+    foreach ($teams as $t) foreach ((array)$t['members'] as $m) $members[(string)$m] = true;
+    foreach ($all as $id => $a) if ($a['slug'] !== '' && isset($members[$a['slug']])) $ids[(int)$id] = true;
     $agents = array_intersect_key($all, $ids);
     return $cache[$k] = ['agents' => $agents, 'teams' => $teams, 'self' => isset($agents[$k]) ? $k : 0];
 }

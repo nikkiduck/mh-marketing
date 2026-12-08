@@ -74,12 +74,15 @@ function video_listings(mysqli $conn, array $ctx): array {
 
 function video_listing(mysqli $conn, array $ctx, string $id): ?array { return video_listings($conn, $ctx)[$id] ?? null; }
 
-/** Who may be picked under Presented by: the roster for the admin; for an agent, themselves, their teams' accounts and the brokers their own listings name. */
+/** Who may be picked under Presented by: the roster for the admin; for an agent, themselves, their teams' accounts, every member of their teams and the brokers their own listings name. */
 function video_agents(mysqli $conn, array $ctx): array {
     $all = plan_agents($conn);
     if (!video_portal()) return $all;
     $ids = array_fill_keys(array_map('intval', $ctx['ids']), true);
     foreach (video_listings($conn, $ctx) as $l) foreach (video_listing_presenters($l, $all) as $p) if (ctype_digit($p) && $p !== '0') $ids[(int)$p] = true;
+    $members = [];   // every member of the person's teams (2026-12-07), as in mhp_lists() (inc/presenters.php)
+    foreach (video_teams($conn, $ctx) as $t) foreach ((array)$t['members'] as $m) $members[(string)$m] = true;
+    foreach ($all as $id => $a) if ($a['slug'] !== '' && isset($members[$a['slug']])) $ids[(int)$id] = true;
     return array_intersect_key($all, $ids);
 }
 
