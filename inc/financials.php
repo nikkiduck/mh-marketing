@@ -205,6 +205,33 @@ function mk_fin_direct(array $parts, bool $paid_direct): array {
 }
 
 /**
+ * The placement of a month ad: its position's name ("Run of Site",
+ * "Leaderboard 1"), with the day when it is charged per day of the week
+ * ("Marquee Sat"), since a month holds four of one day and five of another.
+ * Nikki, 2026-12-09: "I need to see the Placement name for each ad. This is
+ * important since that explains the price." '' for an ad with no position
+ * (one made on an account's Advertising tab). $positions is
+ * mk_ad_positions(). Shown on the Advertising Report, Costs and Billing.
+ */
+function mk_ad_placement(array $c, array $positions): string {
+    $p = trim((string)($positions[(int)($c['buy_id'] ?? 0)] ?? ''));
+    if ($p === '') return '';
+    $wd = $c['unit_weekday'] ?? null;
+    if (($c['billing_mode'] ?? '') === 'per_unit' && $wd !== null && $wd !== '')
+        $p .= ' ' . (['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][(int)$wd] ?? '');
+    return trim($p);
+}
+
+/** Position names by id (marketing_ad_buys); [] until sql/ad_months_v1.sql has run. */
+function mk_ad_positions(mysqli $conn): array {
+    if (!mk_table_exists($conn, 'marketing_ad_buys') || !mk_column_exists($conn, 'marketing_campaigns', 'buy_id')) return [];
+    $out = [];
+    $r = $conn->query("SELECT id, name FROM marketing_ad_buys");
+    foreach ($r ? $r->fetch_all(MYSQLI_ASSOC) : [] as $b) $out[(int)$b['id']] = (string)$b['name'];
+    return $out;
+}
+
+/**
  * Per week (2026-12-08, Nikki: "I need the weekly option like we have in the
  * new advertising section"). No billing mode of its own: the same shape the
  * Advertising page writes for a position sold per week (inc/ad_months.php),
@@ -511,6 +538,9 @@ function mh_agent_financials(mysqli $conn, int $id): array {
     $med_col = mk_column_exists($conn, 'marketing_campaigns', 'medium') ? ', medium' : '';
     // Paid directly by agent, on an ad (2026-12-08, sql/campaign_paid_direct_v1.sql): read only once the column exists.
     $med_col .= mk_column_exists($conn, 'marketing_campaigns', 'paid_direct') ? ', paid_direct' : '';
+    // The position of a month ad, named on each of its lines (mk_ad_placement()).
+    $positions = mk_ad_positions($conn);
+    if ($positions) $med_col .= ', buy_id';
     $r = $conn->query("
         SELECT id, platform, name, budget, billing_mode, unit_rate, unit_weekday, unit_label,
                start_date, end_date, created_at,
@@ -578,6 +608,7 @@ function mh_agent_financials(mysqli $conn, int $id): array {
                     'kind'       => 'Advertising',
                     'medium'     => (string)($row['medium'] ?? 'digital'),   // mk_fin_kind_label() says Membership for one
                     'name'       => trim((string)($row['name'] ?? '')),
+                    'placement'  => mk_ad_placement($row, $positions),   // "Run of Site", "Marquee Sat"; '' when the ad has no position
                     'platform'   => (string)$row['platform'],
                     'total'      => $amount,
                     'paid_by'    => $paid_by ?: null,

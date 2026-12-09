@@ -252,6 +252,7 @@ foreach ($intakes as $ag) {
                 'kind'     => mk_fin_kind_label($it),   // Collateral, Advertising or Membership
                 'name'     => (string)($it['name'] ?? ''),
                 'platform' => (string)($it['platform'] ?? ''),
+                'place'    => (string)($it['placement'] ?? ''),   // a month ad's position: it explains the price
                 'total'    => (float)($it['total'] ?? 0),
                 'broker'   => (float)($it['broker'] ?? 0),
                 'mh'       => (float)($it['mh'] ?? 0),
@@ -1122,7 +1123,7 @@ function bl_agent_link(array $a): string {
       var rows = lines.map(function (l) {
         tb += Number(l.broker); tm += Number(l.mh); tu += Number(l.un);
         return '<tr><td><span class="kind">' + esc(l.kind) +
-               (l.platform ? ' · ' + esc(l.platform) : '') + '</span>' + esc(l.name) +
+               (l.platform ? ' · ' + esc(l.platform) : '') + (l.place ? ' · <b>' + esc(l.place) + '</b>' : '') + '</span>' + esc(l.name) +
                (l.linked ? '<span class="bl-former">on ' + esc(l.linked) + '</span>' : '') +
                '</td><td>' + (Number(l.direct) > 0.005
                     /* paid directly by agent: said in the Agent cell, left out of its total */

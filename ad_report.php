@@ -48,6 +48,7 @@ $r = $conn->query(
     ($has_medium ? " WHERE c.medium <> 'membership'" : "")
 );
 $ads = $r ? $r->fetch_all(MYSQLI_ASSOC) : [];
+$positions = mk_ad_positions($conn);
 
 $month_rows = [];                                   // [ad id][ym] => its month row
 $r = $conn->query("SELECT * FROM marketing_campaign_months");
@@ -73,9 +74,7 @@ foreach ($ads as $c) {
         if ($mode === 'one_time' && $amount <= 0 && (string)$res['paid_by'] === '') continue;   // an empty one-off: nothing bought
         // A position sold per day says which day ("Marquee Sat", "Marquee Wed"): a month has four of one and five of
         // the other, which is why the two cost differently (Nikki, 2026-12-09).
-        $pos = trim((string)($c['position'] ?? ''));
-        if ($pos !== '' && $mode === 'per_unit' && ($c['unit_weekday'] ?? '') !== '' && $c['unit_weekday'] !== null)
-            $pos .= ' ' . substr(mkad_weekday_names()[(int)$c['unit_weekday']] ?? '', 0, 3);
+        $pos = mk_ad_placement($c, $positions);   // inc/financials.php: the same name Costs and Billing show
         $parts = mk_fin_direct(mk_fin_split($res['paid_by'] ?: null, $amount, $res['pb'], $res['pm']), !empty($c['paid_direct']));
         $report[(string)$c['platform']][$ym][] = [
             'start'    => (string)$start,

@@ -647,6 +647,13 @@ of Site, Parallax and Aspen Daily News Impact, Leaderboard, Sticky Anchor.
   tabs), a per-day position named with its day ("Marquee Sat"), and a button
   on Billing as well as on the month page.
   It reads only. She will say what else it should show.
+- **The placement is named wherever an ad's cost is read** (2026-12-09,
+  Nikki: "This is important since that explains the price"):
+  `mk_ad_placement()` (inc/financials.php; the position's name, with the day
+  for one charged per day of the week) is on every Advertising line of
+  `mh_agent_financials()` as `placement`, and shown on the account's Costs /
+  Financials tab, in Billing's breakdown pop-up and on the report. Not yet
+  on the agent portal's Spend page (agent-facing).
 - **A month ad is an ordinary `marketing_campaigns` row** with `buy_id` and
   `ym` set and its dates inside that month. So `mh_agent_financials()`,
   Billing, the agent's Advertising tab and the agent portal read it with no
