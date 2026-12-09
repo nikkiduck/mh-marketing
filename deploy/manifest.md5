@@ -26,7 +26,7 @@ bc3a09f0c1d9434b199705a14369bc95  assets/css/market.css
 a1a73d437b8c973fe9533a972c0b52e8  assets/css/portal.css
 b07e137ebcab52ef6689aafe11e57613  assets/css/social.css
 95da7276160a3d0c1d095d7c681311a8  assets/images/email/header-aspen-slate.jpg
-c06fab5c1585c6bbb028134a3d07ba08  assets/js/market-report.js
+e0dbe2772649b9f785a72c34e6a9714c  assets/js/market-report.js
 a6f26b13856ee0b10270c907e0bc81bd  assets/js/mh-qr.js
 b3ac8e475d87b56a2eb5ca20c147f4af  assets/js/template-save.js
 d23873cc5e4ee01f5aeee4dd1d26a45d  billing.php
@@ -96,11 +96,11 @@ e2475866b1e99360f59246920a5eff56  inc/hs_helpers.php
 78c3a4e157cff752778a59810cd4aaaa  inc/mailer.php
 750617e31225e178b152d4e0799d4f7e  inc/market.php
 ea0157ed3088c193eaa5a6c26bc6ee88  inc/market_card_render.php
-cd150c0f63e16e48d683bc55d6779d13  inc/market_data.php
+9f28bcb6c26f74c6d6dd404f36c88e20  inc/market_data.php
 b83c819a5863ec1048f88c857ed3675e  inc/market_feed.php
 bf3eb8d702fd488204970f846d1217bf  inc/market_flyer_render.php
-a0bb1b42388bd0a60acd9eb694130b0a  inc/market_page.php
-041e357bfc89881c10324fcc337039b7  inc/market_post_body.php
+e68382bd136581460df1c5154af3ca8f  inc/market_page.php
+500623d2049197ffe7d68f4c0d1fc2e9  inc/market_post_body.php
 65a6103145c0f321dceb3bba07498189  inc/market_report_body.php
 7a6b6dac4caa662c467caec929eb791d  inc/own_logo.php
 d5901571211e70f8128ab96893c8bc5e  inc/photos.php
