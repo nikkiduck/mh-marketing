@@ -643,6 +643,9 @@ of Site, Parallax and Aspen Daily News Impact, Leaderboard, Sticky Anchor.
   paid-directly row still shows its amount and its check). Every account's ads, made on either page; memberships are left
   out. The figures are `mk_camp_resolve()`, `mk_fin_split()` and
   `mk_fin_direct()`; unlike Financials it lists a month that has not begun.
+  A tab per outlet (2026-12-09; client-side, like the month page's paper
+  tabs), a per-day position named with its day ("Marquee Sat"), and a button
+  on Billing as well as on the month page.
   It reads only. She will say what else it should show.
 - **A month ad is an ordinary `marketing_campaigns` row** with `buy_id` and
   `ym` set and its dates inside that month. So `mh_agent_financials()`,

@@ -659,6 +659,11 @@ $nav_active = 'billing';
               // the landed cost into marketing_collateral_orders.cost, which is
               // the same field mh_agent_financials() already reads to build this
               // page, so nothing here needed changing. ?>
+        <?php // The year's advertising buys by outlet and month (ad_report.php; Nikki, 2026-12-09: "make this report available from the Billing area"). ?>
+        <a class="btn btn-outline btn-sm" href="ad_report.php"
+           style="text-transform:none;font-size:12px;">
+          <i class="ti ti-report"></i> Advertising Report
+        </a>
         <a class="btn btn-outline btn-sm" href="order_split.php"
            style="text-transform:none;font-size:12px;">
           <i class="ti ti-arrows-split-2"></i> Split a combined invoice
