@@ -82,6 +82,9 @@ if ($month):
         <span class="pt-kind"><?= $is_mem ? 'Membership' : ($is_ad ? 'Advertising' : 'Print') ?></span>
         <b><?= ph($title) ?></b>
         <?php if (!$is_ad && !empty($it['platform'])): ?><small><?= ph($it['platform']) ?></small><?php endif; ?>
+        <?php // An ad's placement ("Run of Site", "Marquee Sat"): it explains the price (Nikki, 2026-12-09). Not when the ad is named for it.
+              $place = $is_ad && !$is_mem ? (string)($it['placement'] ?? '') : '';
+              if ($place !== '' && strcasecmp($place, (string)$it['name']) !== 0): ?><small><?= ph($place) ?></small><?php endif; ?>
       </div>
       <div class="pt-line-f">
         <?php if (!empty($it['billed_with'])): ?>

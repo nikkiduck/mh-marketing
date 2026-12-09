@@ -652,8 +652,9 @@ of Site, Parallax and Aspen Daily News Impact, Leaderboard, Sticky Anchor.
   `mk_ad_placement()` (inc/financials.php; the position's name, with the day
   for one charged per day of the week) is on every Advertising line of
   `mh_agent_financials()` as `placement`, and shown on the account's Costs /
-  Financials tab, in Billing's breakdown pop-up and on the report. Not yet
-  on the agent portal's Spend page (agent-facing).
+  Financials tab, in Billing's breakdown pop-up, on the report and on the
+  agent portal's Spend page (portal/spend.php, beside the ad's title; her
+  yes 2026-12-09).
 - **A month ad is an ordinary `marketing_campaigns` row** with `buy_id` and
   `ym` set and its dates inside that month. So `mh_agent_financials()`,
   Billing, the agent's Advertising tab and the agent portal read it with no
