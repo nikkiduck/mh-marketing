@@ -4,10 +4,11 @@
 8f0dc228b0143e7ba72380f65bf08cd4  ad_export.php
 4cb9cfc12fc3dbb5d51818e254def86e  ad_listing_info.php
 2e6249b56be06a53afc70196d8237e19  ad_place.php
+999cda5028b9d6a68444c378a6278bba  ad_report.php
 568c9320faac600845db927aa32d99c9  ad_render.php
 8738cfc0a2395dbb5262945d7087cd65  ad_saved.php
 6ba4e47b22a36a5f902f6eaf3d52f97a  ad_sheet.php
-cb748caa93575e8769bb89a54b1fa4b3  advertising.php
+f15028c104703f91256548f779e709b3  advertising.php
 0e5ec3eab96a1a2ef11735f69a59daaa  agent.php
 4a3b01ae0421a093cc7f9b7dc04b421b  agents.php
 cb8922862f6e9f15fa755bffd4807a61  anyprop_debug.php

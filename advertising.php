@@ -570,7 +570,7 @@ if ($view === 'buys') {
 admin_tool_header([
     'title'   => 'Advertising',
     'hint'    => 'Each month by paper and position: who has it, what is running, what it costs and how it did.',
-    'actions' => '<a class="av-btn soft" href="advertising.php?view=buys&amp;m=' . $e($ym) . '"><i class="ti ti-settings"></i> Buys</a>',
+    'actions' => '<a class="av-btn soft" href="ad_report.php?y=' . $e(substr($ym, 0, 4)) . '"><i class="ti ti-report"></i> Report</a> <a class="av-btn soft" href="advertising.php?view=buys&amp;m=' . $e($ym) . '"><i class="ti ti-settings"></i> Buys</a>',
     'css'     => $css,
 ]);
 if ($flash) echo '<p class="av-flash' . ($flash['ok'] ? '' : ' err') . '">' . $e($flash['text']) . '</p>';

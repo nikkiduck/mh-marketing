@@ -632,6 +632,16 @@ of Site, Parallax and Aspen Daily News Impact, Leaderboard, Sticky Anchor.
   always "per day", "per week", "per month" (Nikki, 2026-12-02: not "a
   day" or "by the month"), and the button that opens a form says Edit
   ("Edit art" for the art).
+- **Report** (`ad_report.php?y=2026`, the Report button on the month page;
+  2026-12-08, Nikki: "a quick report by date, separated by outlet and with
+  space between months ... Simple and clean"): each outlet, each month, one
+  row per ad with Start, End, Placement (a month ad's position, else the
+  ad's name), Billed to (the agent, Mont Haus, or both amounts of a split),
+  Amount and a check when it was Paid directly by agent, and a total per
+  month. Every account's ads, made on either page; memberships are left
+  out. The figures are `mk_camp_resolve()`, `mk_fin_split()` and
+  `mk_fin_direct()`; unlike Financials it lists a month that has not begun.
+  It reads only. She will say what else it should show.
 - **A month ad is an ordinary `marketing_campaigns` row** with `buy_id` and
   `ym` set and its dates inside that month. So `mh_agent_financials()`,
   Billing, the agent's Advertising tab and the agent portal read it with no
