@@ -1805,6 +1805,9 @@ if ($r) {
         // Active, Planned or Ended by its month, whatever the row was last saved as.
         if (!empty($row['buy_id']) && !empty($row['ym'])) {
             $row['_month_ad'] = true;
+            // The position it is in ("Run of Site", "Leaderboard 1"), shown beside the paper on its card (Nikki, 2026-12-08).
+            $_buys ??= mkad_buys($conn);
+            $row['_position'] = trim((string)($_buys[(int)$row['buy_id']]['name'] ?? ''));
             $row['status']    = mkad_slot_status((string)$row['ym']);
         }
         $campaigns[] = $row;
@@ -2776,6 +2779,11 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
     .art-modal-body img { max-width:100%; max-height:calc(92vh - 80px); display:block; margin:0 auto; background:#fff; }
     .art-modal-body iframe { width:min(86vw,900px); height:calc(92vh - 90px); border:0; background:#fff; display:block; }
     .ad-many { margin:6px 0; }
+    .ad-fold { margin:8px 0 4px; }
+    .ad-fold > summary { cursor:pointer; font-size:13px; font-weight:600; color:#374151; padding:6px 0; }
+    .ad-fold > summary span { font-weight:400; color:#6b7280; margin-left:4px; }
+    .camp-position { color:#4a5569; }
+    .camp-position::before { content:"\00b7"; margin:0 6px 0 2px; color:#9ca3af; }
     /* Active / Planned / Ended above the ads */
     .camp-group { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.08em; color:#6b7280; margin:22px 0 10px; }
     .camp-group:first-of-type { margin-top:4px; }
@@ -5128,8 +5136,8 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
           <div class="campaign-header">
             <div style="flex:1;min-width:0;">
               <?php // A membership leads with the organization (its name); an ad with the outlet, the name under it. ?>
-              <div class="campaign-platform"><?= htmlspecialchars($_is_mem ? ($c['name'] ?: 'Membership') : ($platform_labels[$c['platform']] ?? $c['platform'])) ?><?php if ($has_medium): ?> <span class="camp-medium-chip <?= $_medium ?>"><?= ['print' => 'Print', 'membership' => 'Membership'][$_medium] ?? 'Digital' ?></span><?php endif; ?><?php if ($_medium === 'print' && !empty($c['ad_size'])): ?> <span class="camp-adsize"><?= htmlspecialchars($c['ad_size']) ?></span><?php endif; ?><?php if ($_is_mem && ($_rn = mk_membership_renewal($c))): ?> <span class="camp-renew <?= $_rn['cls'] ?>"><i class="ti ti-calendar-event"></i> <?= htmlspecialchars($_rn['text']) ?></span><?php endif; ?></div>
-              <?php if ($c['name'] && !$_is_mem): ?><div class="campaign-name"><?= htmlspecialchars($c['name']) ?></div><?php endif; ?>
+              <div class="campaign-platform"><?= htmlspecialchars($_is_mem ? ($c['name'] ?: 'Membership') : ($platform_labels[$c['platform']] ?? $c['platform'])) ?><?php if (($c['_position'] ?? '') !== ''): ?> <span class="camp-position"><?= htmlspecialchars($c['_position']) ?></span><?php endif; ?><?php if ($has_medium): ?> <span class="camp-medium-chip <?= $_medium ?>"><?= ['print' => 'Print', 'membership' => 'Membership'][$_medium] ?? 'Digital' ?></span><?php endif; ?><?php if ($_medium === 'print' && !empty($c['ad_size'])): ?> <span class="camp-adsize"><?= htmlspecialchars($c['ad_size']) ?></span><?php endif; ?><?php if ($_is_mem && ($_rn = mk_membership_renewal($c))): ?> <span class="camp-renew <?= $_rn['cls'] ?>"><i class="ti ti-calendar-event"></i> <?= htmlspecialchars($_rn['text']) ?></span><?php endif; ?></div>
+              <?php if ($c['name'] && !$_is_mem && strcasecmp(trim((string)$c['name']), (string)($c['_position'] ?? '')) !== 0): // not the position's name twice ?><div class="campaign-name"><?= htmlspecialchars($c['name']) ?></div><?php endif; ?>
               <?php if (!empty($c['_month_ad'])): // its part of a position for one month: kept on the Advertising page ?>
               <div class="campaign-name"><a href="advertising.php?m=<?= htmlspecialchars((string)$c['ym']) ?>#slot-<?= (int)$c['id'] ?>" style="color:#4a5569;font-weight:600;"><i class="ti ti-calendar-month"></i> <?= htmlspecialchars(mkad_month_label((string)$c['ym'])) ?> on Advertising</a></div>
               <?php endif; ?>
@@ -5282,6 +5290,8 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
           <?php endif; ?>
 
           <?php if ($_many): // an ad from before 2026-11-29 that holds several pieces of art: each as its own row ?>
+          <?php // The company's account: the list of files is shut until asked for (Nikki, 2026-12-08: "collapse or hide the art/sizes list by default").
+                if (!empty($is_corp)): ?><details class="ad-fold"><summary><i class="ti ti-photo"></i> Art <span><?= count($ad_files) ?> files</span></summary><?php endif; ?>
           <div class="ad-many">
               <?php foreach ($ad_files as $ci => $af): ?>
                 <div class="ad-item">
@@ -5378,6 +5388,7 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
               <?php endforeach; ?>
             <div style="margin-top:8px;"><button type="button" class="btn btn-outline btn-xs" onclick="toggleInline('add-art-<?= $c['id'] ?>')"><i class="ti ti-plus"></i> Add another size</button></div>
           </div>
+          <?php if (!empty($is_corp)): ?></details><?php endif; ?>
           <?php endif; ?>
 
           <?php if (!$_is_mem && ($art || $_many)): // another size of the same ad: its own art and, when it has one, its own link ?>

@@ -1293,6 +1293,12 @@ link belonged to an agent or a team.
   fields": the art is the uploaded file. `mk_art_fields()` carries what an
   older ad has in hidden fields so a save does not wipe it. "Add another
   size" keeps one text box, Size, which tells the sizes of one ad apart.
+- **Its ad cards (2026-12-08):** a month ad's card names its position beside
+  the paper ("Vail Daily · Run of Site"; `_position`, from
+  `marketing_ad_buys.name`, on every account's month ads), and on the
+  company's account the list of art files is shut until opened
+  (`details.ad-fold`: "Art 14 files"). Nikki: "show me the insertion name ...
+  and collapse or hide the art/sizes list by default".
 - Not built: the company's account in the Digital + Print tool's "Add to
   placement" (its picker lists agents), in a split invoice, or as a QR code's
   owner; a report across agents and the company.
