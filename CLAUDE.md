@@ -1408,8 +1408,17 @@ A tick under Who Pays on a **collateral order** (`paid_direct`,
   only once some agent has such an order. Month total = the four columns.
 - The Send to Accounting email says the agent paid the vendor and not to
   bill them.
-- Collateral orders only. Advertising shares the Who Pays control
-  (`mk_who_pays_fields()`, fourth argument) but has no column for it.
+- **Ads and memberships too (2026-12-08;** Nikki: "like Collateral has. This
+  way I have a record of an advertising buy, even if they pay with their own
+  CC"; `marketing_campaigns.paid_direct`, `sql/campaign_paid_direct_v1.sql`).
+  The same tick under Who Pays on the ad's form (`mk_who_pays_fields()`,
+  fourth argument) and on a month ad's Edit form (advertising.php, saved by
+  `mkad_slot_save()`). `mk_fin_direct()` (inc/financials.php) is the one
+  place a share moves from `broker` to `direct`, for the money function and
+  for `mkad_slot_cost()`; every month of a ticked ad is treated the same.
+  The month page says "Paid directly by agent" and totals it apart from
+  Agents. The tick is NOT carried by Duplicate, Share or Copy to next month:
+  whether an agent paid a given buy themselves is ticked on that buy.
 - Everything is behind `mk_column_exists()`, so the code was deployed before
   the migration and did nothing until it was run.
 - `tests/render_billing.php` has the cases (what is owed does not move; an

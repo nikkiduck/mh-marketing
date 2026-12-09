@@ -443,5 +443,21 @@ $sh = [27 => ['lead_id' => 0, 'cost' => ['amount' => 375.0]], 38 => ['lead_id' =
 ok('the paper sees a shared ad once, at the whole ad\'s dollars', array_map(fn($x) => $x['cost']['amount'], mkad_fold_shared($sh)), [27 => 750.0, 28 => 750.0]);
 ok('a part whose lead is not among them stays', array_keys(mkad_fold_shared([38 => ['lead_id' => 27, 'cost' => null]])), [38]);
 
+echo "\n── Paid directly by agent, on an ad (2026-12-08) ──\n";
+$pd  = camp(['billing_mode' => 'monthly', 'buy_id' => 9, 'ym' => '2026-12', 'paid_by' => 'broker', 'paid_direct' => '1']);
+$pdc = mkad_slot_cost($pd, mrow('2026-12', ['amount' => '750.00']));
+ok('the ad still costs $750', $pdc['amount'], 750.0);
+ok('nothing is billed to the agent', $pdc['parts']['broker'], 0.0);
+ok('the $750 is paid directly', $pdc['parts']['direct'], 750.0);
+$pds = mkad_slot_cost(camp(['billing_mode' => 'monthly', 'buy_id' => 9, 'ym' => '2026-12', 'paid_by' => 'split', 'paid_broker_amount' => '500.00', 'paid_mh_amount' => '250.00', 'paid_direct' => '1']), mrow('2026-12', ['amount' => '750.00']));
+ok('a split: the agent\'s $500 is paid directly', $pds['parts']['direct'], 500.0);
+ok('…Mont Haus still carries its $250', $pds['parts']['mh'], 250.0);
+ok('…nothing billed to the agent', $pds['parts']['broker'], 0.0);
+ok('…and the split still adds up', $pds['split_off'], false);
+$pdm = mkad_slot_cost(camp(['billing_mode' => 'monthly', 'buy_id' => 9, 'ym' => '2026-12', 'paid_by' => 'mont_haus', 'paid_direct' => '1']), mrow('2026-12', ['amount' => '750.00']));
+ok('Mont Haus pays: a stray tick moves nothing', [$pdm['parts']['mh'], $pdm['parts']['direct']], [750.0, 0.0]);
+ok('not ticked: billed to the agent as before', mkad_slot_cost(camp(['billing_mode' => 'monthly', 'buy_id' => 9, 'ym' => '2026-12']), mrow('2026-12', ['amount' => '750.00']))['parts'], ['broker' => 750.0, 'mh' => 0.0, 'unassigned' => 0.0, 'direct' => 0.0]);
+ok('an ad with no who pays stays unassigned', mk_fin_direct(mk_fin_split(null, 300.0, null, null), true)['unassigned'], 300.0);
+
 echo "\n{$pass} passed, {$fail} failed\n";
 exit($fail ? 1 : 0);

@@ -351,6 +351,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $new_cid = (int)$conn->insert_id;
             $s->close();
             if ($new_cid && $week_units !== null) mk_week_units_save($conn, $new_cid, $start, $week_units);
+            // Paid directly by agent (sql/campaign_paid_direct_v1.sql, 2026-12-08): as on a collateral order, only
+            // while the agent has a share, and only once the column exists. A follow-up UPDATE, like the medium below.
+            if ($new_cid && !empty($_POST['paid_direct']) && in_array($paid_by, ['broker', 'split'], true)
+                && mk_column_exists($conn, 'marketing_campaigns', 'paid_direct')) {
+                $conn->query("UPDATE marketing_campaigns SET paid_direct = 1 WHERE id = {$new_cid} AND intake_id = " . (int)$id);
+            }
 
             // Print or digital (campaign_medium_v1.sql). Written as a follow-up
             // UPDATE rather than two more placeholders in the INSERT above,
@@ -417,6 +423,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                    'start_date','end_date','notes','target_url',
                    'utm_source','utm_medium','utm_campaign','utm_content',
                    'paid_by','paid_broker_amount','paid_mh_amount'];
+        // Paid directly by agent (sql/campaign_paid_direct_v1.sql): saved with Who Pays, so only by a form that
+        // posts Who Pays; 1 only while the agent has a share (Broker or Split), as on a collateral order.
+        if (array_key_exists('paid_by', $_POST) && mk_column_exists($conn, 'marketing_campaigns', 'paid_direct')) {
+            $_POST['paid_direct'] = (!empty($_POST['paid_direct']) && in_array($_POST['paid_by'], ['broker', 'split'], true)) ? '1' : '0';
+            $fields[] = 'paid_direct';
+        }
         // Print or digital (campaign_medium_v1.sql): only once the columns exist,
         // and medium only ever one of the two values.
         if (mk_column_exists($conn, 'marketing_campaigns', 'medium')) {
@@ -1772,6 +1784,7 @@ if ($r) {
 }
 $has_acct = mk_column_exists($conn, 'marketing_collateral_orders', 'accounting_sent_at');   // Send to Accounting (sql/collateral_accounting_v1.sql)
 $has_direct = mk_column_exists($conn, 'marketing_collateral_orders', 'paid_direct');         // Paid directly by agent (sql/collateral_paid_direct_v1.sql)
+$has_camp_direct = mk_column_exists($conn, 'marketing_campaigns', 'paid_direct');           // the same tick on an ad or membership (sql/campaign_paid_direct_v1.sql)
 
 // ── Campaigns ─────────────────────────────────────────────────────────────────
 $has_medium = mk_column_exists($conn, 'marketing_campaigns', 'medium');   // print vs digital; checked here, above the early close
@@ -4470,7 +4483,7 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
       <?php endif;
   }
 
-  /** $direct: also offer "Paid directly by agent" (collateral orders, once the column exists). */
+  /** $direct: also offer "Paid directly by agent" (collateral orders and ads, each once its column exists). */
   function mk_who_pays_fields(array $row, string $key, string $total_field = 'cost', bool $direct = false): void {
       global $is_corp;
       if (!empty($is_corp)) { echo '<input type="hidden" name="paid_by" value="mont_haus">'; return; }   // the company's own account: Mont Haus pays, no choice to make
@@ -4516,7 +4529,7 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
              style="<?= in_array($paid_by, ['broker', 'split'], true) ? '' : 'display:none;' ?>">
         <input type="checkbox" name="paid_direct" value="1" <?= !empty($row['paid_direct']) ? 'checked' : '' ?>>
         <span>Paid directly by agent
-          <small>The agent has already paid the vendor. Mont Haus does not bill this; it still counts as the agent's spend.</small></span>
+          <small><?= $total_field === 'budget' ? 'The agent has already paid for this on their own card.' : 'The agent has already paid the vendor.' ?> Mont Haus does not bill this; it still counts as the agent's spend.</small></span>
       </label>
       <?php endif; ?>
     </div>
@@ -4535,7 +4548,7 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
       <span class="pay-chip" style="background:<?= $colors[$pb] ?? '#6b7280' ?>;">
         <?= $labels[$pb] ?? htmlspecialchars($pb) ?>
       </span>
-      <?php if (!empty($row['paid_direct']) && in_array($pb, ['broker', 'split'], true)): // collateral orders only ?>
+      <?php if (!empty($row['paid_direct']) && in_array($pb, ['broker', 'split'], true)): ?>
         <span class="pay-chip direct" title="The agent paid the vendor. Mont Haus does not bill this.">Paid directly by agent</span>
       <?php endif; ?>
       <?php if ($pb === 'split'):
@@ -5041,7 +5054,7 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
 
           <?php mk_art_fields(null, 'digital'); ?>
 
-          <?php mk_who_pays_fields([], 'campnew', 'budget'); ?>
+          <?php mk_who_pays_fields([], 'campnew', 'budget', !empty($has_camp_direct)); ?>
 
           <?php // One line, on the same row as the buttons. It was a nested
                 // label with its own uppercase heading, which gave a single
@@ -5522,7 +5535,7 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
                 <label>UTM Content  <input type="text" name="utm_content"  class="form-input" value="<?= htmlspecialchars($c['utm_content']  ?? '') ?>"></label>
               </div>
               <?php if (!$_many) mk_art_fields($art, $_medium); ?>
-              <?php mk_who_pays_fields($c, 'camp' . (int)$c['id'], 'budget'); ?>
+              <?php mk_who_pays_fields($c, 'camp' . (int)$c['id'], 'budget', !empty($has_camp_direct)); ?>
               <div class="btn-row">
                 <button type="submit" class="btn btn-primary btn-sm"><i class="ti ti-check"></i> Save</button>
                 <button type="button" class="btn btn-outline btn-sm" onclick="toggleInline('edit-camp-<?= $c['id'] ?>')">Cancel</button>

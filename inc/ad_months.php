@@ -211,6 +211,7 @@ function mkad_slot_cost(array $slot, ?array $row): ?array {
     $res['parts'] = mk_fin_split($res['paid_by'], (float)$res['amount'], $res['pb'], $res['pm']);
     $res['split_off'] = $res['paid_by'] === 'split'
         && abs((float)$res['parts']['broker'] + (float)$res['parts']['mh'] - (float)$res['amount']) > 0.005;
+    $res['parts'] = mk_fin_direct($res['parts'], !empty($slot['paid_direct']));   // paid directly by agent: `direct`, not `broker`
     return $res;
 }
 
@@ -597,6 +598,10 @@ function mkad_slot_save(mysqli $conn, array $buy, string $ym, array $in, array $
         'paid_by' => $paid, 'paid_broker_amount' => $pb, 'paid_mh_amount' => $pm,
         'status' => mkad_slot_status($ym),
     ];
+    // Paid directly by agent (sql/campaign_paid_direct_v1.sql, 2026-12-08): the tick under Who pays, kept only
+    // while the agent has a share. Not carried by Copy to next month or to a new share: each is ticked itself.
+    if (mk_column_exists($conn, 'marketing_campaigns', 'paid_direct'))
+        $f['paid_direct'] = (!$corp && !empty($in['paid_direct']) && in_array($paid, ['broker', 'split'], true)) ? 1 : 0;
     $row = ['amount' => null, 'units' => null, 'note' => trim((string)($in['note'] ?? ''))];
     if (($buy['sold_by'] ?? 'month') === 'day') {
         $rate = mkad_num($in['rate'] ?? ''); $days = mkad_num($in['days'] ?? '');

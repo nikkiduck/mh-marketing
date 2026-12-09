@@ -913,7 +913,7 @@ function bl_agent_link(array $a): string {
               <tr>
                 <th>Agent</th>
                 <th>Due from agent</th>
-                <?php if ($any_direct): ?><th title="Collateral the agent paid the vendor for. Never billed by Mont Haus.">Paid directly by agent</th><?php endif; ?>
+                <?php if ($any_direct): ?><th title="Collateral or advertising the agent paid for themselves. Never billed by Mont Haus.">Paid directly by agent</th><?php endif; ?>
                 <th>Covered by Mont Haus</th>
                 <th>Undecided</th>
                 <th>Month total</th>
@@ -981,7 +981,7 @@ function bl_agent_link(array $a): string {
               <th>Outstanding</th>
               <th>Paid</th>
               <th>Billed to agent</th>
-              <?php if ($any_direct): ?><th title="Collateral the agent paid the vendor for. Never billed by Mont Haus.">Paid directly by agent</th><?php endif; ?>
+              <?php if ($any_direct): ?><th title="Collateral or advertising the agent paid for themselves. Never billed by Mont Haus.">Paid directly by agent</th><?php endif; ?>
               <th>Covered by Mont Haus</th>
               <th>Undecided</th>
             </tr>
@@ -1016,8 +1016,8 @@ function bl_agent_link(array $a): string {
 
     <div class="bl-foot">
       <strong>Outstanding</strong> and <strong>Paid</strong> add up to
-      <strong>Billed to agent</strong>.<?php if ($any_direct): ?> <strong>Paid directly by agent</strong> is collateral an agent
-      paid the vendor for themselves: it is their spend, and it is never billed.<?php endif; ?>
+      <strong>Billed to agent</strong>.<?php if ($any_direct): ?> <strong>Paid directly by agent</strong> is collateral or advertising an agent
+      paid for themselves: it is their spend, and it is never billed.<?php endif; ?>
     </div>
 
 </div><!-- /panel-agents -->

@@ -593,14 +593,15 @@ if ($slots && mk_table_exists($conn, 'marketing_billing_months')) {
 }
 
 // The month in figures, and each creative's clicks inside the days it ran.
-$tot = ['all' => 0.0, 'mh' => 0.0, 'broker' => 0.0, 'unassigned' => 0.0, 'unset' => 0];
+$tot = ['all' => 0.0, 'mh' => 0.0, 'broker' => 0.0, 'unassigned' => 0.0, 'direct' => 0.0, 'unset' => 0];
+$has_direct = mk_column_exists($conn, 'marketing_campaigns', 'paid_direct');   // Paid directly by agent (sql/campaign_paid_direct_v1.sql)
 $clicks = ['clicks' => 0, 'leads' => 0]; $any_clicks = false; $click_sets = [];
 $page_links = [];                               // every link an ad on this page uses, whatever its days
 $stats = [];                                    // [cid][creative id] => ['clicks', 'leads'] or null
 foreach ($slots as $cid => $s) {
     if ($s['cost']) {
         $tot['all'] += (float)$s['cost']['amount'];
-        foreach (['mh', 'broker', 'unassigned'] as $k) $tot[$k] += (float)$s['cost']['parts'][$k];
+        foreach (['mh', 'broker', 'unassigned', 'direct'] as $k) $tot[$k] += (float)($s['cost']['parts'][$k] ?? 0);
         if (!$s['cost']['set']) $tot['unset']++;
     }
     if ($s['lead_id'] > 0) continue;            // a shared ad's art is drawn and counted on the ad that holds it
@@ -623,10 +624,12 @@ $prev_has = in_array($prev, mkad_months_with_ads($conn), true);
 $pays_words = function (array $s): string {
     $c = $s['cost'];
     if (($s['who_type'] ?? '') === 'corporate') return 'Mont Haus pays';
+    $direct = !empty($s['paid_direct']);   // the agent paid the paper on their own card: recorded, never billed
     return match ($c['paid_by'] ?? null) {
-        'broker'    => 'Agent pays',
+        'broker'    => $direct ? 'Paid directly by agent' : 'Agent pays',
         'mont_haus' => 'Mont Haus pays',
-        'split'     => 'Agent ' . mkad_money((float)$c['parts']['broker']) . ', Mont Haus ' . mkad_money((float)$c['parts']['mh']),
+        'split'     => $direct ? 'Agent ' . mkad_money((float)$c['parts']['direct']) . ' paid directly, Mont Haus ' . mkad_money((float)$c['parts']['mh'])
+                               : 'Agent ' . mkad_money((float)$c['parts']['broker']) . ', Mont Haus ' . mkad_money((float)$c['parts']['mh']),
         default     => '',
     };
 };
@@ -681,7 +684,7 @@ $art_fields = function (array $buy, string $link = '', bool $need = false, int $
 /** The money fields of a month ad's form. $s: the month ad, or null for a new one. */
 /*  $left: for a new one in a position with a monthly rate, what is left of that rate this month. It fills the
     Amount box, to be changed when the share differs. */
-$money_fields = function (array $buy, ?array $s, ?float $left = null) use ($e, $accounts, $day_names): string {
+$money_fields = function (array $buy, ?array $s, ?float $left = null) use ($e, $accounts, $day_names, $has_direct): string {
     $iid  = (int)($s['intake_id'] ?? 0);
     $list = $accounts;
     if ($s && !isset($list[$iid])) $list[$iid] = ['name' => (string)$s['who'], 'type' => (string)$s['who_type']];   // an account since archived keeps its ad
@@ -732,6 +735,7 @@ $money_fields = function (array $buy, ?array $s, ?float $left = null) use ($e, $
         <label class="js-split"<?= $paid === 'split' && !$corp ? '' : ' style="display:none"' ?>>Agent <input type="text" name="paid_broker_amount" class="num" inputmode="decimal" value="<?= $e($num($s['paid_broker_amount'] ?? null)) ?>" autocomplete="off"></label>
         <label class="js-split"<?= $paid === 'split' && !$corp ? '' : ' style="display:none"' ?>>Mont Haus <input type="text" name="paid_mh_amount" class="num" inputmode="decimal" value="<?= $e($num($s['paid_mh_amount'] ?? null)) ?>" autocomplete="off"></label>
       </div>
+      <?php if ($has_direct): ?><div class="av-row js-direct"<?= !$corp && in_array($paid, ['broker', 'split'], true) ? '' : ' style="display:none"' ?>><label class="tick"><input type="checkbox" name="paid_direct" value="1"<?= !empty($s['paid_direct']) ? ' checked' : '' ?>> Paid directly by agent</label></div><?php endif; ?>
       <div class="av-row"><label class="grow">Note <input type="text" name="note" maxlength="255" value="<?= $e($s['row']['note'] ?? '') ?>" autocomplete="off"></label></div>
     <?php return (string)ob_get_clean();
 };
@@ -753,6 +757,7 @@ $money_fields = function (array $buy, ?array $s, ?float $left = null) use ($e, $
       <div><b><?= $e(mkad_money($tot['all'])) ?></b>Total</div>
       <div><b><?= $e(mkad_money($tot['mh'])) ?></b>Mont Haus</div>
       <div><b><?= $e(mkad_money($tot['broker'])) ?></b>Agents</div>
+      <?php if ($tot['direct'] > 0): ?><div><b><?= $e(mkad_money($tot['direct'])) ?></b>Paid directly by agents</div><?php endif; ?>
       <?php if ($tot['unassigned'] > 0): ?><div class="warn"><b><?= $e(mkad_money($tot['unassigned'])) ?></b>Who pays not chosen</div><?php endif; ?>
       <?php if ($tot['unset'] > 0): ?><div class="warn"><b><?= (int)$tot['unset'] ?></b><?= $tot['unset'] === 1 ? 'Amount not set' : 'Amounts not set' ?></div><?php endif; ?>
       <?php if ($any_clicks): ?><div><b><?= number_format($clicks['clicks']) ?></b><?= $clicks['clicks'] === 1 ? 'Click' : 'Clicks' ?></div>
@@ -1087,6 +1092,9 @@ $money_fields = function (array $buy, ?array $s, ?float $left = null) use ($e, $
         var corp = opt && opt.getAttribute('data-type') === 'corporate';
         form.querySelectorAll('.js-pays').forEach(function (x) { x.style.display = corp ? 'none' : ''; });
         form.querySelectorAll('.js-split').forEach(function (x) { x.style.display = (!corp && paid.value === 'split') ? '' : 'none'; });
+        // Paid directly by agent: only while the agent has a share; hidden, it is also unticked.
+        var has = !corp && (paid.value === 'broker' || paid.value === 'split');
+        form.querySelectorAll('.js-direct').forEach(function (x) { x.style.display = has ? '' : 'none'; if (!has) x.querySelector('input').checked = false; });
       }
       document.querySelectorAll('form').forEach(function (f) {
         if (!f.querySelector('.js-who')) return;

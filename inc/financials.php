@@ -33,7 +33,7 @@ function mk_fin_add(array &$months, string $date, array $item): void {
             'direct'     => 0.0,
         ];
     }
-    $item['direct'] = (float)($item['direct'] ?? 0);   // every line carries it; only a collateral order can have one
+    $item['direct'] = (float)($item['direct'] ?? 0);   // every line carries it: a collateral order's or an ad's share the agent paid the vendor
     $months[$key]['items'][]      = $item;
     $months[$key]['broker']      += $item['broker'];
     $months[$key]['mh']          += $item['mh'];
@@ -187,6 +187,21 @@ function mk_weekday_days(string $ym, int $dow, ?string $start, ?string $end): in
         if ((int)date('w', strtotime($date)) === $dow) $n++;
     }
     return $n;
+}
+
+/**
+ * Paid directly by agent (collateral 2026-11-16, ads 2026-12-08): the agent
+ * paid the vendor or the paper on their own card. Their share leaves `broker`
+ * (what Mont Haus bills) and is reported as `direct`. $parts is
+ * mk_fin_split()'s; every month of a ticked ad is treated the same.
+ */
+function mk_fin_direct(array $parts, bool $paid_direct): array {
+    $parts['direct'] = 0.0;
+    if ($paid_direct && (float)($parts['broker'] ?? 0) > 0) {
+        $parts['direct'] = (float)$parts['broker'];
+        $parts['broker'] = 0.0;
+    }
+    return $parts;
 }
 
 /**
@@ -358,7 +373,8 @@ function mk_camp_resolve(array $c, string $ym, array $ov): ?array {
  *                undecided line is visible rather than silently skewing things
  *
  * Paid directly by agent (collateral orders; Nikki, 2026-11-16,
- * sql/collateral_paid_direct_v1.sql): the agent paid the vendor on their own
+ * sql/collateral_paid_direct_v1.sql; ads and memberships too since 2026-12-08,
+ * sql/campaign_paid_direct_v1.sql): the agent paid the vendor on their own
  * card. Their share of that order is reported as `direct` and NOT as
  * `broker`, because `broker` is what Mont Haus bills: billing.php's Due from
  * agent, the roster's balance marker and the invoiced total all read `broker`
@@ -493,6 +509,8 @@ function mh_agent_financials(mysqli $conn, int $id): array {
     // medium (digital, print or membership) labels the line; the column is
     // named only once it exists, since a failed query here would empty the tab.
     $med_col = mk_column_exists($conn, 'marketing_campaigns', 'medium') ? ', medium' : '';
+    // Paid directly by agent, on an ad (2026-12-08, sql/campaign_paid_direct_v1.sql): read only once the column exists.
+    $med_col .= mk_column_exists($conn, 'marketing_campaigns', 'paid_direct') ? ', paid_direct' : '';
     $r = $conn->query("
         SELECT id, platform, name, budget, billing_mode, unit_rate, unit_weekday, unit_label,
                start_date, end_date, created_at,
@@ -552,6 +570,7 @@ function mh_agent_financials(mysqli $conn, int $id): array {
                 // collateral lines sensibly; later months sort from the 1st.
                 $when  = ($ym === substr($start, 0, 7)) ? $start : ($ym . '-01');
                 $parts = mk_fin_split($paid_by ?: null, $amount, $res['pb'], $res['pm']);
+                $parts = mk_fin_direct($parts, !empty($row['paid_direct']));
 
                 // $platform_labels isn't defined until the UI helpers further down,
                 // so keep the raw value and resolve it at render time.
