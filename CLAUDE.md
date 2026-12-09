@@ -638,7 +638,8 @@ of Site, Parallax and Aspen Daily News Impact, Leaderboard, Sticky Anchor.
   row per ad with Start, End, Placement (a month ad's position, else the
   ad's name), Billed to (the agent, Mont Haus, or both amounts of a split),
   Amount and a check when it was Paid directly by agent, and a total per
-  month. Every account's ads, made on either page; memberships are left
+  month with **Billed to Mont Haus** under it (2026-12-09: the total less
+  what agents paid the outlet directly, so what the outlet invoices us). Every account's ads, made on either page; memberships are left
   out. The figures are `mk_camp_resolve()`, `mk_fin_split()` and
   `mk_fin_direct()`; unlike Financials it lists a month that has not begun.
   It reads only. She will say what else it should show.

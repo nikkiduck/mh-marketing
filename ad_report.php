@@ -123,6 +123,7 @@ $css = <<<CSS
     .ar-table th.num { text-align:right; } .ar-table th.chk { text-align:center; }
     .ar-table small { display:block; font-size:12px; color:#6b7a8f; }
     .ar-table tfoot td { font-weight:700; border-top:2px solid #dfe3e8; }
+    .ar-table tfoot tr.mh td { border-top:1px solid #eceff3; color:#4a5569; }
     .ar-chk { color:#1f7a4d; font-size:18px; }
     .ar-warn { color:#9a6200; font-size:12px; }
     .ar-btn { display:inline-block; font-size:13px; font-weight:600; color:#4a5569; background:#fff; border:1px solid #dfe3e8; border-radius:999px; padding:5px 12px; text-decoration:none; }
@@ -145,13 +146,13 @@ admin_tool_header([
     <?php foreach ($report as $platform => $months): ?>
     <section class="ar-outlet">
       <h2><?= $e($outlet_name((string)$platform)) ?></h2>
-      <?php foreach ($months as $ym => $rows): $sum = 0.0; ?>
+      <?php foreach ($months as $ym => $rows): $sum = 0.0; $direct = 0.0; ?>
       <div class="ar-month">
         <h3><?= $e(mkad_month_label((string)$ym)) ?></h3>
         <table class="ar-table">
           <thead><tr><th class="d">Start</th><th class="d">End</th><th>Placement</th><th class="who">Billed to</th><th class="num">Amount</th><th class="chk">Paid directly</th></tr></thead>
           <tbody>
-          <?php foreach ($rows as $x): $sum += $x['amount']; ?>
+          <?php foreach ($rows as $x): $sum += $x['amount']; $direct += (float)$x['parts']['direct']; ?>
             <tr>
               <td class="d"><?= $e($day($x['start'])) ?></td>
               <td class="d"><?= $e($day($x['end'])) ?></td>
@@ -162,7 +163,9 @@ admin_tool_header([
             </tr>
           <?php endforeach; ?>
           </tbody>
-          <tfoot><tr><td colspan="4"><?= $e(mkad_month_label((string)$ym)) ?></td><td class="num"><?= $e(mkad_money($sum)) ?></td><td></td></tr></tfoot>
+          <tfoot><tr><td colspan="4"><?= $e(mkad_month_label((string)$ym)) ?></td><td class="num"><?= $e(mkad_money($sum)) ?></td><td></td></tr>
+            <?php // What the outlet bills Mont Haus: the month less what agents paid the outlet themselves (Nikki, 2026-12-09). ?>
+            <tr class="mh"><td colspan="4">Billed to Mont Haus</td><td class="num"><?= $e(mkad_money($sum - $direct)) ?></td><td></td></tr></tfoot>
         </table>
       </div>
       <?php endforeach; ?>
