@@ -190,6 +190,48 @@ function mk_weekday_days(string $ym, int $dow, ?string $start, ?string $end): in
 }
 
 /**
+ * Per week (2026-12-08, Nikki: "I need the weekly option like we have in the
+ * new advertising section"). No billing mode of its own: the same shape the
+ * Advertising page writes for a position sold per week (inc/ad_months.php),
+ * `per_unit` with `unit_label` week and no weekday, the weeks TYPED in each
+ * month's row (`units`). No calendar counts weeks, so a month with none typed
+ * bills nothing and is flagged. agent.php's Billing list calls it "Per week".
+ */
+function mk_is_weekly(array $c): bool {
+    return ($c['billing_mode'] ?? '') === 'per_unit'
+        && strtolower(trim((string)($c['unit_label'] ?? ''))) === 'week'
+        && (($c['unit_weekday'] ?? null) === null || $c['unit_weekday'] === '');
+}
+
+/**
+ * The ad form posted "Per week": rewrite $_POST into the per_unit shape the
+ * handlers already save, and return the weeks typed ('' when the box was
+ * empty), or null when the form was not per week.
+ */
+function mk_week_post(): ?string {
+    if (($_POST['billing_mode'] ?? '') !== 'per_week') return null;
+    $_POST['billing_mode'] = 'per_unit';
+    $_POST['unit_rate']    = trim((string)($_POST['week_rate'] ?? ''));
+    $_POST['unit_weekday'] = '';
+    $_POST['unit_label']   = 'week';
+    $w = trim((string)($_POST['week_count'] ?? ''));
+    return (is_numeric($w) && (float)$w >= 0) ? $w : '';
+}
+
+/**
+ * The weeks typed on the ad's form go in the row of the start date's month,
+ * where the Month-by-month grid shows them. An empty box changes nothing.
+ * The caller has checked the ad belongs to the account.
+ */
+function mk_week_units_save(mysqli $conn, int $cid, ?string $start, string $weeks): void {
+    $ym = substr((string)$start, 0, 7);
+    if ($cid <= 0 || $weeks === '' || !preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $ym)) return;
+    $s = $conn->prepare("INSERT INTO marketing_campaign_months (campaign_id, ym, units) VALUES (?,?,?)
+                         ON DUPLICATE KEY UPDATE units = VALUES(units)");
+    if ($s) { $s->bind_param('iss', $cid, $ym, $weeks); $s->execute(); $s->close(); }
+}
+
+/**
  * What one placement charges in one month.
  *
  * $ov is that campaign's month rows, keyed [ym => row]. Only months somebody

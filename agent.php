@@ -298,6 +298,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     /* --- Campaigns / Advertising --- */
     if ($action === 'add_campaign') {
+        $week_units  = mk_week_post();   // "Per week" is per_unit by the week; the weeks typed, or null
         $platform    = trim($_POST['platform']     ?? '');
         $name        = trim($_POST['name']         ?? '') ?: null;
         $budget      = trim($_POST['budget']       ?? '') ?: null;
@@ -349,6 +350,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $s->execute();
             $new_cid = (int)$conn->insert_id;
             $s->close();
+            if ($new_cid && $week_units !== null) mk_week_units_save($conn, $new_cid, $start, $week_units);
 
             // Print or digital (campaign_medium_v1.sql). Written as a follow-up
             // UPDATE rather than two more placeholders in the INSERT above,
@@ -392,6 +394,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($action === 'update_campaign') {
         $cid = (int)($_POST['campaign_id'] ?? 0);
+        $week_units = mk_week_post();   // "Per week" is per_unit by the week; the weeks typed, or null
         // Switching away from per_unit must clear the unit columns, or a
         // campaign flipped to monthly keeps a stale rate that reappears if it
         // is ever flipped back — a wrong figure with no visible cause.
@@ -439,6 +442,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $vals[] = $cid; $vals[] = $id; $types .= 'ii';
             $s = $conn->prepare("UPDATE marketing_campaigns SET " . implode(', ', $sets) . " WHERE id=? AND intake_id=?");
             if ($s) { $s->bind_param($types, ...$vals); $s->execute(); $s->close(); }
+            if ($week_units !== null) {
+                // Read back, so the weeks only ever go on an ad of this account.
+                $s = $conn->prepare("SELECT start_date FROM marketing_campaigns WHERE id=? AND intake_id=? LIMIT 1");
+                $w = null;
+                if ($s) { $s->bind_param('ii', $cid, $id); $s->execute(); $w = $s->get_result()->fetch_assoc() ?: null; $s->close(); }
+                if ($w) mk_week_units_save($conn, $cid, $w['start_date'], $week_units);
+            }
         }
         // The art, before the tags below are written onto its link.
         $art_err = '';
@@ -4093,9 +4103,11 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
    *
    * $c is the campaign being edited, or [] when adding.
    */
-  function mk_unit_fields(array $c = []): void {
+  function mk_unit_fields(array $c = [], string $weeks = ''): void {
       $mode = $c['billing_mode'] ?? '';
       $wd   = $c['unit_weekday'] ?? null;
+      $wk   = mk_is_weekly($c);
+      if ($wk) $mode = 'per_week';
   ?>
     <?php // What "Budget" means changes completely with the mode, and the word
           // itself does not. Spell it out rather than leaving the field to be
@@ -4106,11 +4118,12 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
          data-monthly_flat="Budget is the amount, every month, from the run start onward — no end date means it keeps going until you set one. A new month starts billing on its first day, never before. Change a single month in the Month-by-month grid."
          data-monthly="Budget here is only a default. It bills nothing on its own — each month's amount is entered in the Month-by-month grid, and a month you have not entered bills nothing and stays flagged."
          data-per_unit="Budget is ignored in this mode. The money is the rate below, times the days that fall in each month."
+         data-per_week="Budget is ignored in this mode. The money is the rate below, times the weeks typed for each month."
          data-annual="The amount once a year: in the month of the start date, and again in that month every year up to the end date (Renews). No end date means it keeps renewing until you set one. For membership dues, that is the dues from Member since until Renews."></div>
     <div class="form-row js-unit-fields" style="<?= $mode === 'per_unit' ? '' : 'display:none;' ?>">
       <label>Rate per day
         <input type="number" name="unit_rate" class="form-input" step="0.01" min="0"
-               placeholder="125.00" value="<?= htmlspecialchars($c['unit_rate'] ?? '') ?>">
+               placeholder="125.00" value="<?= $wk ? '' : htmlspecialchars($c['unit_rate'] ?? '') ?>">
       </label>
       <label>Which day
         <select name="unit_weekday" class="form-input">
@@ -4126,7 +4139,7 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
       </label>
       <label class="grow">Unit name
         <input type="text" name="unit_label" class="form-input" placeholder="day"
-               value="<?= htmlspecialchars($c['unit_label'] ?? '') ?>">
+               value="<?= $wk ? '' : htmlspecialchars($c['unit_label'] ?? '') ?>">
       </label>
     </div>
     <div class="unit-hint js-unit-fields" style="<?= $mode === 'per_unit' ? '' : 'display:none;' ?>">
@@ -4136,6 +4149,23 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
       rate gives a different total, which is the point. When the outlet runs
       fewer than scheduled, change that month's day count in the Month-by-month
       grid below.
+    </div>
+    <?php // Per week (2026-12-08): the same per_unit ad, by the week. Its own two
+          // boxes, named apart from the per-day ones because both sets post. ?>
+    <div class="form-row js-week-fields" style="<?= $mode === 'per_week' ? '' : 'display:none;' ?>">
+      <label>Rate per week
+        <input type="number" name="week_rate" class="form-input" step="0.01" min="0"
+               placeholder="500.00" value="<?= $wk ? htmlspecialchars($c['unit_rate'] ?? '') : '' ?>">
+      </label>
+      <label>Weeks
+        <input type="number" name="week_count" class="form-input" step="0.5" min="0"
+               placeholder="4" value="<?= htmlspecialchars($weeks) ?>">
+      </label>
+    </div>
+    <div class="unit-hint js-week-fields" style="<?= $mode === 'per_week' ? '' : 'display:none;' ?>">
+      <i class="ti ti-calendar-week"></i>
+      The weeks are for the month of the start date. An ad that runs into
+      another month gets that month's weeks in the Month-by-month grid.
     </div>
   <?php
   }
@@ -4166,6 +4196,7 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
       $per  = ($mode === 'per_unit');
       $flat = ($mode === 'monthly_flat');
       $ulbl = $c['unit_label'] ?: 'day';
+      $wk   = mk_is_weekly($c);
       // Months still awaiting a figure. On a standing buy this is normally 0 —
       // it only fires when the placement has no standing amount at all, which
       // is the one way monthly_flat can silently bill nothing.
@@ -4287,7 +4318,11 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
           <button type="submit" class="btn btn-primary btn-xs"><i class="ti ti-check"></i> Save months</button>
           <span class="mo-hint">
             <?php if ($per): ?>
+              <?php if ($wk): ?>
+              Type the weeks that ran in each month. A month with no weeks bills nothing.
+              <?php else: ?>
               Day counts come from the calendar — change one when the outlet ran short.
+              <?php endif; ?>
               Blank the rate to use the ad's.
             <?php elseif ($flat): ?>
               Blank uses the standing amount. Fill one in to change that month only,
@@ -4940,6 +4975,7 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
                 <option value="monthly_flat">Monthly — same amount, ongoing</option>
                 <option value="monthly">Monthly — a different amount each month</option>
                 <option value="per_unit">Per day — rate × days that month</option>
+                <option value="per_week">Per week — rate × weeks that month</option>
                 <?php if ($has_annual): ?><option value="annual">Annually — same amount each year</option><?php endif; ?>
               </select>
             </label>
@@ -5147,8 +5183,10 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
               <span class="camp-monthly-chip">
                 <?php if ($_mode === 'per_unit'): ?>
                   <i class="ti ti-calendar-event"></i>
+                  <?php if (mk_is_weekly($c)): ?>Per week<?php else: ?>
                   Every <?= ($c['unit_weekday'] !== null && $c['unit_weekday'] !== '')
                              ? htmlspecialchars(mk_weekday_names()[(int)$c['unit_weekday']]) : 'month, by quantity' ?>
+                  <?php endif; ?>
                 <?php elseif ($_mode === 'monthly_flat'): ?>
                   <i class="ti ti-infinity"></i>
                   <?= empty($c['end_date']) ? 'Ongoing' : 'Monthly' ?>
@@ -5451,17 +5489,20 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
                   <input type="number" name="budget" class="form-input" step="0.01" min="0" value="<?= htmlspecialchars($c['budget'] ?? '') ?>">
                 </label>
                 <label>Billing
-                  <?php $_mode = $c['billing_mode'] ?: 'one_time'; ?>
+                  <?php $_mode = $c['billing_mode'] ?: 'one_time'; $_wk = mk_is_weekly($c); ?>
                   <select name="billing_mode" class="form-input js-billing-mode">
                     <option value="one_time" <?= $_mode === 'one_time' ? 'selected' : '' ?>>One-time/single issue</option>
                     <option value="monthly_flat" <?= $_mode === 'monthly_flat' ? 'selected' : '' ?>>Monthly — same amount, ongoing</option>
                     <option value="monthly"  <?= $_mode === 'monthly'  ? 'selected' : '' ?>>Monthly — a different amount each month</option>
-                    <option value="per_unit" <?= $_mode === 'per_unit' ? 'selected' : '' ?>>Per day — rate × days that month</option>
+                    <option value="per_unit" <?= $_mode === 'per_unit' && !$_wk ? 'selected' : '' ?>>Per day — rate × days that month</option>
+                    <option value="per_week" <?= $_wk ? 'selected' : '' ?>>Per week — rate × weeks that month</option>
                     <?php if ($has_annual || $_mode === 'annual'): ?><option value="annual" <?= $_mode === 'annual' ? 'selected' : '' ?>>Annually — same amount each year</option><?php endif; ?>
                   </select>
                 </label>
               </div>
-              <?php mk_unit_fields($c); ?>
+              <?php // The Weeks box holds what the start date's month has typed.
+                    $_wk_ym = substr((string)($c['start_date'] ?? ''), 0, 7);
+                    mk_unit_fields($c, $_wk ? mk_num(($camp_overrides[(int)$c['id']] ?? [])[$_wk_ym]['units'] ?? null) : ''); ?>
               <div class="form-row">
                 <label><span class="js-ad-only"<?= mk_show_for($_medium, 'ad') ?>>Run Start</span><span class="js-membership-only"<?= mk_show_for($_medium, 'membership') ?>>Member since</span> <input type="date" name="start_date" class="form-input" value="<?= htmlspecialchars($c['start_date'] ?? '') ?>"></label>
                 <label><span class="js-ad-only"<?= mk_show_for($_medium, 'ad') ?>>Run End</span><span class="js-membership-only"<?= mk_show_for($_medium, 'membership') ?>>Renews</span> <input type="date" name="end_date"   class="form-input" value="<?= htmlspecialchars($c['end_date'] ?? '') ?>"></label>
@@ -6464,8 +6505,9 @@ function toggleInline(id) {
 function mhApplyBillingMode(sel) {
   const form = sel.closest('form');
   if (!form) return;
-  const on = sel.value === 'per_unit';
+  const on = sel.value === 'per_unit', wk = sel.value === 'per_week';
   form.querySelectorAll('.js-unit-fields').forEach(el => { el.style.display = on ? '' : 'none'; });
+  form.querySelectorAll('.js-week-fields').forEach(el => { el.style.display = wk ? '' : 'none'; });
   // The hint is the only thing telling you whether Budget bills or not.
   form.querySelectorAll('.js-budget-hint').forEach(el => {
     el.textContent = el.dataset[sel.value] || '';

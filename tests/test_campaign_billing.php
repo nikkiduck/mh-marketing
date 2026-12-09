@@ -23,7 +23,7 @@ $SRC = __DIR__ . '/../inc/financials.php';
 $src = file_get_contents($SRC);
 if ($src === false) { fwrite(STDERR, "cannot read {$SRC}\n"); exit(1); }
 
-foreach (['mk_campaign_months', 'mk_weekday_days', 'mk_camp_resolve', 'mk_fin_kind_label', 'mk_campaign_years'] as $fn) {
+foreach (['mk_campaign_months', 'mk_weekday_days', 'mk_camp_resolve', 'mk_fin_kind_label', 'mk_campaign_years', 'mk_is_weekly', 'mk_week_post'] as $fn) {
     if (!preg_match('/^function ' . $fn . '\(.*?^\}/ms', $src, $m)) {
         fwrite(STDERR, "FATAL: could not extract {$fn}() from inc/financials.php\n");
         exit(1);
@@ -270,6 +270,28 @@ ok('the dues are the budget, each year',                 mk_camp_resolve($an, '2
 ok('…marked as set',                                     mk_camp_resolve($an, '2026-07', [])['set'], true);
 ok('a year row overrides that year',                     mk_camp_resolve($an, '2027-07', byYm([mrow(['ym' => '2027-07', 'amount' => '400'])]))['amount'], 400.0);
 ok('no dues entered: nothing, flagged',                  mk_camp_resolve(camp(['billing_mode' => 'annual']), '2026-08', [])['set'], false);
+
+echo "\n── Per week (2026-12-08) ────────────────────────────────────────\n";
+$wkc = camp(['billing_mode' => 'per_unit', 'unit_rate' => '500.00', 'unit_label' => 'week', 'unit_weekday' => null, 'start_date' => '2027-01-04', 'end_date' => '2027-01-31', 'paid_by' => 'mont_haus']);
+ok('per_unit by the week with no weekday is weekly',   mk_is_weekly($wkc), true);
+ok('a per-day ad is not',                               mk_is_weekly(camp(['billing_mode' => 'per_unit', 'unit_rate' => '125', 'unit_weekday' => 3])), false);
+ok('a monthly ad is not',                               mk_is_weekly(camp(['billing_mode' => 'monthly', 'unit_label' => 'week'])), false);
+ok('no weeks typed: nothing billed, flagged',           mk_camp_resolve($wkc, '2027-01', [])['set'], false);
+ok('…and the amount is zero',                           mk_camp_resolve($wkc, '2027-01', [])['amount'], 0.0);
+ok('3 weeks at $500 is $1,500',                         mk_camp_resolve($wkc, '2027-01', byYm([mrow(['ym' => '2027-01', 'units' => '3'])]))['amount'], 1500.0);
+ok('…marked as set',                                    mk_camp_resolve($wkc, '2027-01', byYm([mrow(['ym' => '2027-01', 'units' => '3'])]))['set'], true);
+$_POST = ['billing_mode' => 'per_week', 'week_rate' => '500', 'week_count' => '4', 'unit_rate' => '125', 'unit_weekday' => '3', 'unit_label' => 'day'];
+ok('the form posts Per week: the weeks come back',      mk_week_post(), '4');
+ok('…stored as per_unit',                               $_POST['billing_mode'], 'per_unit');
+ok('…at the weekly rate, not the hidden per-day one',   $_POST['unit_rate'], '500');
+ok('…by the week',                                      $_POST['unit_label'], 'week');
+ok('…with no weekday',                                  $_POST['unit_weekday'], '');
+$_POST = ['billing_mode' => 'per_unit', 'unit_rate' => '125'];
+ok('a per-day form is left alone',                      mk_week_post(), null);
+ok('…its rate untouched',                               $_POST['unit_rate'], '125');
+$_POST = ['billing_mode' => 'per_week', 'week_rate' => '500', 'week_count' => ''];
+ok('an empty Weeks box is no weeks typed',              mk_week_post(), '');
+$_POST = [];
 
 echo "\n── What a line is called (memberships, 2026-10-14) ─────────────\n";
 // A membership is an Advertising line underneath (same links, same share

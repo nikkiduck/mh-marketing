@@ -428,6 +428,18 @@ portal), and leaves them off Advertising.
   carries `recurring` so the Financials tab labels it ("yearly", by mode).
   agent.php offers the option once `mk_enum_has()` sees the value; a posted
   'annual' before that is stored as one_time. Shares say "a year".
+- **Per week** (2026-12-08, Nikki: "I need the weekly option like we have
+  in the new advertising section", for the company's ad insertions) is NOT a
+  mode in the database: the Billing list's "Per week" is `per_unit` with
+  `unit_label` week and no weekday, the shape the Advertising page writes for
+  a position sold per week. `mk_is_weekly()` (inc/financials.php) recognises
+  it; `mk_week_post()` turns the form's `per_week`, `week_rate` and
+  `week_count` into that shape (the per-day boxes are in the same form and
+  post too, so the weekly ones have their own names). The weeks are TYPED:
+  the form's Weeks box writes `units` on the row of the start date's month
+  (`mk_week_units_save()`; an empty box changes nothing), every other month
+  in the Month-by-month grid, and a month with no weeks bills nothing and is
+  flagged. On every account's ad form, not only the company's. No SQL.
 
 ### The rule that governs all of this
 
@@ -585,7 +597,7 @@ Three rules that came from the page getting unusable rather than from taste:
 Run the test first — it fails loudly rather than silently:
 
 ```bash
-php tests/test_campaign_billing.php     # 84 assertions
+php tests/test_campaign_billing.php     # 99 assertions
 ```
 
 It pulls `mk_campaign_months()`, `mk_weekday_days()` and `mk_camp_resolve()`
