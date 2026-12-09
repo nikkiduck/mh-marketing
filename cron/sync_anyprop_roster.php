@@ -548,6 +548,9 @@ if (!$dry && $inactive_before) {
     foreach ($alert['back'] as $b) echo "    ↺ #{$b} is back in the MLS under Mont Haus: Active again\n";
 }
 
+// ── 5b. Hot Sheets: every active agent with no subscription gets one for their service areas (2026-12-09) ──
+foreach (mk_hs_auto_subscribe($conn, $dry) as $line) echo "    {$line}\n";
+
 // ── 6. Slugs for every named row still without one ───────────────────────────
 $slugs = mk_assign_missing_slugs($conn, $dry);
 if ($slugs) out('Slugs assigned to ' . count($slugs) . ' existing row(s)' . ($dry ? ' (dry run: not saved)' : '') . '.');

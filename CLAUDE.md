@@ -1006,9 +1006,18 @@ follow describe the old card layout; the optional card view keeps its spirit.
   writes status, so it sticks. Only MLS departures get the red dot and chip.
 - "Onboarding" is only the marketing checklist (marketing_tasks category
   'onboarding'), never a status.
-- Hot Sheet subscriptions are never automatic: ticking the checklist item
-  MK_HS_TASK ('Hot Sheets: Subscribe') calls mk_hs_subscribe (agent.php
-  toggle_task); un-ticking calls mk_hs_pause.
+- **Hot Sheet subscriptions are automatic since 2026-12-09** (Nikki: Sierrah
+  and Emma had never been subscribed and nobody knew). The hourly roster sync
+  calls `mk_hs_auto_subscribe()` (inc/agent_lifecycle.php): an active agent
+  with NO hs_subscribers row is subscribed twice a week in the areas of
+  their Service areas ticks (`mk_hs_default_areas()`), to their monthaus.com
+  address (it forwards; an Alt Email option was considered and dropped the
+  same day). A row that exists is a decision and is never touched, so
+  subscribers.php PAUSES an active agent's row where it used to delete it.
+  An agent with no areas yet waits for them. The agent changes it on My
+  Profile. The checklist item MK_HS_TASK ('Hot Sheets: Subscribe') still
+  works by hand (mk_hs_subscribe; un-ticking calls mk_hs_pause) and is kept
+  in step.
 - Roster change emails: inc/roster_alerts.php, ROSTER_ALERT_EMAILS. Since
   2026-10-04 the email also has a "New board identities" table: an MLS ID
   attached to an EXISTING agent (matched by email or name, found under

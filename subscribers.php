@@ -114,8 +114,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // Removing the record entirely: for a wrong address or a test, not for
         // someone who asked to stop (pause keeps the record, and their own
         // unsubscribe is recorded by unsubscribe.php).
-        $conn->query("DELETE FROM hs_subscribers WHERE id = {$sid}");
-        $flash = ['ok', 'Removed from the list.'];
+        // An active agent's record is paused, not deleted (2026-12-09): an active agent with no record
+        // at all is subscribed automatically within the hour (mk_hs_auto_subscribe), so deleting
+        // theirs would only bring the emails back.
+        $own = $conn->query("SELECT 1 FROM hs_subscribers s JOIN marketing_intakes mi ON mi.id = s.intake_id
+                               WHERE s.id = {$sid} AND mi.is_active = 1 AND mi.status = 'active'")->fetch_row();
+        if ($own) {
+            $conn->query("UPDATE hs_subscribers SET is_active = 0 WHERE id = {$sid}");
+            $flash = ['ok', 'Paused, not removed: an active agent is subscribed again automatically when they have no record here.'];
+        } else {
+            $conn->query("DELETE FROM hs_subscribers WHERE id = {$sid}");
+            $flash = ['ok', 'Removed from the list.'];
+        }
     }
     // The checklist item and the switch on the agent page stay in step.
     if ($sid || $action === 'add') {

@@ -67,8 +67,8 @@ function mk_onboard(mysqli $conn, int $id): array {
         $done[] = 'Website profile is waiting for approval (Profile tab).';
     }
 
-    // No Hot Sheet subscription here (Nikki, 2026-09-22): it is the checklist
-    // item "Hot Sheets: Subscribe", ticked after the marketing meeting.
+    // No Hot Sheet subscription here: since 2026-12-09 mk_hs_auto_subscribe() gives every active agent
+    // one within the hour (the roster sync calls it), once their profile says where they work.
     return $done ?: ['Already onboarded; nothing to change.'];
 }
 
@@ -187,6 +187,42 @@ function mk_hs_save_prefs(mysqli $conn, int $sub_id, string $frequency, array $a
     $json = json_encode($keys);
     $s = $conn->prepare("UPDATE hs_subscribers SET frequency = ?, areas = ? WHERE id = ?");
     $s->bind_param('ssi', $freq, $json, $sub_id); $s->execute(); $s->close();
+}
+
+/**
+ * Every active agent gets the Hot Sheets for their service areas without anyone ticking a box (Nikki,
+ * 2026-12-09: Sierrah and Emma had never been subscribed and nobody knew). Called by the hourly roster sync.
+ *
+ * The rule is one fact: an active agent with NO hs_subscribers row is subscribed, twice a week, in the
+ * areas mk_hs_default_areas() gives (the towns ticked under Service areas, else the service-area text,
+ * else their boards), to the address mk_agent_email() gives (the monthaus.com one, which forwards).
+ * A row that exists is someone's decision (receiving, paused, unsubscribed) and is never touched,
+ * which is why subscribers.php pauses an active agent's row where it used to delete it. An agent with no
+ * areas yet waits: the next run after their profile says where they work subscribes them.
+ * From then on it is theirs to change on My Profile in the portal. Returns one line per agent handled.
+ */
+function mk_hs_auto_subscribe(mysqli $conn, bool $dry = false): array {
+    if (!mk_hs_areas_ready($conn)) return [];
+    require_once __DIR__ . '/agent_roster.php';
+    $rows = $conn->query("SELECT mi.id, mi.agent_name, mi.mh_email, mi.mls_email
+                            FROM marketing_intakes mi
+                           WHERE mi.is_active = 1 AND mi.status = 'active'" . mk_agents_only_sql($conn, 'mi') . "
+                             AND NOT EXISTS (SELECT 1 FROM hs_subscribers s
+                                              WHERE s.intake_id = mi.id
+                                                 OR (TRIM(COALESCE(mi.mh_email, ''))  <> '' AND LOWER(s.email) = LOWER(TRIM(mi.mh_email)))
+                                                 OR (TRIM(COALESCE(mi.mls_email, '')) <> '' AND LOWER(s.email) = LOWER(TRIM(mi.mls_email))))
+                           ORDER BY mi.agent_name");
+    $out = [];
+    foreach ($rows ? $rows->fetch_all(MYSQLI_ASSOC) : [] as $a) {
+        $id = (int)$a['id']; $name = (string)$a['agent_name'];
+        if (mk_agent_email($a) === '') { $out[] = "Hot Sheets: {$name} has no email on file, so cannot be subscribed."; continue; }
+        $areas = mk_hs_default_areas($conn, $id);
+        if (!$areas) { $out[] = "Hot Sheets: {$name} is not subscribed yet: no service areas on their profile."; continue; }
+        if ($dry) { $out[] = "Hot Sheets: would subscribe {$name} (" . mk_agent_email($a) . ') in ' . implode(', ', array_map('mk_area_name', $areas)) . '.'; continue; }
+        $out[] = 'Hot Sheets, automatic: ' . mk_hs_subscribe($conn, $id);
+        mk_hs_sync_task($conn, $id);
+    }
+    return $out;
 }
 
 /** Keep the "Hot Sheets: Subscribe" checklist item in step with whether the agent really gets them. */
