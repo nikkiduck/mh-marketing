@@ -2949,7 +2949,7 @@ Plan and status: `docs/AGENT_PORTAL_PLAN.md`. Built so far: Phases 0, 1, 2
   one. Nothing uploaded = no placeholder picture on the portal, the line
   "Contact marketing@monthaus.com to see the creative." instead
   (`portal_no_creative_html()`). The old `file_url` links stay as "Open
-  original". `$has_creatives` / `$has_proofs` are computed above agent.php's
+  original" on advertising; an order shows none (Nikki, 2026-12-09). `$has_creatives` / `$has_proofs` are computed above agent.php's
   early close; every handler guards with `mk_column_exists()`.
 - **Memberships (2026-10-14).** `portal/memberships.php`, under My
   Marketing: one card per membership (a `marketing_campaigns` row with

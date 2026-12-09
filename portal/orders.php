@@ -80,9 +80,6 @@ if ($want > 0 && !$one):
   <?php if ($img === ''): // nothing uploaded: words, not a placeholder picture (Nikki, 2026-10-09) ?>
   <div class="pt-card" style="margin-bottom:20px">
     <p class="pt-card-sub" style="margin:0"><?= portal_no_creative_html() ?></p>
-    <?php if (trim((string)($o['file_url'] ?? '')) !== ''): ?>
-      <span class="pt-row" style="margin-top:10px"><a class="pt-btn quiet" href="<?= ph($o['file_url']) ?>" target="_blank" rel="noopener">Open original files</a></span>
-    <?php endif; ?>
   </div>
   <?php else: ?>
   <?php // The proof as a small square thumbnail, cropped to fit, beside its buttons (Nikki, 2026-11-16:
@@ -101,9 +98,7 @@ if ($want > 0 && !$one):
       <span class="pt-row">
         <a class="pt-btn quiet" href="<?= ph(portal_url($ctx, '/portal/asset.php', $src)) ?>" target="_blank" rel="noopener"><?= $is_pdf ? 'Open PDF' : 'Open full size' ?></a>
         <a class="pt-btn quiet" href="<?= ph(portal_url($ctx, '/portal/asset.php', $src + ['dl' => 1])) ?>">Download</a>
-        <?php if (trim((string)($o['file_url'] ?? '')) !== ''): ?>
-          <a class="pt-btn quiet" href="<?= ph($o['file_url']) ?>" target="_blank" rel="noopener">Open original files</a>
-        <?php endif; ?>
+        <?php // No link to the original files (file_url): the proof is enough (Nikki, 2026-12-09) ?>
       </span>
     </div>
   </div>

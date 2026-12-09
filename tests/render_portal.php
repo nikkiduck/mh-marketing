@@ -919,7 +919,7 @@ ok('NOTHING of Kim\'s or Weber Boxer\'s orders', !has($b, 'KC postcards') && !ha
 ok('no vendor, order number or billing words', !preg_match('/invoic|billed|overdue|balance|unpaid|vendor/i', strip_tags($b)), $b);
 [$c, , $b] = req('jackson', '/portal/orders.php?id=11');
 ok('his order opens with the proof, tracking and cost', $c === 200 && no_fatal($b) && has($b, 'asset.php?order=11&amp;thumb=1') && has($b, 'Track the shipment') && has($b, 'https://www.ups.com/track?t=1Z999JH') && has($b, 'You paid') && has($b, '$250'), $b);
-ok('…and the original files as a secondary link', has($b, 'https://www.dropbox.com/jh-cards-final') && has($b, 'Open original files'), $b);
+ok('…and no link to the original files (Nikki, 2026-12-09)', !has($b, 'https://www.dropbox.com/jh-cards-final') && !has($b, 'Open original files'), $b);
 [$c, , $b] = req('jackson', '/portal/orders.php?id=12');
 ok('an order with no proof shows no picture, just the contact line (Nikki, 2026-10-09)', $c === 200 && has($b, 'to see the creative.') && has($b, 'mailto:marketing@monthaus.com') && !has($b, 'pt-pic') && !has($b, 'order=12&amp;thumb=1'), $b);
 [$c, , $b] = req('jon', '/portal/advertising.php');
