@@ -1606,8 +1606,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $sub = mk_hs_areas_ready($conn) ? mk_hs_subscription($conn, $id) : null;
         if ($sub) {
             mk_hs_save_prefs($conn, (int)$sub['id'], (string)($_POST['frequency'] ?? ''), array_map('strval', (array)($_POST['hs_areas'] ?? [])));
-            // "Send to Alt Email": only when the box was on the form (the agent has an Alt Email), since an unticked box posts nothing.
-            if (!empty($_POST['hs_alt_shown'])) mk_hs_set_use_alt($conn, (int)$sub['id'], !empty($_POST['hs_use_alt']));
             header("Location: agent.php?id={$id}&tab=profile&saved=1"); exit;
         }
         header("Location: agent.php?id={$id}&tab=profile&err=" . urlencode('No Hot Sheet subscription to change: subscribe first.')); exit;
@@ -1951,10 +1949,6 @@ $hs_email = mk_agent_email($agent);
 // controls on the Subscriptions card. Read here, before the connection closes.
 $hs_ready = mk_hs_areas_ready($conn);
 $hs_sub   = $hs_ready && $hs_on ? mk_hs_subscription($conn, $id) : null;
-// Where they go (2026-12-09): the profile's Alt Email unless "Send to Alt Email" is unticked on the subscription.
-$hs_alt     = hs_alt_email($agent['alt_email'] ?? null);
-$hs_to      = $hs_sub ? hs_send_address($hs_sub, $agent['alt_email'] ?? null) : $hs_email;
-$hs_alt_col = mk_column_exists($conn, 'hs_subscribers', 'use_alt_email');
 
 // QR codes (qr_codes.php). Read here because the connection closes just below.
 // Their own, then any shared with them (qr_code_shares, 2026-10-26: `owner`
@@ -3706,15 +3700,9 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
                   </label>
                 <?php endforeach; ?>
               </div>
-              <?php if ($hs_alt !== '' && $hs_alt !== strtolower(trim((string)$hs_sub['email'])) && $hs_alt_col): ?>
-                <input type="hidden" name="hs_alt_shown" value="1">
-                <label style="display:flex;align-items:center;gap:8px;font-weight:400;margin:0 0 12px;">
-                  <input type="checkbox" name="hs_use_alt" value="1" <?= (int)($hs_sub['use_alt_email'] ?? 1) === 1 ? 'checked' : '' ?>> Send to Alt Email (<?= htmlspecialchars($hs_alt) ?>)
-                </label>
-              <?php endif; ?>
               <div class="btn-row"><button type="submit" class="btn btn-primary btn-sm">Save Hot Sheets</button></div>
             </form>
-            <p class="hint" style="margin:8px 0 0;">One email per ticked area, going to <?= htmlspecialchars($hs_to) ?>. An area with nothing to show is not sent that day. They can change this themselves on the agent portal.</p>
+            <p class="hint" style="margin:8px 0 0;">One email per ticked area, going to <?= htmlspecialchars($hs_email) ?>. An area with nothing to show is not sent that day. They can change this themselves on the agent portal.</p>
           <?php elseif ($hs_on && !$hs_ready): ?>
             <p class="hint" style="margin:6px 0 0;">Areas and twice-weekly sending appear here once sql/hot_sheets_v4_areas.sql has been run.</p>
           <?php else: ?>
