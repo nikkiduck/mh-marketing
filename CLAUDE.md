@@ -729,7 +729,16 @@ of Site, Parallax and Aspen Daily News Impact, Leaderboard, Sticky Anchor.
   after the new art's day is a copy that never ran and is removed instead.
   Art added by another page (ad_place.php) has no creative row yet: it is
   shown as one nameless piece and adopted on its first edit
-  (`mkad_adopt_loose_art()`).
+  (`mkad_adopt_loose_art()`). **On an ad that has ONE piece of art, a file
+  with no creative row is another size of that art** (2026-12-10: a mobile
+  800x250 added from the account's page drew as a second, linkless piece
+  with a second "Edit art" button, and as "1920x400 / No link" on the
+  paper's page): `mkad_fold_loose()` shows it there with the art's link, and
+  `mkad_join_loose_art()` stores it (creative id, and the art's link when it
+  has none) before the page changes that ad's art. With several pieces of
+  art nothing says which one it belongs to, so it stays apart.
+  `mkad_size_text()` prints a typed size ("800x250") as typed even when it
+  is not one of the position's.
 - **Clicks belong to the link's UTM tags, never to the art file**
   (2026-12-04: "why are the clicks tied to the art file? We don't want
   that. They should be tied to the target url with UTMs so I can see the
@@ -927,7 +936,12 @@ of Site, Parallax and Aspen Daily News Impact, Leaderboard, Sticky Anchor.
   under Active, Planned or Ended by its month, with "{Month} on Advertising"
   and "Edit on Advertising" in place of Edit, Duplicate, Share and the status
   box (its money has one shape; the month page keeps it). Mark Sent, Receipt
-  and Delete stay.
+  and Delete stay. **A month ad's art has ONE home, the Advertising page**
+  (Nikki, 2026-12-10: "Where should I upload a new size/new art? Should we
+  just have one place for everything?"): on this tab its files are listed
+  with Open, Copy, View and Download, and "Edit art on Advertising" stands
+  where Add another size, a file's Edit and its Remove are for other ads.
+  Ads that are not on the month page (print, older ads) keep those.
 - **Not built:** the Digital Ads tool's "Add to placement" does not know about
   months; print and other ads are not on the month page; the agent portal
   lists one row per month (no grouping); no report across months.

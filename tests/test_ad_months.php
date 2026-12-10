@@ -414,6 +414,21 @@ ok('a position with one size: that size, whatever the file was called', mkad_siz
 ok('but not when the art has several files', mkad_size_text(['label' => '30 Smith Hill', 'image_orig_name' => 'a.gif'], ['728x90'], false), '30 Smith Hill');
 ok('a position with no sizes: the label as typed', mkad_size_text(['label' => 'Foreground'], [], true), 'Foreground');
 ok('no label, no sizes: the file name', mkad_size_text(['label' => null, 'image_orig_name' => 'x_1920x400.jpg'], [], true), 'x_1920x400.jpg');
+// A size she typed is never printed as another one (2026-12-10: a mobile 800x250 on the Impact read "1920x400" on the paper's page).
+ok('a typed size that is not the position\'s: shown as typed', mkad_size_text(['label' => '800x250', 'image_orig_name' => 'm.jpg'], ['1920x400'], true), '800x250');
+ok('and its 2x', mkad_size_text(['label' => '800x250', 'is_2x' => 1], ['1920x400'], true), '800x250 @ 2x');
+
+// Files with no art record on an ad with ONE piece of art are sizes of that art (2026-12-10).
+$one = [3 => ['id' => 3, 'link' => 'https://monthaus.com/search?utm_source=adn', 'assets' => [['id' => 73, 'label' => '1920x400']]],
+        0 => ['id' => 0, 'link' => null, 'assets' => [['id' => 85, 'label' => '800x250'], ['id' => 60, 'label' => '300x250']]]];
+$fold = mkad_fold_loose($one);
+ok('one piece of art and loose files: one piece of art', array_keys($fold), [3]);
+ok('holding every file, oldest first', array_column($fold[3]['assets'], 'id'), [60, 73, 85]);
+ok('with its own link', $fold[3]['link'], 'https://monthaus.com/search?utm_source=adn');
+$two = $one + [4 => ['id' => 4, 'link' => null, 'assets' => []]];
+ok('two pieces of art: a loose file is not given to either', array_keys(mkad_fold_loose($two)), [3, 0, 4]);
+ok('no loose files: nothing changes', mkad_fold_loose([3 => $one[3]]), [3 => $one[3]]);
+ok('only loose files: they stay one nameless piece of art', array_keys(mkad_fold_loose([0 => $one[0]])), [0]);
 
 echo "\nThe art form's file grid\n";
 $gr = fn(array $rows) => array_map(fn($r) => [$r['label'], $r['asset']['id'] ?? null], $rows);

@@ -596,6 +596,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             // A shared placement: the other agents' copies get it too (Nikki, 2026-10-09).
             if ($conn->insert_id > 0) mk_mirror_asset_add($conn, $cid, (int)$conn->insert_id);
+            // A month ad (its form is not offered here since 2026-12-10): the file is a size of the ad's art, with its link.
+            if (mkad_ready($conn)) mkad_join_loose_art($conn, $cid);
         } elseif ($img) {
             mk_delete_creative_files($img['file'], $img['thumb']);   // not their placement: keep nothing
         }
@@ -5124,6 +5126,9 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
           // ad slot"). $art is that art. An ad that still holds several from before ($_many) lists each as a row.
           $art   = count($ad_files) === 1 && !$ad_files[0]['legacy'] ? $ad_files[0] : null;
           $_many = !$art && $ad_files;
+          // A month ad's art is added, replaced and removed in ONE place, the Advertising page (Nikki, 2026-12-10:
+          // "Where should I upload a new size/new art? Should we just have one place for everything?"). Here it is shown.
+          $_mo_art = !empty($c['_month_ad']) ? 'advertising.php?m=' . rawurlencode((string)$c['ym']) . '#slot-' . (int)$c['id'] : '';
           // The one link on the card: the art's own when it has one (the Digital Ads tool's tagged link), else the ad's.
           $_link = $art && $art['target'] !== '' ? (string)$art['target'] : (string)($c['target_url'] ?? '');
           $_grp  = isset($campaign_status_labels[$c['status']]) ? (string)$c['status'] : 'other';
@@ -5252,7 +5257,11 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
                 if ($lbl !== '' && $lbl !== 'Ad file'): ?> <span class="ad-sublabel"><?= htmlspecialchars($lbl) ?></span><?php endif; ?></span>
               <?php if (!$art): ?>
                 <span class="asset-none">none yet</span>
+                <?php if ($_mo_art !== ''): ?>
+                <a class="btn btn-outline btn-xs" href="<?= htmlspecialchars($_mo_art) ?>"><i class="ti ti-plus"></i> Add art on Advertising</a>
+                <?php else: ?>
                 <button type="button" class="btn btn-outline btn-xs" onclick="toggleInline('edit-camp-<?= $c['id'] ?>')"><i class="ti ti-plus"></i> Add Art</button>
+                <?php endif; ?>
               <?php else: ?>
                 <?php if ($art['url'] !== ''): ?>
                   <a class="btn btn-outline btn-xs" href="<?= htmlspecialchars($art['url']) ?>" target="_blank"><i class="ti ti-external-link"></i> Open</a>
@@ -5264,6 +5273,9 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
                 <?php elseif ($has_creatives): ?>
                   <span class="asset-none">no image for the portal</span>
                 <?php endif; ?>
+                <?php if ($_mo_art !== ''): ?>
+                <a class="btn btn-outline btn-xs" href="<?= htmlspecialchars($_mo_art) ?>"><i class="ti ti-pencil"></i> Edit art on Advertising</a>
+                <?php else: ?>
                 <?php // The exception (Nikki, 2026-11-29): a Run of Site buy is one ad in several sizes. ?>
                 <button type="button" class="btn btn-outline btn-xs" onclick="toggleInline('add-art-<?= $c['id'] ?>')"><i class="ti ti-plus"></i> Add another size</button>
                 <form method="POST" style="margin:0;" onsubmit="return confirm('Remove the art from this ad?')">
@@ -5271,6 +5283,7 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
                   <input type="hidden" name="asset_id" value="<?= (int)$art['id'] ?>">
                   <button type="submit" class="btn-ghost" title="Remove the art"><i class="ti ti-x"></i></button>
                 </form>
+                <?php endif; ?>
               <?php endif; ?>
             </div>
           <?php endif; ?>
@@ -5338,6 +5351,7 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
                               data-copy="<?= htmlspecialchars($af['target']) ?>"><i class="ti ti-copy"></i></button>
                     <?php endif; ?>
 
+                    <?php if ($_mo_art === ''): // a month ad's files are changed on the Advertising page ?>
                     <?php if (!$af['legacy']): ?>
                       <button type="button" class="btn btn-outline btn-xs" title="Edit this art"
                               onclick="toggleInline('edit-asset-<?= $af['id'] ?>')"><i class="ti ti-pencil"></i> Edit</button>
@@ -5352,9 +5366,10 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
                       <?php endif; ?>
                       <button type="submit" class="btn-ghost" title="Remove"><i class="ti ti-x"></i></button>
                     </form>
+                    <?php endif; ?>
                   </div>
 
-                  <?php if (!$af['legacy']): ?>
+                  <?php if (!$af['legacy'] && $_mo_art === ''): ?>
                   <div id="edit-asset-<?= $af['id'] ?>" style="display:none;" class="inline-edit-form">
                     <form method="POST" enctype="multipart/form-data">
                       <input type="hidden" name="_action" value="update_campaign_asset">
@@ -5387,12 +5402,12 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
                   <?php endif; ?>
                 </div>
               <?php endforeach; ?>
-            <div style="margin-top:8px;"><button type="button" class="btn btn-outline btn-xs" onclick="toggleInline('add-art-<?= $c['id'] ?>')"><i class="ti ti-plus"></i> Add another size</button></div>
+            <div style="margin-top:8px;"><?php if ($_mo_art !== ''): ?><a class="btn btn-outline btn-xs" href="<?= htmlspecialchars($_mo_art) ?>"><i class="ti ti-pencil"></i> Edit art on Advertising</a><?php else: ?><button type="button" class="btn btn-outline btn-xs" onclick="toggleInline('add-art-<?= $c['id'] ?>')"><i class="ti ti-plus"></i> Add another size</button><?php endif; ?></div>
           </div>
           <?php if (!empty($is_corp)): ?></details><?php endif; ?>
           <?php endif; ?>
 
-          <?php if (!$_is_mem && ($art || $_many)): // another size of the same ad: its own art and, when it has one, its own link ?>
+          <?php if (!$_is_mem && ($art || $_many) && $_mo_art === ''): // another size of the same ad: its own art and, when it has one, its own link ?>
           <div id="add-art-<?= $c['id'] ?>" style="display:none;" class="inline-edit-form">
             <form method="POST" enctype="multipart/form-data">
               <input type="hidden" name="_action" value="add_campaign_asset">

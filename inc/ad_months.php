@@ -339,7 +339,28 @@ function mkad_slots(mysqli $conn, string $where): array {
     return $slots;
 }
 
-/** The art of month ads: [campaign id => its creatives, each with its assets; files with no creative yet are one nameless creative with id 0]. */
+/**
+ * One ad's art as [creative id => creative with its assets], where 0 holds
+ * the files that have no art record. When the ad has ONE piece of art, those
+ * files are more sizes of it and are shown in it (Nikki, 2026-12-10: a
+ * mobile size added from the account's page drew as a second, linkless piece
+ * of art with a second "Edit art" button, "really confusing"). With several
+ * pieces of art nothing says which one a loose file belongs to, so it stays
+ * apart. Reads only: mkad_join_loose_art() stores it.
+ */
+function mkad_fold_loose(array $set): array {
+    if (!isset($set[0]) || count($set) !== 2) return $set;
+    $loose = $set[0]['assets'] ?? [];
+    unset($set[0]);
+    foreach ($set as $k => $cr) {
+        $all = array_merge($cr['assets'] ?? [], $loose);
+        usort($all, fn($a, $b) => (int)$a['id'] <=> (int)$b['id']);
+        $set[$k]['assets'] = $all;
+    }
+    return $set;
+}
+
+/** The art of month ads: [campaign id => its creatives, each with its assets; files with no creative are one nameless creative with id 0, unless the ad has one piece of art (mkad_fold_loose())]. */
 function mkad_creatives_of(mysqli $conn, array $cids): array {
     if (!$cids) return [];
     $in = implode(',', array_map('intval', $cids));
@@ -356,7 +377,7 @@ function mkad_creatives_of(mysqli $conn, array $cids): array {
         }
         $crs[$cid][$crid]['assets'][] = $a;
     }
-    return array_map('array_values', $crs);
+    return array_map(fn($set) => array_values(mkad_fold_loose($set)), $crs);
 }
 
 // ── One ad shared among agents (2026-12-07) ────────────────────────────────
@@ -697,8 +718,10 @@ function mkad_file_label(array $a, bool $plain = false): string {
 /**
  * A file's size as the paper's page prints it (Nikki, 2026-12-04: a Size
  * column, "970x250", then "970x250 @ 2x"). Its label when that is one of the
- * position's sizes ($sizes, as typed on Buys); else the position's size when
- * it has only one and the art has only this original ($alone); else the
+ * position's sizes ($sizes, as typed on Buys) or is itself a size ("800x250":
+ * a size she typed is never printed as another one, 2026-12-10); else the
+ * position's size when it has only one and the art has only this original
+ * ($alone); else the
  * label as it was typed; else the name the file was uploaded with. Never a
  * size read out of a file name.
  */
@@ -707,6 +730,7 @@ function mkad_size_text(array $a, array $sizes, bool $alone = false): string {
     if ($l === 'Ad file') $l = '';
     $hit = '';
     foreach ($sizes as $s) if ($l !== '' && strcasecmp(trim((string)$s), $l) === 0) { $hit = trim((string)$s); break; }
+    if ($hit === '' && preg_match('/^\d+\s*x\s*\d+$/i', $l)) $hit = $l;
     if ($hit === '' && $alone && count($sizes) === 1) $hit = trim((string)$sizes[0]);
     if ($hit === '') $hit = $l !== '' ? $l : (trim((string)($a['image_orig_name'] ?? '')) !== '' ? (string)$a['image_orig_name'] : 'File');
     return $hit . (!empty($a['is_2x']) ? ' @ 2x' : '');
@@ -933,6 +957,38 @@ function mkad_add_art(mysqli $conn, array $slot, array $buy, int $crid, string $
     }
     mkad_pair_links($conn, (int)$slot['id'], $crid);
     return '';
+}
+
+/**
+ * Store what mkad_fold_loose() shows: on a month ad with ONE piece of art,
+ * the files that have no art record join it, and one with no link of its own
+ * takes the art's (tagged as any file added on the Advertising page is).
+ * Returns how many joined. Called before the Advertising page changes an
+ * ad's art and when the account's page adds a file to a month ad.
+ */
+function mkad_join_loose_art(mysqli $conn, int $cid): int {
+    $r = $conn->query("SELECT * FROM marketing_ad_creatives WHERE campaign_id = {$cid}");
+    $crs = $r ? $r->fetch_all(MYSQLI_ASSOC) : [];
+    if (count($crs) !== 1) return 0;
+    $cr = $crs[0]; $crid = (int)$cr['id'];
+    $r = $conn->query("SELECT a.* FROM marketing_campaign_assets a LEFT JOIN marketing_ad_creatives cr ON cr.id = a.creative_id AND cr.campaign_id = a.campaign_id
+                        WHERE a.campaign_id = {$cid} AND cr.id IS NULL ORDER BY a.id");
+    $loose = $r ? $r->fetch_all(MYSQLI_ASSOC) : [];
+    if (!$loose) return 0;
+    $r = $conn->query("SELECT c.platform, c.name, b.name AS pos FROM marketing_campaigns c JOIN marketing_ad_buys b ON b.id = c.buy_id WHERE c.id = {$cid}");
+    $ad = $r ? $r->fetch_assoc() : null;
+    if (!$ad) return 0;
+    $link = trim((string)($cr['link'] ?? ''));
+    foreach ($loose as $a) {
+        $set = ['creative_id' => $crid];
+        if (trim((string)($a['target_url'] ?? '')) === '' && $link !== '') {
+            $size = trim((string)($a['label'] ?? ''));
+            $url  = mkad_art_link($link, (string)$ad['platform'], $size !== '' && $size !== 'Ad file' ? $size : (string)$ad['pos'], (string)$ad['name']);
+            if ($url !== '' && strlen($url) <= 500) $set['target_url'] = $url;
+        }
+        mkad_update($conn, 'marketing_campaign_assets', (int)$a['id'], $set);
+    }
+    return count($loose);
 }
 
 /** Files on month ad $cid that belong to no creative (the Digital Ads tool's Add to placement, or an ad moved here) become one creative. Returns its id, or 0 when there were none. */

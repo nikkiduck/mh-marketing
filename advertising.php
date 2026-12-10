@@ -227,6 +227,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $replace = isset($_POST['replace']);
             $from    = null; $kept = 0; $gone = 0;
             $conn->begin_transaction();
+            mkad_join_loose_art($conn, $cid);                  // a file with no art record stays with the art it was shown in
             if ($replace) {
                 $from = $date_in($p('from'), $slot);
                 if ($from === null) { $conn->rollback(); $flash(false, 'Choose the day the new art starts, inside ' . mkad_month_label((string)$slot['ym']) . '.', $here); }
@@ -258,6 +259,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($action === 'cr_set' || $action === 'cr_del') {
             $crid = (int)$p('crid');
             $conn->begin_transaction();
+            mkad_join_loose_art($conn, $cid);                                      // on an ad with one piece of art, they are its sizes
             if ($crid === 0) $crid = mkad_adopt_loose_art($conn, $cid);            // files that had no creative yet
             $slot = mkad_slots($conn, "c.id = {$cid}")[$cid];
             $cr = null;
