@@ -4754,6 +4754,13 @@ licensed track cannot be baked in; it is added in Instagram.
   twice, on purpose:** ffmpeg makes it in the export, CSS animation plays it
   in the preview (`video_preview_html()`, one page that loops); both read
   those two functions, so change the numbers there and nowhere else.
+  **The preview must stay light enough for a phone** (2026-12-10): a slide
+  or text off screen is `visibility:hidden` in its keyframes, not only
+  `opacity:0`, and the page draws itself at its frame's width (`vfit()`
+  sets `zoom`; the frame is the stage's size, never 1080 wide and shrunk by
+  a transform). Without both a ten-slide video took about 1 GB and closed
+  the page on an iPhone; with them about 150 MB. `vz()`, `vspare()` and the
+  form still count in 1080 x 1920.
 - `inc/video_export.php` (standalone): `video_build()`. **It was built for a box with under
   1 GB and no swap, and that shapes it** (the server is the 4 GB Lightsail
   plan since 2026-11-26, still no swap: an uncapped test encode that day

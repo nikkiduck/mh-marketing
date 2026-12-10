@@ -298,8 +298,7 @@ $vd_kind0 = in_array($vd_kind ?? '', ['mine', 'clip'], true) ? $vd_kind : ($vd_l
   let gridFor = null;   // what the photo grid shows: 'mine', or 'l:' + a listing's id
 
   // ── The preview ──
-  function scale() { frame.style.transform = 'scale(' + (stage.clientWidth / 1080) + ')'; }
-  new ResizeObserver(scale).observe(stage);
+  // The frame is the stage's own size: the preview page fits itself to it (vfit() in video_preview_html()).
   function show(which) {
     const r = which === 'result';
     frame.hidden = r; result.hidden = !r;
@@ -923,7 +922,6 @@ $vd_kind0 = in_array($vd_kind ?? '', ['mine', 'clip'], true) ? $vd_kind : ($vd_l
          : lost > 0 ? (lost === 1 ? 'One photo is' : lost + ' photos are') + ' no longer there and ' + (lost === 1 ? 'was' : 'were') + ' left out. Everything else is as it was saved.' : '';
   }
 
-  scale();
   if (OPEN) restore(OPEN.data).then(note => {
     // Opened to edit: saved over. Replicated: a new video from the first time it is saved or made; the one copied is not touched.
     savedId = COPY ? '' : OPEN.id;

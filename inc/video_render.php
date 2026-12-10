@@ -468,11 +468,15 @@ function video_preview_html(array $v, ?string $base = null, string $clip_url = '
     $total = $T['total']; $secs = round($total / VIDEO_FPS, 3);
     $pct = fn(float $frame) => rtrim(rtrim(number_format(max(0, min(100, $frame / $total * 100)), 3, '.', ''), '0'), '.') . '%';
     $css = ''; $html = '';
+    $off = 'opacity:0;visibility:hidden'; $on = 'opacity:1;visibility:visible';
     foreach ($T['segs'] as $n => $s) {
         $a = $s['start']; $b = $s['start'] + $s['frames'];
         // Seen: nothing before its start, fully there after the cross-fade, gone the moment the next one has covered it.
-        $css .= "@keyframes s{$n}{0%{opacity:0}" . ($a > 0 ? $pct($a) . "{opacity:0}" . $pct($a + VIDEO_XF) . "{opacity:1}" : "0.001%{opacity:1}")
-              . $pct($b) . "{opacity:1}" . ($b < $total ? $pct($b + 0.05) . "{opacity:0}" : '') . "100%{opacity:" . ($b < $total ? 0 : 1) . "}}";
+        // $off / $on: a slide or layer that is not on screen is HIDDEN, not only see-through. A see-through one still keeps its
+        // whole picture in memory, and with ten slides and their texts that was about 1 GB, which closes the page on a phone
+        // (Nikki, 2026-12-10: "Can't open this page" opening a saved video on her iPhone).
+        $css .= "@keyframes s{$n}{0%{{$off}}" . ($a > 0 ? $pct($a) . "{{$off}}" . $pct($a + VIDEO_XF) . "{{$on}}" : "0.001%{{$on}}")
+              . $pct($b) . "{{$on}}" . ($b < $total ? $pct($b + 0.05) . "{{$off}}" : '') . "100%{" . ($b < $total ? $off : $on) . "}}";
         $css .= ".s{$n}{animation:s{$n} {$secs}s linear infinite}";
         if ($s['type'] === 'photo') {
             foreach ([true, false] as $wide) {
@@ -502,8 +506,8 @@ function video_preview_html(array $v, ?string $base = null, string $clip_url = '
     foreach (video_layers($v) as $key) {
         [$in, $out] = $T['layers'][$key];
         $f = VIDEO_FADE * VIDEO_FPS; $a = $in * VIDEO_FPS;
-        $css .= "@keyframes l-{$key}{0%{opacity:0}" . $pct($a) . "{opacity:0}" . $pct($a + $f) . "{opacity:1}"
-              . ($out !== null ? $pct($out * VIDEO_FPS) . "{opacity:1}" . $pct($out * VIDEO_FPS + $f) . "{opacity:0}100%{opacity:0}" : "100%{opacity:1}") . "}";
+        $css .= "@keyframes l-{$key}{0%{{$off}}" . $pct($a) . "{{$off}}" . $pct($a + $f) . "{{$on}}"
+              . ($out !== null ? $pct($out * VIDEO_FPS) . "{{$on}}" . $pct($out * VIDEO_FPS + $f) . "{{$off}}100%{{$off}}" : "100%{{$on}}") . "}";
         $css .= ".l-{$key}{animation:l-{$key} {$secs}s linear infinite}";
         $html .= '<div class="lay l-' . $key . '">' . video_layer_html($v, $key, $base, false) . '</div>';
     }
@@ -521,7 +525,10 @@ function video_preview_html(array $v, ?string $base = null, string $clip_url = '
          // (on load, and again from the form while the zoom is dragged or the photo is moved). vspare(): the px of the photo out of the
          // frame across and down, what a drag has to move it by. vseek(): every animation put at t ms of the video, playing or held
          // there. vnow(): where the video is, in ms.
+         // vfit(): the page is drawn at the size it is shown (its frame's width), not at 1080 wide and shrunk by the page around it:
+         // a tenth of the memory on a phone. Everything below still counts in the video's own 1080 x 1920.
          . '<script>var W=' . $W . ',H=' . $H . ';'
+         . 'function vfit(){document.documentElement.style.zoom=(window.innerWidth||W)/W}vfit();addEventListener("resize",vfit);addEventListener("load",vfit);'
          . 'function vz(m,z,first,fx,fy){if(fx==null)fx=+m.dataset.fx;else m.dataset.fx=fx;if(fy==null)fy=+m.dataset.fy;else m.dataset.fy=fy;m.dataset.z=z;'
          . 'var r=m.naturalWidth/m.naturalHeight,s=r*H-W,wc=Math.min(r*z,2)*H,c=wc-W;'
          . 'm.style.setProperty("--z",z);m.style.setProperty("--fx",(fx*100)+"%");m.style.setProperty("--fy",(fy*100)+"%");'

@@ -117,7 +117,7 @@ function video_page_css(): string {
     }
     .vd-stage { position:relative; width:100%; max-width:340px; margin:0 auto; aspect-ratio:9 / 16; overflow:hidden; border-radius:14px; background:#14181e; }
     .vd-stage iframe, .vd-stage video { position:absolute; left:0; top:0; border:0; }
-    .vd-stage iframe { width:1080px; height:1920px; transform-origin:0 0; pointer-events:none; background:#14181e; }
+    .vd-stage iframe { width:100%; height:100%; pointer-events:none; background:#14181e; }
     .vd-stage video { width:100%; height:100%; background:#000; }
     /* A photo is moved by dragging the preview, or its thumbnail in its row. */
     .vd-stage { cursor:grab; user-select:none; -webkit-user-select:none; }
