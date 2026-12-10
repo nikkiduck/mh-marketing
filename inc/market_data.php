@@ -342,7 +342,8 @@ function market_card_key(string $want, array $data = []): string {
 }
 
 /** The two looks, as the Instagram posts have them. */
-function market_card_themes(): array { return ['dark' => 'Dark', 'light' => 'Light']; }
+/** Dark only, like social_themes() (Nikki, 2026-12-10). */
+function market_card_themes(): array { return ['dark' => 'Dark']; }
 
 /** The two sizes: a 4:5 post (Instagram portrait, 1080 x 1350) and a 9:16 story (1080 x 1920). */
 function market_card_formats(): array { return ['post' => 'Post · 4:5', 'story' => 'Story · 9:16']; }

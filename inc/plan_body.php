@@ -239,12 +239,6 @@ if ($pk_portal) $default_badge = $default_layout === 'center' ? 'center' : 'bott
           <?php endforeach; ?>
         </div>
         <?php endif; ?>
-        <div class="sp-look">
-          <span class="sp-look-l">Look</span>
-          <?php foreach ($themes as $k => $t): ?>
-          <label class="sp-pillopt"><input type="radio" name="theme" value="<?= $e($k) ?>"<?= $k === 'dark' ? ' checked' : '' ?>><span><?= $e($t) ?></span></label>
-          <?php endforeach; ?>
-        </div>
       </section>
 
       <section class="sp-step">
@@ -703,7 +697,7 @@ if ($pk_portal) $default_badge = $default_layout === 'center' ? 'center' : 'bott
 
   // ── The logo sliders: show each value; the text shadow follows the look (35 on dark, 0 on light) until it is moved. ──
   function showRange(r) { const o = r.parentElement.querySelector('output'); if (o) o.textContent = r.name === 'logo_scale' ? r.value + '%' : (/^(hook_size|call_size|badge_size)$/.test(r.name) ? r.value + 'px' : r.value); }
-  function syncShadowDefault() { const r = f('text_shadow'); if (!r.dataset.touched) { r.value = f('theme').value === 'light' ? 0 : 35; showRange(r); } }
+  function syncShadowDefault() { const r = f('text_shadow'); if (!r.dataset.touched) { r.value = 35; showRange(r); } }
   // The Broker Feature's text sizes (hook, call line, badge) start from the size's defaults and keep them until moved.
   function syncTextSizes() {
     if (KIND !== 'broker') return;
@@ -987,7 +981,6 @@ if ($pk_portal) $default_badge = $default_layout === 'center' ? 'center' : 'bott
     if (n === 'set' || n === 'endcard' || n === 'logo' || n === 'logo_kind') syncSet();
     if (n === 'label') syncLayout();
     if (n === 'photo') { if (setOn()) { frames = [e.target.value].concat(frames.filter(id => id !== e.target.value)).slice(0, MAX_FRAMES); syncSet(); } if (KIND !== 'broker') framerSet(e.target.dataset.large, e.target.value); else bdSet(e.target.value === 'none' ? '' : e.target.dataset.large); }
-    if (n === 'theme') syncShadowDefault();
     if (['logo_scale', 'logo_dx', 'logo_dy', 'text_shadow', 'logo_shadow', 'backdrop_veil', 'hook_size', 'call_size', 'badge_size'].includes(n)) { showRange(e.target); e.target.dataset.touched = '1'; }
     if (n === 'zoom') { framerApply(); framingStore(); }
     if (n === 'bd_zoom') bdApply();

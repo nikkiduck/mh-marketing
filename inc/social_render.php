@@ -179,9 +179,10 @@ function social_marks(): array {
     return ['triangle' => 'Triangle', 'mmark' => 'M mark', 'none' => 'None'];
 }
 
-/** The two looks. */
+/** The looks on offer: dark only (Nikki, 2026-12-10: "remove the light option on all templates"). The
+ *  builders have no Look row, and a design saved as light is drawn dark. */
 function social_themes(): array {
-    return ['dark' => 'Dark', 'light' => 'Light'];
+    return ['dark' => 'Dark'];
 }
 
 /**

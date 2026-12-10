@@ -155,12 +155,6 @@ foreach ($defs as $k => $d) if (!empty($d['photo']) && isset($stock[$d['photo']]
           <?php endforeach; ?>
         </div>
         <div class="sp-look">
-          <span class="sp-look-l">Look</span>
-          <?php foreach (market_card_themes() as $k => $t): ?>
-          <label class="sp-pillopt"><input type="radio" name="theme" value="<?= $e($k) ?>"<?= $k === 'dark' ? ' checked' : '' ?>><span><?= $e($t) ?></span></label>
-          <?php endforeach; ?>
-        </div>
-        <div class="sp-look">
           <span class="sp-look-l">Watermark</span>
           <?php foreach (social_marks() as $k => $t): ?>
           <label class="sp-pillopt"><input type="radio" name="mark" value="<?= $e($k) ?>"<?= $k === 'triangle' ? ' checked' : '' ?>><span><?= $e($t) ?></span></label>

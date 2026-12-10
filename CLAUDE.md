@@ -3241,7 +3241,9 @@ Instagram-ready PNGs (1080 x 1440) of an agent's own listings: template
 sit over a fade at the bottom, two lines; the split family, Featured
 Listing and Open House with a text block below the photo, is kept in
 social_templates() but `offered => false` since 2026-10-12, Nikki) and
-look (dark, light), listing (a dropdown), photo (the listing's from
+look (dark only since 2026-12-10, Nikki: "remove the light option on all templates": no Look row on any
+builder, admin or agent; `social_themes()` and `market_card_themes()` list Dark alone, so a design saved as
+light is drawn dark; the renderers keep their light colors unused), listing (a dropdown), photo (the listing's from
 the site, or the agent's own upload) framed by drag + zoom, words (a
 Headline and Text 1 to 4, each in a style: Small Caps (was Small Caps Gold), Large Serif,
 Light, Italic Serif, Plain; a blank line takes no room), a label on the

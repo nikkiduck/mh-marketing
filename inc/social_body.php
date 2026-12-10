@@ -59,12 +59,6 @@ if (!$sp_general && $listings) {
         </label>
         <?php endif; ?>
         <div class="sp-look">
-          <span class="sp-look-l">Look</span>
-          <?php foreach ($themes as $k => $t): ?>
-          <label class="sp-pillopt"><input type="radio" name="theme" value="<?= ph($k) ?>"<?= $k === 'dark' ? ' checked' : '' ?>><span><?= ph($t) ?></span></label>
-          <?php endforeach; ?>
-        </div>
-        <div class="sp-look">
           <span class="sp-look-l">Watermark</span>
           <?php foreach (social_marks() as $k => $t): ?>
           <label class="sp-pillopt"><input type="radio" name="mark" value="<?= ph($k) ?>"<?= $k === 'triangle' ? ' checked' : '' ?>><span><?= ph($t) ?></span></label>
