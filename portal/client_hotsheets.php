@@ -46,6 +46,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $_SESSION['pt_chs_flash'] = ['err', 'A Hot Sheet belongs to one agent.'];
     } elseif ($action === 'save') {
         $f = chs_read_form($_POST);
+        $fc = chs_call(['facets' => 1], null, 12);
+        if (!isset($fc['error'])) $f['query'] = chs_narrow_towns($f['query'], chs_tree($fc, mk_areas()));
         $id = (int)($_POST['id'] ?? 0);
         $r = chs_call([], ['action' => 'save', 'agent' => $slug, 'id' => $id, 'name' => $f['name'], 'mode' => $f['mode'], 'query' => $f['query'], 'by' => $by]);
         if (isset($r['error'])) {
@@ -244,42 +246,52 @@ portal_header($ctx, 'Client Hot Sheets', 'clienths');
           <label><input type="radio" name="mode" value="rental" <?= $form['mode'] === 'rental' ? 'checked' : '' ?>><span>For rent</span></label>
         </div>
 
-        <h3 class="pt-h3">Towns</h3>
-        <?php foreach (mk_areas() as $a): $keys = array_column($a['towns'], 'key'); ?>
-        <details class="chs-group" <?= $open($keys, 'town') ? 'open' : '' ?>>
+        <h3 class="pt-h3">Location</h3>
+        <?php
+        $tree = chs_tree($facets, mk_areas());
+        $shown = [];
+        $sub = function (array $list, string $town) use ($has, &$shown) {
+            foreach ($list as $x) { $shown[$x['value']] = true; ?>
+            <label><input type="checkbox" name="loc[]" value="<?= ph($x['value']) ?>" <?= $town !== '' ? 'data-town="' . ph($town) . '"' : '' ?> <?= $has('loc', $x['value']) ? 'checked' : '' ?>> <?= ph($x['label']) ?> <small><?= number_format($x['n']) ?></small></label>
+            <?php }
+        };
+        foreach (mk_areas() as $a):
+            $vals = array_column($tree['other'][$a['key']] ?? [], 'value');
+            foreach ($a['towns'] as $t) $vals = array_merge($vals, array_column($tree['subs'][$t['key']] ?? [], 'value')); ?>
+        <details class="chs-group" <?= $open(array_column($a['towns'], 'key'), 'town') || $open($vals, 'loc') ? 'open' : '' ?>>
           <summary><?= ph($a['area']) ?> <span class="chs-n"></span></summary>
-          <div class="chs-ticks">
-            <?php foreach ($a['towns'] as $t): ?>
-            <label><input type="checkbox" name="town[]" value="<?= ph($t['key']) ?>" <?= $has('town', (string)$t['key']) ? 'checked' : '' ?>> <?= ph($t['label']) ?></label>
-            <?php endforeach; ?>
-          </div>
-        </details>
-        <?php endforeach; ?>
-
-        <?php if (!empty($facets['areas'])): ?>
-        <h3 class="pt-h3">MLS areas</h3>
-        <?php foreach ($facets['areas'] as $b):
-            $vals = [];
-            foreach ($b['majors'] as $mj) { $vals[] = $mj['value']; foreach ($mj['minors'] as $mn) $vals[] = $mn['value']; } ?>
-        <details class="chs-group" <?= $open($vals, 'loc') ? 'open' : '' ?>>
-          <summary><?= ph($b['label']) ?> <span class="chs-n"></span></summary>
-          <div class="chs-areas">
-            <?php foreach ($b['majors'] as $mj): ?>
-            <div class="chs-area">
-              <label class="chs-major"><input type="checkbox" name="loc[]" value="<?= ph($mj['value']) ?>" <?= $has('loc', (string)$mj['value']) ? 'checked' : '' ?>> <?= ph($mj['label']) ?> <small><?= number_format((int)$mj['n']) ?></small></label>
-              <?php if ($mj['minors']): ?>
-              <div class="chs-ticks chs-minors">
-                <?php foreach ($mj['minors'] as $mn): ?>
-                <label><input type="checkbox" name="loc[]" value="<?= ph($mn['value']) ?>" <?= $has('loc', (string)$mn['value']) ? 'checked' : '' ?>> <?= ph($mn['label']) ?> <small><?= number_format((int)$mn['n']) ?></small></label>
-                <?php endforeach; ?>
-              </div>
+          <div class="chs-towns">
+            <?php foreach ($a['towns'] as $t): $subs = $tree['subs'][$t['key']] ?? []; ?>
+            <div class="chs-town">
+              <label class="chs-major"><input type="checkbox" name="town[]" value="<?= ph($t['key']) ?>" <?= $has('town', (string)$t['key']) ? 'checked' : '' ?>> <?= ph($t['label']) ?></label>
+              <?php if ($subs): ?>
+              <details class="chs-sub" <?= $open(array_column($subs, 'value'), 'loc') ? 'open' : '' ?>>
+                <summary>Sub-areas <span class="chs-n"></span></summary>
+                <div class="chs-ticks chs-minors"><?php $sub($subs, (string)$t['key']); ?></div>
+              </details>
               <?php endif; ?>
             </div>
             <?php endforeach; ?>
+            <?php if (!empty($tree['other'][$a['key']])): ?>
+            <div class="chs-town">
+              <details class="chs-sub" <?= $open(array_column($tree['other'][$a['key']], 'value'), 'loc') ? 'open' : '' ?>>
+                <summary>Other sub-areas <span class="chs-n"></span></summary>
+                <div class="chs-ticks chs-minors"><?php $sub($tree['other'][$a['key']], ''); ?></div>
+              </details>
+            </div>
+            <?php endif; ?>
           </div>
         </details>
         <?php endforeach; ?>
+        <?php if ($tree['loose']): ?>
+        <details class="chs-group" <?= $open(array_column($tree['loose'], 'value'), 'loc') ? 'open' : '' ?>>
+          <summary>Other sub-areas <span class="chs-n"></span></summary>
+          <div class="chs-ticks"><?php $sub($tree['loose'], ''); ?></div>
+        </details>
         <?php endif; ?>
+        <?php foreach ((array)($q['loc'] ?? []) as $L): if (!isset($shown[(string)$L])): /* a place saved earlier that the list no longer offers: kept */ ?>
+        <input type="hidden" name="loc[]" value="<?= ph((string)$L) ?>">
+        <?php endif; endforeach; ?>
 
         <h3 class="pt-h3">Property type</h3>
         <div class="chs-ticks chs-open">
@@ -336,7 +348,7 @@ portal_header($ctx, 'Client Hot Sheets', 'clienths');
 
   // How many are ticked inside each closed-up group, and which kinds a rental can be
   function tidy() {
-    form.querySelectorAll('.chs-group').forEach(g => {
+    form.querySelectorAll('.chs-group, .chs-sub').forEach(g => {
       const n = g.querySelectorAll('input:checked').length;
       g.querySelector('.chs-n').textContent = n ? n + ' chosen' : '';
     });
@@ -367,6 +379,17 @@ portal_header($ctx, 'Client Hot Sheets', 'clienths');
     }
   }
   const later = () => { tidy(); clearTimeout(timer); timer = setTimeout(preview, 350); };
+  // A town or its sub-areas, not both: together they would find the whole town
+  form.addEventListener('change', e => {
+    const t = e.target;
+    if (!t.checked || t.type !== 'checkbox') return;
+    if (t.name === 'loc[]' && t.dataset.town) {
+      const town = form.querySelector('input[name="town[]"][value="' + t.dataset.town + '"]');
+      if (town) town.checked = false;
+    } else if (t.name === 'town[]') {
+      form.querySelectorAll('input[name="loc[]"][data-town="' + t.value + '"]').forEach(i => { i.checked = false; });
+    }
+  });
   form.addEventListener('change', later);
   form.addEventListener('input', e => { if (e.target.type === 'text' && e.target.name !== 'name') later(); });
   tidy(); preview();

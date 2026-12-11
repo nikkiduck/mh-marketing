@@ -39,6 +39,12 @@
 .chs-area { padding: 6px 0; border-top: 1px solid var(--line); }
 .chs-form .chs-major { font-weight: 500; }
 .chs-minors { padding: 0 0 6px 30px; }
+.chs-towns { padding: 0 16px 10px; }
+.chs-town { padding: 4px 0; border-top: 1px solid var(--line); }
+.chs-sub { margin: 0 0 4px 30px; }
+.chs-sub summary { cursor: pointer; padding: 2px 0 6px; font-size: 14px; font-weight: 400; color: var(--muted); }
+.chs-sub .chs-n { color: var(--gold-deep); margin-left: 6px; }
+.chs-sub .chs-minors { padding: 0 0 8px; }
 .chs-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .chs-pair label { margin-bottom: 8px; }
 

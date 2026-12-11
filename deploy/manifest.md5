@@ -18,7 +18,7 @@ ff7f6a7531ce72989e7644e90d1e0e87  api/pipeline_webhook.php
 0bc6fc8e19aa1e0ab5ee419c5ea68b7a  api/roster.php
 e7696b4c0f1fc78d519667c874f05858  api/whats_new.php
 aecf51ef4648648b5ab6d624b4fc662d  approvals.php
-b357111df93a34c5d76c1364318cf9ec  assets/css/client-hotsheets.css
+e380c22ff348c153d03eb41fe1f91c12  assets/css/client-hotsheets.css
 24ba7edcace4e458d8ea5b50303f629e  assets/css/elevation-print.css
 e21f7ff6086fdea2b3fec475c3bf1a73  assets/css/elevation.css
 53018e7d9820b6f905912f7b852221ee  assets/css/flyer.css
@@ -76,7 +76,7 @@ a02be204b2121f182e854f574914e8f7  inc/approvals.php
 5d342fa9a131350b281e46f52aa5480c  inc/brand_embed.php
 1146dc1070d51e9918bfa7581a8611c5  inc/campaign_share.php
 ed63e93008d91724efd27d9a7df2b035  inc/captions.php
-4f85a38311a378d06c719cb175ac2247  inc/client_hotsheets.php
+1ce7589135faa6ef57c7b09bfb0c9a9f  inc/client_hotsheets.php
 8c8c22043e9d5061639d41f99d998bb3  inc/collateral_shipping.php
 bf54ad01ab31ebadc47fdcbe7d6b56c9  inc/config.php
 42f96ef23c73d8f4258d2a1c072e94e7  inc/creatives.php
@@ -157,7 +157,7 @@ ae1350ef545c96eedcfc0a2ec35a671c  portal/advertising.php
 599716edc3a58f6759dc93e0e12fb5cb  portal/brand.php
 75944e2d3fcdebd213ccfd29d150b974  portal/brand_guidelines.php
 c30ccf40a1411cf123044bdef01339b0  portal/business_cards.php
-265ad7e4cd6bdb6bc6db8266196dc8ea  portal/client_hotsheets.php
+c016aaed1280e1a39f12bc75320f6577  portal/client_hotsheets.php
 e0974d3eb7f56a6492365b490257d78f  portal/client_hotsheets_email.php
 ce50c3110383e4d7138d78d8602a33d2  portal/client_hotsheets_preview.php
 cb04b8cf47f037cbd2b55793d85d7c73  portal/contact.php

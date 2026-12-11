@@ -2665,6 +2665,15 @@ no table.
   3 to 5). The Internal Hot Sheets above are a different thing and did not
   change.
 
+**Location is one picker (2026-12-11):** the Communities areas, each shut
+until opened; inside, each town with a tick and, under it, "Sub-areas": the
+boards' own areas whose listings are mostly in that town (the site's facets
+say which town; `chs_tree()` in inc/client_hotsheets.php). An area with the
+town's own name is not listed again. A town and one of its sub-areas are
+never saved together (the sub-areas win: the form unticks, and
+`chs_narrow_towns()` drops the town on save), because any one place may
+match and the town would bring everything back.
+
 **The email side (stage 3, 2026-12-11):** each sheet's card has an Email
 block: the people it goes to (up to ten; name, email, last sent, clicks,
 Remove), an add form with the tick "They asked to receive this from me",

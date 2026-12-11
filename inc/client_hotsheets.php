@@ -92,6 +92,54 @@ function chs_read_form(array $p): array {
     ];
 }
 
+/**
+ * The Location picker: each board's areas (the site's facets, each with the
+ * town most of its listings are in) placed under the Communities towns.
+ * ['subs' => [town key => [[value, label, n]]], 'other' => [area key => [...]],
+ *  'loose' => [...]]. An area with two or more parts is listed as its parts;
+ * an area with the town's own name is the town, so it is not listed again.
+ */
+function chs_tree(array $facets, array $areas): array {
+    $town_label = []; $area_ok = [];
+    foreach ($areas as $a) { $area_ok[$a['key']] = true; foreach ($a['towns'] as $t) $town_label[$t['key']] = $t['label']; }
+    $tree = ['subs' => [], 'other' => [], 'loose' => []];
+    $put = function (array &$list, array $x) { $list[(string)$x['value']] = ['value' => (string)$x['value'], 'label' => (string)$x['label'], 'n' => (int)($x['n'] ?? 0) + (int)($list[(string)$x['value']]['n'] ?? 0)]; };
+    foreach ((array)($facets['areas'] ?? []) as $b) {
+        foreach ((array)($b['majors'] ?? []) as $mj) {
+            $town = (string)($mj['town'] ?? ''); $area = (string)($mj['area'] ?? '');
+            $minors = (array)($mj['minors'] ?? []);
+            if ($town !== '' && isset($town_label[$town])) {
+                if (!isset($tree['subs'][$town])) $tree['subs'][$town] = [];
+                $list = &$tree['subs'][$town];
+                $same = strcasecmp(trim((string)$mj['label']), $town_label[$town]) === 0;
+            } elseif ($area !== '' && isset($area_ok[$area])) {
+                if (!isset($tree['other'][$area])) $tree['other'][$area] = [];
+                $list = &$tree['other'][$area]; $same = false;
+            } else { $list = &$tree['loose']; $same = false; }
+            if (count($minors) >= 2) foreach ($minors as $mn) $put($list, $mn);
+            elseif (!$same) $put($list, $mj);
+            unset($list);
+        }
+    }
+    foreach ($tree['subs'] as $k => $l) if (!$l) unset($tree['subs'][$k]);
+    return $tree;
+}
+
+/**
+ * A town and one of its sub-areas ticked together would find the whole town
+ * (any one place may match), so the sub-areas win: the town is dropped.
+ */
+function chs_narrow_towns(array $query, array $tree): array {
+    $locs = array_flip(array_map('strval', (array)($query['loc'] ?? [])));
+    if (!$locs || empty($query['town'])) return $query;
+    $query['town'] = array_values(array_filter((array)$query['town'], function ($k) use ($tree, $locs) {
+        foreach ($tree['subs'][$k] ?? [] as $s) if (isset($locs[$s['value']])) return false;
+        return true;
+    }));
+    if (!$query['town']) unset($query['town']);
+    return $query;
+}
+
 /** "Dec 10" or "Dec 10, 2025" from the site's UTC stamp, in Mountain time. */
 function chs_day(?string $utc): string {
     if (!$utc) return '';
