@@ -136,7 +136,7 @@ portal_header($ctx, 'Client Hot Sheets', 'clienths');
         <h3 class="pt-card-h"><?= ph($s['name']) ?></h3>
         <span class="chs-top-r">
           <span class="pt-status <?= $on ? '' : 'off' ?>"><?= $on ? 'On' : 'Paused' ?></span>
-          <a class="pt-btn chs-edit" href="<?= ph(portal_url($ctx, '/portal/client_hotsheets.php', ['edit' => (int)$s['id']])) ?>#form">Edit</a>
+          <a class="pt-btn main chs-edit" href="<?= ph(portal_url($ctx, '/portal/client_hotsheets.php', ['edit' => (int)$s['id']])) ?>#form">Edit</a>
         </span>
       </div>
       <p class="chs-sum"><?= ph($s['summary']) ?></p>
