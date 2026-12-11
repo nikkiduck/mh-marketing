@@ -69,6 +69,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $r = chs_call([], ['action' => 'recipient_add', 'agent' => $slug, 'id' => $id, 'email' => trim((string)($_POST['email'] ?? '')), 'name' => trim((string)($_POST['rname'] ?? '')), 'by' => $by], 30);
             $_SESSION['pt_chs_flash'] = isset($r['error']) ? ['err', (string)$r['error']] : ['ok', 'Added.' . (!empty($r['in_fub']) ? ' They are in your Follow Up Boss.' : '')];
         }
+    } elseif ($action === 'recipient_me') {
+        // The "Me" tick: the agent gets their own Hot Sheet. The website uses the agent's own address.
+        $on = !empty($_POST['on']);
+        $r = chs_call([], ['action' => $on ? 'recipient_add' : 'recipient_remove', 'agent' => $slug, 'id' => (int)($_POST['id'] ?? 0), 'me' => true, 'by' => $by], 30);
+        $_SESSION['pt_chs_flash'] = isset($r['error']) ? ['err', (string)$r['error']] : ['ok', $on ? 'Added.' : 'Taken off.'];
     } elseif ($action === 'recipient_remove') {
         $r = chs_call([], ['action' => 'recipient_remove', 'agent' => $slug, 'id' => (int)($_POST['id'] ?? 0), 'recipient' => (int)($_POST['recipient'] ?? 0)]);
         $_SESSION['pt_chs_flash'] = isset($r['error']) ? ['err', (string)$r['error']] : ['ok', 'Taken off.'];
@@ -92,11 +97,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $flash = $_SESSION['pt_chs_flash'] ?? null;
 unset($_SESSION['pt_chs_flash']);
 
-$sheets = []; $load_err = ''; $email_ready = false; $max_rcpt = 10;
+$sheets = []; $load_err = ''; $email_ready = false; $max_rcpt = 10; $my_email = '';
 if ($slug !== '' && !$team) {
     $r = chs_call(['agent' => $slug]);
     if (isset($r['error'])) $load_err = $r['error'] === 'agent not found' ? 'This agent is not on the website yet, so there is no page to put a Hot Sheet on.' : (string)$r['error'];
-    else { $sheets = (array)($r['sheets'] ?? []); $email_ready = !empty($r['email_ready']); $max_rcpt = (int)($r['max_recipients'] ?? 10); }
+    else { $sheets = (array)($r['sheets'] ?? []); $email_ready = !empty($r['email_ready']); $my_email = strtolower(trim((string)($r['agent']['email'] ?? ''))); $max_rcpt = (int)($r['max_recipients'] ?? 10); }
 }
 $facets = chs_call(['facets' => 1], null, 12);
 if (isset($facets['error'])) $facets = ['kinds' => [], 'statuses' => [], 'areas' => []];
@@ -157,11 +162,20 @@ portal_header($ctx, 'Client Hot Sheets', 'clienths');
         <a class="pt-btn quiet" href="<?= ph($s['url']) ?>" target="_blank" rel="noopener">View page</a>
       </div>
       <?php if ($email_ready):
-          $people = (array)($s['recipients'] ?? []);
-          $active = array_values(array_filter($people, fn($p) => ($p['status'] ?? '') === 'active'));
+          $all = (array)($s['recipients'] ?? []);
+          $active = array_values(array_filter($all, fn($p) => ($p['status'] ?? '') === 'active'));
+          $is_me = fn($p) => $my_email !== '' && strtolower((string)($p['email'] ?? '')) === $my_email;
+          $me_on = (bool)array_filter($active, $is_me);
+          $people = array_values(array_filter($all, fn($p) => !$is_me($p)));   // "Me" is the tick, not a row
           $csrf = '<input type="hidden" name="csrf_token" value="' . ph($_SESSION['csrf_token']) . '"><input type="hidden" name="id" value="' . (int)$s['id'] . '">'; ?>
       <div class="chs-email">
-        <h4 class="chs-email-h">Email</h4>
+        <h4 class="chs-email-h">Recipients</h4>
+        <?php if ($my_email !== '' && ($me_on || count($active) < $max_rcpt)): ?>
+        <form method="post" action="<?= ph($self) ?>" class="chs-me">
+          <?= $csrf ?><input type="hidden" name="action" value="recipient_me">
+          <label><input type="checkbox" name="on" value="1" <?= $me_on ? 'checked' : '' ?> onchange="this.form.submit()"> Me <small><?= ph($my_email) ?></small></label>
+        </form>
+        <?php endif; ?>
         <?php if ($people): ?>
         <table class="chs-people">
           <thead><tr><th>Name</th><th>Email</th><th>Last sent</th><th>Clicks</th><th></th></tr></thead>
@@ -186,6 +200,7 @@ portal_header($ctx, 'Client Hot Sheets', 'clienths');
         <?php if (count($active) < $max_rcpt): ?>
         <form method="post" action="<?= ph($self) ?>" class="chs-add">
           <?= $csrf ?><input type="hidden" name="action" value="recipient_add">
+          <span class="chs-add-h">Client or other</span>
           <input type="text" name="rname" maxlength="120" placeholder="Name" aria-label="Name">
           <input type="email" name="email" maxlength="190" required placeholder="Email" aria-label="Email">
           <button type="submit" class="pt-btn quiet">Add</button>

@@ -72,6 +72,11 @@
 .chs-x { background: none; border: 0; padding: 0; font: inherit; font-size: 14px; color: var(--muted); text-decoration: underline; cursor: pointer; }
 .chs-add { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 0 0 16px; }
 .chs-add input[type=text], .chs-add input[type=email] { flex: 1 1 200px; min-width: 0; font: 15px var(--sans); padding: 11px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--text); }
+.chs-me { margin: 0 0 14px; }
+.chs-me label { display: flex; align-items: center; gap: 10px; margin: 0; font-weight: 500; cursor: pointer; }
+.chs-me input[type=checkbox], .chs-asked input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--ink); flex: none; margin: 0; }
+.chs-me small { color: var(--muted); font-size: 15px; font-weight: 400; }
+.chs-add-h { flex: 1 0 100%; font-size: 15px; font-weight: 500; }
 .chs-add .pt-btn { padding: 11px 18px; font-size: 15px; }
 .chs-asked { flex: 1 1 100%; display: flex; align-items: center; gap: 10px; margin: 0; font-weight: 400; font-size: 15px; cursor: pointer; }
 .chs-asked input { width: 20px; height: 20px; accent-color: var(--ink); flex: none; margin: 0; }

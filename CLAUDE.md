@@ -2675,8 +2675,9 @@ never saved together (the sub-areas win: the form unticks, and
 match and the town would bring everything back.
 
 **The email side (stage 3, 2026-12-11):** each sheet's card has an Email
-block: the people it goes to (up to ten; name, email, last sent, clicks,
-Remove), an add form with the tick "They asked to receive this from me",
+block, titled Recipients: a "Me" tick (the agent, at the address the
+site has for them; an agent may be the only recipient), then the people it
+goes to (up to ten with the agent; name, email, last sent, clicks, Remove), an add form with the tick "They asked to receive this from me",
 Send now, Preview email (`portal/client_hotsheets_email.php`, the site's
 HTML in a tab of its own) and Send me a test (to the signed-in person).
 All of it is the site's: `recipient_add`, `recipient_remove`, `send`,
