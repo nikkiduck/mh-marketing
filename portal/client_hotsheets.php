@@ -134,7 +134,10 @@ portal_header($ctx, 'Client Hot Sheets', 'clienths');
     <div class="pt-card chs-sheet">
       <div class="chs-sheet-top">
         <h3 class="pt-card-h"><?= ph($s['name']) ?></h3>
-        <span class="pt-status <?= $on ? '' : 'off' ?>"><?= $on ? 'On' : 'Paused' ?></span>
+        <span class="chs-top-r">
+          <span class="pt-status <?= $on ? '' : 'off' ?>"><?= $on ? 'On' : 'Paused' ?></span>
+          <a class="pt-btn chs-edit" href="<?= ph(portal_url($ctx, '/portal/client_hotsheets.php', ['edit' => (int)$s['id']])) ?>#form">Edit</a>
+        </span>
       </div>
       <p class="chs-sum"><?= ph($s['summary']) ?></p>
       <dl class="chs-nums">
@@ -207,7 +210,6 @@ portal_header($ctx, 'Client Hot Sheets', 'clienths');
       </div>
       <?php endif; ?>
       <div class="pt-row chs-acts">
-        <a class="pt-btn quiet" href="<?= ph(portal_url($ctx, '/portal/client_hotsheets.php', ['edit' => (int)$s['id']])) ?>#form">Edit</a>
         <form method="post" action="<?= ph($self) ?>">
           <input type="hidden" name="csrf_token" value="<?= ph($_SESSION['csrf_token']) ?>">
           <input type="hidden" name="action" value="status">

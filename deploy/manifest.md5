@@ -18,7 +18,7 @@ ff7f6a7531ce72989e7644e90d1e0e87  api/pipeline_webhook.php
 0bc6fc8e19aa1e0ab5ee419c5ea68b7a  api/roster.php
 e7696b4c0f1fc78d519667c874f05858  api/whats_new.php
 aecf51ef4648648b5ab6d624b4fc662d  approvals.php
-e380c22ff348c153d03eb41fe1f91c12  assets/css/client-hotsheets.css
+b9fbdc5234d771919c5821eb8bfbb7b9  assets/css/client-hotsheets.css
 24ba7edcace4e458d8ea5b50303f629e  assets/css/elevation-print.css
 e21f7ff6086fdea2b3fec475c3bf1a73  assets/css/elevation.css
 53018e7d9820b6f905912f7b852221ee  assets/css/flyer.css
@@ -157,7 +157,7 @@ ae1350ef545c96eedcfc0a2ec35a671c  portal/advertising.php
 599716edc3a58f6759dc93e0e12fb5cb  portal/brand.php
 75944e2d3fcdebd213ccfd29d150b974  portal/brand_guidelines.php
 c30ccf40a1411cf123044bdef01339b0  portal/business_cards.php
-c016aaed1280e1a39f12bc75320f6577  portal/client_hotsheets.php
+7f7b13364468a91a49c24270db9713fe  portal/client_hotsheets.php
 e0974d3eb7f56a6492365b490257d78f  portal/client_hotsheets_email.php
 ce50c3110383e4d7138d78d8602a33d2  portal/client_hotsheets_preview.php
 cb04b8cf47f037cbd2b55793d85d7c73  portal/contact.php

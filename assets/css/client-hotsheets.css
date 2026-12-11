@@ -5,6 +5,8 @@
 .chs-sheet { margin: 0 0 20px; padding: 24px; }
 .chs-sheet-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
 .chs-sheet-top .pt-card-h { margin: 0; overflow-wrap: anywhere; }
+.chs-top-r { display: flex; align-items: center; gap: 12px; flex: none; }
+.chs-top-r .chs-edit { padding: 9px 20px; font-size: 15px; }
 .chs-sum { color: var(--muted); font-size: 16px; margin: 8px 0 0; }
 .chs-nums { display: flex; flex-wrap: wrap; gap: 12px 34px; margin: 18px 0; padding: 16px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .chs-nums dt { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
