@@ -1,0 +1,53 @@
+/* client-hotsheets.css: Client Hot Sheets on the agent portal (portal/client_hotsheets.php, 2026-12-10).
+   Loaded after portal.css; colors are its variables. */
+
+/* A saved Hot Sheet: its own block */
+.chs-sheet { margin: 0 0 20px; padding: 24px; }
+.chs-sheet-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
+.chs-sheet-top .pt-card-h { margin: 0; overflow-wrap: anywhere; }
+.chs-sum { color: var(--muted); font-size: 16px; margin: 8px 0 0; }
+.chs-nums { display: flex; flex-wrap: wrap; gap: 12px 34px; margin: 18px 0; padding: 16px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.chs-nums dt { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.chs-nums dd { margin: 2px 0 0; font-size: 22px; font-weight: 500; }
+.chs-link { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.chs-link input { flex: 1 1 280px; min-width: 0; font: 15px var(--sans); padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); color: var(--text); }
+.chs-acts { align-items: center; }
+.chs-acts form { margin: 0; }
+.chs-acts .pt-btn, .chs-link .pt-btn { padding: 11px 16px; font-size: 15px; }
+
+/* The form beside what it finds */
+.chs-grid { display: grid; grid-template-columns: 1fr; gap: 28px; }
+@media (min-width: 980px) { .chs-grid { grid-template-columns: minmax(0, 1fr) 340px; align-items: start; } .chs-preview { position: sticky; top: 18px; } }
+.chs-form .pt-h3 { margin: 26px 0 10px; }
+.chs-pills { display: flex; gap: 10px; margin: 0 0 6px; }
+.chs-pills label { margin: 0; cursor: pointer; }
+.chs-pills input { position: absolute; opacity: 0; }
+.chs-pills span { display: block; padding: 10px 20px; border: 2px solid var(--line); border-radius: 999px; background: var(--card); font-weight: 500; }
+.chs-pills input:checked + span { border-color: var(--ink); background: var(--ink); color: #fff; }
+.chs-pills input:focus-visible + span { outline: 2px solid var(--gold); }
+
+.chs-group { background: var(--card); border: 1px solid var(--line); border-radius: 12px; margin: 0 0 8px; }
+.chs-group summary { cursor: pointer; padding: 14px 16px; font-weight: 500; }
+.chs-group .chs-n { color: var(--gold-deep); font-weight: 400; font-size: 14px; margin-left: 8px; }
+.chs-ticks { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px 16px; padding: 4px 16px 16px; }
+.chs-ticks.chs-open { padding: 0; }
+.chs-form .chs-ticks label, .chs-form .chs-major { display: flex; align-items: center; gap: 10px; margin: 0; font-weight: 400; padding: 5px 0; cursor: pointer; }
+.chs-form .chs-ticks label[hidden] { display: none; }
+.chs-form input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--ink); flex: none; margin: 0; }
+.chs-form small { color: var(--muted); font-size: 13px; }
+.chs-areas { padding: 0 16px 12px; }
+.chs-area { padding: 6px 0; border-top: 1px solid var(--line); }
+.chs-form .chs-major { font-weight: 500; }
+.chs-minors { padding: 0 0 6px 30px; }
+.chs-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.chs-pair label { margin-bottom: 8px; }
+
+/* What it finds today */
+.chs-preview { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
+.chs-count { font-family: var(--serif); font-size: 26px; font-weight: 500; margin: 0; }
+.chs-cards { display: grid; gap: 12px; margin-top: 16px; }
+.chs-card { display: flex; gap: 12px; align-items: center; color: inherit; text-decoration: none; font-size: 14px; line-height: 1.4; }
+.chs-card:hover { text-decoration: none; }
+.chs-card img, .chs-nopic { width: 84px; height: 63px; object-fit: cover; border-radius: 8px; flex: none; background: var(--panel); display: block; }
+.chs-card b { display: block; font-size: 16px; font-weight: 500; }
+.chs-card small { display: block; color: var(--muted); font-size: 13px; }

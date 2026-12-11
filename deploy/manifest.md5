@@ -4,8 +4,8 @@
 8f0dc228b0143e7ba72380f65bf08cd4  ad_export.php
 4cb9cfc12fc3dbb5d51818e254def86e  ad_listing_info.php
 2e6249b56be06a53afc70196d8237e19  ad_place.php
-a7df0dc91ab61270f285d6ee40612067  ad_report.php
 568c9320faac600845db927aa32d99c9  ad_render.php
+a7df0dc91ab61270f285d6ee40612067  ad_report.php
 8738cfc0a2395dbb5262945d7087cd65  ad_saved.php
 6ba4e47b22a36a5f902f6eaf3d52f97a  ad_sheet.php
 5491b4e66038931eb8d4902220010376  advertising.php
@@ -18,6 +18,7 @@ ff7f6a7531ce72989e7644e90d1e0e87  api/pipeline_webhook.php
 0bc6fc8e19aa1e0ab5ee419c5ea68b7a  api/roster.php
 e7696b4c0f1fc78d519667c874f05858  api/whats_new.php
 aecf51ef4648648b5ab6d624b4fc662d  approvals.php
+32b4f0c0ed3a75cf2d85a506b11597dd  assets/css/client-hotsheets.css
 24ba7edcace4e458d8ea5b50303f629e  assets/css/elevation-print.css
 e21f7ff6086fdea2b3fec475c3bf1a73  assets/css/elevation.css
 53018e7d9820b6f905912f7b852221ee  assets/css/flyer.css
@@ -75,6 +76,7 @@ a02be204b2121f182e854f574914e8f7  inc/approvals.php
 5d342fa9a131350b281e46f52aa5480c  inc/brand_embed.php
 1146dc1070d51e9918bfa7581a8611c5  inc/campaign_share.php
 ed63e93008d91724efd27d9a7df2b035  inc/captions.php
+4f85a38311a378d06c719cb175ac2247  inc/client_hotsheets.php
 8c8c22043e9d5061639d41f99d998bb3  inc/collateral_shipping.php
 bf54ad01ab31ebadc47fdcbe7d6b56c9  inc/config.php
 42f96ef23c73d8f4258d2a1c072e94e7  inc/creatives.php
@@ -111,7 +113,7 @@ d741fec25850f0da5208d55ba77b08c5  inc/plan_agent_render.php
 e8e9c05af810722e997d4ea45046ac69  inc/plan_body.php
 2caae30c1241e288a70c077b95180e8f  inc/plan_render.php
 d984908991d6f1b5bc1b02cf2cae940f  inc/plan_store.php
-678ed1c22f49cec21a8a3053cf8a98dc  inc/portal.php
+a4544ffb94b4c30ed48b551ec8143263  inc/portal.php
 46c31499e8af5f928e0b9ec282966570  inc/portal_hotsheets.php
 0b64bc6a375625ec37afb5d29ae4c22f  inc/presenters.php
 e95a776269b03da9987c013db93112dc  inc/qr.php
@@ -155,6 +157,8 @@ ae1350ef545c96eedcfc0a2ec35a671c  portal/advertising.php
 599716edc3a58f6759dc93e0e12fb5cb  portal/brand.php
 75944e2d3fcdebd213ccfd29d150b974  portal/brand_guidelines.php
 c30ccf40a1411cf123044bdef01339b0  portal/business_cards.php
+892b050654d6be70e85e1261b522e3cf  portal/client_hotsheets.php
+ce50c3110383e4d7138d78d8602a33d2  portal/client_hotsheets_preview.php
 cb04b8cf47f037cbd2b55793d85d7c73  portal/contact.php
 b8720514fd635c33fd3c94420a597627  portal/design_saved.php
 ad3c5476adbdec87297e3849dc78af99  portal/elevation.php

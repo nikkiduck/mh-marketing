@@ -2634,6 +2634,37 @@ from site.monthaus.com's `api/listings.php` (the site is the only Anyprop
 listings consumer); change tracking, subscribers, emails and Paperless Pipeline
 live here. The hub's copy keeps running on Spark until the new site is live.
 
+## Client Hot Sheets (portal, 2026-12-10; SUPER ADMIN ONLY)
+
+An agent saves a search of every board's listings and shares its page,
+monthaus.com/hot-sheets/{code}. **The website stores, runs and draws it**
+(site CLAUDE.md > Pages > hot-sheet.php; site
+docs/HANDOFF-client-hot-sheets.md); this portal is only the form and has
+no table.
+
+- `portal/client_hotsheets.php`: the agent's sheets (properties now,
+  visits, visitors, leads, Copy link, View page, Edit, Pause, Delete) and
+  the form (Name, For sale | For rent, Towns from `mk_areas()`, MLS areas
+  and Property type from the site's facets, price, beds, baths, square
+  feet, status). `portal/client_hotsheets_preview.php` answers the form's
+  live count and six listings. `assets/css/client-hotsheets.css`.
+- `inc/client_hotsheets.php`: `chs_call()` talks to the site's
+  api/hot_sheets.php (AGENT_SYNC_TOKEN; address derived from
+  SITE_AGENT_SYNC_URL, override SITE_HOT_SHEETS_URL); `chs_read_form()`
+  turns the form into the site's filter. The site checks every value again.
+- **Who sees it: `chs_open()`, today `is_super_admin()`** (Nikki,
+  2026-12-10: "Super admin only (me)"). The pages 404 for anyone else and
+  `portal_header()` adds the My Tools link under the same test. Nikki has
+  no agent account, so she works in View as agent and what she saves
+  belongs to that agent (by their web address key; a team has none).
+  Opening it to agents is her decision: change `chs_open()` and the test
+  in `portal_header()`, and then a preview by an admin who is not a super
+  admin must not save (the page already refuses that).
+- Not in tests/render_portal.php (no fake of a site API there).
+- Recipients, sending and click tracking are not built (site plan, stages
+  3 to 5). The Internal Hot Sheets above are a different thing and did not
+  change.
+
 ## Anyprop feed lookup (anyprop_debug.php, 2026-10-02)
 
 Admin page ("Anyprop Feed" button on the roster): search Anyprop's Member or

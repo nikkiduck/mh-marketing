@@ -1,0 +1,295 @@
+<?php
+/**
+ * portal/client_hotsheets.php: Client Hot Sheets (2026-12-10).
+ *
+ * An agent saves a listings filter across every board ("Condos in the Aspen
+ * Core under $12M") and shares its page, monthaus.com/hot-sheets/{code}: the
+ * agent on top, the listings that match today. This page is the list of the
+ * agent's sheets and the form; the website stores and runs them
+ * (inc/client_hotsheets.php, the site's api/hot_sheets.php).
+ *
+ * SUPER ADMIN ONLY while it is being built (Nikki, 2026-12-10): chs_gate().
+ * She has no agent account of her own, so she works in "View as agent"
+ * (?preview=), and what she saves belongs to that agent.
+ *
+ *   GET            the agent's sheets, then the form for a new one
+ *   GET  ?edit=ID  the form filled with that sheet
+ *   POST action=save | status (active, paused, deleted)
+ */
+require_once __DIR__ . '/../inc/portal.php';
+require_once __DIR__ . '/../inc/client_hotsheets.php';
+
+$ctx = portal_context($conn);
+chs_gate();
+
+$slug = (string)($ctx['acct']['slug'] ?? '');
+$team = ($ctx['acct']['entity_type'] ?? '') === 'team';
+$self = portal_url($ctx, '/portal/client_hotsheets.php');
+
+// ── POST ────────────────────────────────────────────────────────────────────
+$form = null;      // a refused save: the form comes back as typed
+$form_err = '';
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $action = (string)($_POST['action'] ?? '');
+    $by = strtolower((string)($ctx['user']['email'] ?? ''));
+    if (!portal_csrf_ok()) {
+        $_SESSION['pt_chs_flash'] = ['err', 'That page had been open too long. Please try again.'];
+    } elseif ($ctx['preview'] && !is_super_admin()) {
+        $_SESSION['pt_chs_flash'] = ['err', 'This is a preview: their Hot Sheets are theirs to change.'];
+    } elseif ($slug === '' || $team) {
+        $_SESSION['pt_chs_flash'] = ['err', 'A Hot Sheet belongs to one agent.'];
+    } elseif ($action === 'save') {
+        $f = chs_read_form($_POST);
+        $id = (int)($_POST['id'] ?? 0);
+        $r = chs_call([], ['action' => 'save', 'agent' => $slug, 'id' => $id, 'name' => $f['name'], 'mode' => $f['mode'], 'query' => $f['query'], 'by' => $by]);
+        if (isset($r['error'])) {
+            $form = $f + ['id' => $id];
+            $form_err = (string)$r['error'];
+        } else {
+            $_SESSION['pt_chs_flash'] = ['ok', $id ? 'Saved.' : 'Saved. Its link is ready to share.'];
+        }
+    } elseif ($action === 'status') {
+        $to = (string)($_POST['status'] ?? '');
+        $r = chs_call([], ['action' => 'status', 'agent' => $slug, 'id' => (int)($_POST['id'] ?? 0), 'status' => $to]);
+        $_SESSION['pt_chs_flash'] = isset($r['error']) ? ['err', (string)$r['error']]
+            : ['ok', ['active' => 'It is on again.', 'paused' => 'Paused. Its page says it is no longer active.', 'deleted' => 'Deleted.'][$to] ?? 'Done.'];
+    }
+    if ($form === null) { header('Location: ' . $self); exit; }
+}
+
+// ── What the page shows ─────────────────────────────────────────────────────
+$flash = $_SESSION['pt_chs_flash'] ?? null;
+unset($_SESSION['pt_chs_flash']);
+
+$sheets = []; $load_err = '';
+if ($slug !== '' && !$team) {
+    $r = chs_call(['agent' => $slug]);
+    if (isset($r['error'])) $load_err = $r['error'] === 'agent not found' ? 'This agent is not on the website yet, so there is no page to put a Hot Sheet on.' : (string)$r['error'];
+    else $sheets = (array)($r['sheets'] ?? []);
+}
+$facets = chs_call(['facets' => 1], null, 12);
+if (isset($facets['error'])) $facets = ['kinds' => [], 'statuses' => [], 'areas' => []];
+
+$edit_id = (int)($_GET['edit'] ?? 0);
+if ($form === null) {
+    $form = ['id' => 0, 'name' => '', 'mode' => 'sale', 'query' => []];
+    foreach ($sheets as $s) if ((int)$s['id'] === $edit_id) $form = ['id' => $edit_id, 'name' => (string)$s['name'], 'mode' => (string)$s['mode'], 'query' => (array)$s['query']];
+}
+$q    = $form['query'];
+$has  = fn(string $k, string $v): bool => in_array($v, array_map('strval', (array)($q[$k] ?? [])), true);
+$numv = fn(string $k): string => isset($q[$k]) ? ((float)$q[$k] >= 1000 ? number_format((float)$q[$k]) : rtrim(rtrim(number_format((float)$q[$k], 1), '0'), '.')) : '';
+$open = fn(array $values, string $k): bool => (bool)array_intersect($values, array_map('strval', (array)($q[$k] ?? [])));
+
+portal_header($ctx, 'Client Hot Sheets', 'clienths');
+?>
+<link rel="stylesheet" href="/assets/css/client-hotsheets.css?v=<?= (int)@filemtime(__DIR__ . '/../assets/css/client-hotsheets.css') ?>">
+
+  <h1 class="pt-h1">Client Hot Sheets</h1>
+  <p class="pt-lead">Save a search of every listing on the MLS and share its page with a client.</p>
+
+  <?php if ($flash): ?><div class="pt-flash <?= $flash[0] === 'ok' ? 'ok' : 'err' ?>"><?= ph($flash[1]) ?></div><?php endif; ?>
+
+  <?php if ($team): ?>
+    <p class="pt-none">A Hot Sheet belongs to one agent. Open a member's portal to make one.</p>
+  <?php elseif ($load_err !== ''): ?>
+    <div class="pt-flash err"><?= ph($load_err) ?></div>
+  <?php else: ?>
+
+  <?php if (!$form['id'] && $form_err === ''): ?>
+  <section class="pt-section">
+    <h2 class="pt-h2">Your Hot Sheets</h2>
+    <?php if (!$sheets): ?><p class="pt-none">None yet. Make your first one below.</p><?php endif; ?>
+    <?php foreach ($sheets as $s): $on = $s['status'] === 'active'; ?>
+    <div class="pt-card chs-sheet">
+      <div class="chs-sheet-top">
+        <h3 class="pt-card-h"><?= ph($s['name']) ?></h3>
+        <span class="pt-status <?= $on ? '' : 'off' ?>"><?= $on ? 'On' : 'Paused' ?></span>
+      </div>
+      <p class="chs-sum"><?= ph($s['summary']) ?></p>
+      <dl class="chs-nums">
+        <div><dt>Properties now</dt><dd><?= $s['matches'] === null ? '&ndash;' : number_format((int)$s['matches']) ?></dd></div>
+        <div><dt>Visits</dt><dd><?= number_format((int)$s['visits']) ?></dd></div>
+        <div><dt>Visitors</dt><dd><?= number_format((int)$s['visitors']) ?></dd></div>
+        <div><dt>Leads</dt><dd><?= number_format((int)$s['leads']) ?></dd></div>
+        <div><dt>Last visit</dt><dd><?= $s['last_visit'] ? ph(chs_day($s['last_visit'])) : '&ndash;' ?></dd></div>
+      </dl>
+      <div class="chs-link">
+        <input type="text" readonly value="<?= ph($s['url']) ?>" aria-label="Link" onfocus="this.select()">
+        <button type="button" class="pt-btn main chs-copy" data-url="<?= ph($s['url']) ?>">Copy link</button>
+        <a class="pt-btn quiet" href="<?= ph($s['url']) ?>" target="_blank" rel="noopener">View page</a>
+      </div>
+      <div class="pt-row chs-acts">
+        <a class="pt-btn quiet" href="<?= ph(portal_url($ctx, '/portal/client_hotsheets.php', ['edit' => (int)$s['id']])) ?>#form">Edit</a>
+        <form method="post" action="<?= ph($self) ?>">
+          <input type="hidden" name="csrf_token" value="<?= ph($_SESSION['csrf_token']) ?>">
+          <input type="hidden" name="action" value="status">
+          <input type="hidden" name="id" value="<?= (int)$s['id'] ?>">
+          <input type="hidden" name="status" value="<?= $on ? 'paused' : 'active' ?>">
+          <button type="submit" class="pt-btn quiet"><?= $on ? 'Pause' : 'Turn on' ?></button>
+        </form>
+        <form method="post" action="<?= ph($self) ?>" onsubmit="return confirm('Delete this Hot Sheet? Its link will stop working.');">
+          <input type="hidden" name="csrf_token" value="<?= ph($_SESSION['csrf_token']) ?>">
+          <input type="hidden" name="action" value="status">
+          <input type="hidden" name="id" value="<?= (int)$s['id'] ?>">
+          <input type="hidden" name="status" value="deleted">
+          <button type="submit" class="pt-btn quiet">Delete</button>
+        </form>
+      </div>
+    </div>
+    <?php endforeach; ?>
+  </section>
+  <?php endif; ?>
+
+  <section class="pt-section" id="form">
+    <h2 class="pt-h2"><?= $form['id'] ? 'Edit Hot Sheet' : 'New Hot Sheet' ?></h2>
+    <?php if ($form_err !== ''): ?><div class="pt-flash err"><?= ph($form_err) ?></div><?php endif; ?>
+    <div class="chs-grid">
+      <form method="post" class="pt-form chs-form" id="chsForm" action="<?= ph($self) ?>#form">
+        <input type="hidden" name="csrf_token" value="<?= ph($_SESSION['csrf_token']) ?>">
+        <input type="hidden" name="action" value="save">
+        <input type="hidden" name="id" value="<?= (int)$form['id'] ?>">
+
+        <label>Name
+          <input type="text" name="name" maxlength="120" required value="<?= ph($form['name']) ?>" placeholder="Aspen Core condos under $12M">
+        </label>
+
+        <div class="chs-pills">
+          <label><input type="radio" name="mode" value="sale" <?= $form['mode'] !== 'rental' ? 'checked' : '' ?>><span>For sale</span></label>
+          <label><input type="radio" name="mode" value="rental" <?= $form['mode'] === 'rental' ? 'checked' : '' ?>><span>For rent</span></label>
+        </div>
+
+        <h3 class="pt-h3">Towns</h3>
+        <?php foreach (mk_areas() as $a): $keys = array_column($a['towns'], 'key'); ?>
+        <details class="chs-group" <?= $open($keys, 'town') ? 'open' : '' ?>>
+          <summary><?= ph($a['area']) ?> <span class="chs-n"></span></summary>
+          <div class="chs-ticks">
+            <?php foreach ($a['towns'] as $t): ?>
+            <label><input type="checkbox" name="town[]" value="<?= ph($t['key']) ?>" <?= $has('town', (string)$t['key']) ? 'checked' : '' ?>> <?= ph($t['label']) ?></label>
+            <?php endforeach; ?>
+          </div>
+        </details>
+        <?php endforeach; ?>
+
+        <?php if (!empty($facets['areas'])): ?>
+        <h3 class="pt-h3">MLS areas</h3>
+        <?php foreach ($facets['areas'] as $b):
+            $vals = [];
+            foreach ($b['majors'] as $mj) { $vals[] = $mj['value']; foreach ($mj['minors'] as $mn) $vals[] = $mn['value']; } ?>
+        <details class="chs-group" <?= $open($vals, 'loc') ? 'open' : '' ?>>
+          <summary><?= ph($b['label']) ?> <span class="chs-n"></span></summary>
+          <div class="chs-areas">
+            <?php foreach ($b['majors'] as $mj): ?>
+            <div class="chs-area">
+              <label class="chs-major"><input type="checkbox" name="loc[]" value="<?= ph($mj['value']) ?>" <?= $has('loc', (string)$mj['value']) ? 'checked' : '' ?>> <?= ph($mj['label']) ?> <small><?= number_format((int)$mj['n']) ?></small></label>
+              <?php if ($mj['minors']): ?>
+              <div class="chs-ticks chs-minors">
+                <?php foreach ($mj['minors'] as $mn): ?>
+                <label><input type="checkbox" name="loc[]" value="<?= ph($mn['value']) ?>" <?= $has('loc', (string)$mn['value']) ? 'checked' : '' ?>> <?= ph($mn['label']) ?> <small><?= number_format((int)$mn['n']) ?></small></label>
+                <?php endforeach; ?>
+              </div>
+              <?php endif; ?>
+            </div>
+            <?php endforeach; ?>
+          </div>
+        </details>
+        <?php endforeach; ?>
+        <?php endif; ?>
+
+        <h3 class="pt-h3">Property type</h3>
+        <div class="chs-ticks chs-open">
+          <?php foreach ((array)$facets['kinds'] as $k): ?>
+          <label data-rental="<?= !empty($k['rental']) ? '1' : '0' ?>"><input type="checkbox" name="kind[]" value="<?= ph($k['key']) ?>" <?= $has('kind', (string)$k['key']) ? 'checked' : '' ?>> <?= ph($k['label']) ?></label>
+          <?php endforeach; ?>
+        </div>
+
+        <h3 class="pt-h3">Price</h3>
+        <div class="chs-pair">
+          <label>Min <input type="text" name="minp" inputmode="numeric" value="<?= ph($numv('minp')) ?>"></label>
+          <label>Max <input type="text" name="maxp" inputmode="numeric" value="<?= ph($numv('maxp')) ?>"></label>
+        </div>
+
+        <div class="chs-pair">
+          <label>Beds, at least <input type="text" name="beds" inputmode="decimal" value="<?= ph($numv('beds')) ?>"></label>
+          <label>Baths, at least <input type="text" name="baths" inputmode="decimal" value="<?= ph($numv('baths')) ?>"></label>
+        </div>
+
+        <h3 class="pt-h3">Square feet</h3>
+        <div class="chs-pair">
+          <label>Min <input type="text" name="minsf" inputmode="numeric" value="<?= ph($numv('minsf')) ?>"></label>
+          <label>Max <input type="text" name="maxsf" inputmode="numeric" value="<?= ph($numv('maxsf')) ?>"></label>
+        </div>
+
+        <h3 class="pt-h3">Status</h3>
+        <div class="chs-ticks chs-open">
+          <?php foreach ((array)$facets['statuses'] as $st): ?>
+          <label><input type="checkbox" name="status[]" value="<?= ph($st['key']) ?>" <?= (!isset($q['status']) || $has('status', (string)$st['key'])) ? 'checked' : '' ?>> <?= ph($st['label']) ?></label>
+          <?php endforeach; ?>
+        </div>
+
+        <div class="pt-row">
+          <button type="submit" class="pt-btn main"><?= $form['id'] ? 'Save changes' : 'Save Hot Sheet' ?></button>
+          <?php if ($form['id']): ?><a class="pt-btn quiet" href="<?= ph($self) ?>">Cancel</a><?php endif; ?>
+        </div>
+      </form>
+
+      <aside class="chs-preview" id="chsPreview" aria-live="polite">
+        <p class="chs-count" id="chsCount">&nbsp;</p>
+        <p class="chs-sum" id="chsSummary"></p>
+        <div class="chs-cards" id="chsCards"></div>
+      </aside>
+    </div>
+  </section>
+
+<script>
+(() => {
+  const form = document.getElementById('chsForm');
+  if (!form) return;
+  const URL_PREVIEW = <?= json_encode(portal_url($ctx, '/portal/client_hotsheets_preview.php')) ?>;
+  const count = document.getElementById('chsCount'), sum = document.getElementById('chsSummary'), cards = document.getElementById('chsCards');
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  // How many are ticked inside each closed-up group, and which kinds a rental can be
+  function tidy() {
+    form.querySelectorAll('.chs-group').forEach(g => {
+      const n = g.querySelectorAll('input:checked').length;
+      g.querySelector('.chs-n').textContent = n ? n + ' chosen' : '';
+    });
+    const rental = form.querySelector('input[name=mode]:checked').value === 'rental';
+    form.querySelectorAll('label[data-rental]').forEach(l => {
+      const hide = rental && l.dataset.rental !== '1';
+      l.hidden = hide;
+      if (hide) l.querySelector('input').checked = false;
+    });
+  }
+
+  let seq = 0, timer = null;
+  async function preview() {
+    const mine = ++seq;
+    count.textContent = 'Looking…';
+    try {
+      const r = await fetch(URL_PREVIEW, { method: 'POST', body: new FormData(form), credentials: 'same-origin' });
+      const j = await r.json();
+      if (mine !== seq) return;
+      if (j.error) { count.textContent = j.error; sum.textContent = ''; cards.innerHTML = ''; return; }
+      count.textContent = j.count.toLocaleString() + (j.count === 1 ? ' property' : ' properties') + ' today';
+      sum.textContent = j.summary;
+      cards.innerHTML = j.cards.map(c => `<a class="chs-card" href="${esc(c.url)}" target="_blank" rel="noopener">
+          ${c.photo ? `<img src="${esc(c.photo)}" alt="" loading="lazy">` : '<span class="chs-nopic"></span>'}
+          <span class="chs-card-t"><b>${esc(c.price)}</b>${esc(c.address)}<br>${esc(c.city)}<small>${esc(c.specs)}${c.status !== 'Active' ? ' · ' + esc(c.status) : ''}</small></span></a>`).join('');
+    } catch (_) {
+      if (mine === seq) count.textContent = 'The preview did not load.';
+    }
+  }
+  const later = () => { tidy(); clearTimeout(timer); timer = setTimeout(preview, 350); };
+  form.addEventListener('change', later);
+  form.addEventListener('input', e => { if (e.target.type === 'text' && e.target.name !== 'name') later(); });
+  tidy(); preview();
+})();
+document.querySelectorAll('.chs-copy').forEach(b => b.addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(b.dataset.url); }
+  catch (_) { const i = b.parentNode.querySelector('input'); i.select(); document.execCommand('copy'); }
+  const t = b.textContent; b.textContent = 'Copied'; setTimeout(() => { b.textContent = t; }, 1600);
+}));
+</script>
+  <?php endif; ?>
+<?php portal_footer();
