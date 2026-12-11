@@ -15,6 +15,12 @@
  *   GET            the agent's sheets, then the form for a new one
  *   GET  ?edit=ID  the form filled with that sheet
  *   POST action=save | status (active, paused, deleted)
+ *   POST action=recipient_add | recipient_remove | send | send_test   (the emails, 2026-12-11)
+ *
+ * The email (stage 3): each sheet has up to ten people; Send now emails them
+ * the sheet as it is today, Send me a test sends one copy to the person
+ * signed in, Preview shows it (client_hotsheets_email.php). The website
+ * builds and sends it and keeps who was sent what.
  */
 require_once __DIR__ . '/../inc/portal.php';
 require_once __DIR__ . '/../inc/client_hotsheets.php';
@@ -53,6 +59,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $r = chs_call([], ['action' => 'status', 'agent' => $slug, 'id' => (int)($_POST['id'] ?? 0), 'status' => $to]);
         $_SESSION['pt_chs_flash'] = isset($r['error']) ? ['err', (string)$r['error']]
             : ['ok', ['active' => 'It is on again.', 'paused' => 'Paused. Its page says it is no longer active.', 'deleted' => 'Deleted.'][$to] ?? 'Done.'];
+    } elseif ($action === 'recipient_add') {
+        $id = (int)($_POST['id'] ?? 0);
+        if (empty($_POST['asked'])) {
+            $_SESSION['pt_chs_flash'] = ['err', 'Tick the box to confirm they asked to receive this.'];
+        } else {
+            $r = chs_call([], ['action' => 'recipient_add', 'agent' => $slug, 'id' => $id, 'email' => trim((string)($_POST['email'] ?? '')), 'name' => trim((string)($_POST['rname'] ?? '')), 'by' => $by], 30);
+            $_SESSION['pt_chs_flash'] = isset($r['error']) ? ['err', (string)$r['error']] : ['ok', 'Added.' . (!empty($r['in_fub']) ? ' They are in your Follow Up Boss.' : '')];
+        }
+    } elseif ($action === 'recipient_remove') {
+        $r = chs_call([], ['action' => 'recipient_remove', 'agent' => $slug, 'id' => (int)($_POST['id'] ?? 0), 'recipient' => (int)($_POST['recipient'] ?? 0)]);
+        $_SESSION['pt_chs_flash'] = isset($r['error']) ? ['err', (string)$r['error']] : ['ok', 'Taken off.'];
+    } elseif ($action === 'send') {
+        $r = chs_call([], ['action' => 'send', 'agent' => $slug, 'id' => (int)($_POST['id'] ?? 0)], 90);
+        if (isset($r['error'])) $_SESSION['pt_chs_flash'] = ['err', (string)$r['error']];
+        else {
+            $n = (int)($r['sent'] ?? 0); $bad = (array)($r['failed'] ?? []);
+            $msg = 'Sent to ' . $n . ($n === 1 ? ' person.' : ' people.');
+            foreach ($bad as $b) $msg .= ' Not sent to ' . (string)($b['email'] ?? '') . ': ' . (string)($b['why'] ?? '');
+            $_SESSION['pt_chs_flash'] = [$n || !$bad ? 'ok' : 'err', $msg];
+        }
+    } elseif ($action === 'send_test') {
+        $r = chs_call([], ['action' => 'send_test', 'agent' => $slug, 'id' => (int)($_POST['id'] ?? 0), 'to' => $by], 40);
+        $_SESSION['pt_chs_flash'] = isset($r['error']) ? ['err', (string)$r['error']] : ['ok', 'A test is on its way to ' . $by . '.'];
     }
     if ($form === null) { header('Location: ' . $self); exit; }
 }
@@ -61,11 +90,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $flash = $_SESSION['pt_chs_flash'] ?? null;
 unset($_SESSION['pt_chs_flash']);
 
-$sheets = []; $load_err = '';
+$sheets = []; $load_err = ''; $email_ready = false; $max_rcpt = 10;
 if ($slug !== '' && !$team) {
     $r = chs_call(['agent' => $slug]);
     if (isset($r['error'])) $load_err = $r['error'] === 'agent not found' ? 'This agent is not on the website yet, so there is no page to put a Hot Sheet on.' : (string)$r['error'];
-    else $sheets = (array)($r['sheets'] ?? []);
+    else { $sheets = (array)($r['sheets'] ?? []); $email_ready = !empty($r['email_ready']); $max_rcpt = (int)($r['max_recipients'] ?? 10); }
 }
 $facets = chs_call(['facets' => 1], null, 12);
 if (isset($facets['error'])) $facets = ['kinds' => [], 'statuses' => [], 'areas' => []];
@@ -112,12 +141,69 @@ portal_header($ctx, 'Client Hot Sheets', 'clienths');
         <div><dt>Visitors</dt><dd><?= number_format((int)$s['visitors']) ?></dd></div>
         <div><dt>Leads</dt><dd><?= number_format((int)$s['leads']) ?></dd></div>
         <div><dt>Last visit</dt><dd><?= $s['last_visit'] ? ph(chs_day($s['last_visit'])) : '&ndash;' ?></dd></div>
+        <?php if ($email_ready): ?>
+        <div><dt>Emails sent</dt><dd><?= number_format((int)($s['emails_sent'] ?? 0)) ?></dd></div>
+        <div><dt>Email clicks</dt><dd><?= number_format((int)($s['clicks'] ?? 0)) ?></dd></div>
+        <?php endif; ?>
       </dl>
       <div class="chs-link">
         <input type="text" readonly value="<?= ph($s['url']) ?>" aria-label="Link" onfocus="this.select()">
         <button type="button" class="pt-btn main chs-copy" data-url="<?= ph($s['url']) ?>">Copy link</button>
         <a class="pt-btn quiet" href="<?= ph($s['url']) ?>" target="_blank" rel="noopener">View page</a>
       </div>
+      <?php if ($email_ready):
+          $people = (array)($s['recipients'] ?? []);
+          $active = array_values(array_filter($people, fn($p) => ($p['status'] ?? '') === 'active'));
+          $csrf = '<input type="hidden" name="csrf_token" value="' . ph($_SESSION['csrf_token']) . '"><input type="hidden" name="id" value="' . (int)$s['id'] . '">'; ?>
+      <div class="chs-email">
+        <h4 class="chs-email-h">Email</h4>
+        <?php if ($people): ?>
+        <table class="chs-people">
+          <thead><tr><th>Name</th><th>Email</th><th>Last sent</th><th>Clicks</th><th></th></tr></thead>
+          <tbody>
+          <?php foreach ($people as $p): $st_txt = ['unsubscribed' => 'Unsubscribed', 'bounced' => 'Bounced'][$p['status']] ?? ''; ?>
+            <tr class="<?= $st_txt !== '' ? 'off' : '' ?>">
+              <td><?= ph($p['name']) !== '' ? ph($p['name']) : '&ndash;' ?></td>
+              <td><?= ph($p['email']) ?></td>
+              <td><?= $st_txt !== '' ? ph($st_txt) : ($p['last_sent_at'] ? ph(chs_day($p['last_sent_at'])) : 'Not yet') ?></td>
+              <td><?= number_format((int)$p['clicks']) ?><?= $p['last_click'] ? ' <small>' . ph(chs_day($p['last_click'])) . '</small>' : '' ?></td>
+              <td>
+                <form method="post" action="<?= ph($self) ?>" onsubmit="return confirm('Take this person off the Hot Sheet?');">
+                  <?= $csrf ?><input type="hidden" name="action" value="recipient_remove"><input type="hidden" name="recipient" value="<?= (int)$p['id'] ?>">
+                  <button type="submit" class="chs-x">Remove</button>
+                </form>
+              </td>
+            </tr>
+          <?php endforeach; ?>
+          </tbody>
+        </table>
+        <?php endif; ?>
+        <?php if (count($active) < $max_rcpt): ?>
+        <form method="post" action="<?= ph($self) ?>" class="chs-add">
+          <?= $csrf ?><input type="hidden" name="action" value="recipient_add">
+          <input type="text" name="rname" maxlength="120" placeholder="Name" aria-label="Name">
+          <input type="email" name="email" maxlength="190" required placeholder="Email" aria-label="Email">
+          <button type="submit" class="pt-btn quiet">Add</button>
+          <label class="chs-asked"><input type="checkbox" name="asked" value="1" required> They asked to receive this from me</label>
+        </form>
+        <?php endif; ?>
+        <div class="pt-row chs-acts">
+          <?php if ($on && $active): ?>
+          <form method="post" action="<?= ph($self) ?>" onsubmit="return confirm('Send this Hot Sheet now to <?= count($active) ?> <?= count($active) === 1 ? 'person' : 'people' ?>?');">
+            <?= $csrf ?><input type="hidden" name="action" value="send">
+            <button type="submit" class="pt-btn main">Send now</button>
+          </form>
+          <?php endif; ?>
+          <?php if ($on): ?>
+          <a class="pt-btn quiet" href="<?= ph(portal_url($ctx, '/portal/client_hotsheets_email.php', ['id' => (int)$s['id']])) ?>" target="_blank" rel="noopener">Preview email</a>
+          <form method="post" action="<?= ph($self) ?>">
+            <?= $csrf ?><input type="hidden" name="action" value="send_test">
+            <button type="submit" class="pt-btn quiet">Send me a test</button>
+          </form>
+          <?php endif; ?>
+        </div>
+      </div>
+      <?php endif; ?>
       <div class="pt-row chs-acts">
         <a class="pt-btn quiet" href="<?= ph(portal_url($ctx, '/portal/client_hotsheets.php', ['edit' => (int)$s['id']])) ?>#form">Edit</a>
         <form method="post" action="<?= ph($self) ?>">

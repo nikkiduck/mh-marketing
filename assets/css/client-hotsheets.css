@@ -51,3 +51,26 @@
 .chs-card img, .chs-nopic { width: 84px; height: 63px; object-fit: cover; border-radius: 8px; flex: none; background: var(--panel); display: block; }
 .chs-card b { display: block; font-size: 16px; font-weight: 500; }
 .chs-card small { display: block; color: var(--muted); font-size: 13px; }
+
+/* The email side of a sheet: who gets it, and sending (2026-12-11) */
+.chs-email { margin: 20px 0; padding: 20px; background: var(--paper); border: 1px solid var(--line); border-radius: 12px; }
+.chs-email-h { margin: 0 0 12px; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 500; }
+.chs-people { width: 100%; border-collapse: collapse; margin: 0 0 16px; font-size: 15px; }
+.chs-people th { text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 500; padding: 0 12px 8px 0; }
+.chs-people td { padding: 10px 12px 10px 0; border-top: 1px solid var(--line); vertical-align: middle; overflow-wrap: anywhere; }
+.chs-people tr.off td { color: var(--muted); }
+.chs-people small { color: var(--muted); font-size: 13px; margin-left: 4px; }
+.chs-people form { margin: 0; }
+.chs-x { background: none; border: 0; padding: 0; font: inherit; font-size: 14px; color: var(--muted); text-decoration: underline; cursor: pointer; }
+.chs-add { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 0 0 16px; }
+.chs-add input[type=text], .chs-add input[type=email] { flex: 1 1 200px; min-width: 0; font: 15px var(--sans); padding: 11px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--text); }
+.chs-add .pt-btn { padding: 11px 18px; font-size: 15px; }
+.chs-asked { flex: 1 1 100%; display: flex; align-items: center; gap: 10px; margin: 0; font-weight: 400; font-size: 15px; cursor: pointer; }
+.chs-asked input { width: 20px; height: 20px; accent-color: var(--ink); flex: none; margin: 0; }
+.chs-email .chs-acts { margin: 0; }
+@media (max-width: 640px) {
+  .chs-people thead { display: none; }
+  .chs-people, .chs-people tbody, .chs-people tr, .chs-people td { display: block; }
+  .chs-people tr { padding: 10px 0; border-top: 1px solid var(--line); }
+  .chs-people td { border: 0; padding: 2px 0; }
+}
