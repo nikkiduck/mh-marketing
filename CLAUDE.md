@@ -2665,6 +2665,16 @@ no table.
   3 to 5). The Internal Hot Sheets above are a different thing and did not
   change.
 
+**The email side (stage 3, 2026-12-11):** each sheet's card has an Email
+block: the people it goes to (up to ten; name, email, last sent, clicks,
+Remove), an add form with the tick "They asked to receive this from me",
+Send now, Preview email (`portal/client_hotsheets_email.php`, the site's
+HTML in a tab of its own) and Send me a test (to the signed-in person).
+All of it is the site's: `recipient_add`, `recipient_remove`, `send`,
+`send_test`, `email_preview` on its api/hot_sheets.php. The site builds the
+email, sends it, counts the clicks and talks to Follow Up Boss; nothing is
+stored here. The block shows once the site says `email_ready`.
+
 ## Anyprop feed lookup (anyprop_debug.php, 2026-10-02)
 
 Admin page ("Anyprop Feed" button on the roster): search Anyprop's Member or
