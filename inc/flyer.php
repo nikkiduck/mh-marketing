@@ -122,9 +122,14 @@ function flyer_qr_svg(string $url): string {
     return $svg;
 }
 
-/** How many photos a template takes: six on the display flyer, three on the brochure. */
+/** The templates: display (the window flyer), brochure (one page) and twopage (front and back, 2026-12-11). */
+function flyer_layout(string $posted): string {
+    return in_array($posted, ['brochure', 'twopage'], true) ? $posted : 'display';
+}
+
+/** How many photos a template takes: six on the display flyer, three on the brochure, seven on the two pages (three in front, four behind). */
 function flyer_photo_max(string $layout): int {
-    return $layout === 'brochure' ? 3 : 6;
+    return ['brochure' => 3, 'twopage' => 7][$layout] ?? 6;
 }
 
 /** The listing's photos the form may offer, as the Instagram tool lists them (site photos, then uploads). */
@@ -147,7 +152,7 @@ function flyer_post_from_request(mysqli $conn, array $ctx, array $in): array|str
     $l = social_listing($conn, $ctx, (string)($in['listing'] ?? ''));
     if (!$l) return 'Choose one of your listings to see your flyer.';
 
-    $layout  = (string)($in['layout'] ?? '') === 'brochure' ? 'brochure' : 'display';   // the two templates (2026-11-17)
+    $layout  = flyer_layout((string)($in['layout'] ?? ''));
     $allowed = (array)($_SESSION['social_photos'][$l['id']] ?? []);
     if ((string)$l['primary_photo'] !== '') $allowed[] = (string)$l['primary_photo'];
     $photos = [];
@@ -182,7 +187,7 @@ function flyer_post_from_request(mysqli $conn, array $ctx, array $in): array|str
     return [
         'listing' => $l,
         'layout'  => $layout,
-        'description' => mb_substr(trim((string)($in['description'] ?? '')), 0, FLYER_DESC_MAX),   // the brochure's; the display flyer has `notes`
+        'description' => mb_substr(trim((string)($in['description'] ?? '')), 0, FLYER_DESC_MAX),   // the brochures'; the display flyer has `notes`
         'title'   => $txt('title', 80),
         'address' => $txt('address', 90, social_short_address((string)$l['address']) . (trim((string)$l['city']) !== '' ? ', ' . trim((string)$l['city']) : '')),   // St, Rd, Ave, #unit (Nikki, 2026-10-13)
         'price'   => $txt('price', 40, (string)$l['price_text']),
@@ -208,7 +213,8 @@ function flyer_post_from_request(mysqli $conn, array $ctx, array $in): array|str
 /** "1100-n-frontage-rd-w-1513-flyer-20261013.pdf" */
 function flyer_filename(array $p): string {
     $slug = strtolower(trim(preg_replace('/[^a-z0-9]+/i', '-', (string)$p['listing']['address']), '-')) ?: 'listing';
-    return mb_substr($slug, 0, 60) . ((string)($p['layout'] ?? '') === 'brochure' ? '-brochure-' : '-flyer-') . date('Ymd') . '.pdf';
+    $kind = ['brochure' => '-brochure-', 'twopage' => '-two-page-brochure-'][(string)($p['layout'] ?? '')] ?? '-flyer-';
+    return mb_substr($slug, 0, 60) . $kind . date('Ymd') . '.pdf';
 }
 
 /**

@@ -18,7 +18,9 @@
 .fl-tab.on { border-color: var(--gold-deep); background: var(--gold-deep); color: #fff; }
 .fl-tab em { display: block; font-style: normal; font-size: 13px; font-weight: 400; opacity: .85; min-height: 1.2em; }
 .fl-tab:focus-visible { outline: 2px solid var(--gold-deep); outline-offset: 2px; }
-.fl-layouts { margin-bottom: 0; }
+.fl-layouts { margin-bottom: 0; grid-template-columns: 1fr; }
+@media (min-width: 700px) { .fl-layouts { grid-template-columns: repeat(3, 1fr); } }
+.fl-layouts .fl-tab { padding: 13px 8px; }
 .fl-desc-note { display: block; color: var(--muted); font-size: 13px; margin-top: 4px; }
 .fl-desc-note:empty { display: none; }
 .fl-drop { margin: 0 0 12px; padding: 26px 16px; text-align: center; font-size: 17px; color: var(--text); }

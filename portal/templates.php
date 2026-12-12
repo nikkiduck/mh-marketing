@@ -44,6 +44,7 @@ $tp_go = [
 $tp_print = [
     ['Listing Flyer', $u('flyer.php'), 'A printed letter-sized flyer for a window or a sign: up to six photos, the details, your contact info and a QR code. Download the PDF.', 'Make a flyer ›'],
     ['One-Page Brochure', $u('flyer.php', ['layout' => 'brochure']), 'A single-sided brochure of a listing: three photos, the details and the full description, with your contact info and a QR code. Download the PDF.', 'Make a brochure ›'],
+    ['Two-Page Brochure', $u('flyer.php', ['layout' => 'twopage']), 'A front and a back: up to seven photos, the details and the full description, with your contact info and a QR code on both sides. Download the PDF.', 'Make a brochure ›'],   // 2026-12-11
 ];
 
 portal_header($ctx, 'Templates', 'social');

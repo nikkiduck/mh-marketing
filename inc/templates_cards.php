@@ -18,6 +18,7 @@ $groups = [
     'Print Templates' => [
         ['Listing Flyer', '/portal/flyer.php', 'A printed letter-sized flyer for a window or a sign: up to six photos, the details, your contact info and a QR code. Download the PDF.', 'Make a flyer ›'],
         ['One-Page Brochure', '/portal/flyer.php?layout=brochure', 'A single-sided brochure of a listing: three photos, the details and the full description, with your contact info and a QR code. Download the PDF.', 'Make a brochure ›'],   // the flyer's second template (2026-11-17)
+        ['Two-Page Brochure', '/portal/flyer.php?layout=twopage', 'A front and a back: up to seven photos, the details and the full description, with your contact info and a QR code on both sides. Download the PDF.', 'Make a brochure ›'],   // 2026-12-11
     ],
 ];
 

@@ -13,6 +13,17 @@
  * two columns under them. `$p['layout']` = 'brochure' picks it; the photos
  * give way to the description, whose type steps down as it gets longer.
  *
+ * A third layout, the TWO-PAGE BROCHURE (Nikki, 2026-12-11: "front and
+ * back"), `$p['layout']` = 'twopage': two Letter pages in one document. The
+ * front is the header, the big photo with two under it and the footer; the
+ * back is the address and price on one line, up to four more photos, the full
+ * description in two columns and the footer again, so either side stands
+ * alone. Every layout keeps the half-inch white margin (her word: no
+ * trimming, room for a spiral binding).
+ *
+ * Each page is a `.page` box of exactly 612 x 792 pt; the preview stacks two
+ * with a gap (`body.screen`), the PDF breaks between them.
+ *
  * One function turns a normalised flyer (see flyer_post_from_request() in
  * inc/flyer.php) into a complete HTML document of exactly 612 x 792 pt. The
  * SAME document is the live preview on the portal (an iframe's srcdoc) and
@@ -78,14 +89,24 @@ function flyer_render(array $p, ?string $base = null, bool $export = false): str
     $mark  = $base . '/assets/images/triangle_mark-black.svg';
 
     $brochure = (string)($p['layout'] ?? '') === 'brochure';
+    $two      = (string)($p['layout'] ?? '') === 'twopage';
     $photos = array_values(array_filter((array)($p['photos'] ?? []), fn($ph) => (string)($ph['url'] ?? '') !== ''));
     if ($brochure) $photos = array_slice($photos, 0, 3);
+    // Two pages: the first three photos on the front, up to four more on the back.
+    $front = $two ? array_slice($photos, 0, 3) : [];
+    $back  = $two ? array_slice($photos, 3, 4) : [];
     $layout = flyer_photo_layout(count($photos));
     // The brochure's description: paragraphs kept, runs of blank lines closed up; the type steps down with its length
     // so that FLYER_DESC_MAX characters still fit above the footer with the photos at their smallest.
-    $desc = $brochure ? trim(preg_replace("/\n{3,}/", "\n\n", preg_replace("/[ \t]+\n/", "\n", str_replace("\r", '', (string)($p['description'] ?? ''))))) : '';
+    $desc = ($brochure || $two) ? trim(preg_replace("/\n{3,}/", "\n\n", preg_replace("/[ \t]+\n/", "\n", str_replace("\r", '', (string)($p['description'] ?? ''))))) : '';
     $dn   = mb_strlen($desc);
     $descPt = $dn <= 900 ? '10.5' : ($dn <= 1400 ? '10' : ($dn <= 1900 ? '9.5' : ($dn <= 2400 ? '9' : '8.5')));
+    if ($two) $descPt = $dn <= 1500 ? '11' : ($dn <= 2000 ? '10.5' : ($dn <= 2400 ? '10' : ($dn <= 2700 ? '9.5' : '9')));   // the back page has more room for it
+    $fcols = count($front) > 2 ? '1fr 1fr' : '1fr';
+    $frows = count($front) > 1 ? '1.9fr 1fr' : '1fr';
+    $gcols = [0 => '1fr', 1 => '1fr', 2 => '1fr 1fr', 3 => '1fr 1fr 1fr', 4 => '1fr 1fr'][count($back)];
+    $grows = count($back) === 4 ? '1fr 1fr' : '1fr';
+    $gmin  = count($back) === 4 ? ($dn > 2400 ? 190 : 230) : (count($back) ? 150 : 0);   // the least the back's photos keep when the description is long
     $bcols  = count($photos) > 1 ? '1.62fr 1fr' : '1fr';
     $brows  = count($photos) > 2 ? '1fr 1fr' : '1fr';
 
@@ -94,8 +115,22 @@ function flyer_render(array $p, ?string $base = null, bool $export = false): str
 @font-face{font-family:'Cormorant Garamond';font-style:normal;font-weight:300 700;src:url({$fCorm}) format('woff2')}
 @page{size:{$W}pt {$H}pt;margin:0}
 html,body{margin:0;padding:0}
-body{width:{$W}pt;height:{$H}pt;overflow:hidden;background:#fff;color:#231F20;font-family:'Jost','Helvetica Neue',Arial,sans-serif;
-     -webkit-font-smoothing:antialiased;box-sizing:border-box;padding:36pt 36pt 36pt;display:flex;flex-direction:column;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{width:{$W}pt;background:#fff;color:#231F20;font-family:'Jost','Helvetica Neue',Arial,sans-serif;
+     -webkit-font-smoothing:antialiased;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.page{width:{$W}pt;height:{$H}pt;overflow:hidden;background:#fff;box-sizing:border-box;padding:36pt;display:flex;flex-direction:column;break-after:page}
+.page:last-child{break-after:auto}
+body.screen{background:#c9d0d9}
+body.screen .page + .page{margin-top:18pt}
+.fphotos{flex:1 1 0;min-height:0;display:grid;grid-template-columns:{$fcols};grid-template-rows:{$frows};gap:10pt;margin-top:18pt}
+.fphotos .ph:first-child{grid-column:1 / -1}
+.gphotos{flex:1 1 0;min-height:{$gmin}pt;display:grid;grid-template-columns:{$gcols};grid-template-rows:{$grows};gap:10pt;margin-top:16pt}
+.fphotos .ph,.gphotos .ph{min-height:0;min-width:0;overflow:hidden;background:#dfe3e8}
+.fphotos img,.gphotos img{display:block;width:100%;height:100%;object-fit:cover}
+.bhead{flex:none;display:flex;justify-content:space-between;align-items:baseline;gap:18pt;border-bottom:.75pt solid #231F20;padding-bottom:9pt}
+.bhead .a{font-size:12pt;letter-spacing:.12em;text-transform:uppercase;white-space:nowrap;overflow:hidden;min-width:0}
+.bhead .p{font-family:'Cormorant Garamond',Georgia,serif;font-size:22pt;font-weight:500;line-height:1;white-space:nowrap;flex:none}
+.page.back .desc{margin-top:18pt}
+.page.back .desc.fill{flex:1 1 auto}
 .head{display:flex;justify-content:space-between;align-items:flex-start;gap:24pt;flex:none}
 .head .l{min-width:0;flex:1}
 .title{font-family:'Cormorant Garamond',Georgia,serif;font-weight:500;line-height:1.1;margin:0;white-space:nowrap;overflow:hidden}
@@ -164,7 +199,7 @@ CSS;
     $notesHtml = $notes !== '' ? '<p class="notes">' . $e($notes) . '</p>' : '';
 
     $grid = '';
-    foreach ($photos as $i => $ph) {
+    foreach ($two ? [] : $photos as $i => $ph) {   // the display grid; the two-page brochure lays its own out below
         [$col, $row] = $layout['cells'][$i];
         $src = ($export && !empty($ph['file'])) ? 'file://' . $ph['file'] : (string)$ph['url'];
         $grid .= '<div class="ph" style="grid-column:' . $col . ';grid-row:' . $row . '"><img src="' . $e($src) . '" alt=""></div>';
@@ -194,9 +229,24 @@ CSS;
     }
     $foot .= '</div>';
 
+    $cell = function (array $ph) use ($e, $export): string {
+        $src = ($export && !empty($ph['file'])) ? 'file://' . $ph['file'] : (string)$ph['url'];
+        return '<div class="ph"><img src="' . $e($src) . '" alt=""></div>';
+    };
+    if ($two) {
+        $price = trim((string)($p['price'] ?? ''));
+        $bhead = '<div class="bhead"><span class="a">' . $e($addr !== '' ? $addr : $title) . '</span>' . ($price !== '' ? '<span class="p">' . $e($price) . '</span>' : '') . '</div>';
+        $pages = '<div class="page front">' . $head . '<div class="fphotos">' . implode('', array_map($cell, $front)) . '</div>' . $foot . '</div>'
+               . '<div class="page back">' . $bhead
+               . ($back ? '<div class="gphotos">' . implode('', array_map($cell, $back)) . '</div>' : '')
+               . ($desc !== '' ? '<p class="desc' . ($dn <= 320 ? ' one' : '') . ($back ? '' : ' fill') . '">' . $e($desc) . '</p>' : ($back ? '' : '<div style="flex:1"></div>'))
+               . $foot . '</div>';
+    } else {
+        $pages = '<div class="page">' . $head . $notesHtml . $gridHtml . $foot . '</div>';
+    }
     return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex">'
-         . '<title>' . $e($title !== '' ? $title : ($addr !== '' ? $addr : 'Flyer')) . '</title><style>' . $css . '</style></head><body>'
-         . $head . $notesHtml . $gridHtml . $foot
+         . '<title>' . $e($title !== '' ? $title : ($addr !== '' ? $addr : 'Flyer')) . '</title><style>' . $css . '</style></head><body' . ($export ? '' : ' class="screen"') . '>'
+         . $pages
          . '</body></html>';
 }
 

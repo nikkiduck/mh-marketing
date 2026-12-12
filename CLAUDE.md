@@ -3512,6 +3512,24 @@ portal/index.php. Each comes back in one edit.
   from 10.5 to 8.5 pt with its length, so 3,000 characters still fit;
   a change to either number means rendering the longest case again. The
   PDF is named `...-brochure-<date>.pdf`.
+- **A third template, the Two-Page Brochure (Nikki, 2026-12-11: "front and
+  back"):** `layout` = `twopage` (`flyer_layout()` is the one list of
+  layouts), two Letter pages in one PDF, `...-two-page-brochure-<date>.pdf`.
+  Front: the header, the big photo with two under it, the footer. Back: the
+  address and price on one line, up to four more photos, the description in
+  two columns, the footer again (either side stands alone). Seven photos
+  (`flyer_photo_max()`): the first three in front, the rest behind. In
+  flyer_render.php every page is a `.page` box of 612 x 792 pt (the
+  one-page layouts are one box); the preview stacks two with an 18 pt gap
+  (`body.screen`) and the form's frame is made two pages tall (`pages()` in
+  flyer_body.php). The back's type steps from 11 to 9 pt and its four
+  photos give way at 2,400 characters: every photo count was measured at
+  1,500 to 3,000 characters with nothing cut off; a change to those numbers
+  means measuring again. **Margins: half an inch of white on every page of
+  every layout** (Nikki, 2026-12-12: no trimming, room for a spiral
+  binding); no photo runs to the edge. A multi-page brochure builder (page
+  designs, saved drafts) is the next piece, not built: it waits for her
+  example.
 - QR: `qrencode` (Debian package, installed 2026-10-13 with Nikki's OK) as
   inline SVG, level H, the triangle mark over the centre
   (assets/images/triangle_mark-black.svg). Choices (`flyer_qr_options()`;

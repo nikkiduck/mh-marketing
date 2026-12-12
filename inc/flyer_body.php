@@ -18,14 +18,15 @@
     <form id="flForm" class="sp-form" method="post" action="<?= ph($export_url) ?>" autocomplete="off">
       <input type="hidden" name="csrf_token" value="<?= ph($_SESSION['csrf_token']) ?>">
       <div id="flOrder"></div>
-      <?php // The two templates (Nikki, 2026-11-17): the display flyer, and the brochure with three photos and the full description. ?layout=brochure opens on the second.
-      $fl_layout = (string)($_GET['layout'] ?? '') === 'brochure' ? 'brochure' : 'display'; ?>
+      <?php // The templates (Nikki, 2026-11-17 and 2026-12-11): the display flyer, the one-page brochure and the two-page one. ?layout=brochure or ?layout=twopage opens on that tab.
+      $fl_layout = flyer_layout((string)($_GET['layout'] ?? '')); ?>
       <input type="hidden" name="layout" value="<?= $fl_layout ?>">
       <section class="sp-step">
         <h2 class="sp-step-h">Template</h2>
         <div class="fl-tabs fl-layouts">
           <button type="button" class="fl-tab<?= $fl_layout === 'display' ? ' on' : '' ?>" data-layout="display">Display Flyer<em>Up to six photos, for a window or a sign</em></button>
           <button type="button" class="fl-tab<?= $fl_layout === 'brochure' ? ' on' : '' ?>" data-layout="brochure">One-Page Brochure<em>Three photos and the full description</em></button>
+          <button type="button" class="fl-tab<?= $fl_layout === 'twopage' ? ' on' : '' ?>" data-layout="twopage">Two-Page Brochure<em>Front and back: up to seven photos and the full description</em></button>
         </div>
       </section>
 
@@ -119,7 +120,7 @@
 
       <div class="sp-actions">
         <button type="submit" class="sp-btn">Download PDF</button>
-        <p class="sp-help">The download is a letter-sized PDF (8.5 × 11 in), ready to print or email.</p>
+        <p class="sp-help" id="flHelp">The download is a letter-sized PDF (8.5 × 11 in), ready to print or email.</p>
       </div>
     </form>
 
@@ -149,17 +150,28 @@
 
   // ── The two templates: the display flyer takes six photos and short notes, the brochure three and the full description ──
   const DESC_MAX = <?= FLYER_DESC_MAX ?>, desc = f('description'), descNote = document.getElementById('flDescNote');
-  const maxPhotos = () => f('layout').value === 'brochure' ? 3 : 6;
+  const LAYOUTS = { display: 6, brochure: 3, twopage: 7 };   // photos each takes (flyer_photo_max())
+  const maxPhotos = () => LAYOUTS[f('layout').value] || 6;
+  const pages = () => f('layout').value === 'twopage' ? 2 : 1;
   function setLayout(name) {
-    const b = name === 'brochure';
-    f('layout').value = b ? 'brochure' : 'display';
+    const before = maxPhotos();
+    f('layout').value = LAYOUTS[name] ? name : 'display';
+    const b = f('layout').value !== 'display';   // both brochures carry the description, the display flyer its notes
     form.querySelectorAll('.fl-layouts .fl-tab').forEach(t => t.classList.toggle('on', t.dataset.layout === f('layout').value));
     document.getElementById('flNotesWrap').hidden = b;
     document.getElementById('flDescWrap').hidden = !b;
-    document.getElementById('flOrderHint').textContent = b
-      ? 'Tap photos in the order you want them: the first is the big one, the next two sit beside it. Up to three, from either tab. Tap again to take one out.'
-      : 'Tap photos in the order you want them: the first is the big one, then two across, then three. Up to six, from either tab. Tap again to take one out.';
+    document.getElementById('flOrderHint').textContent = {
+      display:  'Tap photos in the order you want them: the first is the big one, then two across, then three. Up to six, from either tab. Tap again to take one out.',
+      brochure: 'Tap photos in the order you want them: the first is the big one, the next two sit beside it. Up to three, from either tab. Tap again to take one out.',
+      twopage:  'Tap photos in the order you want them: the first is the big one on the front with the next two under it, and up to four more go on the back. Up to seven, from either tab. Tap again to take one out.',
+    }[f('layout').value];
     if (picked.length > maxPhotos()) picked = picked.slice(0, maxPhotos());
+    // A template with more room takes the next MLS photos, in their order, to fill it.
+    if (maxPhotos() > before) photos.querySelectorAll('.fl-photo').forEach(el => { if (picked.length < maxPhotos() && picked.indexOf(el.dataset.id) < 0) picked.push(el.dataset.id); });
+    document.getElementById('flHelp').textContent = pages() === 2
+      ? 'The download is a two-page, letter-sized PDF (8.5 × 11 in). Print it double-sided for a front and a back.'
+      : 'The download is a letter-sized PDF (8.5 × 11 in), ready to print or email.';
+    scale();
   }
   // The MLS description, cut at the end of a sentence when it is longer than the page takes.
   function fitDesc(t) {
@@ -212,9 +224,10 @@
     finally { if (n === seq) busy.classList.remove('on'); }
   }
   function scale() {
-    const w = stage.clientWidth;
+    const w = stage.clientWidth, h = 1056 * pages() + 24 * (pages() - 1);   // two pages are stacked with the renderer's 18 pt gap
     frame.style.transform = 'scale(' + (w / 816) + ')';
-    stage.style.height = Math.round(1056 * w / 816) + 'px';
+    frame.style.height = h + 'px';
+    stage.style.height = Math.round(h * w / 816) + 'px';
   }
 
   // ── Photos in order ──

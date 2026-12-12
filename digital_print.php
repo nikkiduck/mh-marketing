@@ -54,6 +54,7 @@ $groups = [
     'Print' => ['Made from one agent\'s listings, with their contact info. Choose the agent, then the piece.', true, [
         ['Listing Flyer', 'template_flyer.php' . $q, 'A printed letter-sized flyer of one of the agent\'s listings, for a window or a sign: up to six photos, the details, their contact info and a QR code.', 'Make a flyer ›', true, true],
         ['One-Page Brochure', 'template_flyer.php' . ($q !== '' ? $q . '&layout=brochure' : '?layout=brochure'), 'A single-sided brochure of one of the agent\'s listings: three photos, the details and the full description, with their contact info and a QR code.', 'Make a brochure ›', true, true],
+        ['Two-Page Brochure', 'template_flyer.php' . ($q !== '' ? $q . '&layout=twopage' : '?layout=twopage'), 'A front and a back of one of the agent\'s listings: up to seven photos, the details and the full description, with their contact info and a QR code on both sides.', 'Make a brochure ›', true, true],
     ]],
 ];
 
