@@ -30,7 +30,8 @@ const DESIGN_MAX_BYTES = 200 * 1024;    // one saved form
 
 /** tool => [what it is called, its page under /portal/]. */
 function design_tools(): array {
-    return ['listing' => ['Listing', 'post.php'], 'general' => ['General', 'general.php'], 'market' => ['Market Report', 'market_post.php']];
+    return ['listing' => ['Listing', 'post.php'], 'general' => ['General', 'general.php'], 'market' => ['Market Report', 'market_post.php'],
+            'brochure' => ['Multi-Page Brochure', 'brochure.php']];   // the print brochure keeps its pages here too (inc/brochure.php, 2026-12-12)
 }
 
 function design_id_ok(string $id): bool { return (bool)preg_match('/^[a-f0-9]{12}$/', $id); }
@@ -125,6 +126,7 @@ function design_href(array $ctx, array $d): string {
 
 /** What a card calls it: "Listing Post", "Listing Story Set", "Market Report Story". */
 function design_kind_label(array $d): string {
+    if ($d['tool'] === 'brochure') return design_tools()['brochure'][0];
     return design_tools()[$d['tool']][0] . ' ' . ['post' => 'Post', 'square' => 'Post', 'story' => 'Story'][$d['size']] . (!empty($d['set']) ? ' Set' : '');
 }
 

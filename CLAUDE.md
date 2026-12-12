@@ -3528,8 +3528,30 @@ portal/index.php. Each comes back in one edit.
   means measuring again. **Margins: half an inch of white on every page of
   every layout** (Nikki, 2026-12-12: no trimming, room for a spiral
   binding); no photo runs to the edge. A multi-page brochure builder (page
-  designs, saved drafts) is the next piece, not built: it waits for her
-  example.
+  designs, saved drafts) followed the next day: the next bullet.
+- **Multi-Page Brochure (Nikki, 2026-12-12, after her 12 Elkstone
+  brochure; portal/brochure.php, inc/brochure.php, inc/brochure_body.php,
+  inc/brochure_render.php, assets/css/brochure.css):** a LANDSCAPE Letter
+  PDF built from pages, up to 16. Seven fixed page designs
+  (`brochure_designs()`: Cover, Introduction, Full-Page Photo, Photo with
+  Text, Two Photos, Details, Closing Page), each with its own photo boxes
+  and text boxes; the agent adds pages, picks a design for each, moves and
+  removes them. A listing starts with a seven-page brochure made from its
+  first photos and its description. The form posts the whole thing as one
+  JSON text (`doc`), cleaned by `brochure_pages()`; photos are checked as
+  the flyer's are. The same half-inch white margin on every page (her
+  word: landscape like her example, but framed, no trimming). Branding:
+  the white logo on the cover, the logo, the agent and the QR code on the
+  closing page, a thin text footer (the firm, the agent) on the pages
+  between. The preview shows one page at a time and follows the card being
+  worked on; a photo box opens a chooser (MLS photos / Upload your own).
+  **Saved as a Saved Design** (inc/designs.php, tool `brochure`; no table):
+  Save on the page, then Open, Duplicate, Rename, Delete on the Templates
+  page. It has no admin copy: Digital + Print links to the portal page seen
+  as the agent. A new page design is added in `brochure_designs()` and the
+  renderer's switch; the form draws its boxes from that list by itself.
+  Not built: a person's own logo, drawing on a photo (her example's
+  outlined aerial is an image the agent uploads).
 - QR: `qrencode` (Debian package, installed 2026-10-13 with Nikki's OK) as
   inline SVG, level H, the triangle mark over the centre
   (assets/images/triangle_mark-black.svg). Choices (`flyer_qr_options()`;

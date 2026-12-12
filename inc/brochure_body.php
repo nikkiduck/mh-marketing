@@ -1,0 +1,386 @@
+<?php
+/**
+ * inc/brochure_body.php — the Multi-Page Brochure form and its script
+ * (portal/brochure.php). Needs: $ctx, $listings, $agent, $qr_by_listing,
+ * $render_url, $export_url, $photos_url, $upload_url, $save_url, $br_saved
+ * (a saved design opened with ?open=, or null).
+ *
+ * The brochure lives in the script as `pages` (a list of { type, photos,
+ * t }) and is posted whole as the hidden `doc` (JSON). Each page is a card:
+ * its design, its photo boxes (a click opens the photo chooser: MLS photos
+ * or the person's uploads) and the text boxes of that design
+ * (brochure_designs()). The preview shows one page at a time and follows
+ * the card being worked on.
+ */
+$br_designs = brochure_designs();
+$br_form    = $br_saved['form'] ?? null;
+$br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_column($listings, 'id'), true);
+?>
+<?php if (!$listings): ?>
+  <div class="pt-flash err">We do not see any live listings under your name yet. If that is wrong, email <a href="mailto:<?= PORTAL_MARKETING_EMAIL ?>"><?= PORTAL_MARKETING_EMAIL ?></a>.</div>
+<?php else: ?>
+  <?php if ($br_gone): ?><div class="pt-flash err">The listing this brochure was made for is no longer in your list. Its pages and text are here; choose a listing and pick the photos again.</div><?php endif; ?>
+  <div class="sp-grid br-grid">
+    <form id="brForm" class="sp-form" method="post" action="<?= ph($export_url) ?>" autocomplete="off">
+      <input type="hidden" name="csrf_token" value="<?= ph($_SESSION['csrf_token']) ?>">
+      <input type="hidden" name="doc" value="">
+
+      <section class="sp-step">
+        <h2 class="sp-step-h"><span>1</span>Listing</h2>
+        <label class="sp-field">Which listing
+          <select name="listing">
+            <?php $groups = ['Listings'    => array_filter($listings, fn($l) => !(int)$l['is_rental'] && empty($l['closed'])),
+                             'Rentals'     => array_filter($listings, fn($l) => (int)$l['is_rental'] && empty($l['closed'])),
+                             'Just Closed' => array_filter($listings, fn($l) => !empty($l['closed']))];
+            foreach ($groups as $gname => $group): if (!$group) continue; ?>
+            <optgroup label="<?= ph($gname) ?>">
+              <?php foreach ($group as $l): ?>
+              <option value="<?= ph($l['id']) ?>"><?= ph(implode('  ·  ', array_filter([$l['address'] . ', ' . $l['city'], $l['price_text'], flyer_status_words((string)$l['status'])]))) ?></option>
+              <?php endforeach; ?>
+            </optgroup>
+            <?php endforeach; ?>
+          </select>
+        </label>
+      </section>
+
+      <section class="sp-step">
+        <div class="fl-tip">
+          <strong>For the best print, upload the photographer's original photos.</strong>
+          A photo that fills a page is printed ten inches wide. The MLS photos are small and can appear low-quality at that size. Photos you upload are kept at full print quality.
+        </div>
+        <h2 class="sp-step-h"><span>2</span>Pages</h2>
+        <div id="brPages"></div>
+        <div class="br-add">
+          <h3 class="sp-sub">Add a page</h3>
+          <div class="br-add-btns">
+            <?php foreach ($br_designs as $k => $d): ?>
+            <button type="button" class="br-add-btn" data-add="<?= ph($k) ?>"><i class="br-ico br-ico-<?= ph($k) ?>"></i><?= ph($d['name']) ?></button>
+            <?php endforeach; ?>
+          </div>
+          <p class="sp-help" id="brFull" hidden>A brochure takes up to <?= BROCHURE_MAX_PAGES ?> pages.</p>
+        </div>
+      </section>
+
+      <section class="sp-step">
+        <h2 class="sp-step-h"><span>3</span>Contact</h2>
+        <div class="sp-fields">
+          <div class="fl-three">
+            <label class="sp-field">Name <input name="agent_name" maxlength="60" value="<?= ph($agent['name']) ?>"></label>
+            <label class="sp-field">Phone <input name="agent_phone" maxlength="30" value="<?= ph($agent['phone']) ?>"></label>
+            <label class="sp-field">Email <input name="agent_email" maxlength="80" value="<?= ph($agent['email']) ?>"></label>
+          </div>
+          <label class="sp-field">QR code on the closing page opens <select name="qr" id="brQr"></select></label>
+          <label class="sp-field" id="brQrUrlWrap" hidden>Web address <input name="qr_url" inputmode="url" autocapitalize="off" spellcheck="false" maxlength="1000" placeholder="https://">
+            <small class="fl-desc-note" id="brQrNote"></small></label>
+        </div>
+      </section>
+
+      <div class="sp-actions">
+        <button type="submit" class="sp-btn">Download PDF</button>
+        <button type="button" class="sp-btn sp-btn-soft" id="brSave">Save</button>
+        <p class="sp-help" id="brMsg">The download is a letter-sized PDF (11 × 8.5 in), one page of the brochure on each sheet.</p>
+      </div>
+    </form>
+
+    <aside class="sp-preview">
+      <div class="br-nav">
+        <button type="button" id="brPrev" aria-label="Previous page">‹</button>
+        <span id="brAt"></span>
+        <button type="button" id="brNext" aria-label="Next page">›</button>
+      </div>
+      <div class="sp-stage br-stage" id="brStage">
+        <iframe id="brFrame" title="Preview" scrolling="no"></iframe>
+        <div class="sp-busy" id="brBusy"></div>
+      </div>
+      <p class="sp-cap">This is a preview. Click Download to save as a PDF.</p>
+      <p class="sp-cap-btn"><button type="submit" form="brForm" class="sp-btn sp-btn-sm">Download PDF</button></p>
+    </aside>
+  </div>
+
+  <div class="br-pick" id="brPick" hidden>
+    <div class="br-pick-box" role="dialog" aria-label="Choose a photo">
+      <div class="br-pick-top">
+        <h2 id="brPickH">Choose a photo</h2>
+        <button type="button" class="br-pick-x" data-close aria-label="Close">×</button>
+      </div>
+      <div class="fl-tabs" role="tablist">
+        <button type="button" class="fl-tab on" role="tab" data-tab="mls">MLS photos</button>
+        <button type="button" class="fl-tab" role="tab" data-tab="own">Upload your own</button>
+      </div>
+      <div class="br-pick-body">
+        <div id="brPaneMls"><div class="sp-photos fl-photos" id="brMls"><div class="sp-wait">Loading photos…</div></div></div>
+        <div id="brPaneOwn" hidden>
+          <div class="sp-drop fl-drop" id="brDrop">
+            <span id="brDropMsg">Drop a photo here, or <label class="sp-link" for="brFile">choose one</label>.</span>
+            <small>JPG, PNG or WEBP, up to 20 MB. Original, full-size files print best.</small>
+            <input type="file" id="brFile" accept="image/jpeg,image/png,image/webp,image/*" hidden>
+          </div>
+          <div class="sp-photos fl-photos" id="brOwn"></div>
+        </div>
+      </div>
+      <div class="br-pick-foot"><button type="button" class="sp-btn sp-btn-soft sp-btn-sm" data-clear>No photo here</button></div>
+    </div>
+  </div>
+
+<script>
+(function () {
+  const LISTINGS = <?= json_encode(array_values($listings), JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) ?>;
+  const QR = <?= json_encode($qr_by_listing ?: new stdClass, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) ?>;
+  const DESIGNS = <?= json_encode($br_designs, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) ?>;
+  const SAVED = <?= json_encode($br_form ? ['id' => $br_saved['id'], 'form' => $br_form] : null, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) ?>;
+  const RENDER = <?= json_encode($render_url) ?>, PHOTOS = <?= json_encode($photos_url) ?>, UPLOAD = <?= json_encode($upload_url) ?>, SAVE = <?= json_encode($save_url) ?>;
+  const MAX = <?= BROCHURE_MAX_PAGES ?>, PW = 1056, PH = 816, GAP = 24;   // a page in the frame, px, and the renderer's 18 pt gap
+
+  const form = document.getElementById('brForm'), list = document.getElementById('brPages'), frame = document.getElementById('brFrame'),
+        stage = document.getElementById('brStage'), busy = document.getElementById('brBusy'), msg = document.getElementById('brMsg'),
+        qrSel = document.getElementById('brQr'), pick = document.getElementById('brPick'), mlsBox = document.getElementById('brMls'),
+        ownBox = document.getElementById('brOwn'), drop = document.getElementById('brDrop'), dropMsg = document.getElementById('brDropMsg'),
+        fileIn = document.getElementById('brFile');
+  const f = n => form.elements[n];
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const listing = () => LISTINGS.find(l => l.id === f('listing').value);
+
+  let pages = [];          // [{ type, photos: [id | ''], t: { key: text } }]
+  let thumbs = {};         // photo id => thumbnail address, for the listing chosen
+  let remarks = '';        // the listing's description
+  let at = 0;              // the page the preview shows
+  let slot = null;         // [page, photo box] the chooser is open for
+  let savedId = SAVED ? SAVED.id : '', dirty = false, touched = false;
+
+  // ── A new page of a design, and the brochure a listing starts with ──
+  function blank(type) { return { type, photos: Array(DESIGNS[type].photos).fill(''), t: {} }; }
+  function cutText(t, max) {   // the description, cut at the end of a sentence
+    t = String(t || '').trim();
+    if (t.length <= max) return t;
+    const c = t.slice(0, max), end = Math.max(c.lastIndexOf('. '), c.lastIndexOf('.\n'), c.lastIndexOf('! '));
+    return end > max * .5 ? c.slice(0, end + 1) : c;
+  }
+  function starter(l, mls) {
+    const ids = mls.map(p => p.id); let i = 0;
+    const take = n => { const out = []; while (n-- > 0) out.push(ids[i] !== undefined ? ids[i++] : ''); return out; };
+    const addr = l.headline || l.address, place = l.city ? l.city + ', Colorado' : '';
+    const out = [];
+    out.push({ type: 'cover', photos: take(1), t: { eyebrow: place, title: addr } });
+    out.push({ type: 'intro', photos: [], t: { text: cutText(remarks, 1500),
+      beds: l.beds && +l.beds > 0 ? String(+l.beds) : '', baths: l.baths && +l.baths > 0 ? String(+l.baths) : '',
+      sqft: l.sqft && +l.sqft > 0 ? (+l.sqft).toLocaleString('en-US') : '', price: l.price_text || '' } });
+    if (ids.length - i >= 1) out.push({ type: 'photo', photos: take(1), t: {} });
+    if (ids.length - i >= 2) out.push({ type: 'feature', photos: take(2), t: {} });
+    if (ids.length - i >= 2) out.push({ type: 'two', photos: take(2), t: {} });
+    out.push({ type: 'details', photos: take(3), t: { title: 'The Details', sub: addr + (l.city ? ' · ' + l.city : '') } });
+    out.push({ type: 'closing', photos: [ids[i] !== undefined ? ids[i] : (ids[0] || '')], t: { title: addr, sub: place, price: l.price_text || '' } });
+    return out;
+  }
+
+  // ── The page cards ──
+  function card(pg, n) {
+    const d = DESIGNS[pg.type];
+    let h = '<article class="br-page" data-n="' + n + '"><header class="br-page-top"><b>Page ' + (n + 1) + '</b>'
+      + '<select data-design aria-label="Design of page ' + (n + 1) + '">' + Object.entries(DESIGNS).map(([k, v]) => '<option value="' + k + '"' + (k === pg.type ? ' selected' : '') + '>' + esc(v.name) + '</option>').join('') + '</select>'
+      + '<span class="br-page-acts"><button type="button" data-move="-1" aria-label="Move up"' + (n === 0 ? ' disabled' : '') + '>↑</button>'
+      + '<button type="button" data-move="1" aria-label="Move down"' + (n === pages.length - 1 ? ' disabled' : '') + '>↓</button>'
+      + '<button type="button" data-remove>Remove</button></span></header>';
+    if (d.photos) {
+      h += '<div class="br-slots">' + pg.photos.map((id, i) => '<button type="button" class="br-slot' + (id ? ' has' : '') + '" data-slot="' + i + '">'
+        + (id && thumbs[id] ? '<img src="' + esc(thumbs[id]) + '" alt="">' : '') + '<span>' + (id ? 'Change' : 'Choose photo') + '</span></button>').join('') + '</div>';
+    }
+    h += '<div class="br-texts">';
+    for (const [k, [label, max, rows]] of Object.entries(d.text)) {
+      const v = esc(pg.t[k] || '');
+      h += '<label class="sp-field' + (rows > 1 ? ' wide' : '') + (max <= 12 ? ' tiny' : '') + '">' + esc(label)
+        + (rows > 1 ? '<textarea data-t="' + k + '" maxlength="' + max + '" rows="' + rows + '">' + v + '</textarea>'
+                    : '<input data-t="' + k + '" maxlength="' + max + '" value="' + v + '">') + '</label>';
+    }
+    return h + '</div></article>';
+  }
+  function draw() {
+    list.innerHTML = pages.length ? pages.map(card).join('') : '<p class="sp-help">This brochure has no pages yet. Add one below.</p>';
+    document.querySelectorAll('.br-add-btn').forEach(b => b.disabled = pages.length >= MAX);
+    document.getElementById('brFull').hidden = pages.length < MAX;
+    show(at);
+  }
+  function changed() { dirty = true; touched = true; update(); }
+
+  list.addEventListener('input', e => {
+    const c = e.target.closest('.br-page'); if (!c || !e.target.dataset.t) return;
+    pages[+c.dataset.n].t[e.target.dataset.t] = e.target.value; changed();
+  });
+  list.addEventListener('change', e => {
+    const c = e.target.closest('.br-page'); if (!c || !('design' in e.target.dataset)) return;
+    const n = +c.dataset.n, old = pages[n], nu = blank(e.target.value);
+    nu.photos = nu.photos.map((x, i) => old.photos[i] || '');           // the photos stay, as many as the new design takes
+    for (const k of Object.keys(DESIGNS[nu.type].text)) if (old.t[k]) nu.t[k] = old.t[k].slice(0, DESIGNS[nu.type].text[k][1]);
+    pages[n] = nu; draw(); changed();
+  });
+  list.addEventListener('focusin', e => { const c = e.target.closest('.br-page'); if (c) show(+c.dataset.n); });
+  list.addEventListener('click', e => {
+    const c = e.target.closest('.br-page'); if (!c) return;
+    const n = +c.dataset.n, b = e.target.closest('button');
+    show(n);
+    if (!b) return;
+    if (b.dataset.move) { const to = n + +b.dataset.move; [pages[n], pages[to]] = [pages[to], pages[n]]; at = to; draw(); changed(); list.children[to].scrollIntoView({ block: 'nearest' }); }
+    else if ('remove' in b.dataset) { if (!confirm('Remove page ' + (n + 1) + '?')) return; pages.splice(n, 1); at = Math.min(at, Math.max(0, pages.length - 1)); draw(); changed(); }
+    else if (b.dataset.slot !== undefined) openPick(n, +b.dataset.slot);
+  });
+  document.querySelector('.br-add-btns').addEventListener('click', e => {
+    const b = e.target.closest('[data-add]'); if (!b || pages.length >= MAX) return;
+    pages.push(blank(b.dataset.add)); at = pages.length - 1; draw(); changed();
+    list.lastElementChild.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  });
+
+  // ── The photo chooser ──
+  const tile = p => '<button type="button" class="fl-photo" data-id="' + esc(p.id) + '"><img src="' + esc(p.thumb) + '" alt="" loading="lazy"><i></i></button>';
+  function showTab(name) {
+    pick.querySelectorAll('.fl-tab').forEach(t => t.classList.toggle('on', t.dataset.tab === name));
+    document.getElementById('brPaneMls').hidden = name !== 'mls';
+    document.getElementById('brPaneOwn').hidden = name !== 'own';
+  }
+  function openPick(n, i) {
+    slot = [n, i];
+    const cur = pages[n].photos[i];
+    document.getElementById('brPickH').textContent = 'Photo for page ' + (n + 1) + ', ' + DESIGNS[pages[n].type].name;
+    pick.querySelectorAll('.fl-photo').forEach(el => el.classList.toggle('on', el.dataset.id === cur));
+    showTab(cur && cur.indexOf('upload:') === 0 || !mlsBox.querySelector('.fl-photo') ? 'own' : 'mls');
+    pick.hidden = false; document.body.classList.add('br-lock');
+  }
+  function closePick() { pick.hidden = true; slot = null; document.body.classList.remove('br-lock'); }
+  function setPhoto(id) {
+    if (!slot) return;
+    pages[slot[0]].photos[slot[1]] = id; at = slot[0];
+    closePick(); draw(); changed();
+  }
+  pick.addEventListener('click', e => {
+    if (e.target === pick || e.target.closest('[data-close]')) return closePick();
+    if (e.target.closest('[data-clear]')) return setPhoto('');
+    const t = e.target.closest('[data-tab]'); if (t) return showTab(t.dataset.tab);
+    const p = e.target.closest('.fl-photo'); if (p) setPhoto(p.dataset.id);
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !pick.hidden) closePick(); });
+  async function upload(file) {
+    if (!file) return;
+    drop.classList.add('busy'); dropMsg.textContent = 'Uploading ' + file.name + '…';
+    const fd = new FormData(); fd.append('csrf_token', f('csrf_token').value); fd.append('photo', file);
+    let j = {};
+    try { j = await (await fetch(UPLOAD, { method: 'POST', body: fd, credentials: 'same-origin' })).json(); }
+    catch (e) { j = { error: 'The upload did not go through. Please try again.' }; }
+    drop.classList.remove('busy'); fileIn.value = '';
+    dropMsg.innerHTML = (j.error ? esc(j.error) + ' ' : '') + 'Drop a photo here, or <label class="sp-link" for="brFile">choose one</label>.';
+    if (j.error) return;
+    thumbs[j.id] = j.thumb;
+    ownBox.insertAdjacentHTML('afterbegin', tile({ id: j.id, thumb: j.thumb }));
+    setPhoto(j.id);   // a new upload goes in the box the chooser was opened for
+  }
+  fileIn.addEventListener('change', e => upload(e.target.files[0]));
+  ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+  drop.addEventListener('drop', e => upload(e.dataTransfer.files[0]));
+
+  // ── The listing: its photos, its description, its QR choices ──
+  function fillQr(l, keep) {
+    const was = keep !== undefined ? keep : qrSel.value;
+    qrSel.innerHTML = Object.entries(QR[l.id] || {}).map(([k, v]) => '<option value="' + esc(k) + '">' + esc(v) + '</option>').join('');
+    if (was && (QR[l.id] || {})[was] !== undefined) qrSel.value = was;
+    showQr();
+  }
+  function showQr() {
+    const on = qrSel.value === 'custom', v = f('qr_url').value.trim();
+    document.getElementById('brQrUrlWrap').hidden = !on;
+    const full = /^[a-z][a-z0-9+.-]*:\/\//i.test(v) ? v : 'https://' + v;
+    document.getElementById('brQrNote').textContent = !on || v === '' ? (on ? 'Type the full address the code should open.' : '')
+      : (/^https:\/\/[a-z0-9]([a-z0-9.-]*[a-z0-9])?\.[a-z]{2,}([\/?#:].*)?$/i.test(full) ? '' : 'That is not an address a code can open. It should look like https://example.com/page');
+  }
+  async function loadListing(fresh) {
+    const l = listing(); if (!l) return;
+    mlsBox.innerHTML = '<div class="sp-wait">Loading photos…</div>';
+    const u = new URL(PHOTOS, location.origin); u.searchParams.set('listing', l.id);
+    let j = { photos: [] };
+    try { j = await (await fetch(u, { credentials: 'same-origin' })).json(); } catch (e) {}
+    const all = j.photos || [], mls = all.filter(p => !p.own);
+    thumbs = {}; all.forEach(p => thumbs[p.id] = p.thumb);
+    remarks = j.remarks || '';
+    mlsBox.innerHTML = mls.length ? mls.map(tile).join('') : '<div class="sp-wait">This listing has no photos in the feed yet. Upload your own in the other tab.</div>';
+    ownBox.innerHTML = all.filter(p => p.own).map(tile).join('');
+    if (fresh) { pages = starter(l, mls); at = 0; dirty = false; touched = false; }
+    else pages.forEach(pg => pg.photos = pg.photos.map(id => thumbs[id] ? id : ''));   // a saved photo that is no longer offered leaves its box empty
+    draw(); update();
+  }
+
+  // ── The preview: one page at a time ──
+  function show(n) {
+    at = Math.max(0, Math.min(n, Math.max(0, pages.length - 1)));
+    const k = stage.clientWidth / PW;
+    frame.style.transform = 'translateY(' + (-at * (PH + GAP) * k) + 'px) scale(' + k + ')';
+    frame.style.height = (Math.max(1, pages.length) * (PH + GAP)) + 'px';
+    stage.style.height = Math.round(PH * k) + 'px';
+    document.getElementById('brAt').textContent = pages.length ? 'Page ' + (at + 1) + ' of ' + pages.length : '';
+    document.getElementById('brPrev').disabled = at <= 0;
+    document.getElementById('brNext').disabled = at >= pages.length - 1;
+    list.querySelectorAll('.br-page').forEach((c, i) => c.classList.toggle('on', i === at));
+  }
+  document.getElementById('brPrev').addEventListener('click', () => show(at - 1));
+  document.getElementById('brNext').addEventListener('click', () => show(at + 1));
+  let timer, seq = 0;
+  function update() { f('doc').value = JSON.stringify({ pages }); clearTimeout(timer); timer = setTimeout(render, 350); }
+  async function render() {
+    const n = ++seq; busy.classList.add('on');
+    try {
+      const r = await fetch(RENDER, { method: 'POST', body: new FormData(form), credentials: 'same-origin' });
+      const html = await r.text();
+      if (n === seq) frame.srcdoc = html;
+    } catch (e) {}
+    finally { if (n === seq) busy.classList.remove('on'); }
+  }
+
+  // ── Save (a Saved Design, on the Templates page) ──
+  async function save() {
+    const l = listing(), btn = document.getElementById('brSave');
+    f('doc').value = JSON.stringify({ pages });
+    const fd = new FormData(form);
+    const cover = pages.find(p => p.type === 'cover'), first = pages.map(p => p.photos.find(Boolean)).find(Boolean);
+    fd.append('design_tool', 'brochure'); fd.append('design_id', savedId);
+    fd.append('design_name', (cover && cover.t.title) || (l ? l.headline || l.address : 'Brochure'));
+    fd.append('design_thumb', first && thumbs[first] ? thumbs[first] : '');
+    btn.disabled = true; msg.textContent = 'Saving…';
+    let j = {};
+    try { j = await (await fetch(SAVE, { method: 'POST', body: fd, credentials: 'same-origin' })).json(); }
+    catch (e) { j = { error: 'That could not be saved. Please try again.' }; }
+    btn.disabled = false;
+    if (j.error || !j.id) { msg.textContent = j.error || 'That could not be saved. Please try again.'; return; }
+    savedId = j.id; dirty = false;
+    const u = new URL(location.href); u.searchParams.set('open', j.id); history.replaceState(null, '', u);
+    msg.textContent = 'Saved as "' + j.name + '". It is under Saved Designs on the Templates page.';
+  }
+  document.getElementById('brSave').addEventListener('click', save);
+  window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+
+  // ── Wiring ──
+  let lastListing = f('listing').value;
+  form.addEventListener('input', e => {
+    if (e.target.name === 'listing') {
+      if (touched && !confirm('Start over with this listing? The pages you have made will be replaced.')) { f('listing').value = lastListing; return; }
+      lastListing = f('listing').value; fillQr(listing()); loadListing(true); return;
+    }
+    if (e.target.name === 'qr' || e.target.name === 'qr_url') showQr();
+    if (e.target.name && e.target.name !== 'doc') { dirty = true; update(); }
+  });
+  form.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') e.preventDefault(); });
+  form.addEventListener('submit', () => { f('doc').value = JSON.stringify({ pages }); busy.classList.add('on'); setTimeout(() => busy.classList.remove('on'), 20000); });
+  new ResizeObserver(() => show(at)).observe(stage);
+
+  if (SAVED) {
+    const s = SAVED.form;
+    if (LISTINGS.some(l => l.id === s.listing)) f('listing').value = s.listing;
+    lastListing = f('listing').value;
+    ['agent_name', 'agent_phone', 'agent_email', 'qr_url'].forEach(k => { if (typeof s[k] === 'string') f(k).value = s[k]; });
+    fillQr(listing(), s.qr || '');
+    try { pages = (JSON.parse(s.doc || '{}').pages || []).filter(p => p && DESIGNS[p.type]).slice(0, MAX)
+            .map(p => ({ type: p.type, photos: blank(p.type).photos.map((x, i) => (p.photos || [])[i] || ''), t: Object.assign({}, p.t || {}) })); } catch (e) { pages = []; }
+    touched = true;
+    loadListing(false);
+  } else {
+    fillQr(listing());
+    loadListing(true);
+  }
+})();
+</script>
+<?php endif;
