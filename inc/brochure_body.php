@@ -195,8 +195,8 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
     const d = DESIGNS[pg.type];
     let h = '<article class="br-page" data-n="' + n + '"><header class="br-page-top"><b>Page ' + (n + 1) + '</b>'
       + '<select data-design aria-label="Design of page ' + (n + 1) + '">' + Object.entries(DESIGNS).map(([k, v]) => '<option value="' + k + '"' + (k === pg.type ? ' selected' : '') + '>' + esc(v.name) + '</option>').join('') + '</select>'
-      + '<span class="br-page-acts"><button type="button" data-move="-1" aria-label="Move earlier"' + (n === 0 ? ' disabled' : '') + '>←</button>'
-      + '<button type="button" data-move="1" aria-label="Move later"' + (n === pages.length - 1 ? ' disabled' : '') + '>→</button>'
+      + '<span class="br-page-acts"><button type="button" data-move="-1"' + (n === 0 ? ' disabled' : '') + '>Move earlier</button>'
+      + '<button type="button" data-move="1"' + (n === pages.length - 1 ? ' disabled' : '') + '>Move later</button>'
       + '<button type="button" data-remove>Remove</button></span></header>';
     if (d.photos) {
       h += '<div class="br-slots">' + pg.photos.map((id, i) => '<div class="br-slot-w"><button type="button" class="br-slot' + (id ? ' has' : '') + '" data-slot="' + i + '">'
