@@ -48,13 +48,8 @@ const MARKET_PUBLIC_SOURCES = ['car', 'mls_pdf', 'metro', 'feed'];
 /** Fewer closed sales than this in the month and the year-to-date figures lead. */
 const MARKET_PAGE_THIN = 5;
 
-/** The Communities area a county or metro card sits under in the area menu (the towns carry their own). */
-const MARKET_PAGE_AREAS = [
-    'pitkin' => 'Roaring Fork Valley', 'garfield' => 'Roaring Fork Valley', 'eagle' => 'Vail Valley',
-    'san-miguel' => 'Southwest Colorado', 'montrose' => 'Southwest Colorado', 'ouray' => 'Southwest Colorado', 'la-plata' => 'Southwest Colorado',
-    'summit' => 'Summit County', 'routt' => 'Routt County',
-    'denver-metro' => 'Front Range', 'denver' => 'Front Range', 'el-paso' => 'Front Range', 'teller' => 'Front Range',
-];
+/** The Communities area a county or metro card sits in: MARKET_CARD_AREAS (inc/market_data.php), under its older name. */
+const MARKET_PAGE_AREAS = MARKET_CARD_AREAS;
 
 function market_page_slugify(string $s): string { return trim((string)preg_replace('/[^a-z0-9]+/', '-', strtolower($s)), '-'); }
 
@@ -403,27 +398,17 @@ function market_page_month(array $data, array $history): array {
         $out[$slug] = $pl;
     }
 
-    // The area menu: the Communities areas in the registry's order (the feed towns carry it), then any other.
-    $areas = [];
-    foreach ((array)($data['towns_feed'] ?? []) as $t) $areas[(string)$t['area']] = [];
-    foreach ($out as $slug => $pl) $areas[$pl['area'] !== '' ? $pl['area'] : 'Colorado'][] = $slug;
-    // A county of two markets is in its other area's list as well (MARKET_ALSO: Eagle County in the Roaring Fork Valley).
-    $bySlugKey = array_column($places, 'slug', 'key');
-    foreach (MARKET_ALSO as $key => $markets) {
-        $slug = $bySlugKey[$key] ?? '';
-        if ($slug === '' || !isset($out[$slug])) continue;
-        foreach ($markets as $mk) {
-            $name = '';
-            foreach ($out as $pl) if ($pl['market'] === $mk && $pl['kind'] === 'county' && $pl['area'] !== '') { $name = $pl['area']; break; }
-            if ($name !== '' && isset($areas[$name]) && !in_array($slug, $areas[$name], true)) $areas[$name][] = $slug;
-        }
-    }
-    $kindOrder = ['metro' => 0, 'county' => 1, 'town' => 2];
+    // The area menu: market_areas(), the website's Communities menu (its areas and towns in its order; a county of
+    // two areas, MARKET_ALSO, in both), with the places that have a page this month.
+    $slugOf = array_column($places, 'slug', 'key');
     $menu = [];
-    foreach ($areas as $name => $slugs) {
-        if (!$slugs) continue;
-        usort($slugs, fn($a, $b) => [$kindOrder[$out[$a]['kind']], array_search($a, array_keys($out), true)] <=> [$kindOrder[$out[$b]['kind']], array_search($b, array_keys($out), true)]);
-        $menu[] = ['name' => $name, 'places' => $slugs];
+    foreach (market_areas($data) as $a) {
+        $slugs = [];
+        foreach (array_keys($a['cards']) as $k) {
+            $slug = (string)($slugOf[$k] ?? '');
+            if ($slug !== '' && isset($out[$slug]) && !in_array($slug, $slugs, true)) $slugs[] = $slug;
+        }
+        if ($slugs) $menu[] = ['name' => $a['name'], 'places' => $slugs];
     }
 
     $w = market_page_words($m);

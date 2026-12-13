@@ -33,29 +33,38 @@ the portal needs.
   `/tests/market-preview/` to look at them; the figures it prints are the
   ones to check against the artifact's CLAUDE.md, section 10.
 
-## A county in two markets (2026-12-08)
+## Every list follows the website's Communities menu (2026-12-13)
 
+Nikki: "despite where they land in the various MLS, we want these towns
+grouped appropriately. Across the board everything should match our
+communities drop down on the website, for consistency." Until then the
+lists were grouped by MLS board, so Steamboat Springs sat under Summit
+County (both Altitude MLS) and Leadville under Denver Metro.
+
+`market_areas()` in `inc/market_data.php` is the one list: the registry's
+areas and towns in the website's order (`$data['areas_reg']`, set by
+`market_attach_feed()`; `MARKET_AREA_ORDER` without it), each with its
+metro, its counties (`MARKET_CARD_AREAS`), then its towns. It is drawn by:
+
+- the snapshot's Location list (`inc/market_post_body.php`);
+- the report's tabs, the county cards, town tables, sources and the
+  "Flyer for" list under each (market-report.js, the boot's `areas`). A tab
+  is an area (`#southwest-colorado`); an older `#aspen` link opens the area
+  that board is home to, and `market_card_key()` takes an area key too;
+- the public pages' Area list and month tables (`market_page_month()`),
+  which MH Send's Market Report block reads.
+
+A place's `market` is still its board: the figures, the credit lines and
+the flyer are the board's (each choice in "Flyer for" carries its own
+board; an area of two boards offers each board's whole-market flyer). An
+area with no county report (Lake County, Gunnison Valley, Southern
+Colorado) is its towns from our own feed.
+
+**A county in two areas:** `MARKET_ALSO` (card key => its other areas).
 Eagle County runs from Vail to Basalt and El Jebel, so it is listed in the
-Roaring Fork Valley as well as the Vail Valley (Nikki: "I see it is under
-Vail Valley but Eagle is unique"). The one record is `MARKET_ALSO` in
-`inc/market_data.php` (card key => its other markets). It is read by the
-report's market page (the county's tiles and charts after Pitkin and
-Garfield, and its flyer in the Flyer for list; market-report.js, `B.also`),
-the snapshot's Location list (`market_card_groups()`) and the public pages'
-Area list and month tables (`market_page_month()`, which Send's Market Report
-block reads too). The card, its figures, its flyer and its page stay the
-Vail Valley's; nothing is counted twice.
-
-## A feed town's group (2026-12-13)
-
-A town from our own feed carries its board as `market` (the figures and
-credits are that board's). In the snapshot's Location list and on the
-report's tabs it sits under the group NAMED as its Communities area when
-there is one (`market_feed_group()`, the boot's `tab`): Steamboat Springs,
-Oak Creek, Clark and Yampa are Altitude MLS towns and belong under Routt
-County, not Summit County. A town whose area has no group of its own
-(Lake County, Southern Colorado, Gunnison Valley) stays under its board's.
-The flyer's place list still goes by board.
+Roaring Fork Valley as well as the Vail Valley (Nikki, 2026-12-08: "I see
+it is under Vail Valley but Eagle is unique"). Its figures, flyer and page
+stay the Vail Valley's; nothing is counted twice.
 
 ## The data: one folder per month
 

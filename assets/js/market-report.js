@@ -3,7 +3,8 @@
    county tiles, 24-month charts and town table, drawn from window.MH_MARKET (the month's
    five datasets plus the words for the month) instead of the dashboard runtime, and the
    charts in plain SVG instead of d3 (no library, no CDN). One state object: market and
-   property type; the market is kept in the hash (#aspen) as the artifact did. */
+   property type; the market is kept in the hash. Since 2026-12-13 a tab is one of the website's
+   Communities areas (#roaring-fork-valley; an older #aspen still opens its area). */
 (function () {
   'use strict';
   const B = window.MH_MARKET;
@@ -48,8 +49,21 @@
 
   const boards = B.boards.slice().sort((a, b) => a.order - b.order);
   const byM = Object.fromEntries(boards.map((b) => [b.market, b]));
+  // The tabs are the website's Communities areas (B.areas, inc/market_data.php market_areas()), whatever MLS a
+  // place's figures come from (Nikki, 2026-12-13). state.market holds an area's key; a board is only a source.
+  const areas = B.areas || [];
+  const byA = Object.fromEntries(areas.map((a) => [a.key, a]));
+  const countyArea = {};   // county name -> the index of its own area (not one it is a guest in)
+  areas.forEach((a, i) => a.counties.forEach((c) => { if (a.guests.indexOf(c) < 0) countyArea[c] = i; }));
+  // A link's target: an area key, or a board id from an older link (#aspen) to the area that board is home to.
+  const tabFor = (want) => {
+    if (!/^[a-z-]+$/.test(want || '')) return '';
+    if (want === 'overview' || byA[want]) return want;
+    const a = areas.find((x) => x.home.indexOf(want) >= 0);
+    return a ? a.key : '';
+  };
   const state = { market: 'overview', ptype: 'Single family' };
-  try { const want = location.hash.slice(1); if (/^[a-z]+$/.test(want) && (want === 'overview' || byM[want])) state.market = want; } catch (e) {}
+  try { const want = tabFor(location.hash.slice(1)); if (want) state.market = want; } catch (e) {}
 
   const setMarket = (m) => { state.market = m; try { history.replaceState(null, '', '#' + m); } catch (e) { location.hash = m; } draw(); window.scrollTo({ top: Math.max(0, $('#mr').getBoundingClientRect().top + window.scrollY - 16), behavior: 'smooth' }); };
   const setPtype = (p) => { state.ptype = p; draw(); };
@@ -59,11 +73,11 @@
   const monthSel = $('#mr-month');
   if (monthSel) monthSel.addEventListener('change', () => { const u = new URL(location.href); u.searchParams.set('m', monthSel.value); location.href = u.pathname + u.search + location.hash; });
 
-  function credit(b, container) {
+  function credit(b, container, noCounty) {
     const box = h('div', 'mr-credit');
     box.appendChild(h('div', 'who', b.mls_full));
     if (b.credit) box.appendChild(h('p', null, b.credit));
-    if (b.county_credit) box.appendChild(h('p', null, 'County figures: ' + b.county_credit));
+    if (b.county_credit && !noCounty) box.appendChild(h('p', null, 'County figures: ' + b.county_credit));
     if (b.source_url) { const p = h('p'); const a = h('a', null, b.source_url); a.href = b.source_url; a.target = '_blank'; a.rel = 'noopener'; p.appendChild(a); box.appendChild(p); }
     container.appendChild(box);
   }
@@ -142,10 +156,10 @@
   // ── Tabs, overview, market ──
   function drawTabs() {
     const nav = $('#mr-tabs');
-    const items = [{ market: 'overview', name: 'All markets' }].concat(boards);
+    const items = [{ key: 'overview', name: 'All markets' }].concat(areas);
     nav.replaceChildren.apply(nav, items.map((b) => {
-      const btn = h('button', 'mr-tab', b.name); btn.type = 'button'; btn.dataset.m = b.market;
-      btn.setAttribute('role', 'tab'); btn.setAttribute('aria-selected', String(state.market === b.market)); return btn;
+      const btn = h('button', 'mr-tab', b.name); btn.type = 'button'; btn.dataset.m = b.key;
+      btn.setAttribute('role', 'tab'); btn.setAttribute('aria-selected', String(state.market === b.key)); return btn;
     }));
   }
 
@@ -173,12 +187,12 @@
 
   function drawOverview() {
     const rows = B.county;
-    const list = rows.filter((r) => r.ptype === state.ptype && byM[r.market]).sort((a, b) => (byM[a.market].order - byM[b.market].order) || ((b.median || 0) - (a.median || 0)));
+    const list = rows.filter((r) => r.ptype === state.ptype && countyArea[r.county] != null).sort((a, b) => (countyArea[a.county] - countyArea[b.county]) || ((b.median || 0) - (a.median || 0)));
     $('#mr-ov-heading').textContent = ptypeWords() + ', ' + B.label + ', by county';
     const tb = $('#mr-ov-table tbody'); tb.replaceChildren();
     for (const r of list) {
       const c = C[r.key] || {};
-      const tr = h('tr'); tr.dataset.key = r.key; tr.dataset.m = r.market;
+      const tr = h('tr'); tr.dataset.key = r.key; tr.dataset.m = areas[countyArea[r.county]].key;
       [[r.county, 'l'], [r.mls, 'l'], [num(r.sold)], [arrow(c.sold_chg) + signed(c.sold_chg), dirCls(c.sold_chg)], [money(r.median)], [arrow(c.median_chg) + signed(c.median_chg), dirCls(c.median_chg)],
        [num(r.days_on_market)], [r.pct_of_list == null ? '–' : r.pct_of_list.toFixed(1) + '%'], [dec1(r.months_supply)], [num(r.inventory)]]
         .forEach(([t, cls]) => tr.appendChild(h('td', cls || null, t)));
@@ -200,35 +214,35 @@
   }
 
   function drawMarket() {
-    const b = byM[state.market];
+    const b = byA[state.market];
     if (!b) { state.market = 'overview'; draw(); return; }
-    $('#mr-mk-mls').textContent = b.mls;
+    const home = b.home.map((m) => byM[m]).filter(Boolean);       // the boards of its counties, metros and town reports
+    const srcs = b.markets.map((m) => byM[m]).filter(Boolean);    // every board its figures come from
+    $('#mr-mk-mls').textContent = srcs.map((x) => x.mls).filter((v, i, l) => l.indexOf(v) === i).join(' · ');
     $('#mr-mk-name').textContent = b.name;
-    $('#mr-mk-areas').textContent = b.areas || '';
+    $('#mr-mk-areas').textContent = home.map((x) => x.areas).filter(Boolean).join(' · ');
     const post = $('#mr-mk-post');
-    if (post) { const u = new URL(B.urls.post, location.origin); u.searchParams.set('market', b.market); u.searchParams.set('month', B.month); post.href = u.pathname + u.search; }
-    // The PDF flyer for a client (2026-11-08): this market or one place in it (the cards' list), this property type, this month.
-    // A county of two markets is shown in its other market too (MARKET_ALSO: Eagle County in the Roaring Fork Valley, 2026-12-08).
-    const also = (B.also && B.also[b.market]) || [];
+    if (post && b.places.length) { const u = new URL(B.urls.post, location.origin); u.searchParams.set('market', b.places[0].key); u.searchParams.set('month', B.month); post.href = u.pathname + u.search; }
+    // The PDF flyer for a client (2026-11-08): a whole market of this area or one place in it, this property type,
+    // this month. Each choice carries the board its flyer is made from.
     const fly = $('#mr-mk-flyer'), placeSel = $('#mr-mk-place'), logoBox = $('#mr-mk-logo');
     if (fly && B.urls.flyer) {
-      if (placeSel && placeSel.dataset.market !== b.market) {
-        placeSel.dataset.market = b.market;
-        const whole = h('option', null, 'Whole market'); whole.value = '';   // no value = the option's text would be sent as the place
-        placeSel.replaceChildren(whole);
-        (B.places || []).filter((p) => p.market === b.market).forEach((p) => { const o = h('option', null, p.title); o.value = p.key; placeSel.appendChild(o); });
-        also.forEach((p) => { const o = h('option', null, p.title); o.value = p.key; o.dataset.market = p.market; placeSel.appendChild(o); });   // its flyer is its own market's
-        placeSel.onchange = () => setFlyerHref();
+      if (placeSel && placeSel.dataset.area !== b.key) {
+        placeSel.dataset.area = b.key;
+        placeSel.replaceChildren();
+        home.forEach((x) => { const o = h('option', null, home.length > 1 ? x.name + ', whole market' : 'Whole market'); o.value = ''; o.dataset.market = x.market; placeSel.appendChild(o); });   // no value = the option's text would be sent as the place
+        b.places.forEach((p) => { const o = h('option', null, p.title); o.value = p.key; o.dataset.market = p.market; placeSel.appendChild(o); });
       }
-      var setFlyerHref = () => { const u = new URL(B.urls.flyer, location.origin); const po = placeSel && placeSel.selectedOptions[0]; u.searchParams.set('market', (po && po.dataset.market) || b.market); u.searchParams.set('m', B.month); u.searchParams.set('pt', state.ptype === 'Single family' ? 'SF' : 'TC'); if (placeSel && placeSel.value) u.searchParams.set('place', placeSel.value); if (logoBox && logoBox.checked) u.searchParams.set('logo', '1'); fly.href = u.pathname + u.search; };
+      var setFlyerHref = () => { const u = new URL(B.urls.flyer, location.origin); const po = placeSel && placeSel.selectedOptions[0]; u.searchParams.set('market', (po && po.dataset.market) || (home[0] && home[0].market) || ''); u.searchParams.set('m', B.month); u.searchParams.set('pt', state.ptype === 'Single family' ? 'SF' : 'TC'); if (placeSel && placeSel.value) u.searchParams.set('place', placeSel.value); if (logoBox && logoBox.checked) u.searchParams.set('logo', '1'); fly.href = u.pathname + u.search; };
       if (placeSel) placeSel.onchange = setFlyerHref;
       if (logoBox) logoBox.onchange = setFlyerHref;   // Add my logo: the person's own logo in the flyer's footer
       setFlyerHref();
     }
     const rows = B.county;
-    const counties = rows.filter((r) => r.ptype === state.ptype && (r.market === b.market || also.some((a) => a.county === r.county)));
-    // The headline names the market's county with the most single-family sales this month (the artifact's rule).
-    const sf = rows.filter((r) => r.market === b.market && r.ptype === 'Single family').sort((a, z) => (z.sold || 0) - (a.sold || 0))[0];
+    // Its counties in the menu's order; a county of another area listed here too (Eagle County in the Roaring Fork Valley) comes last.
+    const counties = rows.filter((r) => r.ptype === state.ptype && b.counties.indexOf(r.county) >= 0).sort((x, z) => b.counties.indexOf(x.county) - b.counties.indexOf(z.county));
+    // The headline names the area's own county with the most single-family sales this month (the artifact's rule).
+    const sf = rows.filter((r) => r.ptype === 'Single family' && b.counties.indexOf(r.county) >= 0 && b.guests.indexOf(r.county) < 0).sort((a, z) => (z.sold || 0) - (a.sold || 0))[0];
     const take = $('#mr-take');
     if (sf) {
       const sc = C[sf.key] || {};
@@ -239,8 +253,7 @@
     } else take.textContent = '';
 
     const ex = $('#mr-mk-extra'); ex.replaceChildren();
-    const fr = B.front.find((f) => f.market === b.market);
-    if (fr) ex.appendChild(metroCard(fr));
+    B.front.filter((f) => b.home.indexOf(f.market) >= 0).forEach((f) => ex.appendChild(metroCard(f)));
 
     const host = $('#mr-mk-counties'); host.replaceChildren();
     for (const r of counties) {
@@ -280,7 +293,7 @@
     }
 
     const tcard = $('#mr-mk-towns-card');
-    const towns = B.towns.filter((t) => t.market === b.market && t.ptype === state.ptype);
+    const towns = B.towns.filter((t) => b.home.indexOf(t.market) >= 0 && t.ptype === state.ptype);
     tcard.hidden = !towns.length;
     if (towns.length) {
       const tb = $('#mr-mk-towns tbody'); tb.replaceChildren();
@@ -295,15 +308,15 @@
       });
     }
     drawFeedTowns(b);
-    const mc = $('#mr-mk-credit'); mc.replaceChildren(); credit(b, mc);
+    const mc = $('#mr-mk-credit'); mc.replaceChildren(); srcs.filter((x, i, l) => l.findIndex((y) => y.mls_full === x.mls_full) === i).forEach((x) => credit(x, mc, !counties.length));
   }
 
-  // Town by town from our own feed (inc/market_feed.php): the Communities towns this board serves,
+  // Town by town from our own feed (inc/market_feed.php): the Communities towns of this area,
   // for the chosen class; no minimum (Nikki, 2026-10-18). Inventory shows once the site has a snapshot.
   function drawFeedTowns(b) {
     const card = $('#mr-mk-feed-card');
     const cls = state.ptype === 'Single family' ? 'SF' : 'TC';
-    const towns = (B.feed_towns || []).filter((t) => (t.tab || t.market) === b.market && t[cls] && ((t[cls].month && t[cls].month.sold) || (t[cls].ytd && t[cls].ytd.sold)));
+    const towns = (B.feed_towns || []).filter((t) => t.area === b.name && t[cls] && ((t[cls].month && t[cls].month.sold) || (t[cls].ytd && t[cls].ytd.sold)));
     card.hidden = !towns.length;
     if (!towns.length) return;
     const tb = $('#mr-mk-feed tbody'); tb.replaceChildren();
@@ -327,7 +340,7 @@
 
   function draw() {
     document.querySelectorAll('#mr-ptype button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.p === state.ptype)));
-    if (state.market !== 'overview' && !byM[state.market]) state.market = 'overview';
+    if (state.market !== 'overview' && !byA[state.market]) state.market = 'overview';
     $('#mr-take').classList.remove('mr-skel');
     drawTabs();
     const ov = state.market === 'overview';
@@ -337,6 +350,6 @@
 
   let w = window.innerWidth;
   window.addEventListener('resize', () => { if (window.innerWidth !== w) { w = window.innerWidth; if (state.market !== 'overview') drawMarket(); } });
-  window.addEventListener('hashchange', () => { const want = location.hash.slice(1); if (want && want !== state.market && (want === 'overview' || byM[want])) { state.market = want; draw(); } });
+  window.addEventListener('hashchange', () => { const want = tabFor(location.hash.slice(1)); if (want && want !== state.market) { state.market = want; draw(); } });
   draw();
 })();

@@ -217,12 +217,16 @@ function market_boot(array $data, array $urls): array {
         'trend'      => $data['county_trend'],
         'towns'      => $data['towns'],
         'front'      => $data['front_range'],
-        'feed_towns' => array_values(array_map(fn($t) => $t + ['tab' => market_feed_group((string)($t['area'] ?? ''), (string)($t['market'] ?? ''), array_column((array)$data['boards'], 'name', 'market'))], (array)($data['towns_feed'] ?? []))),   // the Communities towns from our own feed (inc/market_feed.php)
+        'feed_towns' => array_values((array)($data['towns_feed'] ?? [])),   // the Communities towns from our own feed (inc/market_feed.php)
         'feed_note'  => (string)($data['feed_note'] ?? ''),
-        // The places a flyer can be made for, per market (the cards' list; portal/market_flyer.php, 2026-11-08).
-        'places'     => array_values(array_map(fn($k, $d) => ['key' => $k, 'market' => $d['market'], 'title' => $d['title']], array_keys(market_cards($data)), market_cards($data))),
-        // A county shown in a second market as well (MARKET_ALSO): [market => [[key, county, market (its own), title]]].
-        'also'       => array_map(fn($cards) => array_values(array_map(fn($k, $d) => ['key' => $k, 'county' => (string)($d['county'] ?? ''), 'market' => $d['market'], 'title' => $d['title']], array_keys($cards), $cards)), market_also_cards(market_cards($data))),
+        // The tabs: the website's Communities areas (market_areas()), each with its counties (`guests`: a county
+        // of another area listed here too), its boards and the places a flyer or a snapshot can be made for.
+        'areas'      => array_map(fn($a) => [
+            'key' => $a['key'], 'name' => $a['name'], 'home' => $a['home'], 'markets' => $a['markets'],
+            'counties' => array_values(array_filter(array_map(fn($d) => (string)($d['county'] ?? ''), $a['cards']))),
+            'guests'   => array_values(array_filter(array_map(fn($k) => (string)($a['cards'][$k]['county'] ?? ''), $a['also']))),
+            'places'   => array_values(array_map(fn($k, $d) => ['key' => $k, 'market' => (string)$d['market'], 'title' => (string)$d['title']], array_keys($a['cards']), $a['cards'])),
+        ], market_areas($data)),
     ];
 }
 
@@ -291,53 +295,91 @@ function market_stock_location(string $name, string $caption): string {
     return $first !== '' ? $first : $name;
 }
 /**
- * A county that belongs to a second market as well as its own: card key =>
- * the other markets. Eagle County runs from Vail to Basalt and El Jebel, so
- * it is listed in the Roaring Fork Valley too (Nikki, 2026-12-08: "I see it
- * is under Vail Valley but Eagle is unique"). The report's market page, the
- * snapshot's Location list and the public pages' Area list read this; the
- * card itself (its figures, its flyer, its page) stays its own market's.
+ * Every list of the Market Report's places is grouped as the website's
+ * Communities menu is, in its order, whatever MLS a place's figures come
+ * from (Nikki, 2026-12-13: "despite where they land in the various MLS, we
+ * want these towns grouped appropriately. Across the board everything should
+ * match our communities drop down on the website"). market_areas() is that
+ * one list: the snapshot's Location list, the report's tabs and its flyer
+ * list, and the public pages' Area list (inc/market_page.php, which MH Send
+ * reads) all draw it. A place's `market` stays its board: the figures and
+ * credits are the board's.
  */
-const MARKET_ALSO = ['eagle' => ['aspen']];
+
+/** The Communities area a county or metro card sits in (a town card carries its own, `place`). */
+const MARKET_CARD_AREAS = [
+    'pitkin' => 'Roaring Fork Valley', 'garfield' => 'Roaring Fork Valley', 'eagle' => 'Vail Valley',
+    'san-miguel' => 'Southwest Colorado', 'montrose' => 'Southwest Colorado', 'ouray' => 'Southwest Colorado', 'la-plata' => 'Southwest Colorado',
+    'summit' => 'Summit County', 'routt' => 'Routt County',
+    'denver-metro' => 'Front Range', 'denver' => 'Front Range', 'el-paso' => 'Front Range', 'teller' => 'Front Range',
+];
 
 /**
- * The group a town from our own feed is listed in: the one named as its
- * Communities area when there is one, else its board's. Steamboat Springs,
- * Oak Creek, Clark and Yampa are Altitude MLS towns, the board of the Summit
- * County group, and belong under Routt County (Nikki, 2026-12-13). The
- * town's `market` stays its board: the figures and credits are that board's.
- * $names: [market => the group's name] from the month's boards.json.
+ * A county listed in a second area as well as its own: card key => the other
+ * areas. Eagle County runs from Vail to Basalt and El Jebel, so it is in the
+ * Roaring Fork Valley too (Nikki, 2026-12-08: "I see it is under Vail Valley
+ * but Eagle is unique"). The card itself (its figures, its flyer, its page)
+ * stays the Vail Valley's.
  */
-function market_feed_group(string $area, string $market, array $names): string {
-    $mk = $area !== '' ? array_search($area, $names, true) : false;
-    return $mk !== false ? (string)$mk : $market;
-}
+const MARKET_ALSO = ['eagle' => ['Roaring Fork Valley']];
 
-/** The cards listed in a market that is not their own: [market => [card key => def]]. */
-function market_also_cards(array $defs): array {
-    $out = [];
-    foreach (MARKET_ALSO as $k => $markets) if (isset($defs[$k])) foreach ($markets as $mk) $out[$mk][$k] = $defs[$k];
-    return $out;
+/** The areas' order when the registry is not at hand (a test, the seed month): the website's menu as of 2026-12-13. */
+const MARKET_AREA_ORDER = ['Roaring Fork Valley', 'Vail Valley', 'Summit County', 'Routt County', 'Lake County', 'Gunnison Valley',
+                           'Southwest Colorado', 'Front Range', 'Southern Colorado'];
+
+/** The Communities area of a card: a county's or metro's from MARKET_CARD_AREAS, a town's its own. */
+function market_card_area(string $key, array $d): string {
+    if (!empty($d['county']) || !empty($d['metro'])) return MARKET_CARD_AREAS[$key] ?? '';
+    return (string)($d['place'] ?? '');
 }
 
 /**
- * The cards by market for a picker, a card of MARKET_ALSO in its other
- * markets too, placed after their counties, and a feed town in its area's
- * group (market_feed_group()): [market => [card key => def]].
+ * The month's places by Communities area, in the website menu's order
+ * ($data['areas_reg'], the registry's areas, set by market_attach_feed();
+ * MARKET_AREA_ORDER without it). In an area: the metro, its counties, a
+ * county of MARKET_ALSO, then the towns in the menu's order. Returns
+ * [['key' (the area's name slugged), 'name', 'cards' => [card key => def],
+ *   'also' => [card keys that are guests here],
+ *   'home' => [the boards of its counties, metros and town reports],
+ *   'markets' => [every board its own places' figures come from]], …];
+ * an area with no place is left out.
  */
-function market_card_groups(array $defs, array $names = []): array {
-    $groups = [];
-    foreach ($defs as $k => $d) $groups[!empty($d['feed']) ? market_feed_group((string)($d['place'] ?? ''), (string)$d['market'], $names) : $d['market']][$k] = $d;
-    foreach (market_also_cards($defs) as $mk => $extra) {
-        if (!isset($groups[$mk])) continue;
-        $g = []; $done = false;
-        foreach ($groups[$mk] as $k => $d) {
-            if (!$done && empty($d['county'])) { $g += $extra; $done = true; }
-            $g[$k] = $d;
-        }
-        $groups[$mk] = $done ? $g : $g + $extra;
+function market_areas(array $data): array {
+    $defs = market_cards($data);
+    $reg = (array)($data['areas_reg'] ?? []);
+    $order = $reg ? array_values(array_filter(array_map(fn($a) => (string)($a['area'] ?? ''), $reg))) : MARKET_AREA_ORDER;
+    $townPos = [];
+    foreach ($reg as $a) foreach (array_values((array)($a['towns'] ?? [])) as $i => $t) $townPos[(string)$a['area']][(string)($t['label'] ?? '')] = $i;
+    $rows = array_fill_keys($order, []);
+    $i = 0;
+    foreach ($defs as $k => $d) {
+        $i++;
+        $name = market_card_area($k, $d);
+        if ($name === '') $name = 'Colorado';
+        if (!empty($d['metro']))      $sort = [0, $i];
+        elseif (!empty($d['county'])) $sort = [1, $i];
+        else                          $sort = [3, $townPos[$name][(string)$d['title']] ?? (1000 + $i)];
+        $rows[$name][] = [$sort, $k, false];
+        if (!empty($d['county'])) foreach (MARKET_ALSO[$k] ?? [] as $other) $rows[$other][] = [[2, $i], $k, true];
     }
-    return $groups;
+    $out = [];
+    foreach ($rows as $name => $list) {
+        if (!$list) continue;
+        usort($list, fn($x, $y) => $x[0] <=> $y[0]);
+        $a = ['key' => trim((string)preg_replace('/[^a-z0-9]+/', '-', strtolower((string)$name)), '-'), 'name' => (string)$name,
+              'cards' => [], 'also' => [], 'home' => [], 'markets' => []];
+        foreach ($list as [$sort, $k, $guest]) {
+            $d = $defs[$k];
+            $a['cards'][$k] = $d;
+            if ($guest) { $a['also'][] = $k; continue; }
+            $mk = (string)($d['market'] ?? '');
+            if ($mk === '') continue;
+            if (!in_array($mk, $a['markets'], true)) $a['markets'][] = $mk;
+            if (empty($d['feed']) && !in_array($mk, $a['home'], true)) $a['home'][] = $mk;
+        }
+        $out[] = $a;
+    }
+    return $out;
 }
 
 /** Every card for a month: the static defs plus the feed towns (market_feed_card_defs(); none until market_attach_feed() ran). */
@@ -347,10 +389,11 @@ function market_cards(array $data): array {
     return $static + market_feed_card_defs($data, $covered);
 }
 
-/** The card key for a request: a card key as is, a market id (the report's links) to its first card, else the first card. */
+/** The card key for a request: a card key as is, an area key (the report's links) or a market id (its older links) to its first card, else the first card. */
 function market_card_key(string $want, array $data = []): string {
     $defs = $data ? market_cards($data) : market_card_defs();
     if (isset($defs[$want])) return $want;
+    foreach (market_areas($data) as $a) if ($a['key'] === $want) return (string)array_key_first($a['cards']);
     foreach ($defs as $k => $d) if ($d['market'] === $want) return $k;
     return array_key_first($defs);
 }

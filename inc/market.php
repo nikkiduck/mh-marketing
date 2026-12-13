@@ -142,6 +142,7 @@ function market_feed(string $month): ?array {
 
 /** Puts the month's feed towns on $data ('towns_feed', 'feed_note'); empty when the feed is not reachable. */
 function market_attach_feed(array &$data): void {
+    if (!isset($data['areas_reg'])) $data['areas_reg'] = mk_areas();   // the website's Communities menu, for market_areas()
     if (isset($data['towns_feed'])) return;
     $feed = market_feed((string)$data['month']);
     $data['towns_feed'] = $feed ? market_feed_towns($feed, mk_areas(), array_column($data['boards'], 'market')) : [];
