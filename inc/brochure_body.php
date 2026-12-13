@@ -14,7 +14,8 @@
  * page that is open. Under a photo, Adjust opens the photo in a box of the
  * shape it has on the page (measured in the preview): drag to move, the
  * slider to zoom. That view is the page's `crop` ([x, y, zoom] per photo),
- * drawn by the renderer's own rule.
+ * drawn by the renderer's own rule. A click on the preview opens the same
+ * page large (#brView, as big as the window allows), with its own arrows.
  */
 $br_designs = brochure_designs();
 $br_form    = $br_saved['form'] ?? null;
@@ -96,10 +97,25 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
       <div class="sp-stage br-stage" id="brStage">
         <iframe id="brFrame" title="Preview" scrolling="no"></iframe>
         <div class="sp-busy" id="brBusy"></div>
+        <button type="button" class="br-big" id="brBig" aria-label="See this page larger"></button>
       </div>
-      <p class="sp-cap">This is a preview. Click Download to save as a PDF.</p>
+      <p class="sp-cap">This is a preview. Click it to see the page larger.</p>
       <p class="sp-cap-btn"><button type="submit" form="brForm" class="sp-btn sp-btn-sm">Download PDF</button></p>
     </aside>
+  </div>
+
+  <div class="br-pick br-view" id="brView" hidden>
+    <div class="br-view-box" role="dialog" aria-label="The page, larger">
+      <div class="br-view-top">
+        <div class="br-nav">
+          <button type="button" id="brViewPrev" aria-label="Previous page">‹</button>
+          <span id="brViewAt"></span>
+          <button type="button" id="brViewNext" aria-label="Next page">›</button>
+        </div>
+        <button type="button" class="br-pick-x" data-close aria-label="Close">×</button>
+      </div>
+      <div class="br-view-stage" id="brViewStage"><iframe id="brViewFrame" title="The page, larger" scrolling="no"></iframe></div>
+    </div>
   </div>
 
   <div class="br-pick" id="brCrop" hidden>
@@ -287,7 +303,11 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
     const t = e.target.closest('[data-tab]'); if (t) return showTab(t.dataset.tab);
     const p = e.target.closest('.fl-photo'); if (p) setPhoto(p.dataset.id);
   });
-  document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!pick.hidden) closePick(); else if (!cropBox.hidden) closeCrop(); });
+  document.addEventListener('keydown', e => {
+    if (!view.hidden && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { const to = at + (e.key === 'ArrowLeft' ? -1 : 1); if (to >= 0 && to < pages.length) go(to); return; }
+    if (e.key !== 'Escape') return;
+    if (!pick.hidden) closePick(); else if (!cropBox.hidden) closeCrop(); else if (!view.hidden) closeView();
+  });
 
   // ── Adjust: drag to move, the slider to zoom (the renderer's rule: object-position plus a scale about the same point) ──
   const cropBox = document.getElementById('brCrop'), cropView = document.getElementById('brCropView'), cropImg = document.getElementById('brCropImg'), cropZoom = document.getElementById('brCropZoom');
@@ -389,7 +409,28 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
     document.getElementById('brAt').textContent = pages.length ? 'Page ' + (at + 1) + ' of ' + pages.length : '';
     document.getElementById('brPrev').disabled = at <= 0;
     document.getElementById('brNext').disabled = at >= pages.length - 1;
+    if (!view.hidden) sizeView();
   }
+
+  // ── The page, large: the same document as the preview, as big as the window allows ──
+  const view = document.getElementById('brView'), viewStage = document.getElementById('brViewStage'), viewFrame = document.getElementById('brViewFrame');
+  let lastHtml = '';
+  function sizeView() {
+    const k = Math.max(.2, Math.min((window.innerWidth - 48) / PW, (window.innerHeight - 110) / PH));
+    viewStage.style.width = Math.round(PW * k) + 'px'; viewStage.style.height = Math.round(PH * k) + 'px';
+    viewFrame.style.height = (Math.max(1, pages.length) * (PH + GAP)) + 'px';
+    viewFrame.style.transform = 'translateY(' + (-at * (PH + GAP) * k) + 'px) scale(' + k + ')';
+    document.getElementById('brViewAt').textContent = pages.length ? 'Page ' + (at + 1) + ' of ' + pages.length : '';
+    document.getElementById('brViewPrev').disabled = at <= 0;
+    document.getElementById('brViewNext').disabled = at >= pages.length - 1;
+  }
+  function openView() { if (!pages.length) return; view.hidden = false; document.body.classList.add('br-lock'); viewFrame.srcdoc = lastHtml; sizeView(); }
+  function closeView() { view.hidden = true; document.body.classList.remove('br-lock'); }
+  document.getElementById('brBig').addEventListener('click', openView);
+  document.getElementById('brViewPrev').addEventListener('click', () => go(at - 1));
+  document.getElementById('brViewNext').addEventListener('click', () => go(at + 1));
+  view.addEventListener('click', e => { if (e.target === view || e.target.closest('[data-close]')) closeView(); });
+  window.addEventListener('resize', () => { if (!view.hidden) sizeView(); });
   document.getElementById('brPrev').addEventListener('click', () => go(at - 1));
   document.getElementById('brNext').addEventListener('click', () => go(at + 1));
   let timer, seq = 0, stale = false;   // stale: the preview is behind the form
@@ -399,7 +440,7 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
     try {
       const r = await fetch(RENDER, { method: 'POST', body: new FormData(form), credentials: 'same-origin' });
       const html = await r.text();
-      if (n === seq) { await new Promise(done => { frame.onload = done; frame.srcdoc = html; setTimeout(done, 4000); }); stale = false; }
+      if (n === seq) { lastHtml = html; if (!view.hidden) viewFrame.srcdoc = html; await new Promise(done => { frame.onload = done; frame.srcdoc = html; setTimeout(done, 4000); }); stale = false; }
     } catch (e) {}
     finally { if (n === seq) busy.classList.remove('on'); }
   }
