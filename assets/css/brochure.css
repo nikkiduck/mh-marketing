@@ -45,6 +45,9 @@
 .br-slot-w { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .br-adj { align-self: center; font: inherit; font-size: 14px; padding: 5px 14px; border: 1.5px solid var(--line); border-radius: 999px; background: #fff; color: var(--text-2); cursor: pointer; }
 .br-cap { width: 100%; min-width: 0; font: inherit; font-size: 15px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--text); }
+.br-ai { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 0 0 14px; }
+.br-ai .sp-help { margin: 0; }
+.br-adj:disabled { opacity: .5; cursor: default; }
 .br-adj:hover { border-color: var(--gold-deep); color: var(--text); }
 .br-slot { display: block; width: 100%; position: relative; aspect-ratio: 4 / 3; padding: 0; border: 2px dashed #b9c1cd; border-radius: 8px; background: #f3f5f8; overflow: hidden; cursor: pointer; font: inherit; color: var(--text-2); }
 .br-slot.has { border-style: solid; border-color: transparent; }

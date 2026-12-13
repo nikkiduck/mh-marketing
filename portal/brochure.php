@@ -8,6 +8,7 @@
  * brochure is saved as a Saved Design (?open=<id> puts one back).
  */
 require_once __DIR__ . '/../inc/brochure.php';
+require_once __DIR__ . '/../inc/brochure_ai.php';
 
 $ctx = portal_context($conn);
 social_gate();
@@ -19,6 +20,8 @@ $export_url = portal_url($ctx, '/portal/brochure_export.php');
 $photos_url = portal_url($ctx, '/portal/social_photos.php');
 $upload_url = portal_url($ctx, '/portal/social_upload.php');
 $save_url   = portal_url($ctx, '/portal/design_saved.php');
+$details_url = portal_url($ctx, '/portal/brochure_details.php');
+$details_ai  = video_ai_enabled();   // the Details page written from the listing (inc/brochure_ai.php)
 $br_saved   = design_opened($ctx, 'brochure');
 
 $qr_by_listing = [];

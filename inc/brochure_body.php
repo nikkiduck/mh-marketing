@@ -3,7 +3,13 @@
  * inc/brochure_body.php — the Multi-Page Brochure form and its script
  * (portal/brochure.php). Needs: $ctx, $listings, $agent, $qr_by_listing,
  * $render_url, $export_url, $photos_url, $upload_url, $save_url, $br_saved
- * (a saved design opened with ?open=, or null).
+ * (a saved design opened with ?open=, or null), $details_url, $details_ai.
+ *
+ * The Details page writes its own lists from the listing (inc/brochure_ai.php,
+ * one Claude API request): by itself the first time the page is opened with
+ * its lists empty (the page then carries `ai: 1`, so it is asked once), and
+ * again from Write from the listing. It never writes over what was typed
+ * without asking.
  *
  * The brochure lives in the script as `pages` (a list of { type, photos,
  * t }) and is posted whole as the hidden `doc` (JSON). The pages are a row
@@ -161,7 +167,7 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
   const QR = <?= json_encode($qr_by_listing ?: new stdClass, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) ?>;
   const DESIGNS = <?= json_encode($br_designs, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) ?>;
   const SAVED = <?= json_encode($br_form ? ['id' => $br_saved['id'], 'form' => $br_form] : null, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) ?>;
-  const RENDER = <?= json_encode($render_url) ?>, PHOTOS = <?= json_encode($photos_url) ?>, UPLOAD = <?= json_encode($upload_url) ?>, SAVE = <?= json_encode($save_url) ?>;
+  const RENDER = <?= json_encode($render_url) ?>, PHOTOS = <?= json_encode($photos_url) ?>, UPLOAD = <?= json_encode($upload_url) ?>, SAVE = <?= json_encode($save_url) ?>, DETAILS = <?= json_encode($details_url ?? '') ?>, AI = <?= !empty($details_ai) ? 'true' : 'false' ?>;
   const MAX = <?= BROCHURE_MAX_PAGES ?>, PW = 1056, PH = 816, GAP = 24;   // a page in the frame, px, and the renderer's 18 pt gap
 
   const form = document.getElementById('brForm'), list = document.getElementById('brPages'), tabs = document.getElementById('brTabs'), addBox = document.getElementById('brAdd'), frame = document.getElementById('brFrame'),
@@ -220,6 +226,11 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
         + (id ? '<button type="button" class="br-adj" data-adjust="' + i + '">Adjust</button>' : '')
         + (id && caps[i] ? '<input class="br-cap" data-t="' + caps[i] + '" maxlength="' + d.text[caps[i]][1] + '" value="' + esc(pg.t[caps[i]] || '') + '" placeholder="Caption" aria-label="Caption on photo ' + (i + 1) + '">' : '') + '</div>').join('') + '</div>';
     }
+    if (pg.type === 'details' && AI) {
+      const st = aiState.get(pg) || {};
+      h += '<div class="br-ai"><button type="button" class="br-adj" data-write' + (st.busy ? ' disabled' : '') + '>Write from the listing</button>'
+        + '<span class="sp-help">' + esc(st.busy ? 'Writing the lists from the listing…' : (st.msg || '')) + '</span></div>';
+    }
     h += '<div class="br-texts">';
     for (const [k, [label, max, rows]] of Object.entries(d.text)) {
       if (caps.includes(k)) continue;   // a caption's box is under its photo
@@ -239,6 +250,35 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
     document.querySelectorAll('.br-add-btn').forEach(b => b.disabled = pages.length >= MAX);
     document.getElementById('brFull').hidden = pages.length < MAX;
     show(at);
+    const pg = pages[at];   // a Details page with nothing in its lists writes them from the listing, once
+    if (pg && pg.type === 'details' && AI && !pg.ai && !listsFilled(pg)) writeDetails(pg, true);
+  }
+
+  // ── The Details page, written from the listing ──
+  const aiState = new WeakMap();   // page => { busy, msg }
+  const LISTKEYS = ['c1h', 'c1', 'c2h', 'c2', 'c3h', 'c3', 'c4h', 'c4'];
+  const listsFilled = pg => LISTKEYS.some(k => (pg.t[k] || '').trim() !== '');
+  const shown = pg => pages[at] === pg;
+  async function writeDetails(pg, auto) {
+    if ((aiState.get(pg) || {}).busy) return;
+    if (!auto && listsFilled(pg) && !confirm('Replace the lists on this page with new ones from the listing?')) return;
+    const lid = f('listing').value;
+    pg.ai = 1; aiState.set(pg, { busy: true }); if (shown(pg)) draw();
+    const fd = new FormData(); fd.append('csrf_token', f('csrf_token').value); fd.append('listing', lid);
+    let j = {};
+    try { j = await (await fetch(DETAILS, { method: 'POST', body: fd, credentials: 'same-origin' })).json(); }
+    catch (e) { j = { error: 'The lists could not be written. Try again, or type them in.' }; }
+    if (!pages.includes(pg) || pg.type !== 'details' || f('listing').value !== lid) { aiState.delete(pg); return; }   // the page or the listing is gone
+    if (j.error || !Array.isArray(j.lists)) { aiState.set(pg, { msg: j.error || 'The lists could not be written. Try again, or type them in.' }); if (shown(pg)) draw(); return; }
+    if (auto && listsFilled(pg)) { aiState.delete(pg); if (shown(pg)) draw(); return; }   // typed in while it was being written: theirs stay
+    for (let i = 1; i <= 4; i++) {
+      const l = j.lists[i - 1];
+      pg.t['c' + i + 'h'] = l ? String(l.heading || '') : '';
+      pg.t['c' + i] = l ? (l.items || []).join('\n').slice(0, 300) : '';
+    }
+    aiState.set(pg, { msg: 'Written from the listing. Check each item before you print.' });
+    if (shown(pg)) draw();
+    changed();
   }
   function go(n) { at = n; draw(); }
   tabs.addEventListener('click', e => {
@@ -268,6 +308,7 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
     else if ('remove' in b.dataset) { if (!confirm('Remove page ' + (n + 1) + '?')) return; pages.splice(n, 1); at = Math.min(at, Math.max(0, pages.length - 1)); draw(); changed(); }
     else if (b.dataset.slot !== undefined) openPick(n, +b.dataset.slot);
     else if (b.dataset.adjust !== undefined) openCrop(n, +b.dataset.adjust);
+    else if ('write' in b.dataset) writeDetails(pages[n], false);
   });
   document.querySelector('.br-add-btns').addEventListener('click', e => {
     const b = e.target.closest('[data-add]'); if (!b || pages.length >= MAX) return;
@@ -488,7 +529,7 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
     ['agent_name', 'agent_phone', 'agent_email', 'qr_url'].forEach(k => { if (typeof s[k] === 'string') f(k).value = s[k]; });
     fillQr(listing(), s.qr || '');
     try { pages = (JSON.parse(s.doc || '{}').pages || []).filter(p => p && DESIGNS[p.type]).slice(0, MAX)
-            .map(p => ({ type: p.type, photos: blank(p.type).photos.map((x, i) => (p.photos || [])[i] || ''), crop: (p.crop || []).slice(), t: Object.assign({}, p.t || {}) })); } catch (e) { pages = []; }
+            .map(p => ({ type: p.type, photos: blank(p.type).photos.map((x, i) => (p.photos || [])[i] || ''), crop: (p.crop || []).slice(), t: Object.assign({}, p.t || {}), ...(p.ai ? { ai: 1 } : {}) })); } catch (e) { pages = []; }
     touched = true;
     loadListing(false);
   } else {

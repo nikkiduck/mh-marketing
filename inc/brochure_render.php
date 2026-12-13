@@ -149,7 +149,7 @@ body.screen .page + .page{margin-top:18pt}
 .closing .bar .t{flex:1 1 0;min-width:0;border-left:.75pt solid #aab1bd;padding-left:20pt}
 .closing .bar h2{font-family:'Cormorant Garamond',Georgia,serif;font-weight:500;font-size:22pt;line-height:1.1;margin:0;white-space:nowrap;overflow:hidden}
 .closing .bar .t .caps{margin-top:6pt;color:#5d6675}
-.closing .bar .p{font-family:'Cormorant Garamond',Georgia,serif;font-weight:500;font-size:20pt;white-space:nowrap;flex:none}
+.closing .bar .t .p{font-family:'Cormorant Garamond',Georgia,serif;font-weight:500;font-size:15pt;line-height:1.1;white-space:nowrap;margin-top:7pt}
 .closing .bar .who{flex:none;text-align:right}
 .closing .bar .who b{display:block;font-family:'Cormorant Garamond',Georgia,serif;font-weight:500;font-size:17pt;line-height:1.1;white-space:nowrap}
 .closing .bar .who span{display:block;font-size:7pt;letter-spacing:.14em;text-transform:uppercase;line-height:1.5;margin-top:3pt}
@@ -270,8 +270,8 @@ CSS;
             $html .= '<div class="page closing">' . $pc($pg, 0, 'fill') . '<div class="bar">'
                    . '<img class="logo" src="' . $e($logoB) . '" alt="Mont Haus International Realty">'
                    . '<div class="t">' . ($t($pg, 'title') !== '' ? '<h2>' . $e($t($pg, 'title')) . '</h2>' : '')
-                   . ($t($pg, 'sub') !== '' ? '<div class="caps">' . $e($t($pg, 'sub')) . '</div>' : '') . '</div>'
-                   . ($t($pg, 'price') !== '' ? '<div class="p">' . $e($t($pg, 'price')) . '</div>' : '')
+                   . ($t($pg, 'sub') !== '' ? '<div class="caps">' . $e($t($pg, 'sub')) . '</div>' : '')
+                   . ($t($pg, 'price') !== '' ? '<div class="p">' . $e($t($pg, 'price')) . '</div>' : '') . '</div>'   // the price under the address (Nikki, 2026-12-12)
                    . '<div class="who">' . ($name !== '' ? '<b>' . $e($name) . '</b>' : '')
                    . '<span>' . implode('<br>', array_map($e, array_filter([$phone, $email, 'monthaus.com']))) . '</span></div>'
                    . ($qr !== '' ? '<div class="qr">' . $qr . '<span class="mark"><img src="' . $e($mark) . '" alt=""></span></div>' : '')

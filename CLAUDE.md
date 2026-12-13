@@ -3558,7 +3558,18 @@ portal/index.php. Each comes back in one edit.
   draws it small in the photo's lower corner. An eighth design, Three
   Photos (a large one over two). Photo with Text with nothing typed shows
   a pale hint in the preview only; its PDF gives the second photo the row,
-  so nothing prints empty.
+  so nothing prints empty. **The Details page writes its own lists from
+  the listing** (her word, 2026-12-12: "use the Anthropic API to read the
+  Listing details and description"): `portal/brochure_details.php` →
+  `inc/brochure_ai.php`, ONE Claude API request (the key, SDK, model and
+  listing facts are inc/video_ai.php's) returns up to four headed lists. It
+  runs by itself the first time a Details page is opened with its lists
+  empty (the page then carries `ai: 1`), and from Write from the listing,
+  which asks before replacing typed text. `BROCHURE_AI_DAILY` (30) requests
+  a person a day, counted in `social/users/{id}/brochure_ai.json`. Its
+  house voice and Fair Housing rules repeat MH Send's inc/ai.php, as
+  inc/video_ai.php's do: a change is made in all three. The closing
+  page's price sits under the address.
   **Saved as a Saved Design** (inc/designs.php, tool `brochure`; no table):
   Save on the page, then Open, Duplicate, Rename, Delete on the Templates
   page. It has no admin copy: Digital + Print links to the portal page seen
