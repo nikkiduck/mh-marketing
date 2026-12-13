@@ -4696,6 +4696,20 @@ licensed track cannot be baked in; it is added in Instagram.
   members"; the reel's `video_agents()` too) and the brokers their own
   listings name. The reel's closing
   card keeps its own Presented by fields.
+- **Text on a set's photos** (2026-12-13, an agent's request; Nikki: "Model
+  it on the video creator": Suggest Texts, and "center align as we do in the
+  Video template"). On a post or story set, each photo after the cover has
+  a "Text on this photo" box on its frame's tab, under the preview (admin
+  and agent, Listing and General). It is posted as `frame_text[]` beside
+  `frames[]` (three rows, `PLAN_FRAME_TEXT_MAX` characters) and drawn by
+  `plan_render_photo_frame()` (`caption`) as a video photo's text is: a
+  short rule and the serif text, centered in the clear part of the frame on
+  a soft band. The text is kept by photo, so it follows a photo that
+  changes places. **Suggest Texts** (a listing's set only, never General)
+  calls the Video tool's own endpoint (`video_suggest.php`, inc/video_ai.php):
+  the same rules, the same 30 a day for an agent, counted together with
+  their videos; only photos with no text are filled. A video opened as a
+  post (`video_property_form()`) brings each photo's text with it.
 - **Opening Card and Closing Card, a section each** (Nikki, 2026-12-07:
   "The opening/closing card setup is way too confusing right now. Have
   each as an option on its own card. Each should have a tick to include.

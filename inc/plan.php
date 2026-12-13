@@ -52,6 +52,7 @@ require_once __DIR__ . '/linkinbio.php';       // the Link in Bio store: the cov
 const PLAN_NEW_DAYS    = 21;   // a listing is "new" this long after the feed first saw it (or its new_listing change)
 const PLAN_CLOSED_DAYS = 30;   // a closing stays in the Just Sold list this long (the agents' tools keep 7)
 const PLAN_MAX_FRAMES  = 10;   // photos in a set: the cover plus up to 9 more, the end card extra (9 until 2026-11-28; ten is a video's limit, so a video opened as a post keeps every photo)
+const PLAN_FRAME_TEXT_MAX = 140;  // a set photo's own text (2026-12-13), as a video photo's
 const PLAN_TEXT1_MAX   = 160;  // Text 1 takes line breaks since 2026-11-11 (up to four rows); the other lines stay one line of 90
 
 // ── Access ───────────────────────────────────────────────────────────────────
@@ -90,6 +91,16 @@ function plan_admin_css(): string {
     .sp-tabbtn { font:inherit; font-size:12.5px; padding:4px 11px; border:1.5px dashed #c9d0da; border-radius:999px; background:#fff; color:#4a5569; cursor:pointer; }
     .sp-tabbtn:hover { border-color:#4a5566; }
     .sp-tabhint { flex-basis:100%; text-align:center; font-size:12.5px; color:#6b7a8f; margin:2px 0 0; }
+    /* The text of one photo of a set and Suggest Texts, under the frame tabs (2026-12-13). */
+    .sp-frametext { max-width:360px; margin:10px auto 0; text-align:center; }
+    .sp-frametext[hidden] { display:none !important; }
+    .sp-frametext label { display:block; font-size:12.5px; color:#6b7a8f; margin:0 0 4px; }
+    .sp-frametext textarea { display:block; width:100%; box-sizing:border-box; font:inherit; font-size:16px; line-height:1.35; padding:8px 10px; border:1.5px solid #dfe3e8; border-radius:8px; resize:vertical; text-align:center; }
+    .sp-frametext textarea:focus { outline:none; border-color:#4a5566; }
+    .sp-frametext .sp-tabbtn { margin-top:8px; }
+    .sp-frametext .sp-tabbtn:disabled { opacity:.6; cursor:default; }
+    .sp-frametext .sp-tabhint { margin-top:6px; }
+    .sp-frametext .sp-tabhint.err { color:#a23b3b; }
     /* The photo groups fold (Nikki, 2026-11-05: "way too much to keep scrolling through"): the header is a button with an arrow; the group of the chosen photo starts open. */
     .sp-grp { display:flex; align-items:center; gap:9px; width:100%; background:none; border:0; padding:8px 0 6px; cursor:pointer; text-align:left; font:inherit; color:inherit; }
     .sp-grp::before { content:""; flex:0 0 auto; width:7px; height:7px; margin-left:3px; border-right:1.5px solid currentColor; border-bottom:1.5px solid currentColor; transform:rotate(-45deg); transition:transform .15s; }
@@ -855,13 +866,18 @@ function plan_post_from_request(mysqli $conn, array $ctx, array $in): array|stri
         $seen = [];
         $choices = (array)($in['frame_logo'] ?? []);   // per frame (2026-11-02, Nikki): auto | none | full | mark, aligned with frames[]
         $fz = (array)($in['frame_zoom'] ?? []); $fxs = (array)($in['frame_fx'] ?? []); $fys = (array)($in['frame_fy'] ?? []);   // per frame framing (2026-11-03), aligned too
+        // Per frame text (2026-12-13, an agent's request, modeled on the Video tool's): a few words centered on a photo after
+        // the cover, three rows and PLAN_FRAME_TEXT_MAX characters at most, aligned with frames[] too. The cover's text is the post's.
+        $ftx = (array)($in['frame_text'] ?? []);
         foreach (array_values((array)($in['frames'] ?? [])) as $idx => $pid) {
             $pid = (string)$pid;
             if ($pid === '' || isset($seen[$pid]) || count($frames) >= PLAN_MAX_FRAMES) continue;
             $seen[$pid] = true;
             [$u, $f] = plan_photo($ctx, $pid, $listing, null);
             $choice = (string)($choices[$idx] ?? 'auto');
+            $rows = array_slice(array_values(array_filter(array_map(fn($r) => trim(preg_replace('/\s+/', ' ', $r)), explode("\n", str_replace("\r", '', (string)(is_scalar($ftx[$idx] ?? '') ? ($ftx[$idx] ?? '') : '')))), 'strlen')), 0, 3);
             $frames[] = ['id' => $pid, 'url' => $u, 'file' => $f, 'choice' => in_array($choice, ['none', 'full', 'mark'], true) ? $choice : 'auto',
+                         'text' => mb_substr(implode("\n", $rows), 0, PLAN_FRAME_TEXT_MAX),
                          'zoom' => max(1.0, min(3.0, round((float)($fz[$idx] ?? 1), 2))), 'fx' => max(0, min(100, (int)($fxs[$idx] ?? 50))), 'fy' => max(0, min(100, (int)($fys[$idx] ?? 50)))];
         }
         // The cover's framing is its own (cover_*): the form's zoom and focus fields hold whichever frame's tab was open.
@@ -884,7 +900,7 @@ function plan_post_from_request(mysqli $conn, array $ctx, array $in): array|stri
             $eff = $fr['choice'] === 'auto' ? ($i >= 1 ? 'mark' : 'none') : $fr['choice'];
             $set[] = ['renderer' => 'frame', 'name' => sprintf('%02d', $n++),
                       // The frame's own photo and framing FIRST: + keeps the left side, and $common carries the cover's zoom and focus.
-                      'post' => ['logo_kind' => $eff === 'mark' ? 'mark' : 'full', 'show_logo' => $eff !== 'none',
+                      'post' => ['logo_kind' => $eff === 'mark' ? 'mark' : 'full', 'show_logo' => $eff !== 'none', 'caption' => (string)($fr['text'] ?? ''),
                                  'photo' => $fr['id'], 'photo_url' => $fr['url'], 'photo_file' => $fr['file'], 'zoom' => $fr['zoom'], 'focus_x' => $fr['fx'], 'focus_y' => $fr['fy']] + $common];
         }
         if (!empty($in['endcard'])) {

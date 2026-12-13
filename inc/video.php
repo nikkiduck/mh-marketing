@@ -629,6 +629,7 @@ function video_property_form(array $saved): ?array {
     if (!$order) return null;
     $map = fn(string $k) => is_array($d[$k] ?? null) ? $d[$k] : [];
     $zooms = $map('zooms'); $focus = $map('focus'); $logos = $map('logos');
+    $caps = !empty($f['words_all']) ? [] : $map('caps');   // each photo's own text goes with it (a set photo carries text since 2026-12-13); none when the opening text ran the whole video
     $kind = in_array($s('logo_kind', 'full'), ['full', 'mark', 'none'], true) ? $s('logo_kind', 'full') : 'full';
     $ticked = fn(string $id, int $n): bool => array_key_exists($id, $logos) ? !empty($logos[$id]) : $n === 0;   // as the video page reads a tick nobody set: on for the cover
     $zoom = fn(string $id) => max(1.0, min(3.0, round((is_numeric($zooms[$id] ?? null) ? (float)$zooms[$id] : 100) / 100, 2)));
@@ -649,11 +650,12 @@ function video_property_form(array $saved): ?array {
         'logo_scale' => (string)max(50, min(200, (int)$s('logo_scale', '130'))), 'logo_dx' => (string)(int)$s('logo_dx', '0'),
         'logo_dy' => (string)(int)$s('logo_dy', '0'), 'logo_shadow' => (string)max(0, min(100, (int)$s('logo_shadow', '0'))),
         'text_shadow' => '35', 'mark' => isset(social_marks()[$s('mark')]) ? $s('mark') : 'none',
-        'photo' => $order[0], 'frame' => '0', 'frames' => $order, 'frame_logo' => [], 'frame_zoom' => [], 'frame_fx' => [], 'frame_fy' => [],
+        'photo' => $order[0], 'frame' => '0', 'frames' => $order, 'frame_logo' => [], 'frame_zoom' => [], 'frame_fx' => [], 'frame_fy' => [], 'frame_text' => [],
     ];
     foreach ($order as $n => $id) {
         [$x, $y] = $at($id);
         $form['frame_logo'][] = ($n > 0 && $kind !== 'none' && $ticked($id, $n)) ? $kind : 'none';
+        $form['frame_text'][] = ($n > 0 && is_string($caps[$id] ?? null)) ? mb_substr(trim(str_replace("\r", '', $caps[$id])), 0, PLAN_FRAME_TEXT_MAX) : '';
         $form['frame_zoom'][] = (string)$zoom($id); $form['frame_fx'][] = (string)$x; $form['frame_fy'][] = (string)$y;
     }
     [$form['cover_zoom'], $form['cover_fx'], $form['cover_fy']] = [$form['frame_zoom'][0], $form['frame_fx'][0], $form['frame_fy'][0]];

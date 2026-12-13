@@ -43,8 +43,15 @@ require_once __DIR__ . '/social_render.php';
  * forced by logo_color, sized by logo_scale, nudged by logo_dx / logo_dy,
  * with logo_shadow), clear of a story's bottom safe area. No words, no
  * fade, no watermark: Nikki asked for "just the photo", the logo on every
- * other one. $export = true reads the photo from disk and embeds nothing
- * (there is no type on the frame).
+ * other one. $export = true reads the photo from disk.
+ *
+ * `caption` (2026-12-13, an agent's request; "center align as we do in the
+ * Video template"): the photo's own text, drawn as a video photo's is
+ * (.L-cap in inc/video_render.php): a short rule and the text in the serif
+ * face, centered in the part of the frame the apps leave clear, on a soft
+ * band so the top and bottom of the photo stay bright. Up to three rows;
+ * the size steps down with the length. With no caption nothing changes and
+ * no font is loaded.
  */
 function plan_render_photo_frame(array $p, ?string $base = null, bool $export = false): string {
     $base   = rtrim($base ?? (defined('SITE_URL') ? SITE_URL : ''), '/');
@@ -76,10 +83,29 @@ function plan_render_photo_frame(array $p, ?string $base = null, bool $export = 
          . ".photo img.pic{display:block;width:{$zpct}%;height:{$zpct}%;object-fit:cover;object-position:{$fx}% {$fy}%;transform:translate({$tx}px,{$ty}px)}"
          . ".photo .none{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}.photo .none img{width:260px;opacity:.16}"
          . $logoCss;
+    $capHtml = '';
+    $cap = trim((string)($p['caption'] ?? ''));
+    if ($cap !== '') {
+        [$top] = social_format_insets($format);
+        $mid = (int)round(($top + $H - $bot) / 2);
+        $band = (int)round($H * 0.68);
+        $long = 0;
+        foreach (explode("\n", $cap) as $row) $long = max($long, mb_strlen(trim($row)));
+        $len = mb_strlen($cap);
+        $size = $len <= 28 ? 96 : ($len <= 60 ? 82 : ($len <= 100 ? 70 : 60));   // the video's steps
+        if ($long > 0 && $long <= 18 && $size < 96 && substr_count($cap, "\n") > 0) $size = min(96, $size + 12);   // short rows broken by hand can run larger
+        if ($format === 'square') $size = (int)round($size * 0.88);   // the shortest frame
+        $css .= social_font_css($base, $export)
+              . ".shade{position:absolute;left:0;right:0;top:" . ($mid - intdiv($band, 2)) . "px;height:{$band}px;z-index:1;background:linear-gradient(180deg, rgba(20,24,30,0) 0%, rgba(20,24,30,.5) 28%, rgba(20,24,30,.5) 72%, rgba(20,24,30,0) 100%)}"
+              . ".cap{position:absolute;left:72px;right:72px;top:{$mid}px;transform:translateY(-50%);text-align:center;color:#fff;z-index:2}"
+              . ".cap .rule{width:92px;height:2px;background:#D6DEE8;margin:0 auto 30px}"
+              . ".cap p{font-family:'Cormorant Garamond',serif;font-weight:500;font-size:{$size}px;line-height:1.1;margin:0;font-variant-numeric:lining-nums;text-shadow:0 2px 18px rgba(0,0,0,.45);text-wrap:balance}";
+        $capHtml = '<div class="shade"></div><div class="cap"><div class="rule"></div><p>' . nl2br($e($cap), false) . '</p></div>';
+    }
     $photoHtml = $photo !== '' ? '<img class="pic" src="' . $e($photo) . '" alt="">' : '<div class="none"><img src="' . $e($c['mark']) . '" alt=""></div>';
     $logoHtml  = !empty($p['show_logo']) ? '<img class="logo" src="' . $e($logoKind === 'mark' ? $c['mark'] : $c['logo']) . '" alt="Mont Haus International Realty">' : '';
     return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Photo</title><style>' . $css . '</style></head><body>'
-         . '<div class="photo">' . $photoHtml . '</div>' . $logoHtml . '</body></html>';
+         . '<div class="photo">' . $photoHtml . '</div>' . $capHtml . $logoHtml . '</body></html>';
 }
 
 /** [band top (where the badge and logo sit), photo top, photo bottom, logo height] per format. */

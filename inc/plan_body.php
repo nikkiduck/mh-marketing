@@ -64,6 +64,10 @@ $pk_cards = $pk_portal && function_exists('ownlogo_controls') && function_exists
 // A General post (portal/general.php, 2026-12-03): the property builder with no listing (plan_general_listing()). The words
 // lower left as the agents' General Social opened, the logo on, no badge, four texts, no open house and no caption.
 $pk_general = $pk_portal && !empty($pk_general);
+// Suggest Texts for a set's photos (2026-12-13): the Video tool's endpoint and daily count (inc/video_ai.php,
+// video_suggest.php), a listing's set only: the texts come from its description, details and photos.
+require_once __DIR__ . '/video_ai.php';
+$pk_suggest_url = ($pk === 'property' && !$pk_general && video_ai_enabled()) ? ($pk_portal ? portal_url($ctx, '/portal/video_suggest.php') : 'video_suggest.php') : '';
 if ($pk_general) {
     $offered_layouts = ['photo', 'center']; $default_layout = 'photo'; $default_logo_kind = 'full';
     $default_logo = $default_size === 'story' ? 'bottom' : 'top';
@@ -426,6 +430,16 @@ if ($pk_portal) $default_badge = $default_layout === 'center' ? 'center' : 'bott
         <div class="sp-busy" id="spBusy"></div>
       </div>
       <div class="sp-framepills" id="spFramePills" hidden></div>
+      <?php if ($pk === 'property'): /* a set photo's own text, centered on it as a video photo's is (2026-12-13); above the logo row so it stays in view beside a tall preview */ ?>
+      <div class="sp-frametext" id="spFrameText" hidden>
+        <div id="spFrameTextBox" hidden>
+          <label for="spFrameTextIn">Text on this photo</label>
+          <textarea id="spFrameTextIn" rows="2" maxlength="<?= (int)PLAN_FRAME_TEXT_MAX ?>"></textarea>
+        </div>
+        <?php if ($pk_suggest_url !== ''): ?><button type="button" class="sp-tabbtn" id="spSuggest" hidden>Suggest Texts</button><?php endif; ?>
+        <p class="sp-tabhint" id="spSuggestMsg" hidden></p>
+      </div>
+      <?php endif; ?>
       <div class="sp-framepills sp-framelogo" id="spFrameLogo" hidden>
         <span class="sp-look-l">Logo on this frame</span>
         <?php foreach (['auto' => 'Auto', 'none' => 'None', 'full' => 'Logo', 'mark' => 'M mark'] as $k => $t): ?>
@@ -445,6 +459,7 @@ if ($pk_portal) $default_badge = $default_layout === 'center' ? 'center' : 'bott
   // The backdrop follows the broker's region (its first stock photo) until the admin picks one.
   const figureUrl = () => { const o = f('agent') && f('agent').selectedOptions[0]; return o ? (o.dataset.figure || '') : ''; };   // the broker's cutout (the headshot when none), the framer's image
   const RENDER = <?= json_encode($render_url) ?>, PHOTOS = <?= json_encode($photos_url) ?>, UPLOAD = <?= json_encode($upload_url) ?>, DELETE_URL = <?= json_encode($delete_url) ?>;
+  const SUGGEST = <?= json_encode($pk_suggest_url) ?>;   // Suggest Texts for a listing set's photos ('' when it is not offered)
   const SIZES = { post: 1440, square: 1080, story: 1920 };
   const MAX_FRAMES = <?= (int)PLAN_MAX_FRAMES ?>;
   const SAVED = <?= json_encode($pk_saved['form'] ?? null, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS) ?>;   // a week's saved piece: restored into the controls at the start (2026-11-03)
@@ -485,6 +500,7 @@ if ($pk_portal) $default_badge = $default_layout === 'center' ? 'center' : 'bott
   let frames = [];          // the set's photo ids, in order (property only)
   let frameLogos = {};      // photo id → auto | none | full | mark: the logo on that frame (2026-11-02)
   let frameFx = {};         // photo id → {z, x, y}: the frame's own zoom and focus (2026-11-03: each frame a tab)
+  let frameTexts = {};      // photo id → the text centered on that photo (2026-12-13); the cover's text is the post's
   let coverFx = null;       // the cover's zoom and focus while another frame's tab holds the controls
   const cur = () => +f('frame').value;   // the open tab: 0 the cover, 1… the frames, frames.length the end card
   const framingRead = () => ({ z: parseFloat(f('zoom').value) || 1, x: +f('focus_x').value, y: +f('focus_y').value });
@@ -508,6 +524,7 @@ if ($pk_portal) $default_badge = $default_layout === 'center' ? 'center' : 'bott
     const on = setOn();
     framesBox.innerHTML = on ? frames.map(id => { const v = frameFx[id] || { z: 1, x: 50, y: 50 };
       return '<input type="hidden" name="frames[]" value="' + esc(id) + '"><input type="hidden" name="frame_logo[]" value="' + esc(frameLogos[id] || 'auto') + '">'
+           + '<input type="hidden" name="frame_text[]" value="' + esc(frameTexts[id] || '') + '">'
            + '<input type="hidden" name="frame_zoom[]" value="' + v.z + '"><input type="hidden" name="frame_fx[]" value="' + v.x + '"><input type="hidden" name="frame_fy[]" value="' + v.y + '">'; }).join('')
       + (coverFx ? '<input type="hidden" name="cover_zoom" value="' + coverFx.z + '"><input type="hidden" name="cover_fx" value="' + coverFx.x + '"><input type="hidden" name="cover_fy" value="' + coverFx.y + '">' : '') : '';
   }
@@ -550,13 +567,14 @@ if ($pk_portal) $default_badge = $default_layout === 'center' ? 'center' : 'bott
       if (frames.length < MAX_FRAMES) html += '<button type="button" class="sp-tabbtn" data-add="1">+ Add photo</button>';
       if (cur > 0 && cur < frames.length && frames.length > 1) html += '<button type="button" class="sp-tabbtn" data-remove="1">Remove this frame</button>';
       html += '<p class="sp-tabhint">' + (cur === 0 ? 'The cover: the text on this photo. Click a photo below to change it; drag and zoom it above.'
-                                        : (cur < frames.length ? 'Frame ' + (cur + 1) + ': the photo alone. Click a photo below to put it here; drag and zoom it; choose its logo.' : 'The closing card: the logo, the address and who listed it.')) + '</p>';
+                                        : (cur < frames.length ? 'Frame ' + (cur + 1) + ': the photo, with text when you add some. Click a photo below to put it here; drag and zoom it; choose its logo.' : 'The closing card: the logo, the address and who listed it.')) + '</p>';
       pills.innerHTML = html;
       // The per-frame logo row: for an internal frame (not the cover, not the end card), showing its choice.
       const internal = cur > 0 && cur < frames.length;
       frameLogoBox.hidden = !internal;
       if (internal) { const c = frameLogos[frames[cur]] || 'auto'; const r = frameLogoBox.querySelector('input[value="' + c + '"]'); if (r) r.checked = true; }
     } else { f('frame').value = 0; frameLogoBox.hidden = true; pills.innerHTML = ''; }
+    syncFrameText();
     dl.textContent = dl2.textContent = on ? 'Download the set (ZIP)' : 'Download PNG';
     help.textContent = on ? 'The download is a ZIP of ' + n + ' PNGs at 1080 × ' + fmtH() + ', numbered in play order: post them as one ' + (fmt() === 'story' ? 'story' : 'carousel') + '.'
                             + (fmt() === 'story' ? '' : ' The caption comes with them as caption.txt.')
@@ -573,6 +591,50 @@ if ($pk_portal) $default_badge = $default_layout === 'center' ? 'center' : 'bott
       frames.splice(i, 1); tabShow(Math.min(i, frames.length - 1));
     }
     syncSet(); update();
+  });
+  // ── A photo's own text (2026-12-13, an agent's request, modeled on the Video tool): a box on each frame's tab, and
+  // Suggest Texts for a listing's set. Kept by photo, so the text follows its photo when frames change places. ──
+  const ftWrap = document.getElementById('spFrameText'), ftBox = document.getElementById('spFrameTextBox'), ftIn = document.getElementById('spFrameTextIn'),
+        sugBtn = document.getElementById('spSuggest'), sugMsg = document.getElementById('spSuggestMsg');
+  let sugSeen = [], sugBusy = false;
+  function sugSay(t, bad) { if (!sugMsg) return; sugMsg.hidden = !t; sugMsg.textContent = t; sugMsg.classList.toggle('err', !!bad); }
+  function syncFrameText() {
+    if (!ftWrap) return;
+    const on = setOn(), i = cur(), internal = on && i > 0 && i < frames.length;
+    ftWrap.hidden = !on;
+    ftBox.hidden = !internal;
+    if (internal && document.activeElement !== ftIn) ftIn.value = frameTexts[frames[i]] || '';
+    if (sugBtn) { sugBtn.hidden = !on || !f('listing') || !f('listing').value || frames.length < 2; if (sugBtn.hidden) sugSay(''); }
+  }
+  if (ftIn) ftIn.addEventListener('input', () => {
+    const i = cur(); if (!(setOn() && i > 0 && i < frames.length)) return;
+    frameTexts[frames[i]] = ftIn.value; syncFrameInputs(); update();
+  });
+  // Only photos with no text are filled (as on a video): a box with anything in it, typed or suggested, is left alone.
+  // Texts already offered are sent so they are not repeated.
+  if (sugBtn) sugBtn.addEventListener('click', async () => {
+    if (sugBusy) return;
+    const ids = frames.slice(), free = ids.slice(1).filter(id => !(frameTexts[id] || '').trim());
+    if (!free.length) { sugSay('Every photo has text. Clear one to have a new text suggested for it.'); return; }
+    sugBusy = true; sugBtn.disabled = true; sugBtn.textContent = 'Writing…';
+    sugSay('Reading the listing and the photos. This takes about 20 seconds.');
+    const fd = new FormData(); fd.append('csrf_token', f('csrf_token').value); fd.append('listing', f('listing').value);
+    ids.forEach(id => fd.append('photos[]', id));
+    [...new Set(sugSeen.concat(ids.slice(1).map(id => (frameTexts[id] || '').trim()).filter(Boolean)))].forEach(t => fd.append('avoid[]', t));
+    let j;
+    try { j = await (await fetch(SUGGEST, { method: 'POST', body: fd, credentials: 'same-origin' })).json(); }
+    catch (e) { j = { error: 'The suggestions did not come back. Please try again.' }; }
+    sugBusy = false; sugBtn.disabled = false; sugBtn.textContent = 'Suggest Texts';
+    if (j.error || !j.texts) { sugSay(j.error || 'The suggestions did not come back. Please try again.', true); return; }
+    let n = 0, first = -1;
+    free.forEach(id => {
+      const t = j.texts[id], at = frames.indexOf(id);
+      if (!t || at < 1 || (frameTexts[id] || '').trim()) return;   // typed into, or taken out of the set, while this was on its way
+      frameTexts[id] = t; sugSeen.push(t); n++; if (first < 0 || at < first) first = at;
+    });
+    if (n && !(cur() > 0 && cur() < frames.length)) tabShow(first);   // from the cover or the closing card: open the first photo that got text
+    syncSet(); update();
+    sugSay(n ? 'Text added to ' + n + ' photo' + (n === 1 ? '' : 's') + ', from the listing\'s description and photos. Open each frame to read or change it. Clear one and click again for a different suggestion.' : 'Nothing new came back. Please try again.', !n);
   });
   frameLogoBox.addEventListener('input', e => {
     if (e.target.name !== '_flogo') return;
@@ -1023,8 +1085,9 @@ if ($pk_portal) $default_badge = $default_layout === 'center' ? 'center' : 'bott
     if (KIND === 'branding') { fillTaglines(); if (SAVED.tagline) setField('tagline', SAVED.tagline); }
     if (KIND === 'location') { fillTeam(true); form.querySelectorAll('input[name="team[]"]').forEach(c => c.checked = (SAVED.team || []).includes(c.value)); }
     prevSize = fmt();   // syncLayout keeps the saved logo place: the size is not a change
-    frames = (SAVED.frames || []).slice(); frameLogos = {}; frameFx = {};
+    frames = (SAVED.frames || []).slice(); frameLogos = {}; frameFx = {}; frameTexts = {};
     frames.forEach((id, i) => {
+      const tx = (SAVED.frame_text || [])[i]; if (i > 0 && tx) frameTexts[id] = String(tx);
       const c = (SAVED.frame_logo || [])[i]; if (c && c !== 'auto') frameLogos[id] = c;
       if (SAVED.frame_zoom) frameFx[id] = { z: parseFloat((SAVED.frame_zoom || [])[i]) || 1, x: +((SAVED.frame_fx || [])[i] ?? 50), y: +((SAVED.frame_fy || [])[i] ?? 50) };
     });
