@@ -2,7 +2,7 @@
 /**
  * inc/brochure_render.php — the MULTI-PAGE BROCHURE as HTML (Nikki,
  * 2026-12-12, after her 12 Elkstone brochure): landscape Letter pages
- * (792 x 612 pt), each one of eight fixed page designs, in the order the
+ * (792 x 612 pt), each one of nine fixed page designs, in the order the
  * agent put them. Standalone (no portal.php, no database), as
  * inc/flyer_render.php is: the same document is the live preview and what
  * headless Chromium prints (brochure_render(..., true)).
@@ -21,6 +21,7 @@
  *            the second photo takes the whole row, so nothing prints empty)
  *   two      two photos stacked
  *   three    a large photo, then two photos side by side
+ *   four     four photos, two over two
  *   details  a heading, up to four short lists, three photos along the foot
  *   closing  one photo over a strip: the address and price, the agent, the
  *            logo and the QR code
@@ -59,6 +60,7 @@ function brochure_designs(): array {
         'feature' => ['name' => 'Photo with Text', 'photos' => 2, 'caps' => ['cap1', 'cap2'], 'text' => ['label' => ['Heading', 60, 1], 'text' => ['Text', 400, 4], 'cap1' => $cap, 'cap2' => $cap]],
         'two'     => ['name' => 'Two Photos', 'photos' => 2, 'caps' => ['label1', 'label2'], 'text' => ['label1' => $cap, 'label2' => $cap]],
         'three'   => ['name' => 'Three Photos', 'photos' => 3, 'caps' => ['cap1', 'cap2', 'cap3'], 'text' => ['cap1' => $cap, 'cap2' => $cap, 'cap3' => $cap]],
+        'four'    => ['name' => 'Four Photos', 'photos' => 4, 'caps' => ['cap1', 'cap2', 'cap3', 'cap4'], 'text' => ['cap1' => $cap, 'cap2' => $cap, 'cap3' => $cap, 'cap4' => $cap]],
         'details' => ['name' => 'Details', 'photos' => 3, 'caps' => ['cap1', 'cap2', 'cap3'], 'text' => ['title' => ['Heading', 40, 1], 'sub' => ['Small text beside it', 90, 1]] + $col(1) + $col(2) + $col(3) + $col(4) + ['cap1' => $cap, 'cap2' => $cap, 'cap3' => $cap]],
         'closing' => ['name' => 'Closing Page', 'photos' => 1, 'caps' => ['cap1'], 'text' => ['title' => ['Title', 60, 1], 'sub' => ['Small text under it', 90, 1], 'price' => ['Price', 40, 1], 'cap1' => $cap]],
     ];
@@ -126,6 +128,7 @@ body.screen .page + .page{margin-top:18pt}
 .feature .big,.three .big{flex:1.75 1 0}
 .feature .row,.three .row{flex:1 1 0;min-height:0;display:flex;gap:10pt;margin-top:10pt}
 .three .row .ph{flex:1 1 0}
+.four .grid{flex:1 1 0;min-height:0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:10pt}
 .feature .row .ph{flex:1.9 1 0}
 .feature .tx.hint .caps,.feature .tx.hint p{color:#a3abb8}
 .feature .row .tx{flex:1 1 0;min-width:0;background:#f3f4f7;padding:0 22pt;display:flex;flex-direction:column;justify-content:center}
@@ -236,6 +239,9 @@ CSS;
             break;
         case 'three':
             $html .= '<div class="page three">' . $pc($pg, 0, 'big') . '<div class="row">' . $pc($pg, 1) . $pc($pg, 2) . '</div>' . $run . '</div>';
+            break;
+        case 'four':
+            $html .= '<div class="page four"><div class="grid">' . $pc($pg, 0) . $pc($pg, 1) . $pc($pg, 2) . $pc($pg, 3) . '</div>' . $run . '</div>';
             break;
         case 'details':
             $cols = '';  $nc = 0;

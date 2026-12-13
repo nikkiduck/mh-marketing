@@ -3532,9 +3532,9 @@ portal/index.php. Each comes back in one edit.
 - **Multi-Page Brochure (Nikki, 2026-12-12, after her 12 Elkstone
   brochure; portal/brochure.php, inc/brochure.php, inc/brochure_body.php,
   inc/brochure_render.php, assets/css/brochure.css):** a LANDSCAPE Letter
-  PDF built from pages, up to 16. Eight fixed page designs
+  PDF built from pages, up to 16. Nine fixed page designs
   (`brochure_designs()`: Cover, Introduction, Full-Page Photo, Photo with
-  Text, Two Photos, Three Photos, Details, Closing Page), each with its own photo boxes
+  Text, Two Photos, Three Photos, Four Photos, Details, Closing Page), each with its own photo boxes
   and text boxes; the agent adds pages, picks a design for each, moves and
   removes them. A listing starts with a seven-page brochure made from its
   first photos and its description. The form posts the whole thing as one
