@@ -390,7 +390,7 @@ function plan_area_region(string $area_key): string {
     return ['roaring-fork-valley' => 'Aspen & Roaring Fork Valley', 'vail-valley' => 'Vail Valley', 'summit-county' => 'Summit County',
             'routt-county' => 'Steamboat & Routt County', 'lake-county' => 'Summit County', 'gunnison-valley' => 'Crested Butte & Gunnison County',
             'southwest-colorado' => 'Telluride, Ridgway & the San Juans', 'front-range' => 'Front Range',
-            'southern-colorado' => 'Southern Colorado'][$area_key] ?? 'Colorado';
+            'southeast-colorado' => 'Southeast Colorado'][$area_key] ?? 'Colorado';
 }
 function plan_office_region(string $office): string {
     return ['aspen' => 'Aspen & Roaring Fork Valley', 'vail' => 'Vail Valley', 'colorado-springs' => 'Front Range', 'denver' => 'Front Range'][$office] ?? 'Colorado';

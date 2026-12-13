@@ -237,7 +237,7 @@ portal_header($ctx, 'My Profile', 'profile', $jump);
       <input type="hidden" name="action" value="towns">
       <div id="ptTowns" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px 22px;margin:0 0 1rem;">
         <?php
-        // Each area is a cell; to fill whole rows of four, the two shortest neighbors share a cell, the earlier one underneath (2026-12-07: Lake County under Gunnison Valley, so Southern Colorado fits the second row).
+        // Each area is a cell; to fill whole rows of four, the two shortest neighbors share a cell, the earlier one underneath (2026-12-07: Lake County under Gunnison Valley, so Southeast Colorado fits the second row).
         $pt_cells = [];
         foreach (mk_areas() as $ai => $area) $pt_cells[] = [$ai => $area];
         $pt_rows = fn($cell) => array_sum(array_map(fn($a) => count($a['towns']) + 1, $cell));

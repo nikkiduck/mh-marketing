@@ -57,7 +57,7 @@ metro, its counties (`MARKET_CARD_AREAS`), then its towns. It is drawn by:
 A place's `market` is still its board: the figures, the credit lines and
 the flyer are the board's (each choice in "Flyer for" carries its own
 board; an area of two boards offers each board's whole-market flyer). An
-area with no county report (Lake County, Gunnison Valley, Southern
+area with no county report (Lake County, Gunnison Valley, Southeast
 Colorado) is its towns from our own feed.
 
 **A county in two areas:** `MARKET_ALSO` (card key => its other areas).

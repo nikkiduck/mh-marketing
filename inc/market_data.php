@@ -325,7 +325,7 @@ const MARKET_ALSO = ['eagle' => ['Roaring Fork Valley']];
 
 /** The areas' order when the registry is not at hand (a test, the seed month): the website's menu as of 2026-12-13. */
 const MARKET_AREA_ORDER = ['Roaring Fork Valley', 'Vail Valley', 'Summit County', 'Routt County', 'Lake County', 'Gunnison Valley',
-                           'Southwest Colorado', 'Front Range', 'Southern Colorado'];
+                           'Southwest Colorado', 'Front Range', 'Southeast Colorado'];
 
 /** The Communities area of a card: a county's or metro's from MARKET_CARD_AREAS, a town's its own. */
 function market_card_area(string $key, array $d): string {
