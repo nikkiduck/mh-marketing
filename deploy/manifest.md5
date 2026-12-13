@@ -9,13 +9,13 @@ a7df0dc91ab61270f285d6ee40612067  ad_report.php
 8738cfc0a2395dbb5262945d7087cd65  ad_saved.php
 6ba4e47b22a36a5f902f6eaf3d52f97a  ad_sheet.php
 5491b4e66038931eb8d4902220010376  advertising.php
-5c4bf1cdbbe01179198bc91e47ef071d  agent.php
+e79353219f30cb4f3808fa4233c6f7b1  agent.php
 4a3b01ae0421a093cc7f9b7dc04b421b  agents.php
 cb8922862f6e9f15fa755bffd4807a61  anyprop_debug.php
 94b5609c7ce17d8b602b6ae9f8c6d2fd  api/linkinbio_cover.php
 8db68990509a90ff2039183370a3f36c  api/market_reports.php
 ff7f6a7531ce72989e7644e90d1e0e87  api/pipeline_webhook.php
-0bc6fc8e19aa1e0ab5ee419c5ea68b7a  api/roster.php
+2e92852ca6043eecbf62106c758e750a  api/roster.php
 e7696b4c0f1fc78d519667c874f05858  api/whats_new.php
 aecf51ef4648648b5ab6d624b4fc662d  approvals.php
 1ffabb3b4b733bfb93b88cb4d30dcde8  assets/css/client-hotsheets.css
@@ -124,6 +124,7 @@ a3981c4f73d7aeeb99f132002f3ab4a5  inc/roster_alerts.php
 e63fc6aa3a61f719507dd1e9a2f5f778  inc/social.php
 0ab6bc7d5bfd3385cc832e8297e21da4  inc/social_body.php
 9a3cebc8bdbcae0d8fb2e6d68216e29f  inc/social_render.php
+f6be4252face4e407b2976f64f2b97fe  inc/specialties.php
 b3e1949ec8c009c7f17380f820e86130  inc/sso.php
 68a7becde8f05eefe2e578d677c659db  inc/team_pages.php
 b5a2b8dcf58ffaaf70a0ea5c5a07e4aa  inc/templates_cards.php

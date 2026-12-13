@@ -5845,6 +5845,20 @@ Two consequences worth remembering:
 If you add a new include-only file, put it in `inc/`. If you add a page, it
 goes at the docroot and is reachable — check whether it should be.
 
+## Specialties on the agent profile (2026-12-12)
+
+The website has three property collections (monthaus.com/commercial,
+/equestrian, /ranch), each with a go-to agent shown as its specialist. An
+admin ticks them on the agent profile: the Specialties card in agent.php
+(`update_specialties`), stored in `marketing_intakes.specialties` as a JSON
+list of keys (sql/agent_specialties.sql). **Admin only: agents cannot choose
+their own (Nikki, 2026-12-12), so nothing about it goes on the agent
+portal.** `api/roster.php` sends each agent's list as `specialties` (the key
+is absent before the migration, which the site reads as "keep ours"). The
+keys are `MK_SPECIALTIES` in inc/specialties.php and must match the site's
+`MH_COLLECTIONS` (site webroot/_collections.php): a collection is added in
+both.
+
 ## Follow Up Boss on the agent profile (2026-10-06)
 
 **2026-10-16 (Nikki): the card shows only the standing pill (Active / Invited

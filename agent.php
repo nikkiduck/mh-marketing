@@ -1382,6 +1382,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         header("Location: agent.php?id={$id}&tab=profile&saved=1"); exit;
     }
 
+    /* Specialties (2026-12-12, Nikki: admin only, agents cannot choose their
+       own): the website collections this agent is the go-to for
+       (inc/specialties.php). The roster feed sends them; the site shows the
+       agent as the specialist on /commercial, /equestrian or /ranch. */
+    if ($action === 'update_specialties') {
+        if (mk_column_exists($conn, 'marketing_intakes', 'specialties')) {
+            require_once __DIR__ . '/inc/specialties.php';
+            $json = json_encode(mk_specialties_decode(json_encode(array_map('strval', (array)($_POST['specialties'] ?? [])))));
+            $st = $conn->prepare("UPDATE marketing_intakes SET specialties = ? WHERE id = ?");
+            $st->bind_param('si', $json, $id);
+            $st->execute(); $st->close();
+        }
+        header("Location: agent.php?id={$id}&tab=profile&saved=1"); exit;
+    }
+
     // Headshots, stored here and served from this portal, which is what the
     // website accepts (a Dropbox link is a page, not an image).
     if ($action === 'upload_photos') {
@@ -3394,6 +3409,27 @@ $listings_json = json_encode(array_values(array_filter(array_map(fn($l) => [
             <p class="hint" style="margin:0 0 12px;">Service areas appear here once sql/agent_fub_areas.sql has been run.</p>
           <?php endif; ?>
         </div>
+
+        <!-- ── Specialties (2026-12-12): the website collections this agent is the go-to for. Admin only. ── -->
+        <?php if (array_key_exists('specialties', $agent)):
+          require_once __DIR__ . '/inc/specialties.php';
+          $sp_ticked = mk_specialties_decode($agent['specialties'] ?? null);
+        ?>
+        <div class="card">
+          <div class="card-title"><i class="ti ti-award" style="margin-right:6px;"></i> Specialties</div>
+          <form method="POST">
+            <input type="hidden" name="_action" value="update_specialties">
+            <div style="display:flex;flex-wrap:wrap;gap:8px 26px;margin-bottom:14px;">
+              <?php foreach (MK_SPECIALTIES as $sp_key => $sp_label): ?>
+                <label style="display:flex;align-items:center;gap:8px;font-weight:400;">
+                  <input type="checkbox" name="specialties[]" value="<?= e_attr($sp_key) ?>" <?= in_array($sp_key, $sp_ticked, true) ? 'checked' : '' ?>> <?= htmlspecialchars($sp_label) ?>
+                </label>
+              <?php endforeach; ?>
+            </div>
+            <div class="btn-row"><button type="submit" class="btn btn-primary btn-sm">Save specialties</button></div>
+          </form>
+        </div>
+        <?php endif; ?>
 
         <!-- ── Follow Up Boss (2026-10-06) ──────────────────────────────── -->
         <?php

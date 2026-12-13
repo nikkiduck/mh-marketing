@@ -66,6 +66,11 @@ if (!$chk || !$chk->fetch_row()) feed_fail(503, 'roster migration not applied');
 // the migration the key is absent, which the site reads as "keep what you have".
 $chk_fa = $conn->query("SHOW COLUMNS FROM marketing_intakes LIKE 'fub_areas'");
 $has_fub_areas = $chk_fa && $chk_fa->fetch_row();
+// Specialties (sql/agent_specialties.sql, 2026-12-12): the website collections an
+// agent is the go-to for. Absent before the migration: the site keeps its own.
+$chk_sp = $conn->query("SHOW COLUMNS FROM marketing_intakes LIKE 'specialties'");
+$has_specialties = $chk_sp && $chk_sp->fetch_row();
+require_once __DIR__ . '/../inc/specialties.php';
 
 // Listing credits (sql/agent_listing_credits.sql, 2026-11-05): sold deals the
 // board credits to someone else, entered per MLS number on the profile. Key
@@ -96,7 +101,7 @@ if (mk_table_exists($conn, 'listing_photos')) {
 // ── Agents ───────────────────────────────────────────────────────────────────
 $res = $conn->query("
     SELECT id, slug, web_status, is_active, agent_name, mls_full_name, agent_title, bio_text,
-           mh_email, mls_email, alt_email, cell_phone, mls_phone, sort_order, in_fub, office, service_area," . ($has_fub_areas ? ' fub_areas,' : '') . "
+           mh_email, mls_email, alt_email, cell_phone, mls_phone, sort_order, in_fub, office, service_area," . ($has_fub_areas ? ' fub_areas,' : '') . ($has_specialties ? ' specialties,' : '') . "
            social_instagram, social_facebook, social_linkedin, social_tiktok, website_url,
            headshot_url, headshot_face_url, updated_at
       FROM marketing_intakes
@@ -221,6 +226,7 @@ foreach ($rows as $a) {
         $fa = json_decode((string)$a['fub_areas'], true);
         $entry['fub_areas'] = is_array($fa) ? array_values(array_map('strval', $fa)) : [];
     }
+    if ($has_specialties) $entry['specialties'] = mk_specialties_decode($a['specialties']);   // collection keys ticked by an admin under Specialties
     // The Alt Email on the profile, for MH Send alone (Nikki, 2026-12-07: Sierrah and Emma "exclusively use their alt emails"): its
     // recurring emails to the agents go there instead. Present, even empty, so Send knows the feed carries it. The website never gets it.
     if ($for_send) { $alt = strtolower(trim((string)($a['alt_email'] ?? ''))); $entry['alt_email'] = filter_var($alt, FILTER_VALIDATE_EMAIL) ? $alt : ''; }
