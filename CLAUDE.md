@@ -2206,6 +2206,15 @@ stale one.
 
 ## Layout / CSS
 
+**Text on slate or any dark fill is white (Nikki, 2026-12-13: "I keep
+repeating myself").** A button, badge, pill, number or tab whose fill is
+slate or dark (`--gold`, `--gold-deep`, `--btn`, `--ink`, or any dark hex)
+takes `#fff` text, or `--ink-text` on the dark bar. Never `--ink`, `--text`,
+`--text-2`, `--muted` or another slate on it: `--ink` is a dark color here.
+The same rule is in the site's and MH Send's CLAUDE.md. Check every new
+filled control against it before deploying; the case that prompted it was
+the photo order number on the flyer picker (`.fl-photo i`).
+
 The framework CSS sets `.pc-container { position: relative; top: 74px }`. Overriding
 `top` on a page leaves a phantom black gap. Use `top: 0; margin-top: 70px` instead.
 
