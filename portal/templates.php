@@ -83,7 +83,7 @@ portal_header($ctx, 'Templates', 'social');
 
   <h2 class="tp-group" id="tpSaved">Saved Designs</h2>
   <?php if (!$tp_saved): ?>
-  <p class="tp-none">A post, story or brochure you save for later shows here.</p>
+  <p class="tp-none">A post, story, flyer or brochure you save for later shows here.</p>
   <?php else: ?>
   <div class="tp-designs">
     <?php foreach ($tp_saved as $d): $open = design_href($ctx, $d); ?>

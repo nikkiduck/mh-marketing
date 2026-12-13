@@ -15,6 +15,7 @@
  * flyer_export.php, which prints the same HTML.
  */
 require_once __DIR__ . '/../inc/flyer.php';
+require_once __DIR__ . '/../inc/designs.php';
 
 $ctx = portal_context($conn);
 social_gate();
@@ -25,6 +26,9 @@ $render_url = portal_url($ctx, '/portal/flyer_render.php');
 $export_url = portal_url($ctx, '/portal/flyer_export.php');
 $photos_url = portal_url($ctx, '/portal/social_photos.php');
 $upload_url = portal_url($ctx, '/portal/social_upload.php');
+$fl_save    = true;                                // Save for later (inc/designs.php, tool `flyer`; Nikki, 2026-12-12); the admin side has none
+$fl_design  = design_opened($ctx, 'flyer');        // ?open=<id>: a saved flyer, put back by the form's script
+if ($fl_design && !isset($_GET['layout'])) $_GET['layout'] = (string)($fl_design['form']['layout'] ?? '');   // its template's tab
 
 
 // The QR choices per listing, for the dropdown to switch as the listing changes.

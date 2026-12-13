@@ -3233,6 +3233,14 @@ a posted `mark=faint` falls back to the triangle.
   Templates cards. The admin's Templates page is unchanged. While
   `tpl_flow()` is false an agent gets the cards page and the old titles
   (General Social, Market Snapshot, Video).
+- **Every template saves** (Nikki, 2026-12-12: "make all templates
+  save-able to come back to later"): the three Listing Flyer templates keep
+  their form as a Saved Design too (tool `flyer` in inc/designs.php; the
+  saved `layout` says Display Flyer, One-Page or Two-Page Brochure;
+  `$fl_save` / `$fl_design` from portal/flyer.php, the portal only). Opening
+  one puts back the template, listing, text and the photos in order
+  (inc/flyer_body.php, `SAVED`). A builder may give the card's picture
+  itself (`window.mhDesignThumb`). A new template gets Save for later.
 - **Saved designs** (Nikki, 2026-12-03: "the ability to save a design for
   later and the ability to duplicate"; inc/designs.php): Save for later in
   the three picture builders (post.php, general.php, market_post.php) keeps

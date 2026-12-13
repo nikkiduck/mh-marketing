@@ -9,11 +9,21 @@
  * through, and $_SESSION['csrf_token']. $tp_no_listings (HTML) replaces the
  * "under your name" message when set. Nothing here is page-specific; the
  * heading, lead and back link stay in the shells.
+ *
+ * Save for later (Nikki, 2026-12-12; the portal only: $fl_save, and
+ * $fl_design for a saved one opened with ?open=): the form as posted is kept
+ * as a Saved Design (inc/designs.php, tool `flyer`), all three templates.
+ * Opening one puts back the template, the listing, every box and the photos
+ * in their order; a photo no longer offered is left out.
  */
+$fl_ds   = !empty($fl_save) && function_exists('design_button');
+$fl_form = $fl_ds ? ($fl_design['form'] ?? null) : null;
+$fl_gone = $fl_form && !in_array((string)($fl_form['listing'] ?? ''), array_column($listings, 'id'), true);
 ?>
 <?php if (!$listings): ?>
   <div class="pt-flash err"><?= $tp_no_listings ?? 'We do not see any live listings under your name yet. If that is wrong, email <a href="mailto:' . PORTAL_MARKETING_EMAIL . '">' . PORTAL_MARKETING_EMAIL . '</a>.' ?></div>
 <?php else: ?>
+  <?php if ($fl_gone): ?><div class="pt-flash err">The listing this was made for is no longer in your list. Choose a listing to start again.</div><?php endif; ?>
   <div class="sp-grid fl-grid">
     <form id="flForm" class="sp-form" method="post" action="<?= ph($export_url) ?>" autocomplete="off">
       <input type="hidden" name="csrf_token" value="<?= ph($_SESSION['csrf_token']) ?>">
@@ -120,6 +130,7 @@
 
       <div class="sp-actions">
         <button type="submit" class="sp-btn">Download PDF</button>
+        <?php if ($fl_ds) echo design_button(), design_note($ctx); ?>
         <p class="sp-help" id="flHelp">The download is a letter-sized PDF (8.5 × 11 in), ready to print or email.</p>
       </div>
     </form>
@@ -134,8 +145,10 @@
     </aside>
   </div>
 
+<?php if ($fl_ds) echo design_script($ctx, 'flyer', 'flForm', $fl_gone ? null : ($fl_design ?? null), ['input[name="address"]', 'select[name="listing"] option:checked'], '.fl-photo.on'); ?>
 <script>
 (function () {
+  const SAVED = <?= json_encode($fl_form && !$fl_gone ? $fl_form : null, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS) ?>;   // a saved flyer opened with ?open=
   const L = <?= json_encode($listings, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS) ?>;
   const QR = <?= json_encode($qr_by_listing, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS) ?>;
   const RENDER = <?= json_encode($render_url) ?>, PHOTOS = <?= json_encode($photos_url) ?>, UPLOAD = <?= json_encode($upload_url) ?>;
@@ -147,6 +160,7 @@
   const esc = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
   const listing = () => L.find(l => l.id === f('listing').value);
   let picked = [];   // photo ids in order
+  let restoring = SAVED;   // until its photos are put back
 
   // ── The two templates: the display flyer takes six photos and short notes, the brochure three and the full description ──
   const DESC_MAX = <?= FLYER_DESC_MAX ?>, desc = f('description'), descNote = document.getElementById('flDescNote');
@@ -267,7 +281,9 @@
     let j = { photos: [] };
     try { j = await (await fetch(u, { credentials: 'same-origin' })).json(); } catch (e) {}
     const all = j.photos || [], mls = all.filter(p => !p.own);
-    if (!desc.dataset.touched) desc.value = fitDesc(j.remarks);   // the brochure's description starts as the listing's own
+    if (!desc.dataset.touched) desc.value = fitDesc(j.remarks);
+    if (restoring && !mls.length) { const have = all.map(p => p.id); const keep = (Array.isArray(restoring.photo) ? restoring.photo : []).filter(id => have.includes(id)); restoring = null;
+      photos.innerHTML = '<div class="sp-wait">This listing has no photos in the feed yet. Upload your own in the other tab.</div>'; picked = keep.slice(0, maxPhotos()); showTab('own'); syncOrder(); update(); return; }   // the brochure's description starts as the listing's own
     own.innerHTML = all.filter(p => p.own).map(tile).join('');   // the agent's earlier uploads, whichever listing is chosen
     if (!mls.length) {
       photos.innerHTML = '<div class="sp-wait">This listing has no photos in the feed yet. Upload your own in the other tab.</div>';
@@ -277,8 +293,15 @@
     if (j.headline && !f('title').dataset.touched) f('title').value = j.headline;
     photos.innerHTML = mls.map(tile).join('');
     picked = mls.slice(0, maxPhotos()).map(p => p.id);   // the first board photos to start: six, or the brochure's three
+    if (restoring) {   // a saved flyer: its own photos in its own order, those still offered
+      const have = all.map(p => p.id);
+      picked = (Array.isArray(restoring.photo) ? restoring.photo : []).filter(id => have.includes(id)).slice(0, maxPhotos());
+      restoring = null;
+    }
     syncOrder(); update();
   }
+  // The card of a saved flyer shows its first photo.
+  window.mhDesignThumb = () => { const el = [...step.querySelectorAll('.fl-photo')].find(t => t.dataset.id === picked[0]); const img = el && el.querySelector('img'); return img ? img.getAttribute('src') || '' : ''; };
   async function uploadAll(files) {   // several at once, one after the other
     for (const file of Array.from(files || [])) await upload(file);
   }
@@ -318,8 +341,18 @@
   form.addEventListener('submit', () => { busy.classList.add('on'); setTimeout(() => busy.classList.remove('on'), 15000); });
 
   new ResizeObserver(scale).observe(stage); scale();
-  setLayout(f('layout').value);
-  fill(listing());
+  if (SAVED && typeof window.mhDesignApply === 'function') {
+    f('listing').value = SAVED.listing;
+    setLayout(SAVED.layout || 'display');
+    fill(listing());                                   // the listing's QR choices, then the saved boxes over its defaults
+    window.mhDesignApply(form, SAVED, ['listing', 'layout']);
+    f('title').dataset.touched = '1'; desc.dataset.touched = '1';
+    showBanner(); showQr();
+  } else {
+    restoring = null;
+    setLayout(f('layout').value);
+    fill(listing());
+  }
   loadPhotos();
 })();
 </script>

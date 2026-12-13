@@ -9,6 +9,11 @@
  *   listing  portal/post.php         (inc/plan_body.php: a post, a story, a set)
  *   general  portal/general.php      (inc/social_body.php)
  *   market   portal/market_post.php  (inc/market_post_body.php)
+ * and, since 2026-12-12, for the print templates too (Nikki: "make all
+ * templates save-able"):
+ *   flyer    portal/flyer.php        (inc/flyer_body.php: the Display Flyer,
+ *            the One-Page and the Two-Page Brochure; `layout` says which)
+ *   brochure portal/brochure.php     (inc/brochure_body.php, the Multi-Page)
  *
  * One JSON file per design in the person's own folder, beside their uploads
  * (CREATIVES_DIR/social/users/{user id}/designs/{id}.json), no table:
@@ -31,6 +36,7 @@ const DESIGN_MAX_BYTES = 200 * 1024;    // one saved form
 /** tool => [what it is called, its page under /portal/]. */
 function design_tools(): array {
     return ['listing' => ['Listing', 'post.php'], 'general' => ['General', 'general.php'], 'market' => ['Market Report', 'market_post.php'],
+            'flyer' => ['Listing Flyer', 'flyer.php'],   // its three templates (the saved form's `layout`), 2026-12-12
             'brochure' => ['Multi-Page Brochure', 'brochure.php']];   // the print brochure keeps its pages here too (inc/brochure.php, 2026-12-12)
 }
 
@@ -68,7 +74,7 @@ function design_read(array $ctx, string $id): ?array {
     if (!is_array($s) || !is_array($s['form'] ?? null) || !isset(design_tools()[(string)($s['tool'] ?? '')])) return null;
     $thumb = is_string($s['thumb'] ?? null) && preg_match('~^(https://|/)[^\s"<>]{1,600}$~', $s['thumb']) ? $s['thumb'] : '';
     return ['id' => $id, 'tool' => (string)$s['tool'], 'name' => (string)($s['name'] ?? 'Design'), 'saved' => (int)($s['saved'] ?? 0),
-            'size' => design_size($s['form']), 'set' => !empty($s['form']['set']), 'thumb' => $thumb, 'caption' => (string)($s['caption'] ?? ''), 'form' => $s['form']];
+            'size' => design_size($s['form']), 'set' => !empty($s['form']['set']), 'layout' => is_string($s['form']['layout'] ?? null) ? $s['form']['layout'] : '', 'thumb' => $thumb, 'caption' => (string)($s['caption'] ?? ''), 'form' => $s['form']];
 }
 
 /** This person's saved designs, newest first (each as design_read() gives it, without the form). */
@@ -127,6 +133,7 @@ function design_href(array $ctx, array $d): string {
 /** What a card calls it: "Listing Post", "Listing Story Set", "Market Report Story". */
 function design_kind_label(array $d): string {
     if ($d['tool'] === 'brochure') return design_tools()['brochure'][0];
+    if ($d['tool'] === 'flyer') return ['brochure' => 'One-Page Brochure', 'twopage' => 'Two-Page Brochure'][$d['layout'] ?? ''] ?? 'Listing Flyer';
     return design_tools()[$d['tool']][0] . ' ' . ['post' => 'Post', 'square' => 'Post', 'story' => 'Story'][$d['size']] . (!empty($d['set']) ? ' Set' : '');
 }
 
@@ -184,7 +191,8 @@ window.mhDesignApply = function (form, saved, skip) {
   const form = document.getElementById(D.form), msg = document.getElementById('dsMsg'); if (!form) return;
   const text = sel => { const el = form.querySelector(sel); if (!el) return ''; return (el.tagName === 'OPTION' ? el.textContent : (el.value || el.textContent || '')).replace(/\s+/g, ' ').trim(); };
   function name() { if (D.name) return D.name; for (const s of D.nameFrom) { const t = text(s); if (t) return t.slice(0, 80); } return D.fallback; }
-  function thumb() { const fr = form.querySelector('input[name="frames[]"]'); const t = (fr && [...form.querySelectorAll('.sp-photo input')].find(i => i.value === fr.value)) || form.querySelector(D.thumbFrom); const img = t && t.closest('label') ? t.closest('label').querySelector('img') : null; return img ? (img.getAttribute('src') || '') : ''; }
+  function thumb() { if (typeof window.mhDesignThumb === 'function') return window.mhDesignThumb() || '';   // a builder with its own idea of the card's picture
+    const fr = form.querySelector('input[name="frames[]"]'); const t = (fr && [...form.querySelectorAll('.sp-photo input')].find(i => i.value === fr.value)) || form.querySelector(D.thumbFrom); const img = t && t.closest('label') ? t.closest('label').querySelector('img') : null; return img ? (img.getAttribute('src') || '') : ''; }
   let busy = false;
   async function save(btn) {
     if (busy) return; busy = true;

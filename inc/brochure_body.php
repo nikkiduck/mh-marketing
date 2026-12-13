@@ -58,6 +58,7 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
         <div class="fl-tip">
           <strong>PRINTING? For the best result, upload the original, high-resolution photos.</strong>
           The MLS photos are small and can appear pixelated when printed. Photos you upload are kept at full print quality.
+          <button type="button" class="fl-tip-go" id="brTipGo">Upload your own ›</button>
         </div>
         <h2 class="sp-step-h"><span>2</span>Pages</h2>
         <div class="br-tabs" id="brTabs"></div>
@@ -323,6 +324,14 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
     document.getElementById('brPaneMls').hidden = name !== 'mls';
     document.getElementById('brPaneOwn').hidden = name !== 'own';
   }
+  // The alert's Upload your own: the chooser on its upload tab, for the first photo of the open page (or of the first page that takes one).
+  document.getElementById('brTipGo').addEventListener('click', () => {
+    let n = at; if (!pages[n] || !DESIGNS[pages[n].type].photos) n = pages.findIndex(p => DESIGNS[p.type].photos);
+    if (n < 0) return;
+    if (n !== at) go(n);
+    let i = (pages[n].photos || []).findIndex(id => !id || String(id).indexOf('upload:') !== 0); if (i < 0 || i >= DESIGNS[pages[n].type].photos) i = 0;
+    openPick(n, i); showTab('own');
+  });
   function openPick(n, i) {
     slot = [n, i];
     const cur = pages[n].photos[i];
