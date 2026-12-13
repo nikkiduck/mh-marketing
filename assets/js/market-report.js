@@ -303,7 +303,7 @@
   function drawFeedTowns(b) {
     const card = $('#mr-mk-feed-card');
     const cls = state.ptype === 'Single family' ? 'SF' : 'TC';
-    const towns = (B.feed_towns || []).filter((t) => t.market === b.market && t[cls] && ((t[cls].month && t[cls].month.sold) || (t[cls].ytd && t[cls].ytd.sold)));
+    const towns = (B.feed_towns || []).filter((t) => (t.tab || t.market) === b.market && t[cls] && ((t[cls].month && t[cls].month.sold) || (t[cls].ytd && t[cls].ytd.sold)));
     card.hidden = !towns.length;
     if (!towns.length) return;
     const tb = $('#mr-mk-feed tbody'); tb.replaceChildren();

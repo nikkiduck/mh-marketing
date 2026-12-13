@@ -46,6 +46,17 @@ Area list and month tables (`market_page_month()`, which Send's Market Report
 block reads too). The card, its figures, its flyer and its page stay the
 Vail Valley's; nothing is counted twice.
 
+## A feed town's group (2026-12-13)
+
+A town from our own feed carries its board as `market` (the figures and
+credits are that board's). In the snapshot's Location list and on the
+report's tabs it sits under the group NAMED as its Communities area when
+there is one (`market_feed_group()`, the boot's `tab`): Steamboat Springs,
+Oak Creek, Clark and Yampa are Altitude MLS towns and belong under Routt
+County, not Summit County. A town whose area has no group of its own
+(Lake County, Southern Colorado, Gunnison Valley) stays under its board's.
+The flyer's place list still goes by board.
+
 ## The data: one folder per month
 
 `inc/market_data/<YYYY-MM>/` holds:

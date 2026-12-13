@@ -217,7 +217,7 @@ function market_boot(array $data, array $urls): array {
         'trend'      => $data['county_trend'],
         'towns'      => $data['towns'],
         'front'      => $data['front_range'],
-        'feed_towns' => array_values((array)($data['towns_feed'] ?? [])),   // the Communities towns from our own feed (inc/market_feed.php)
+        'feed_towns' => array_values(array_map(fn($t) => $t + ['tab' => market_feed_group((string)($t['area'] ?? ''), (string)($t['market'] ?? ''), array_column((array)$data['boards'], 'name', 'market'))], (array)($data['towns_feed'] ?? []))),   // the Communities towns from our own feed (inc/market_feed.php)
         'feed_note'  => (string)($data['feed_note'] ?? ''),
         // The places a flyer can be made for, per market (the cards' list; portal/market_flyer.php, 2026-11-08).
         'places'     => array_values(array_map(fn($k, $d) => ['key' => $k, 'market' => $d['market'], 'title' => $d['title']], array_keys(market_cards($data)), market_cards($data))),
@@ -300,6 +300,19 @@ function market_stock_location(string $name, string $caption): string {
  */
 const MARKET_ALSO = ['eagle' => ['aspen']];
 
+/**
+ * The group a town from our own feed is listed in: the one named as its
+ * Communities area when there is one, else its board's. Steamboat Springs,
+ * Oak Creek, Clark and Yampa are Altitude MLS towns, the board of the Summit
+ * County group, and belong under Routt County (Nikki, 2026-12-13). The
+ * town's `market` stays its board: the figures and credits are that board's.
+ * $names: [market => the group's name] from the month's boards.json.
+ */
+function market_feed_group(string $area, string $market, array $names): string {
+    $mk = $area !== '' ? array_search($area, $names, true) : false;
+    return $mk !== false ? (string)$mk : $market;
+}
+
 /** The cards listed in a market that is not their own: [market => [card key => def]]. */
 function market_also_cards(array $defs): array {
     $out = [];
@@ -309,11 +322,12 @@ function market_also_cards(array $defs): array {
 
 /**
  * The cards by market for a picker, a card of MARKET_ALSO in its other
- * markets too, placed after their counties: [market => [card key => def]].
+ * markets too, placed after their counties, and a feed town in its area's
+ * group (market_feed_group()): [market => [card key => def]].
  */
-function market_card_groups(array $defs): array {
+function market_card_groups(array $defs, array $names = []): array {
     $groups = [];
-    foreach ($defs as $k => $d) $groups[$d['market']][$k] = $d;
+    foreach ($defs as $k => $d) $groups[!empty($d['feed']) ? market_feed_group((string)($d['place'] ?? ''), (string)$d['market'], $names) : $d['market']][$k] = $d;
     foreach (market_also_cards($defs) as $mk => $extra) {
         if (!isset($groups[$mk])) continue;
         $g = []; $done = false;
