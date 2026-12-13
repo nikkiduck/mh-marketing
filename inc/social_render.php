@@ -158,7 +158,7 @@ function social_stock_region(string $name): string {
         'cimarron' => 'Telluride, Ridgway & the San Juans',
         'denver' => 'Front Range', 'red-rocks' => 'Front Range', 'golden' => 'Front Range', 'boulder' => 'Front Range',
         'fort-collins' => 'Front Range', 'colorado-springs' => 'Front Range',
-        'pueblo' => 'Southeast Colorado', 'trinidad' => 'Southeast Colorado', 'walsenburg' => 'Southeast Colorado', 'la-veta' => 'Southeast Colorado',
+        'southeast-colorado' => 'Southeast Colorado', 'pueblo' => 'Southeast Colorado', 'trinidad' => 'Southeast Colorado', 'walsenburg' => 'Southeast Colorado', 'la-veta' => 'Southeast Colorado',
         'la-junta' => 'Southeast Colorado', 'spanish-peaks' => 'Southeast Colorado',   // the site's ninth area (2026-12-03, with the Pueblo board)
         'colorado' => 'Colorado', 'mountain-highway' => 'Colorado', 'twin-lakes' => 'Colorado', 'winter-park' => 'Colorado',
         'lifestyle' => 'Lifestyle',   // people and things rather than a place (Nikki, 2026-11-14)
