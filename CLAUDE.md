@@ -49,7 +49,9 @@ Nikki: "Agent Roster page should be just for agent management."
   page somebody still had open.
 - **The main nav (`inc/_nav.php`) is the same on every admin page:** Admin
   Home, Agent Roster, Billing. MH Send and Social Media were in it for an
-  hour and came out again at her word (they are cards on Admin Home). An
+  hour and came out again at her word (they are cards on Admin Home). **MH
+  Send is back in it since 2026-12-13, at her word, for the super admin only**
+  (as its card is), opening in a new tab. An
   admin whose login is linked to a marketing account also has My Portal. The
   Users gear is gone; the What's New bell stays beside the name. Do not add a
   link without Nikki asking: everything else is reached from Admin Home.
@@ -60,7 +62,7 @@ Nikki: "Agent Roster page should be just for agent management."
   Report, Templates, QR Codes; the Social Media pages still pass `social`).
 - **The collapse point is computed per person** (`$mh_bp` in `_nav.php`): the
   width their links need, measured in a browser (825px for an admin, +35px
-  for the super admin's bell, +115px with My Portal, +122px with a crumb). Measure again before adding or renaming a link.
+  for the super admin's bell and +112px for their MH Send link, +115px with My Portal, +122px with a crumb). Measure again before adding or renaming a link.
 
 ## Broker page links (2026-10-13)
 

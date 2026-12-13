@@ -5,7 +5,8 @@
  * The main nav is the same quick links on every admin page (Nikki,
  * 2026-11-14): Admin Home, Agent Roster, Billing. MH Send and Social Media
  * were in it for an hour that day and came out again at her word: they are
- * cards on Admin Home. An admin whose login is linked to a marketing account
+ * cards on Admin Home. MH Send is back in it for the super admin since
+ * 2026-12-13, at her word. An admin whose login is linked to a marketing account
  * also has My Portal. Everything else is reached from Admin Home (index.php),
  * which lists it.
  *
@@ -52,8 +53,8 @@ $mh_portal = function_exists('is_elevated_admin') && is_elevated_admin()
 // Where the bar collapses to the menu: the width this person's header needs, measured in a
 // browser on 2026-11-14 (logo, Admin Home, Agent Roster, Billing, a name at its 150px cap, Sign
 // out = 814px; the bell = 34px; My Portal = 113px; a crumb such as "Edit Intake" = 118px).
-// Measure again before adding a link.
-$mh_bp = 825 + ($mh_super ? 35 : 0) + ($mh_portal ? 115 : 0) + (!empty($nav_extra) ? 122 : 0);
+// MH Send, the super admin's, measured 2026-12-13 = 112px with its gap. Measure again before adding a link.
+$mh_bp = 825 + ($mh_super ? 35 + 112 : 0) + ($mh_portal ? 115 : 0) + (!empty($nav_extra) ? 122 : 0);
 ?>
 <!-- One look across the portal and the website's admin (Nikki, 2026-09-23).
      Loaded here, in the body, so it lands after each page's own <style> block
@@ -195,6 +196,11 @@ $mh_bp = 825 + ($mh_super ? 35 : 0) + ($mh_portal ? 115 : 0) + (!empty($nav_extr
       <a class="mh-nav-link<?= $mh_active === 'home' ? ' active' : '' ?>" href="/"><i class="ti ti-home"></i> Admin Home</a>
       <a class="mh-nav-link<?= $mh_active === 'roster' ? ' active' : '' ?>" href="/agents.php"><i class="ti ti-users"></i> Agent Roster</a>
       <a class="mh-nav-link<?= $mh_active === 'billing' ? ' active' : '' ?>" href="/billing.php"><i class="ti ti-receipt-2"></i> Billing</a>
+      <?php // MH Send (Nikki, 2026-12-13: "a link to MH Send in the main top nav of my admin area"). For the super admin, as its
+            // card on Admin Home is, and in a new tab as that card opens. ?>
+      <?php if ($mh_super): ?>
+        <a class="mh-nav-link" href="https://send.monthaus.com/" target="_blank" rel="noopener" title="MH Send: B2Bs, Client Emails and Blog (opens in a new tab)"><i class="ti ti-send"></i> MH Send</a>
+      <?php endif; ?>
       <?php if ($mh_portal): ?>
         <a class="mh-nav-link" href="/portal/" title="Your own agent portal"><i class="ti ti-user-circle"></i> My Portal</a>
       <?php endif; ?>
