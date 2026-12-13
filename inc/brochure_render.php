@@ -16,13 +16,23 @@
  *            the Mont Haus logo in white
  *   intro    a short paragraph, the three figures, the price
  *   photo    one photo with a small label in a corner
- *   feature  a large photo, then a second photo beside a heading and text
+ *   feature  a large photo, then a row under it: a second photo, the
+ *            heading and text when there are any, a third photo when one is
+ *            picked (the row is shared by what is there; nothing empty)
  *   two      two photos stacked, each with a label
  *   details  a heading, up to four short lists, three photos along the foot
  *   closing  one photo over a strip: the address and price, the agent, the
  *            logo and the QR code
  * Every page but the cover and the closing carries a thin footer: the firm
  * and the agent. A page with no photo picked shows a pale panel in its place.
+ *
+ * A photo's view (Nikki, 2026-12-12: "zoom and drag to move"): each photo
+ * may carry `pos` = [x, y, zoom]: x and y are 0 to 100 (which part of the
+ * photo sits in the box, 50 = the middle), zoom 1 to 3. It is drawn as
+ * object-position plus a scale about that same point, so every x and y is
+ * a view inside the photo and never shows an empty edge. The form's Adjust
+ * box draws the photo the same way. Each box carries data-ph (its number
+ * on the page), which the form reads to learn the box's shape.
  */
 require_once __DIR__ . '/flyer_render.php';
 
@@ -38,7 +48,7 @@ function brochure_designs(): array {
         'intro'   => ['name' => 'Introduction', 'photos' => 0, 'text' => ['eyebrow' => ['Small text above', 60, 1], 'text' => ['Text', 1500, 7],
                       'beds' => ['Bedrooms', 12, 1], 'baths' => ['Baths', 12, 1], 'sqft' => ['Sq ft', 12, 1], 'price' => ['Price', 40, 1], 'note' => ['Small text under the price', 60, 1]]],
         'photo'   => ['name' => 'Full-Page Photo', 'photos' => 1, 'text' => ['label' => ['Label', 60, 1]]],
-        'feature' => ['name' => 'Photo with Text', 'photos' => 2, 'text' => ['label' => ['Heading', 60, 1], 'text' => ['Text', 400, 4]]],
+        'feature' => ['name' => 'Photo with Text', 'photos' => 3, 'text' => ['label' => ['Heading', 60, 1], 'text' => ['Text', 400, 4]]],
         'two'     => ['name' => 'Two Photos', 'photos' => 2, 'text' => ['label1' => ['Label, top photo', 60, 1], 'label2' => ['Label, bottom photo', 60, 1]]],
         'details' => ['name' => 'Details', 'photos' => 3, 'text' => ['title' => ['Heading', 40, 1], 'sub' => ['Small text beside it', 90, 1]] + $col(1) + $col(2) + $col(3) + $col(4)],
         'closing' => ['name' => 'Closing Page', 'photos' => 1, 'text' => ['title' => ['Title', 60, 1], 'sub' => ['Small text under it', 90, 1], 'price' => ['Price', 40, 1]]],
@@ -46,7 +56,7 @@ function brochure_designs(): array {
 }
 
 /**
- * $b: ['pages' => [['type', 'photos' => [['url', 'file'] | null, ...], 't' => [key => text]], ...],
+ * $b: ['pages' => [['type', 'photos' => [['url', 'file', 'pos' => [x, y, zoom] | null, 'slot'] | null, ...], 't' => [key => text]], ...],
  *      'agent' => ['name', 'phone', 'email'], 'qr_svg' => string]
  */
 function brochure_render(array $b, ?string $base = null, bool $export = false): string {
@@ -106,7 +116,8 @@ body.screen .page + .page{margin-top:18pt}
 
 .feature .big{flex:1.75 1 0}
 .feature .row{flex:1 1 0;min-height:0;display:flex;gap:10pt;margin-top:10pt}
-.feature .row .ph{flex:1.9 1 0}
+.feature .row .ph{flex:1 1 0}
+.feature .row .ph:first-child{flex:1.9 1 0}
 .feature .row .tx{flex:1 1 0;min-width:0;background:#f3f4f7;padding:0 22pt;display:flex;flex-direction:column;justify-content:center}
 .feature .tx p{font-size:9.5pt;font-weight:300;line-height:1.55;margin:9pt 0 0;white-space:pre-line;color:#3b424d}
 
@@ -146,9 +157,15 @@ CSS;
         $img = '';
         if (is_array($p) && (string)($p['url'] ?? '') !== '') {
             $src = ($export && !empty($p['file'])) ? 'file://' . $p['file'] : (string)$p['url'];
-            $img = '<img src="' . $e($src) . '" alt="">';
+            $style = '';
+            if (is_array($p['pos'] ?? null)) {
+                [$x, $y, $z] = $p['pos'];
+                $at = round((float)$x, 1) . '% ' . round((float)$y, 1) . '%';
+                $style = ' style="object-position:' . $at . ((float)$z > 1 ? ';transform-origin:' . $at . ';transform:scale(' . round((float)$z, 2) . ')' : '') . '"';
+            }
+            $img = '<img src="' . $e($src) . '" alt=""' . $style . '>';
         }
-        return '<div class="ph' . ($class !== '' ? ' ' . $class : '') . '">' . $img . $inner . '</div>';
+        return '<div class="ph' . ($class !== '' ? ' ' . $class : '') . '" data-ph="' . (int)(is_array($p) ? ($p['slot'] ?? $i) : $i) . '">' . $img . $inner . '</div>';
     };
     $lab = fn(string $s, string $side) => $s !== '' ? '<span class="lab caps ' . $side . '">' . $e($s) . '</span>' : '';
 
@@ -187,10 +204,13 @@ CSS;
             $html .= '<div class="page photo">' . $ph($pg, 0, 'fill' . ($l !== '' ? ' shade' : ''), $lab($l, 'l')) . $run . '</div>';
             break;
         case 'feature':
-            $html .= '<div class="page feature">' . $ph($pg, 0, 'big') . '<div class="row">' . $ph($pg, 1) . '<div class="tx">'
+            // The row under the big photo: the second photo, then the text when there is any, then a third photo when one is picked.
+            $third = is_array($pg['photos'][2] ?? null) && (string)($pg['photos'][2]['url'] ?? '') !== '';
+            $tx = ($t($pg, 'label') !== '' || $t($pg, 'text') !== '') ? '<div class="tx">'
                    . ($t($pg, 'label') !== '' ? '<div class="caps">' . $e($t($pg, 'label')) . '</div>' : '')
                    . ($t($pg, 'text') !== '' ? '<p>' . $e($t($pg, 'text')) . '</p>' : '')
-                   . '</div></div>' . $run . '</div>';
+                   . '</div>' : '';
+            $html .= '<div class="page feature">' . $ph($pg, 0, 'big') . '<div class="row">' . $ph($pg, 1) . $tx . ($third ? $ph($pg, 2) : '') . '</div>' . $run . '</div>';
             break;
         case 'two':
             $a = $t($pg, 'label1'); $c = $t($pg, 'label2');

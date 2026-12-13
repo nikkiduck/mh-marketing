@@ -32,7 +32,10 @@
 .br-page-acts button:disabled { opacity: .35; cursor: default; }
 
 .br-slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 0 12px; }
-.br-slot { position: relative; aspect-ratio: 4 / 3; padding: 0; border: 2px dashed #b9c1cd; border-radius: 8px; background: #f3f5f8; overflow: hidden; cursor: pointer; font: inherit; color: var(--text-2); }
+.br-slot-w { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.br-adj { align-self: center; font: inherit; font-size: 14px; padding: 5px 14px; border: 1.5px solid var(--line); border-radius: 999px; background: #fff; color: var(--text-2); cursor: pointer; }
+.br-adj:hover { border-color: var(--gold-deep); color: var(--text); }
+.br-slot { display: block; width: 100%; position: relative; aspect-ratio: 4 / 3; padding: 0; border: 2px dashed #b9c1cd; border-radius: 8px; background: #f3f5f8; overflow: hidden; cursor: pointer; font: inherit; color: var(--text-2); }
 .br-slot.has { border-style: solid; border-color: transparent; }
 .br-slot img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .br-slot span { position: absolute; left: 0; right: 0; bottom: 0; padding: 5px 4px; font-size: 13px; font-weight: 500; text-align: center; }
@@ -73,3 +76,13 @@
 .br-pick-body { flex: 1 1 auto; min-height: 120px; overflow-y: auto; }
 .br-pick-body .fl-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
 .br-pick-foot { padding-top: 12px; }
+
+/* Adjust: the photo in a box of the shape it has on the page, drawn by the renderer's rule. */
+.br-crop-box { max-width: 760px; width: auto; align-items: stretch; }
+.br-crop-view { align-self: center; position: relative; overflow: hidden; background: #e4e7ec; border-radius: 4px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; flex: none; }
+.br-crop-view.drag { cursor: grabbing; }
+.br-crop-view img { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.br-crop-zoom { display: flex; align-items: center; gap: 12px; margin: 14px 0 0; font-size: 15px; color: var(--text-2); }
+.br-crop-zoom input { flex: 1 1 auto; accent-color: var(--gold-deep); }
+.br-crop-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.br-crop-foot .sp-help { margin: 0; }

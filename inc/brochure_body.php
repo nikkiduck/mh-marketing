@@ -11,7 +11,10 @@
  * time (Nikki, 2026-12-12: no long scroll): its design, its photo boxes (a
  * click opens the photo chooser: MLS photos or the person's uploads) and
  * the text boxes of that design (brochure_designs()). The preview shows the
- * page that is open.
+ * page that is open. Under a photo, Adjust opens the photo in a box of the
+ * shape it has on the page (measured in the preview): drag to move, the
+ * slider to zoom. That view is the page's `crop` ([x, y, zoom] per photo),
+ * drawn by the renderer's own rule.
  */
 $br_designs = brochure_designs();
 $br_form    = $br_saved['form'] ?? null;
@@ -99,6 +102,18 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
     </aside>
   </div>
 
+  <div class="br-pick" id="brCrop" hidden>
+    <div class="br-pick-box br-crop-box" role="dialog" aria-label="Adjust the photo">
+      <div class="br-pick-top">
+        <h2 id="brCropH">Adjust the photo</h2>
+        <button type="button" class="br-pick-x" data-close aria-label="Close">×</button>
+      </div>
+      <div class="br-crop-view" id="brCropView"><img id="brCropImg" alt="" draggable="false"></div>
+      <label class="br-crop-zoom">Zoom <input type="range" id="brCropZoom" min="1" max="3" step="0.01" value="1"></label>
+      <div class="br-pick-foot br-crop-foot"><span class="sp-help">Drag the photo to move it.</span><button type="button" class="sp-btn sp-btn-sm" data-close>Done</button></div>
+    </div>
+  </div>
+
   <div class="br-pick" id="brPick" hidden>
     <div class="br-pick-box" role="dialog" aria-label="Choose a photo">
       <div class="br-pick-top">
@@ -142,15 +157,15 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const listing = () => LISTINGS.find(l => l.id === f('listing').value);
 
-  let pages = [];          // [{ type, photos: [id | ''], t: { key: text } }]
-  let thumbs = {};         // photo id => thumbnail address, for the listing chosen
+  let pages = [];          // [{ type, photos: [id | ''], crop: [[x, y, zoom] | null], t: { key: text } }]
+  let thumbs = {}, larges = {};   // photo id => thumbnail and large address, for the listing chosen
   let remarks = '';        // the listing's description
   let at = 0;              // the page the preview shows
   let slot = null;         // [page, photo box] the chooser is open for
   let savedId = SAVED ? SAVED.id : '', dirty = false, touched = false;
 
   // ── A new page of a design, and the brochure a listing starts with ──
-  function blank(type) { return { type, photos: Array(DESIGNS[type].photos).fill(''), t: {} }; }
+  function blank(type) { return { type, photos: Array(DESIGNS[type].photos).fill(''), crop: [], t: {} }; }
   function cutText(t, max) {   // the description, cut at the end of a sentence
     t = String(t || '').trim();
     if (t.length <= max) return t;
@@ -167,10 +182,11 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
       beds: l.beds && +l.beds > 0 ? String(+l.beds) : '', baths: l.baths && +l.baths > 0 ? String(+l.baths) : '',
       sqft: l.sqft && +l.sqft > 0 ? (+l.sqft).toLocaleString('en-US') : '', price: l.price_text || '' } });
     if (ids.length - i >= 1) out.push({ type: 'photo', photos: take(1), t: {} });
-    if (ids.length - i >= 2) out.push({ type: 'feature', photos: take(2), t: {} });
+    if (ids.length - i >= 2) out.push({ type: 'feature', photos: take(3), t: {} });
     if (ids.length - i >= 2) out.push({ type: 'two', photos: take(2), t: {} });
     out.push({ type: 'details', photos: take(3), t: { title: 'The Details', sub: addr + (l.city ? ' · ' + l.city : '') } });
     out.push({ type: 'closing', photos: [ids[i] !== undefined ? ids[i] : (ids[0] || '')], t: { title: addr, sub: place, price: l.price_text || '' } });
+    out.forEach(p => p.crop = []);
     return out;
   }
 
@@ -183,8 +199,9 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
       + '<button type="button" data-move="1" aria-label="Move later"' + (n === pages.length - 1 ? ' disabled' : '') + '>→</button>'
       + '<button type="button" data-remove>Remove</button></span></header>';
     if (d.photos) {
-      h += '<div class="br-slots">' + pg.photos.map((id, i) => '<button type="button" class="br-slot' + (id ? ' has' : '') + '" data-slot="' + i + '">'
-        + (id && thumbs[id] ? '<img src="' + esc(thumbs[id]) + '" alt="">' : '') + '<span>' + (id ? 'Change' : 'Choose photo') + '</span></button>').join('') + '</div>';
+      h += '<div class="br-slots">' + pg.photos.map((id, i) => '<div class="br-slot-w"><button type="button" class="br-slot' + (id ? ' has' : '') + '" data-slot="' + i + '">'
+        + (id && thumbs[id] ? '<img src="' + esc(thumbs[id]) + '" alt="">' : '') + '<span>' + (id ? 'Change' : 'Choose photo') + '</span></button>'
+        + (id ? '<button type="button" class="br-adj" data-adjust="' + i + '">Adjust</button>' : '') + '</div>').join('') + '</div>';
     }
     h += '<div class="br-texts">';
     for (const [k, [label, max, rows]] of Object.entries(d.text)) {
@@ -221,6 +238,7 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
     const c = e.target.closest('.br-page'); if (!c || !('design' in e.target.dataset)) return;
     const n = +c.dataset.n, old = pages[n], nu = blank(e.target.value);
     nu.photos = nu.photos.map((x, i) => old.photos[i] || '');           // the photos stay, as many as the new design takes
+    nu.crop = nu.photos.map((x, i) => x ? (old.crop || [])[i] || null : null);
     for (const k of Object.keys(DESIGNS[nu.type].text)) if (old.t[k]) nu.t[k] = old.t[k].slice(0, DESIGNS[nu.type].text[k][1]);
     pages[n] = nu; draw(); changed();
   });
@@ -231,6 +249,7 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
     if (b.dataset.move) { const to = n + +b.dataset.move; [pages[n], pages[to]] = [pages[to], pages[n]]; at = to; draw(); changed(); }
     else if ('remove' in b.dataset) { if (!confirm('Remove page ' + (n + 1) + '?')) return; pages.splice(n, 1); at = Math.min(at, Math.max(0, pages.length - 1)); draw(); changed(); }
     else if (b.dataset.slot !== undefined) openPick(n, +b.dataset.slot);
+    else if (b.dataset.adjust !== undefined) openCrop(n, +b.dataset.adjust);
   });
   document.querySelector('.br-add-btns').addEventListener('click', e => {
     const b = e.target.closest('[data-add]'); if (!b || pages.length >= MAX) return;
@@ -256,7 +275,8 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
   function closePick() { pick.hidden = true; slot = null; document.body.classList.remove('br-lock'); }
   function setPhoto(id) {
     if (!slot) return;
-    pages[slot[0]].photos[slot[1]] = id; at = slot[0];
+    const pg = pages[slot[0]];
+    pg.photos[slot[1]] = id; (pg.crop = pg.crop || [])[slot[1]] = null; at = slot[0];   // a new photo starts in the middle, not zoomed
     closePick(); draw(); changed();
   }
   pick.addEventListener('click', e => {
@@ -265,7 +285,49 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
     const t = e.target.closest('[data-tab]'); if (t) return showTab(t.dataset.tab);
     const p = e.target.closest('.fl-photo'); if (p) setPhoto(p.dataset.id);
   });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !pick.hidden) closePick(); });
+  document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!pick.hidden) closePick(); else if (!cropBox.hidden) closeCrop(); });
+
+  // ── Adjust: drag to move, the slider to zoom (the renderer's rule: object-position plus a scale about the same point) ──
+  const cropBox = document.getElementById('brCrop'), cropView = document.getElementById('brCropView'), cropImg = document.getElementById('brCropImg'), cropZoom = document.getElementById('brCropZoom');
+  let crop = null;   // { n, i, c: [x, y, zoom], el: the same photo in the preview }
+  const paint = (img, c) => { if (!img) return; const p = c[0] + '% ' + c[1] + '%'; img.style.objectPosition = p; img.style.transformOrigin = p; img.style.transform = c[2] > 1 ? 'scale(' + c[2] + ')' : ''; };
+  const previewBox = (n, i) => { const d = frame.contentDocument, pg = d && d.querySelectorAll('.page')[n]; return pg ? pg.querySelector('.ph[data-ph="' + i + '"]') : null; };
+  async function openCrop(n, i) {
+    const pg = pages[n], id = pg.photos[i]; if (!id) return;
+    if (stale) { clearTimeout(timer); await render(); }
+    const box = previewBox(n, i), w = box ? box.offsetWidth : 4, h = box ? box.offsetHeight : 3;
+    const maxW = Math.min(700, window.innerWidth - 72), maxH = Math.max(160, window.innerHeight - 300);
+    const k = Math.min(maxW / w, maxH / h);
+    cropView.style.width = Math.round(w * k) + 'px'; cropView.style.height = Math.round(h * k) + 'px';
+    crop = { n, i, c: ((pg.crop || [])[i] || [50, 50, 1]).slice(), el: box ? box.querySelector('img') : null, was: JSON.stringify((pg.crop || [])[i] || null) };
+    cropImg.src = larges[id] || thumbs[id] || '';
+    cropZoom.value = crop.c[2]; paint(cropImg, crop.c);
+    document.getElementById('brCropH').textContent = 'Adjust the photo on page ' + (n + 1);
+    cropBox.hidden = false; document.body.classList.add('br-lock');
+  }
+  function setCrop(c) {
+    c = [Math.round(Math.max(0, Math.min(100, c[0])) * 10) / 10, Math.round(Math.max(0, Math.min(100, c[1])) * 10) / 10, Math.round(Math.max(1, Math.min(3, c[2])) * 100) / 100];
+    crop.c = c; paint(cropImg, c); paint(crop.el, c);   // the preview follows as it moves
+    const pg = pages[crop.n]; (pg.crop = pg.crop || [])[crop.i] = (c[0] === 50 && c[1] === 50 && c[2] === 1) ? null : c;
+  }
+  function closeCrop() {
+    if (!crop) return;
+    const moved = JSON.stringify((pages[crop.n].crop || [])[crop.i] || null) !== crop.was;
+    cropBox.hidden = true; crop = null; document.body.classList.remove('br-lock');
+    if (moved) changed();
+  }
+  let grab = null;
+  cropView.addEventListener('pointerdown', e => { if (!crop) return; e.preventDefault(); try { cropView.setPointerCapture(e.pointerId); } catch (x) {} grab = { x: e.clientX, y: e.clientY, c: crop.c.slice() }; cropView.classList.add('drag'); });
+  cropView.addEventListener('pointermove', e => {
+    if (!grab || !crop || !cropImg.naturalWidth) return;
+    const W = cropView.clientWidth, H = cropView.clientHeight, s = Math.max(W / cropImg.naturalWidth, H / cropImg.naturalHeight), z = grab.c[2];
+    const ox = cropImg.naturalWidth * s * z - W, oy = cropImg.naturalHeight * s * z - H;   // how far the photo reaches past the box
+    setCrop([ox > 1 ? grab.c[0] - (e.clientX - grab.x) / ox * 100 : grab.c[0], oy > 1 ? grab.c[1] - (e.clientY - grab.y) / oy * 100 : grab.c[1], z]);
+  });
+  ['pointerup', 'pointercancel'].forEach(ev => cropView.addEventListener(ev, () => { grab = null; cropView.classList.remove('drag'); }));
+  cropView.addEventListener('wheel', e => { if (!crop) return; e.preventDefault(); setCrop([crop.c[0], crop.c[1], crop.c[2] - e.deltaY * .002]); cropZoom.value = crop.c[2]; }, { passive: false });
+  cropZoom.addEventListener('input', () => { if (crop) setCrop([crop.c[0], crop.c[1], +cropZoom.value]); });
+  cropBox.addEventListener('click', e => { if (e.target === cropBox || e.target.closest('[data-close]')) closeCrop(); });
   async function upload(file) {
     if (!file) return;
     drop.classList.add('busy'); dropMsg.textContent = 'Uploading ' + file.name + '…';
@@ -276,7 +338,7 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
     drop.classList.remove('busy'); fileIn.value = '';
     dropMsg.innerHTML = (j.error ? esc(j.error) + ' ' : '') + 'Drop a photo here, or <label class="sp-link" for="brFile">choose one</label>.';
     if (j.error) return;
-    thumbs[j.id] = j.thumb;
+    thumbs[j.id] = j.thumb; larges[j.id] = j.large || j.thumb;
     ownBox.insertAdjacentHTML('afterbegin', tile({ id: j.id, thumb: j.thumb }));
     setPhoto(j.id);   // a new upload goes in the box the chooser was opened for
   }
@@ -306,12 +368,12 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
     let j = { photos: [] };
     try { j = await (await fetch(u, { credentials: 'same-origin' })).json(); } catch (e) {}
     const all = j.photos || [], mls = all.filter(p => !p.own);
-    thumbs = {}; all.forEach(p => thumbs[p.id] = p.thumb);
+    thumbs = {}; larges = {}; all.forEach(p => { thumbs[p.id] = p.thumb; larges[p.id] = p.large || p.thumb; });
     remarks = j.remarks || '';
     mlsBox.innerHTML = mls.length ? mls.map(tile).join('') : '<div class="sp-wait">This listing has no photos in the feed yet. Upload your own in the other tab.</div>';
     ownBox.innerHTML = all.filter(p => p.own).map(tile).join('');
     if (fresh) { pages = starter(l, mls); at = 0; dirty = false; touched = false; }
-    else pages.forEach(pg => pg.photos = pg.photos.map(id => thumbs[id] ? id : ''));   // a saved photo that is no longer offered leaves its box empty
+    else pages.forEach(pg => { pg.photos = pg.photos.map(id => thumbs[id] ? id : ''); pg.crop = pg.photos.map((id, i) => id ? (pg.crop || [])[i] || null : null); });   // a saved photo that is no longer offered leaves its box empty
     draw(); update();
   }
 
@@ -328,14 +390,14 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
   }
   document.getElementById('brPrev').addEventListener('click', () => go(at - 1));
   document.getElementById('brNext').addEventListener('click', () => go(at + 1));
-  let timer, seq = 0;
-  function update() { f('doc').value = JSON.stringify({ pages }); clearTimeout(timer); timer = setTimeout(render, 350); }
+  let timer, seq = 0, stale = false;   // stale: the preview is behind the form
+  function update() { f('doc').value = JSON.stringify({ pages }); stale = true; clearTimeout(timer); timer = setTimeout(render, 350); }
   async function render() {
     const n = ++seq; busy.classList.add('on');
     try {
       const r = await fetch(RENDER, { method: 'POST', body: new FormData(form), credentials: 'same-origin' });
       const html = await r.text();
-      if (n === seq) frame.srcdoc = html;
+      if (n === seq) { await new Promise(done => { frame.onload = done; frame.srcdoc = html; setTimeout(done, 4000); }); stale = false; }
     } catch (e) {}
     finally { if (n === seq) busy.classList.remove('on'); }
   }
@@ -383,7 +445,7 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
     ['agent_name', 'agent_phone', 'agent_email', 'qr_url'].forEach(k => { if (typeof s[k] === 'string') f(k).value = s[k]; });
     fillQr(listing(), s.qr || '');
     try { pages = (JSON.parse(s.doc || '{}').pages || []).filter(p => p && DESIGNS[p.type]).slice(0, MAX)
-            .map(p => ({ type: p.type, photos: blank(p.type).photos.map((x, i) => (p.photos || [])[i] || ''), t: Object.assign({}, p.t || {}) })); } catch (e) { pages = []; }
+            .map(p => ({ type: p.type, photos: blank(p.type).photos.map((x, i) => (p.photos || [])[i] || ''), crop: (p.crop || []).slice(), t: Object.assign({}, p.t || {}) })); } catch (e) { pages = []; }
     touched = true;
     loadListing(false);
   } else {

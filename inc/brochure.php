@@ -14,7 +14,8 @@
  *   inc/brochure_render.php      the page designs (standalone, no DB)
  *
  * The form posts the whole brochure as one JSON text, `doc`:
- *   { "pages": [ { "type": "cover", "photos": ["<photo id>", ""], "t": { "title": "…" } }, … ] }
+ *   { "pages": [ { "type": "cover", "photos": ["<photo id>", ""], "crop": [[x, y, zoom], null], "t": { "title": "…" } }, … ] }
+ * (`crop`: a photo's view, see inc/brochure_render.php; null = the middle, not zoomed)
  * with the listing, the contact boxes and the QR choice beside it. Nothing
  * in it is trusted: brochure_from_request() keeps only known designs, their
  * own text boxes (capped) and photos that are the listing's or the
@@ -29,7 +30,7 @@ require_once __DIR__ . '/flyer.php';
 require_once __DIR__ . '/brochure_render.php';
 require_once __DIR__ . '/designs.php';
 
-/** The posted `doc` as clean pages: [['type', 'photos' => [id | '', …], 't' => [key => text]], …]. */
+/** The posted `doc` as clean pages: [['type', 'photos' => [id | '', …], 'crop' => [[x, y, zoom] | null, …], 't' => [key => text]], …]. */
 function brochure_pages(string $doc): array {
     $j = json_decode($doc, true);
     $designs = brochure_designs();
@@ -39,13 +40,20 @@ function brochure_pages(string $doc): array {
         if (!isset($designs[$type])) continue;
         $d = $designs[$type];
         $photos = [];
-        for ($i = 0; $i < $d['photos']; $i++) $photos[] = is_string($pg['photos'][$i] ?? null) ? mb_substr($pg['photos'][$i], 0, 600) : '';
+        $crop = [];
+        for ($i = 0; $i < $d['photos']; $i++) {
+            $photos[] = is_string($pg['photos'][$i] ?? null) ? mb_substr($pg['photos'][$i], 0, 600) : '';
+            $c = $pg['crop'][$i] ?? null;
+            $ok = is_array($c) && count($c) === 3 && array_is_list($c) && !array_filter($c, fn($v) => !is_int($v) && !is_float($v));
+            $c = $ok ? [round(max(0, min(100, $c[0])), 1), round(max(0, min(100, $c[1])), 1), round(max(1, min(3, $c[2])), 2)] : null;
+            $crop[] = ($c && $c != [50, 50, 1]) ? $c : null;
+        }
         $t = [];
         foreach ($d['text'] as $k => [, $max]) {
             $v = is_string($pg['t'][$k] ?? null) ? trim($pg['t'][$k]) : '';
             if ($v !== '') $t[$k] = mb_substr($v, 0, $max);
         }
-        $out[] = ['type' => $type, 'photos' => $photos, 't' => $t];
+        $out[] = ['type' => $type, 'photos' => $photos, 'crop' => $crop, 't' => $t];
     }
     return $out;
 }
@@ -65,9 +73,9 @@ function brochure_from_request(mysqli $conn, array $ctx, array $in): array|strin
     foreach ($pages as &$pg) {
         foreach ($pg['photos'] as $i => $ph) {
             if (str_starts_with($ph, 'upload:') && ($f = social_upload_print_file($ctx, substr($ph, 7)))) {   // the print copy goes in the PDF
-                $pg['photos'][$i] = ['id' => $ph, 'url' => social_upload_url($ctx, substr($ph, 7), 1600), 'file' => $f];
+                $pg['photos'][$i] = ['id' => $ph, 'url' => social_upload_url($ctx, substr($ph, 7), 1600), 'file' => $f, 'pos' => $pg['crop'][$i], 'slot' => $i];
             } elseif ($ph !== '' && in_array($ph, $allowed, true)) {
-                $pg['photos'][$i] = ['id' => $ph, 'url' => social_img($ph, 2048), 'file' => null];   // the board's own file, untouched
+                $pg['photos'][$i] = ['id' => $ph, 'url' => social_img($ph, 2048), 'file' => null, 'pos' => $pg['crop'][$i], 'slot' => $i];   // the board's own file, untouched
             } else {
                 $pg['photos'][$i] = null;
             }

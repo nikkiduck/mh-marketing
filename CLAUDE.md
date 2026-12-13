@@ -3546,7 +3546,15 @@ portal/index.php. Each comes back in one edit.
   between. The pages are a row of tabs (number and design, then Add a
   page) with ONE page open at a time (her word, 2026-12-12: no long
   scroll); the preview shows that page; a photo box opens a chooser (MLS
-  photos / Upload your own).
+  photos / Upload your own). **Every photo has Adjust** (her word,
+  2026-12-12: "zoom and drag to move"): the photo in a box of the shape it
+  has on the page (measured in the preview by the box's `data-ph`), drag
+  to move, a slider to zoom; kept in the doc as the page's `crop` ([x, y,
+  zoom] per photo, x and y 0 to 100, zoom 1 to 3) and drawn by the renderer
+  as object-position plus a scale about the same point, the one rule the
+  Adjust box also uses. Photo with Text takes a third photo: the row under
+  the big photo holds the second photo, the text when there is any and the
+  third photo when one is picked, never an empty box.
   **Saved as a Saved Design** (inc/designs.php, tool `brochure`; no table):
   Save on the page, then Open, Duplicate, Rename, Delete on the Templates
   page. It has no admin copy: Digital + Print links to the portal page seen
