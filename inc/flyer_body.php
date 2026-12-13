@@ -52,8 +52,8 @@
       <section class="sp-step">
         <?php // The note sits ABOVE the heading and the two sources are tabs (Nikki, 2026-11-17: nobody should miss that their own photos print better). ?>
         <div class="fl-tip">
-          <strong>For the best print, upload the photographer's original photos.</strong>
-          The MLS photos are small and can appear low-quality when printed. Photos you upload are kept at full print quality.
+          <strong>PRINTING? For the best result, upload the original, high-resolution photos.</strong>
+          The MLS photos are small and can appear pixelated when printed. Photos you upload are kept at full print quality.
           <button type="button" class="fl-tip-go" data-tab="own">Upload your own ›</button>
         </div>
         <h2 class="sp-step-h"><span>2</span>Photos</h2>

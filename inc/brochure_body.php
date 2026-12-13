@@ -56,8 +56,8 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
 
       <section class="sp-step">
         <div class="fl-tip">
-          <strong>For the best print, upload the photographer's original photos.</strong>
-          A photo that fills a page is printed ten inches wide. The MLS photos are small and can appear low-quality at that size. Photos you upload are kept at full print quality.
+          <strong>PRINTING? For the best result, upload the original, high-resolution photos.</strong>
+          The MLS photos are small and can appear pixelated when printed. Photos you upload are kept at full print quality.
         </div>
         <h2 class="sp-step-h"><span>2</span>Pages</h2>
         <div class="br-tabs" id="brTabs"></div>
