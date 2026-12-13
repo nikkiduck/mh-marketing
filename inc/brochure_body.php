@@ -182,7 +182,7 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
       beds: l.beds && +l.beds > 0 ? String(+l.beds) : '', baths: l.baths && +l.baths > 0 ? String(+l.baths) : '',
       sqft: l.sqft && +l.sqft > 0 ? (+l.sqft).toLocaleString('en-US') : '', price: l.price_text || '' } });
     if (ids.length - i >= 1) out.push({ type: 'photo', photos: take(1), t: {} });
-    if (ids.length - i >= 2) out.push({ type: 'feature', photos: take(3), t: {} });
+    if (ids.length - i >= 2) out.push({ type: 'feature', photos: take(2), t: {} });
     if (ids.length - i >= 2) out.push({ type: 'two', photos: take(2), t: {} });
     out.push({ type: 'details', photos: take(3), t: { title: 'The Details', sub: addr + (l.city ? ' · ' + l.city : '') } });
     out.push({ type: 'closing', photos: [ids[i] !== undefined ? ids[i] : (ids[0] || '')], t: { title: addr, sub: place, price: l.price_text || '' } });
@@ -192,7 +192,7 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
 
   // ── The page tabs and the one page that is open ──
   function card(pg, n) {
-    const d = DESIGNS[pg.type];
+    const d = DESIGNS[pg.type], caps = d.caps || [];
     let h = '<article class="br-page" data-n="' + n + '"><header class="br-page-top"><b>Page ' + (n + 1) + '</b>'
       + '<select data-design aria-label="Design of page ' + (n + 1) + '">' + Object.entries(DESIGNS).map(([k, v]) => '<option value="' + k + '"' + (k === pg.type ? ' selected' : '') + '>' + esc(v.name) + '</option>').join('') + '</select>'
       + '<span class="br-page-acts"><button type="button" data-move="-1"' + (n === 0 ? ' disabled' : '') + '>Move earlier</button>'
@@ -201,10 +201,12 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
     if (d.photos) {
       h += '<div class="br-slots">' + pg.photos.map((id, i) => '<div class="br-slot-w"><button type="button" class="br-slot' + (id ? ' has' : '') + '" data-slot="' + i + '">'
         + (id && thumbs[id] ? '<img src="' + esc(thumbs[id]) + '" alt="">' : '') + '<span>' + (id ? 'Change' : 'Choose photo') + '</span></button>'
-        + (id ? '<button type="button" class="br-adj" data-adjust="' + i + '">Adjust</button>' : '') + '</div>').join('') + '</div>';
+        + (id ? '<button type="button" class="br-adj" data-adjust="' + i + '">Adjust</button>' : '')
+        + (id && caps[i] ? '<input class="br-cap" data-t="' + caps[i] + '" maxlength="' + d.text[caps[i]][1] + '" value="' + esc(pg.t[caps[i]] || '') + '" placeholder="Caption" aria-label="Caption on photo ' + (i + 1) + '">' : '') + '</div>').join('') + '</div>';
     }
     h += '<div class="br-texts">';
     for (const [k, [label, max, rows]] of Object.entries(d.text)) {
+      if (caps.includes(k)) continue;   // a caption's box is under its photo
       const v = esc(pg.t[k] || '');
       h += '<label class="sp-field' + (rows > 1 ? ' wide' : '') + (max <= 12 ? ' tiny' : '') + '">' + esc(label)
         + (rows > 1 ? '<textarea data-t="' + k + '" maxlength="' + max + '" rows="' + rows + '">' + v + '</textarea>'

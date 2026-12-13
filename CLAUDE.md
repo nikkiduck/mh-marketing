@@ -3532,9 +3532,9 @@ portal/index.php. Each comes back in one edit.
 - **Multi-Page Brochure (Nikki, 2026-12-12, after her 12 Elkstone
   brochure; portal/brochure.php, inc/brochure.php, inc/brochure_body.php,
   inc/brochure_render.php, assets/css/brochure.css):** a LANDSCAPE Letter
-  PDF built from pages, up to 16. Seven fixed page designs
+  PDF built from pages, up to 16. Eight fixed page designs
   (`brochure_designs()`: Cover, Introduction, Full-Page Photo, Photo with
-  Text, Two Photos, Details, Closing Page), each with its own photo boxes
+  Text, Two Photos, Three Photos, Details, Closing Page), each with its own photo boxes
   and text boxes; the agent adds pages, picks a design for each, moves and
   removes them. A listing starts with a seven-page brochure made from its
   first photos and its description. The form posts the whole thing as one
@@ -3552,9 +3552,13 @@ portal/index.php. Each comes back in one edit.
   to move, a slider to zoom; kept in the doc as the page's `crop` ([x, y,
   zoom] per photo, x and y 0 to 100, zoom 1 to 3) and drawn by the renderer
   as object-position plus a scale about the same point, the one rule the
-  Adjust box also uses. Photo with Text takes a third photo: the row under
-  the big photo holds the second photo, the text when there is any and the
-  third photo when one is picked, never an empty box.
+  Adjust box also uses. **Every photo but the cover's has an optional
+  caption** (her word, 2026-12-12): a design's `caps` names the text key
+  per photo box, the form draws that box under the photo, the renderer
+  draws it small in the photo's lower corner. An eighth design, Three
+  Photos (a large one over two). Photo with Text with nothing typed shows
+  a pale hint in the preview only; its PDF gives the second photo the row,
+  so nothing prints empty.
   **Saved as a Saved Design** (inc/designs.php, tool `brochure`; no table):
   Save on the page, then Open, Duplicate, Rename, Delete on the Templates
   page. It has no admin copy: Digital + Print links to the portal page seen

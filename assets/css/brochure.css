@@ -34,6 +34,7 @@
 .br-slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 0 12px; }
 .br-slot-w { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .br-adj { align-self: center; font: inherit; font-size: 14px; padding: 5px 14px; border: 1.5px solid var(--line); border-radius: 999px; background: #fff; color: var(--text-2); cursor: pointer; }
+.br-cap { width: 100%; min-width: 0; font: inherit; font-size: 15px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--text); }
 .br-adj:hover { border-color: var(--gold-deep); color: var(--text); }
 .br-slot { display: block; width: 100%; position: relative; aspect-ratio: 4 / 3; padding: 0; border: 2px dashed #b9c1cd; border-radius: 8px; background: #f3f5f8; overflow: hidden; cursor: pointer; font: inherit; color: var(--text-2); }
 .br-slot.has { border-style: solid; border-color: transparent; }
@@ -63,6 +64,7 @@
 .br-ico-photo   { background-image: linear-gradient(var(--p), var(--p)); background-size: 36px 26px; background-position: center; }
 .br-ico-feature { background-image: linear-gradient(var(--p), var(--p)), linear-gradient(var(--p), var(--p)), linear-gradient(var(--t), var(--t)); background-size: 36px 16px, 22px 8px, 11px 8px; background-position: 3px 3px, 3px 21px, 28px 21px; }
 .br-ico-two     { background-image: linear-gradient(var(--p), var(--p)), linear-gradient(var(--p), var(--p)); background-size: 36px 12px, 36px 12px; background-position: center 3px, center 17px; }
+.br-ico-three   { background-image: linear-gradient(var(--p), var(--p)), linear-gradient(var(--p), var(--p)), linear-gradient(var(--p), var(--p)); background-size: 36px 16px, 17px 8px, 17px 8px; background-position: 3px 3px, 3px 21px, 22px 21px; }
 .br-ico-details { background-image: linear-gradient(var(--t), var(--t)), linear-gradient(var(--t), var(--t)), linear-gradient(var(--t), var(--t)), linear-gradient(var(--p), var(--p)), linear-gradient(var(--p), var(--p)), linear-gradient(var(--p), var(--p)); background-size: 9px 9px, 9px 9px, 9px 9px, 11px 8px, 11px 8px, 11px 8px; background-position: 4px 5px, 16px 5px, 28px 5px, 3px 21px, 15px 21px, 27px 21px; }
 .br-ico-closing { background-image: linear-gradient(var(--p), var(--p)), linear-gradient(var(--t), var(--t)); background-size: 36px 18px, 36px 4px; background-position: center 3px, center 25px; }
 

@@ -2,7 +2,7 @@
 /**
  * inc/brochure_render.php — the MULTI-PAGE BROCHURE as HTML (Nikki,
  * 2026-12-12, after her 12 Elkstone brochure): landscape Letter pages
- * (792 x 612 pt), each one of seven fixed page designs, in the order the
+ * (792 x 612 pt), each one of eight fixed page designs, in the order the
  * agent put them. Standalone (no portal.php, no database), as
  * inc/flyer_render.php is: the same document is the live preview and what
  * headless Chromium prints (brochure_render(..., true)).
@@ -16,15 +16,22 @@
  *            the Mont Haus logo in white
  *   intro    a short paragraph, the three figures, the price
  *   photo    one photo with a small label in a corner
- *   feature  a large photo, then a row under it: a second photo, the
- *            heading and text when there are any, a third photo when one is
- *            picked (the row is shared by what is there; nothing empty)
- *   two      two photos stacked, each with a label
+ *   feature  a large photo, then a second photo beside a heading and text
+ *            (with neither typed: a pale hint in the preview, and in the PDF
+ *            the second photo takes the whole row, so nothing prints empty)
+ *   two      two photos stacked
+ *   three    a large photo, then two photos side by side
  *   details  a heading, up to four short lists, three photos along the foot
  *   closing  one photo over a strip: the address and price, the agent, the
  *            logo and the QR code
  * Every page but the cover and the closing carries a thin footer: the firm
  * and the agent. A page with no photo picked shows a pale panel in its place.
+ *
+ * Captions (Nikki, 2026-12-12: "little captions on the lower corner of every
+ * photo (optional)"): a design's `caps` lists, per photo box, the text key
+ * that is that photo's caption. It is drawn small and white in the photo's
+ * lower corner over a soft shade; blank = nothing. The cover has none: its
+ * title sits there. The form shows each caption box under its photo.
  *
  * A photo's view (Nikki, 2026-12-12: "zoom and drag to move"): each photo
  * may carry `pos` = [x, y, zoom]: x and y are 0 to 100 (which part of the
@@ -40,18 +47,20 @@ const BROCHURE_W = 792;   // pt, landscape Letter
 const BROCHURE_H = 612;
 const BROCHURE_MAX_PAGES = 16;
 
-/** design => ['name', 'photos' (how many), 'text' => [key => [label, max characters, rows (1 = a single box)]]]. */
+/** design => ['name', 'photos' (how many), 'caps' => [the caption's text key per photo box], 'text' => [key => [label, max characters, rows (1 = a single box)]]]. */
 function brochure_designs(): array {
     $col = fn(int $n) => ["c{$n}h" => ["List {$n} heading", 30, 1], "c{$n}" => ["List {$n}, one item on each row", 300, 5]];
+    $cap = ['Caption', 60, 1];
     return [
         'cover'   => ['name' => 'Cover', 'photos' => 1, 'text' => ['eyebrow' => ['Small text above', 60, 1], 'title' => ['Title', 60, 1], 'tagline' => ['Tagline', 90, 1]]],
         'intro'   => ['name' => 'Introduction', 'photos' => 0, 'text' => ['eyebrow' => ['Small text above', 60, 1], 'text' => ['Text', 1500, 7],
                       'beds' => ['Bedrooms', 12, 1], 'baths' => ['Baths', 12, 1], 'sqft' => ['Sq ft', 12, 1], 'price' => ['Price', 40, 1], 'note' => ['Small text under the price', 60, 1]]],
-        'photo'   => ['name' => 'Full-Page Photo', 'photos' => 1, 'text' => ['label' => ['Label', 60, 1]]],
-        'feature' => ['name' => 'Photo with Text', 'photos' => 3, 'text' => ['label' => ['Heading', 60, 1], 'text' => ['Text', 400, 4]]],
-        'two'     => ['name' => 'Two Photos', 'photos' => 2, 'text' => ['label1' => ['Label, top photo', 60, 1], 'label2' => ['Label, bottom photo', 60, 1]]],
-        'details' => ['name' => 'Details', 'photos' => 3, 'text' => ['title' => ['Heading', 40, 1], 'sub' => ['Small text beside it', 90, 1]] + $col(1) + $col(2) + $col(3) + $col(4)],
-        'closing' => ['name' => 'Closing Page', 'photos' => 1, 'text' => ['title' => ['Title', 60, 1], 'sub' => ['Small text under it', 90, 1], 'price' => ['Price', 40, 1]]],
+        'photo'   => ['name' => 'Full-Page Photo', 'photos' => 1, 'caps' => ['label'], 'text' => ['label' => $cap]],
+        'feature' => ['name' => 'Photo with Text', 'photos' => 2, 'caps' => ['cap1', 'cap2'], 'text' => ['label' => ['Heading', 60, 1], 'text' => ['Text', 400, 4], 'cap1' => $cap, 'cap2' => $cap]],
+        'two'     => ['name' => 'Two Photos', 'photos' => 2, 'caps' => ['label1', 'label2'], 'text' => ['label1' => $cap, 'label2' => $cap]],
+        'three'   => ['name' => 'Three Photos', 'photos' => 3, 'caps' => ['cap1', 'cap2', 'cap3'], 'text' => ['cap1' => $cap, 'cap2' => $cap, 'cap3' => $cap]],
+        'details' => ['name' => 'Details', 'photos' => 3, 'caps' => ['cap1', 'cap2', 'cap3'], 'text' => ['title' => ['Heading', 40, 1], 'sub' => ['Small text beside it', 90, 1]] + $col(1) + $col(2) + $col(3) + $col(4) + ['cap1' => $cap, 'cap2' => $cap, 'cap3' => $cap]],
+        'closing' => ['name' => 'Closing Page', 'photos' => 1, 'caps' => ['cap1'], 'text' => ['title' => ['Title', 60, 1], 'sub' => ['Small text under it', 90, 1], 'price' => ['Price', 40, 1], 'cap1' => $cap]],
     ];
 }
 
@@ -114,10 +123,11 @@ body.screen .page + .page{margin-top:18pt}
 .intro .offer b{display:block;font-family:'Cormorant Garamond',Georgia,serif;font-weight:500;font-size:24pt;line-height:1.1}
 .intro .offer span{display:block;font-size:6.5pt;font-weight:500;letter-spacing:.22em;text-transform:uppercase;margin-top:6pt;color:#5d6675}
 
-.feature .big{flex:1.75 1 0}
-.feature .row{flex:1 1 0;min-height:0;display:flex;gap:10pt;margin-top:10pt}
-.feature .row .ph{flex:1 1 0}
-.feature .row .ph:first-child{flex:1.9 1 0}
+.feature .big,.three .big{flex:1.75 1 0}
+.feature .row,.three .row{flex:1 1 0;min-height:0;display:flex;gap:10pt;margin-top:10pt}
+.three .row .ph{flex:1 1 0}
+.feature .row .ph{flex:1.9 1 0}
+.feature .tx.hint .caps,.feature .tx.hint p{color:#a3abb8}
 .feature .row .tx{flex:1 1 0;min-width:0;background:#f3f4f7;padding:0 22pt;display:flex;flex-direction:column;justify-content:center}
 .feature .tx p{font-size:9.5pt;font-weight:300;line-height:1.55;margin:9pt 0 0;white-space:pre-line;color:#3b424d}
 
@@ -168,6 +178,15 @@ CSS;
         return '<div class="ph' . ($class !== '' ? ' ' . $class : '') . '" data-ph="' . (int)(is_array($p) ? ($p['slot'] ?? $i) : $i) . '">' . $img . $inner . '</div>';
     };
     $lab = fn(string $s, string $side) => $s !== '' ? '<span class="lab caps ' . $side . '">' . $e($s) . '</span>' : '';
+    $designs = brochure_designs();
+    // A photo box with its caption (the design's `caps` key for that box), in the lower left or right corner.
+    $pc = function (array $pg, int $i, string $class = '', string $side = 'l') use ($ph, $lab, $t, $designs): string {
+        $p = $pg['photos'][$i] ?? null;
+        $on = is_array($p) && (string)($p['url'] ?? '') !== '';
+        $k = $designs[$pg['type']]['caps'][$on ? (int)($p['slot'] ?? $i) : $i] ?? '';
+        $c = ($on && $k !== '') ? $t($pg, $k) : '';
+        return $ph($pg, $i, trim($class . ($c !== '' ? ' shade' : '')), $lab($c, $side));
+    };
 
     $html = '';
     foreach (array_slice(array_values((array)($b['pages'] ?? [])), 0, BROCHURE_MAX_PAGES) as $pg) {
@@ -200,21 +219,23 @@ CSS;
                    . '</div>' . $run . '</div>';
             break;
         case 'photo':
-            $l = $t($pg, 'label');
-            $html .= '<div class="page photo">' . $ph($pg, 0, 'fill' . ($l !== '' ? ' shade' : ''), $lab($l, 'l')) . $run . '</div>';
+            $html .= '<div class="page photo">' . $pc($pg, 0, 'fill') . $run . '</div>';
             break;
         case 'feature':
-            // The row under the big photo: the second photo, then the text when there is any, then a third photo when one is picked.
-            $third = is_array($pg['photos'][2] ?? null) && (string)($pg['photos'][2]['url'] ?? '') !== '';
-            $tx = ($t($pg, 'label') !== '' || $t($pg, 'text') !== '') ? '<div class="tx">'
-                   . ($t($pg, 'label') !== '' ? '<div class="caps">' . $e($t($pg, 'label')) . '</div>' : '')
-                   . ($t($pg, 'text') !== '' ? '<p>' . $e($t($pg, 'text')) . '</p>' : '')
-                   . '</div>' : '';
-            $html .= '<div class="page feature">' . $ph($pg, 0, 'big') . '<div class="row">' . $ph($pg, 1) . $tx . ($third ? $ph($pg, 2) : '') . '</div>' . $run . '</div>';
+            // Beside the second photo: the heading and text. With neither typed, the preview says where they go and the PDF gives the photo the row.
+            if ($t($pg, 'label') !== '' || $t($pg, 'text') !== '') {
+                $tx = '<div class="tx">' . ($t($pg, 'label') !== '' ? '<div class="caps">' . $e($t($pg, 'label')) . '</div>' : '')
+                    . ($t($pg, 'text') !== '' ? '<p>' . $e($t($pg, 'text')) . '</p>' : '') . '</div>';
+            } else {
+                $tx = $export ? '' : '<div class="tx hint"><div class="caps">Heading</div><p>The heading and text you type for this page show here.</p></div>';
+            }
+            $html .= '<div class="page feature">' . $pc($pg, 0, 'big') . '<div class="row">' . $pc($pg, 1) . $tx . '</div>' . $run . '</div>';
             break;
         case 'two':
-            $a = $t($pg, 'label1'); $c = $t($pg, 'label2');
-            $html .= '<div class="page two">' . $ph($pg, 0, 'fill' . ($a !== '' ? ' shade' : ''), $lab($a, 'l')) . $ph($pg, 1, 'fill' . ($c !== '' ? ' shade' : ''), $lab($c, 'r')) . $run . '</div>';
+            $html .= '<div class="page two">' . $pc($pg, 0, 'fill') . $pc($pg, 1, 'fill') . $run . '</div>';
+            break;
+        case 'three':
+            $html .= '<div class="page three">' . $pc($pg, 0, 'big') . '<div class="row">' . $pc($pg, 1) . $pc($pg, 2) . '</div>' . $run . '</div>';
             break;
         case 'details':
             $cols = '';  $nc = 0;
@@ -229,8 +250,10 @@ CSS;
             $strip = '';
             if ($np) {
                 $shown = array_values(array_filter((array)$pg['photos'], fn($p) => is_array($p) && (string)($p['url'] ?? '') !== ''));
-                $one = ['photos' => $shown];
-                $strip = '<div class="strip" style="grid-template-columns:repeat(' . $np . ',1fr)">' . implode('', array_map(fn($i) => $ph($one, $i), range(0, $np - 1))) . '</div>';
+                foreach ($pg['photos'] as $i => $p) if (is_array($p) && !isset($p['slot'])) $pg['photos'][$i]['slot'] = $i;
+                $shown = array_values(array_filter((array)$pg['photos'], fn($p) => is_array($p) && (string)($p['url'] ?? '') !== ''));
+                $one = ['type' => 'details', 't' => $pg['t'] ?? [], 'photos' => $shown];   // each keeps its `slot`, so its own caption and view
+                $strip = '<div class="strip" style="grid-template-columns:repeat(' . $np . ',1fr)">' . implode('', array_map(fn($i) => $pc($one, $i), range(0, $np - 1))) . '</div>';
             }
             $html .= '<div class="page details"><div class="top"><h2>' . $e($t($pg, 'title') !== '' ? $t($pg, 'title') : 'The Details') . '</h2>'
                    . ($t($pg, 'sub') !== '' ? '<span class="caps" style="color:#5d6675">' . $e($t($pg, 'sub')) . '</span>' : '') . '</div>'
@@ -238,7 +261,7 @@ CSS;
             break;
         case 'closing':
             $qr = trim((string)($b['qr_svg'] ?? ''));
-            $html .= '<div class="page closing">' . $ph($pg, 0, 'fill') . '<div class="bar">'
+            $html .= '<div class="page closing">' . $pc($pg, 0, 'fill') . '<div class="bar">'
                    . '<img class="logo" src="' . $e($logoB) . '" alt="Mont Haus International Realty">'
                    . '<div class="t">' . ($t($pg, 'title') !== '' ? '<h2>' . $e($t($pg, 'title')) . '</h2>' : '')
                    . ($t($pg, 'sub') !== '' ? '<div class="caps">' . $e($t($pg, 'sub')) . '</div>' : '') . '</div>'
