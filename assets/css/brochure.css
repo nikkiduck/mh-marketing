@@ -1,7 +1,7 @@
 /* brochure.css — the Multi-Page Brochure builder (portal/brochure.php,
    2026-12-12). Loaded after social.css and flyer.css and reuses their
    steps, fields, tabs, photo tiles, drop zone and buttons; this file adds
-   the page cards, the Add a page row, the one-page preview and the photo
+   the page tabs, the one open page, the Add a page row, the one-page preview and the photo
    chooser. */
 
 @media (min-width: 900px) { .br-grid { grid-template-columns: minmax(0, 1fr) 460px; } }
@@ -12,8 +12,17 @@
 .br-nav button:disabled { opacity: .35; cursor: default; }
 .br-nav span { min-width: 110px; text-align: center; }
 
-.br-page { border: 2px solid var(--line); border-radius: 12px; padding: 14px 14px 6px; margin: 0 0 14px; background: #fff; }
-.br-page.on { border-color: var(--gold-deep); }
+/* One tab per page (its number and design), then Add a page; one page open. */
+.br-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+.br-tab { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px 6px 6px; border: 1.5px solid var(--line); border-radius: 999px; background: #fff; font: inherit; font-size: 15px; color: var(--text-2); cursor: pointer; }
+.br-tab b { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; background: #eceff3; font-size: 14px; font-weight: 500; color: var(--text); }
+.br-tab:hover { border-color: var(--gold-deep); color: var(--text); }
+.br-tab.on { border-color: var(--gold-deep); background: var(--gold-deep); color: #fff; }
+.br-tab.on b { background: #fff; }
+.br-tab-add { padding: 6px 14px; min-height: 41px; border-style: dashed; font-weight: 500; }
+.br-tab-add.on { background: #fff; color: var(--text); border-style: solid; }
+
+.br-page { border: 2px solid var(--gold-deep); border-radius: 12px; padding: 14px 14px 6px; margin: 0 0 14px; background: #fff; }
 .br-page-top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 12px; }
 .br-page-top b { font-family: var(--serif); font-size: 22px; font-weight: 500; white-space: nowrap; }
 .br-page-top select { flex: 1 1 160px; min-width: 0; font: inherit; font-size: 16px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--text); }
@@ -38,7 +47,8 @@
 .br-texts .sp-field.tiny { grid-column: span 2; }
 @media (max-width: 559px) { .br-texts .sp-field { grid-column: 1 / -1; } .br-texts .sp-field.tiny { grid-column: span 2; } }
 
-.br-add { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 4px; }
+.br-add { border: 2px dashed var(--line); border-radius: 12px; padding: 4px 14px 14px; margin: 0 0 14px; }
+.br-add[hidden] { display: none; }
 .br-add-btns { display: grid; grid-template-columns: repeat(auto-fill, minmax(138px, 1fr)); gap: 8px; }
 .br-add-btn { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 6px 10px; border: 2px solid var(--line); border-radius: 10px; background: #fff; font: inherit; font-size: 15px; font-weight: 500; color: var(--text-2); cursor: pointer; }
 .br-add-btn:hover:not(:disabled) { border-color: var(--gold-deep); color: var(--text); }

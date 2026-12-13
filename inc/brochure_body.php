@@ -6,11 +6,12 @@
  * (a saved design opened with ?open=, or null).
  *
  * The brochure lives in the script as `pages` (a list of { type, photos,
- * t }) and is posted whole as the hidden `doc` (JSON). Each page is a card:
- * its design, its photo boxes (a click opens the photo chooser: MLS photos
- * or the person's uploads) and the text boxes of that design
- * (brochure_designs()). The preview shows one page at a time and follows
- * the card being worked on.
+ * t }) and is posted whole as the hidden `doc` (JSON). The pages are a row
+ * of tabs (number and design, then Add a page) and ONE page is open at a
+ * time (Nikki, 2026-12-12: no long scroll): its design, its photo boxes (a
+ * click opens the photo chooser: MLS photos or the person's uploads) and
+ * the text boxes of that design (brochure_designs()). The preview shows the
+ * page that is open.
  */
 $br_designs = brochure_designs();
 $br_form    = $br_saved['form'] ?? null;
@@ -49,8 +50,9 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
           A photo that fills a page is printed ten inches wide. The MLS photos are small and can appear low-quality at that size. Photos you upload are kept at full print quality.
         </div>
         <h2 class="sp-step-h"><span>2</span>Pages</h2>
+        <div class="br-tabs" id="brTabs"></div>
         <div id="brPages"></div>
-        <div class="br-add">
+        <div class="br-add" id="brAdd" hidden>
           <h3 class="sp-sub">Add a page</h3>
           <div class="br-add-btns">
             <?php foreach ($br_designs as $k => $d): ?>
@@ -131,7 +133,7 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
   const RENDER = <?= json_encode($render_url) ?>, PHOTOS = <?= json_encode($photos_url) ?>, UPLOAD = <?= json_encode($upload_url) ?>, SAVE = <?= json_encode($save_url) ?>;
   const MAX = <?= BROCHURE_MAX_PAGES ?>, PW = 1056, PH = 816, GAP = 24;   // a page in the frame, px, and the renderer's 18 pt gap
 
-  const form = document.getElementById('brForm'), list = document.getElementById('brPages'), frame = document.getElementById('brFrame'),
+  const form = document.getElementById('brForm'), list = document.getElementById('brPages'), tabs = document.getElementById('brTabs'), addBox = document.getElementById('brAdd'), frame = document.getElementById('brFrame'),
         stage = document.getElementById('brStage'), busy = document.getElementById('brBusy'), msg = document.getElementById('brMsg'),
         qrSel = document.getElementById('brQr'), pick = document.getElementById('brPick'), mlsBox = document.getElementById('brMls'),
         ownBox = document.getElementById('brOwn'), drop = document.getElementById('brDrop'), dropMsg = document.getElementById('brDropMsg'),
@@ -172,13 +174,13 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
     return out;
   }
 
-  // ── The page cards ──
+  // ── The page tabs and the one page that is open ──
   function card(pg, n) {
     const d = DESIGNS[pg.type];
     let h = '<article class="br-page" data-n="' + n + '"><header class="br-page-top"><b>Page ' + (n + 1) + '</b>'
       + '<select data-design aria-label="Design of page ' + (n + 1) + '">' + Object.entries(DESIGNS).map(([k, v]) => '<option value="' + k + '"' + (k === pg.type ? ' selected' : '') + '>' + esc(v.name) + '</option>').join('') + '</select>'
-      + '<span class="br-page-acts"><button type="button" data-move="-1" aria-label="Move up"' + (n === 0 ? ' disabled' : '') + '>↑</button>'
-      + '<button type="button" data-move="1" aria-label="Move down"' + (n === pages.length - 1 ? ' disabled' : '') + '>↓</button>'
+      + '<span class="br-page-acts"><button type="button" data-move="-1" aria-label="Move earlier"' + (n === 0 ? ' disabled' : '') + '>←</button>'
+      + '<button type="button" data-move="1" aria-label="Move later"' + (n === pages.length - 1 ? ' disabled' : '') + '>→</button>'
       + '<button type="button" data-remove>Remove</button></span></header>';
     if (d.photos) {
       h += '<div class="br-slots">' + pg.photos.map((id, i) => '<button type="button" class="br-slot' + (id ? ' has' : '') + '" data-slot="' + i + '">'
@@ -194,11 +196,21 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
     return h + '</div></article>';
   }
   function draw() {
-    list.innerHTML = pages.length ? pages.map(card).join('') : '<p class="sp-help">This brochure has no pages yet. Add one below.</p>';
+    at = Math.max(0, Math.min(at, pages.length - 1));
+    if (!pages.length) addBox.hidden = false;
+    tabs.innerHTML = pages.map((pg, n) => '<button type="button" class="br-tab' + (n === at ? ' on' : '') + '" data-go="' + n + '"><b>' + (n + 1) + '</b>' + esc(DESIGNS[pg.type].name) + '</button>').join('')
+      + '<button type="button" class="br-tab br-tab-add' + (addBox.hidden ? '' : ' on') + '" data-add-open>+ Add a page</button>';
+    list.innerHTML = pages.length ? card(pages[at], at) : '<p class="sp-help">This brochure has no pages yet. Add one below.</p>';
     document.querySelectorAll('.br-add-btn').forEach(b => b.disabled = pages.length >= MAX);
     document.getElementById('brFull').hidden = pages.length < MAX;
     show(at);
   }
+  function go(n) { at = n; draw(); }
+  tabs.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if ('addOpen' in b.dataset) { addBox.hidden = !addBox.hidden; draw(); if (!addBox.hidden) addBox.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+    else go(+b.dataset.go);
+  });
   function changed() { dirty = true; touched = true; update(); }
 
   list.addEventListener('input', e => {
@@ -212,20 +224,18 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
     for (const k of Object.keys(DESIGNS[nu.type].text)) if (old.t[k]) nu.t[k] = old.t[k].slice(0, DESIGNS[nu.type].text[k][1]);
     pages[n] = nu; draw(); changed();
   });
-  list.addEventListener('focusin', e => { const c = e.target.closest('.br-page'); if (c) show(+c.dataset.n); });
   list.addEventListener('click', e => {
     const c = e.target.closest('.br-page'); if (!c) return;
     const n = +c.dataset.n, b = e.target.closest('button');
-    show(n);
     if (!b) return;
-    if (b.dataset.move) { const to = n + +b.dataset.move; [pages[n], pages[to]] = [pages[to], pages[n]]; at = to; draw(); changed(); list.children[to].scrollIntoView({ block: 'nearest' }); }
+    if (b.dataset.move) { const to = n + +b.dataset.move; [pages[n], pages[to]] = [pages[to], pages[n]]; at = to; draw(); changed(); }
     else if ('remove' in b.dataset) { if (!confirm('Remove page ' + (n + 1) + '?')) return; pages.splice(n, 1); at = Math.min(at, Math.max(0, pages.length - 1)); draw(); changed(); }
     else if (b.dataset.slot !== undefined) openPick(n, +b.dataset.slot);
   });
   document.querySelector('.br-add-btns').addEventListener('click', e => {
     const b = e.target.closest('[data-add]'); if (!b || pages.length >= MAX) return;
-    pages.push(blank(b.dataset.add)); at = pages.length - 1; draw(); changed();
-    list.lastElementChild.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    pages.push(blank(b.dataset.add)); at = pages.length - 1; addBox.hidden = true; draw(); changed();
+    tabs.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   });
 
   // ── The photo chooser ──
@@ -315,10 +325,9 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
     document.getElementById('brAt').textContent = pages.length ? 'Page ' + (at + 1) + ' of ' + pages.length : '';
     document.getElementById('brPrev').disabled = at <= 0;
     document.getElementById('brNext').disabled = at >= pages.length - 1;
-    list.querySelectorAll('.br-page').forEach((c, i) => c.classList.toggle('on', i === at));
   }
-  document.getElementById('brPrev').addEventListener('click', () => show(at - 1));
-  document.getElementById('brNext').addEventListener('click', () => show(at + 1));
+  document.getElementById('brPrev').addEventListener('click', () => go(at - 1));
+  document.getElementById('brNext').addEventListener('click', () => go(at + 1));
   let timer, seq = 0;
   function update() { f('doc').value = JSON.stringify({ pages }); clearTimeout(timer); timer = setTimeout(render, 350); }
   async function render() {

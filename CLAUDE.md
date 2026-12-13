@@ -3543,8 +3543,10 @@ portal/index.php. Each comes back in one edit.
   word: landscape like her example, but framed, no trimming). Branding:
   the white logo on the cover, the logo, the agent and the QR code on the
   closing page, a thin text footer (the firm, the agent) on the pages
-  between. The preview shows one page at a time and follows the card being
-  worked on; a photo box opens a chooser (MLS photos / Upload your own).
+  between. The pages are a row of tabs (number and design, then Add a
+  page) with ONE page open at a time (her word, 2026-12-12: no long
+  scroll); the preview shows that page; a photo box opens a chooser (MLS
+  photos / Upload your own).
   **Saved as a Saved Design** (inc/designs.php, tool `brochure`; no table):
   Save on the page, then Open, Duplicate, Rename, Delete on the Templates
   page. It has no admin copy: Digital + Print links to the portal page seen
