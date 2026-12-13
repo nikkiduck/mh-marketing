@@ -11,7 +11,7 @@
 /* The print note, above the Photos heading, and the two photo sources as tabs (Nikki, 2026-11-17). */
 .fl-tip { margin: 0 0 18px; padding: 14px 16px; border-radius: 10px; border-left: 4px solid var(--gold-deep); background: #eceff3; color: var(--text); font-size: 15px; line-height: 1.5; }
 .fl-tip strong { display: block; font-size: 17px; font-weight: 500; margin-bottom: 2px; }
-.fl-tip-go { display: inline-block; margin-top: 8px; padding: 0; border: 0; background: none; font: inherit; font-weight: 500; color: var(--gold-deep); text-decoration: underline; cursor: pointer; }
+.fl-tip-go { display: inline; margin: 0; padding: 0; line-height: inherit; vertical-align: baseline; border: 0; background: none; font: inherit; font-weight: 500; color: var(--gold-deep); text-decoration: underline; cursor: pointer; }
 .fl-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 14px; }
 .fl-tab { padding: 13px 10px; border: 2px solid var(--line); border-radius: 10px; background: #fff; font: inherit; font-size: 17px; font-weight: 500; color: var(--text-2); cursor: pointer; transition: border-color .15s, background .15s, color .15s; }
 .fl-tab:hover { border-color: var(--gold-deep); }
