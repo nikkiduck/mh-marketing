@@ -305,7 +305,7 @@ CSS;
             $desc = trim(preg_replace("/\n{3,}/", "\n\n", str_replace("\r", '', $t($pg, 'desc'))));
             $n    = mb_strlen($desc);
             $room = ($st === '' ? BROCHURE_BACK_ROOM[1] : BROCHURE_BACK_ROOM[0]) * ($nc ? 1 : 2);   // characters at 10 pt; twice that across the page
-            $pt   = $n <= $room ? 10 : ($n <= $room * 1.12 ? 9.5 : ($n <= $room * 1.25 ? 9 : 8.5));
+            $pt   = $n <= $room * .45 ? 12 : ($n <= $room * .7 ? 11 : ($n <= $room ? 10 : ($n <= $room * 1.12 ? 9.5 : ($n <= $room * 1.25 ? 9 : 8.5))));   // a short one is set larger
             $html .= '<div class="page back"><div class="top"><h2>' . $e($t($pg, 'title') !== '' ? $t($pg, 'title') : 'The Details') . '</h2>'
                    . ($t($pg, 'sub') !== '' ? '<span class="caps" style="color:#5d6675">' . $e($t($pg, 'sub')) . '</span>' : '') . '</div>'
                    . '<div class="mid">'
