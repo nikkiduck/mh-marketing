@@ -450,7 +450,7 @@ function social_render(array $p, ?string $base = null, bool $export = false): st
         . ".ghost.m{right:0;width:745px}"
         . ".slogo{display:block;height:160px;margin:0 0 32px}"
         // The badge upper right (2026-10-28): flush right; under the logo when the logo is upper right too.
-        . ($badge === 'right' ? ".pill{left:auto;right:64px" . ($logo === 'top' ? ";top:" . (64 + $top + ($logoKind === 'mark' ? 118 : 152) + 28) . "px" : '') . "}" : '')
+        . ($badge === 'right' ? ".pill{left:auto;right:64px" . ($logo === 'top' ? ";top:" . (64 + $top + (int)round(($logoKind === 'mark' ? 118 : 152) * $opt['scale']) + 28) . "px" : '') . "}" : '')   // the logo at the size it is drawn (2026-12-14: at 130% the badge sat on it)
         . ($format === 'story' ? ".whentop{position:absolute;" . ($logo === 'top' ? 'left:64px;text-align:left' : 'right:64px;text-align:right') . ";top:" . (64 + $top + 92) . "px;z-index:2;max-width:760px;margin:0;font-size:34px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:{$c['text']};line-height:1.35}"
             : '')
         // Centred (General Social, 2026-10-28): the words sit in the middle of the photo, centred, every line
@@ -588,10 +588,25 @@ CSS;
     $topLogo = ($full && $logo === 'top') ? $logoHtml : (($full && $logoLL) ? str_replace('class="logo"', 'class="logo ll"', $logoHtml) : '');
     if (!$full) $body .= $logoHtml;
 
+    // What already sits in each upper corner (Nikki, 2026-12-14: a logo and the badge in the same corner "stack rather
+    // than overlay each other"): how far down a picture put there afterwards (a person's own logo, a team's logo, a
+    // headshot; plan_render_frame() in inc/plan.php) has to start to clear the badge, the date under it and the Mont
+    // Haus logo, with the gap the badge keeps under the logo. Written as a comment the caller reads; 0 = the corner is free.
+    $cornerTop = 64 + ($full ? $top : 0); $low = ['tl' => 0, 'tr' => 0];
+    $lh = ($logoKind === 'mark' ? 118 : 152);
+    if ($full && $logo === 'top' && $topLogo !== '') $low['tr'] = $cornerTop + (int)round($lh * $opt['scale']);
+    if ($pill !== '') {
+        $pk_c = $badge === 'right' ? 'tr' : 'tl';
+        $pillTop = ($full && $badge === 'right' && $logo === 'top') ? $cornerTop + (int)round($lh * $opt['scale']) + 28 : $cornerTop;
+        $low[$pk_c] = max($low[$pk_c], $pillTop + 67);   // the badge: 27px text, 21 + 19 padding
+    }
+    if ($whenTop !== '') { $wc = $logo === 'top' ? 'tl' : 'tr'; $low[$wc] = max($low[$wc], 64 + $top + 92 + 46 * (1 + substr_count($whenTop, '<br'))); }
+    $corner = '<!--mh-corner tl=' . ($low['tl'] ? $low['tl'] + 28 - (64 + $top) : 0) . ' tr=' . ($low['tr'] ? $low['tr'] + 28 - (64 + $top) : 0) . '-->';
+
     return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex">'
          . '<title>' . $e($headline !== '' ? $headline : 'Post') . '</title><style>' . $css . '</style></head><body>'
          . '<div class="photo">' . $photoHtml . '</div>' . $pill . $whenTop . $topLogo . ($full ? $ghostHtml : '')
-         . '<div class="body">' . $body . '</div>'
+         . '<div class="body">' . $body . '</div>' . $corner
          . '</body></html>';
 }
 

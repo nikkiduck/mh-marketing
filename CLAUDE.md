@@ -4725,6 +4725,14 @@ licensed track cannot be baked in; it is added in Instagram.
   `own_logo_team`), shown in white when it was uploaded as dark. A
   listing's own brokers or team are picked to start with (`data-by` /
   `data-by2` on the listing's option, `pickPresenters()`).
+- **A logo or headshot never sits on the badge** (Nikki, 2026-12-14: "we
+  need them to stack rather than overlay each other"). `social_render()`
+  ends with a comment, `<!--mh-corner tl=N tr=N-->`: how far down each
+  upper corner is already taken by the badge, an open house's date under
+  it and the Mont Haus logo. `plan_render_frame()` (inc/plan.php) starts a
+  person's own logo, a team's logo or a headshot placed in that corner
+  under them; its own nudge still moves it from there. The badge under an
+  upper right Mont Haus logo follows the logo's drawn size (Logo size).
 - **Opening Card and Closing Card, a section each** (Nikki, 2026-12-07:
   "The opening/closing card setup is way too confusing right now. Have
   each as an option on its own card. Each should have a tick to include.

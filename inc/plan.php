@@ -952,6 +952,16 @@ function plan_render_frame(array $frame, ?string $base = null, bool $export = fa
     };
     if (empty($frame['post']['own_logo']) && empty($frame['post']['face'])) return $html;
     [$top, $bot] = social_format_insets((string)($frame['post']['format'] ?? 'post'));   // a story keeps its top and bottom clear
+    // An upper corner that already holds the badge or the Mont Haus logo (social_render()'s mh-corner comment): the
+    // picture starts under it, never over it (Nikki, 2026-12-14: "stack rather than overlay each other"). Its own
+    // nudge still moves it from there.
+    if (preg_match('/<!--mh-corner tl=(\d+) tr=(\d+)-->/', $html, $m)) {
+        foreach (['face', 'own_logo'] as $k) {
+            $pl = (string)($frame['post'][$k]['place'] ?? '');
+            $down = $pl === 'tl' ? (int)$m[1] : ($pl === 'tr' ? (int)$m[2] : 0);
+            if ($down > 0) $frame['post'][$k]['dy'] = (int)($frame['post'][$k]['dy'] ?? 0) + $down;
+        }
+    }
     // The headshot and the logo in the same place share it, side by side (2026-12-07), never one over the other.
     $row = ownlogo_row_html([[$frame['post']['face'] ?? null, 220], [$frame['post']['own_logo'] ?? null, 130]], $export, 64, $top, $bot);
     if ($row !== null) { $at = strripos($html, '</body>'); return $at === false ? $html . $row : substr($html, 0, $at) . $row . substr($html, $at); }
