@@ -4,6 +4,7 @@
  *
  * Read-only JSON of the B2B and Client Emails notices that are showing, newest first:
  *   { "generated_at": "...Z", "items": [ { id, area: "b2b" | "emails", icon, title, message, created_at (UTC) } ] }
+ * ?all=1 adds the Marketing Portal's notices (area "portal"): MH Send's editor fills a What's New block from them (2026-12-14).
  * The list is kept on this side (inc/whats_new.php, edited on whats_new.php); send.monthaus.com's
  * inc/whats_new.php reads this and caches it for a few minutes.
  *
@@ -39,4 +40,9 @@ require_once __DIR__ . '/../inc/db.php';   // defines SEND_ROSTER_TOKEN; nothing
 if (!defined('SEND_ROSTER_TOKEN') || strlen((string)SEND_ROSTER_TOKEN) < 24) wn_feed_fail(503, 'feed not configured');
 if ($bearer === '' || !hash_equals((string)SEND_ROSTER_TOKEN, $bearer)) wn_feed_fail(401, 'unauthorized');
 
-echo json_encode(['generated_at' => gmdate('Y-m-d\TH:i:s\Z'), 'items' => wn_feed()], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+$items = wn_feed();
+if (!empty($_GET['all'])) {   // every area, the Marketing Portal's included, in wn_feed()'s shape
+    $items = [];
+    foreach (wn_items() as $it) $items[] = ['id' => $it['id'], 'area' => $it['area'], 'icon' => $it['icon'], 'title' => $it['title'], 'message' => $it['message'], 'created_at' => $it['created']];
+}
+echo json_encode(['generated_at' => gmdate('Y-m-d\TH:i:s\Z'), 'items' => $items], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
