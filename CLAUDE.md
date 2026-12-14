@@ -3596,6 +3596,25 @@ portal/index.php. Each comes back in one edit.
   renderer's switch; the form draws its boxes from that list by itself.
   Not built: a person's own logo, drawing on a photo (her example's
   outlined aerial is an image the agent uploads).
+- **Listing Leave-Behind (Nikki, 2026-12-14, an agent's request;
+  portal/leave_behind.php):** a two-sided LANDSCAPE Letter sheet, the same
+  white margin. It is the Multi-Page Brochure's form with two fixed pages
+  (`$br_kind = 'leave'` in inc/brochure_body.php: tabs Front and Back, no
+  Add a page, no design choice, no moving or removing) and shares its
+  preview, export and Details writer. Front = the Cover design. Back = the
+  `back` design (`'only' => 'leave'`, so the Multi-Page Brochure does not
+  offer it): the heading, the description beside up to four lists, up to
+  three photos, then the Closing page's strip (`$bar` in the renderer,
+  shared with `closing`). With no photo picked the text has their room;
+  with no lists the description runs in two columns. The description starts
+  as the listing's whole description; its type steps down from 10 pt to
+  8.5 pt by length (`BROCHURE_BACK_ROOM`, measured) and past that it is cut
+  off, which the form says under the box (it measures the preview).
+  **Shorten the description** (portal/brochure_shorten.php →
+  `brochure_ai_shorten()`): one Claude API request, the same daily count as
+  the Details writer, with Put it back. The PDF is
+  `...-leave-behind-<date>.pdf` (pages are exactly cover + back). Saved as
+  its own Saved Design tool, `leave`.
 - QR: `qrencode` (Debian package, installed 2026-10-13 with Nikki's OK) as
   inline SVG, level H, the triangle mark over the centre
   (assets/images/triangle_mark-black.svg). Choices (`flyer_qr_options()`;

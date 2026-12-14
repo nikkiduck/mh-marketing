@@ -22,7 +22,18 @@
  * slider to zoom. That view is the page's `crop` ([x, y, zoom] per photo),
  * drawn by the renderer's own rule. A click on the preview opens the same
  * page large (#brView, as big as the window allows), with its own arrows.
+ *
+ * $br_kind = 'leave' (portal/leave_behind.php, 2026-12-14) is the LISTING
+ * LEAVE-BEHIND: the same form with two fixed pages, the Cover as the front
+ * and the Back design, so no Add a page, no design choice, no moving or
+ * removing. Its Description box has Shorten the description
+ * ($shorten_url, inc/brochure_ai.php), and the form says when the
+ * description is longer than the page holds (measured in the preview).
+ * It is saved as its own tool (`leave`).
  */
+$br_kind    = $br_kind ?? '';
+$br_leave   = $br_kind === 'leave';
+$br_noun    = $br_leave ? 'leave-behind' : 'brochure';
 $br_designs = brochure_designs();
 $br_form    = $br_saved['form'] ?? null;
 $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_column($listings, 'id'), true);
@@ -30,7 +41,7 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
 <?php if (!$listings): ?>
   <div class="pt-flash err">We do not see any live listings under your name yet. If that is wrong, email <a href="mailto:<?= PORTAL_MARKETING_EMAIL ?>"><?= PORTAL_MARKETING_EMAIL ?></a>.</div>
 <?php else: ?>
-  <?php if ($br_gone): ?><div class="pt-flash err">The listing this brochure was made for is no longer in your list. Its pages and text are here; choose a listing and pick the photos again.</div><?php endif; ?>
+  <?php if ($br_gone): ?><div class="pt-flash err">The listing this <?= $br_noun ?> was made for is no longer in your list. Its pages and text are here; choose a listing and pick the photos again.</div><?php endif; ?>
   <div class="sp-grid br-grid">
     <form id="brForm" class="sp-form" method="post" action="<?= ph($export_url) ?>" autocomplete="off">
       <input type="hidden" name="csrf_token" value="<?= ph($_SESSION['csrf_token']) ?>">
@@ -60,13 +71,13 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
           The MLS photos are small and can appear pixelated when printed. Photos you upload are kept at full print quality.
           <button type="button" class="fl-tip-go" id="brTipGo">Upload your own ›</button>
         </div>
-        <h2 class="sp-step-h"><span>2</span>Pages</h2>
+        <h2 class="sp-step-h"><span>2</span><?= $br_leave ? 'Front and back' : 'Pages' ?></h2>
         <div class="br-tabs" id="brTabs"></div>
         <div id="brPages"></div>
         <div class="br-add" id="brAdd" hidden>
           <h3 class="sp-sub">Add a page</h3>
           <div class="br-add-btns">
-            <?php foreach ($br_designs as $k => $d): ?>
+            <?php foreach ($br_designs as $k => $d): if (!empty($d['only'])) continue; ?>
             <button type="button" class="br-add-btn" data-add="<?= ph($k) ?>"><i class="br-ico br-ico-<?= ph($k) ?>"></i><?= ph($d['name']) ?></button>
             <?php endforeach; ?>
           </div>
@@ -82,7 +93,7 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
             <label class="sp-field">Phone <input name="agent_phone" maxlength="30" value="<?= ph($agent['phone']) ?>"></label>
             <label class="sp-field">Email <input name="agent_email" maxlength="80" value="<?= ph($agent['email']) ?>"></label>
           </div>
-          <label class="sp-field">QR code on the closing page opens <select name="qr" id="brQr"></select></label>
+          <label class="sp-field">QR code on the <?= $br_leave ? 'back' : 'closing page' ?> opens <select name="qr" id="brQr"></select></label>
           <label class="sp-field" id="brQrUrlWrap" hidden>Web address <input name="qr_url" inputmode="url" autocapitalize="off" spellcheck="false" maxlength="1000" placeholder="https://">
             <small class="fl-desc-note" id="brQrNote"></small></label>
         </div>
@@ -91,7 +102,7 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
       <div class="sp-actions">
         <button type="submit" class="sp-btn">Download PDF</button>
         <button type="button" class="sp-btn sp-btn-soft" id="brSave">Save</button>
-        <p class="sp-help" id="brMsg">The download is a letter-sized PDF (11 × 8.5 in), one page of the brochure on each sheet.</p>
+        <p class="sp-help" id="brMsg"><?= $br_leave ? 'The download is a letter-sized PDF (11 × 8.5 in) of two pages, the front and the back. Print it two-sided, flipped on the short edge.' : 'The download is a letter-sized PDF (11 × 8.5 in), one page of the brochure on each sheet.' ?></p>
       </div>
     </form>
 
@@ -168,7 +179,10 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
   const QR = <?= json_encode($qr_by_listing ?: new stdClass, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) ?>;
   const DESIGNS = <?= json_encode($br_designs, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) ?>;
   const SAVED = <?= json_encode($br_form ? ['id' => $br_saved['id'], 'form' => $br_form] : null, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) ?>;
-  const RENDER = <?= json_encode($render_url) ?>, PHOTOS = <?= json_encode($photos_url) ?>, UPLOAD = <?= json_encode($upload_url) ?>, SAVE = <?= json_encode($save_url) ?>, DETAILS = <?= json_encode($details_url ?? '') ?>, AI = <?= !empty($details_ai) ? 'true' : 'false' ?>;
+  const RENDER = <?= json_encode($render_url) ?>, PHOTOS = <?= json_encode($photos_url) ?>, UPLOAD = <?= json_encode($upload_url) ?>, SAVE = <?= json_encode($save_url) ?>, DETAILS = <?= json_encode($details_url ?? '') ?>, AI = <?= !empty($details_ai) ? 'true' : 'false' ?>,
+        SHORTEN = <?= json_encode($shorten_url ?? '') ?>, LEAVE = <?= $br_leave ? 'true' : 'false' ?>, TOOL = <?= json_encode($br_leave ? 'leave' : 'brochure') ?>, ROOM = <?= json_encode(BROCHURE_BACK_ROOM) ?>;
+  const SIDES = ['Front', 'Back'], pageName = (pg, n) => LEAVE ? SIDES[n] || '' : DESIGNS[pg.type].name;
+  const hasLists = pg => pg.type === 'details' || pg.type === 'back';
   const MAX = <?= BROCHURE_MAX_PAGES ?>, PW = 1056, PH = 816, GAP = 24;   // a page in the frame, px, and the renderer's 18 pt gap
 
   const form = document.getElementById('brForm'), list = document.getElementById('brPages'), tabs = document.getElementById('brTabs'), addBox = document.getElementById('brAdd'), frame = document.getElementById('brFrame'),
@@ -201,6 +215,11 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
     const addr = l.headline || l.address, place = l.city ? l.city + ', Colorado' : '';
     const out = [];
     out.push({ type: 'cover', photos: take(1), t: { eyebrow: place, title: addr } });
+    if (LEAVE) {   // the front and the back: the whole description goes in, and the form says when it is too long
+      out.push({ type: 'back', photos: take(3), t: { title: 'The Details', desc: String(remarks || '').trim().slice(0, 3000), addr, place, price: l.price_text || '' } });
+      out.forEach(p => p.crop = []);
+      return out;
+    }
     out.push({ type: 'intro', photos: [], t: { text: cutText(remarks, 1500),
       beds: l.beds && +l.beds > 0 ? String(+l.beds) : '', baths: l.baths && +l.baths > 0 ? String(+l.baths) : '',
       sqft: l.sqft && +l.sqft > 0 ? (+l.sqft).toLocaleString('en-US') : '', price: l.price_text || '' } });
@@ -216,18 +235,18 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
   // ── The page tabs and the one page that is open ──
   function card(pg, n) {
     const d = DESIGNS[pg.type], caps = d.caps || [];
-    let h = '<article class="br-page" data-n="' + n + '"><header class="br-page-top"><b>Page ' + (n + 1) + '</b>'
-      + '<select data-design aria-label="Design of page ' + (n + 1) + '">' + Object.entries(DESIGNS).map(([k, v]) => '<option value="' + k + '"' + (k === pg.type ? ' selected' : '') + '>' + esc(v.name) + '</option>').join('') + '</select>'
+    let h = '<article class="br-page" data-n="' + n + '"><header class="br-page-top"><b>' + (LEAVE ? SIDES[n] : 'Page ' + (n + 1)) + '</b>'
+      + (LEAVE ? '</header>' : '<select data-design aria-label="Design of page ' + (n + 1) + '">' + Object.entries(DESIGNS).filter(([k, v]) => !v.only).map(([k, v]) => '<option value="' + k + '"' + (k === pg.type ? ' selected' : '') + '>' + esc(v.name) + '</option>').join('') + '</select>'
       + '<span class="br-page-acts"><button type="button" data-move="-1"' + (n === 0 ? ' disabled' : '') + '>Move earlier</button>'
       + '<button type="button" data-move="1"' + (n === pages.length - 1 ? ' disabled' : '') + '>Move later</button>'
-      + '<button type="button" data-remove>Remove</button></span></header>';
+      + '<button type="button" data-remove>Remove</button></span></header>');
     if (d.photos) {
       h += '<div class="br-slots">' + pg.photos.map((id, i) => '<div class="br-slot-w"><button type="button" class="br-slot' + (id ? ' has' : '') + '" data-slot="' + i + '">'
         + (id && thumbs[id] ? '<img src="' + esc(thumbs[id]) + '" alt="">' : '') + '<span>' + (id ? 'Change' : 'Choose photo') + '</span></button>'
         + (id ? '<button type="button" class="br-adj" data-adjust="' + i + '">Adjust</button>' : '')
         + (id && caps[i] ? '<input class="br-cap" data-t="' + caps[i] + '" maxlength="' + d.text[caps[i]][1] + '" value="' + esc(pg.t[caps[i]] || '') + '" placeholder="Caption" aria-label="Caption on photo ' + (i + 1) + '">' : '') + '</div>').join('') + '</div>';
     }
-    if (pg.type === 'details' && AI) {
+    if (hasLists(pg) && AI) {
       const st = aiState.get(pg) || {};
       h += '<div class="br-ai"><button type="button" class="br-adj" data-write' + (st.busy ? ' disabled' : '') + '>Write from the listing</button>'
         + '<span class="sp-help">' + esc(st.busy ? 'Writing the lists from the listing…' : (st.msg || '')) + '</span></div>';
@@ -239,20 +258,56 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
       h += '<label class="sp-field' + (rows > 1 ? ' wide' : '') + (max <= 12 ? ' tiny' : '') + '">' + esc(label)
         + (rows > 1 ? '<textarea data-t="' + k + '" maxlength="' + max + '" rows="' + rows + '">' + v + '</textarea>'
                     : '<input data-t="' + k + '" maxlength="' + max + '" value="' + v + '">') + '</label>';
+      if (pg.type === 'back' && k === 'desc') {   // under the Description: is it too long, and Shorten the description
+        const st = shortState.get(pg) || {};
+        h += '<div class="br-ai br-fit wide">' + (AI && SHORTEN ? '<button type="button" class="br-adj" data-shorten' + (st.busy ? ' disabled' : '') + '>Shorten the description</button>' : '')
+          + (st.was !== undefined && !st.busy ? '<button type="button" class="br-adj" data-unshorten>Put it back</button>' : '')
+          + '<span class="sp-help" id="brFit">' + esc(st.busy ? 'Shortening the description…' : (st.msg || fitText())) + '</span></div>';
+      }
     }
     return h + '</div></article>';
   }
   function draw() {
     at = Math.max(0, Math.min(at, pages.length - 1));
     if (!pages.length) addBox.hidden = false;
-    tabs.innerHTML = pages.map((pg, n) => '<button type="button" class="br-tab' + (n === at ? ' on' : '') + '" data-go="' + n + '"><b>' + (n + 1) + '</b>' + esc(DESIGNS[pg.type].name) + '</button>').join('')
-      + '<button type="button" class="br-tab br-tab-add' + (addBox.hidden ? '' : ' on') + '" data-add-open>+ Add a page</button>';
+    if (LEAVE) addBox.hidden = true;
+    tabs.innerHTML = pages.map((pg, n) => '<button type="button" class="br-tab' + (n === at ? ' on' : '') + '" data-go="' + n + '"><b>' + (n + 1) + '</b>' + esc(pageName(pg, n)) + '</button>').join('')
+      + (LEAVE ? '' : '<button type="button" class="br-tab br-tab-add' + (addBox.hidden ? '' : ' on') + '" data-add-open>+ Add a page</button>');
     list.innerHTML = pages.length ? card(pages[at], at) : '<p class="sp-help">This brochure has no pages yet. Add one below.</p>';
     document.querySelectorAll('.br-add-btn').forEach(b => b.disabled = pages.length >= MAX);
     document.getElementById('brFull').hidden = pages.length < MAX;
     show(at);
     const pg = pages[at];   // a Details page with nothing in its lists writes them from the listing, once
-    if (pg && pg.type === 'details' && AI && !pg.ai && !listsFilled(pg)) writeDetails(pg, true);
+    if (pg && hasLists(pg) && AI && !pg.ai && !listsFilled(pg)) writeDetails(pg, true);
+  }
+
+  // ── The Back page's description: does it fit, and Shorten the description ──
+  const shortState = new WeakMap();   // page => { busy, msg, was: the text before it was shortened }
+  let fitOver = false;                // the preview shows the description cut off
+  const backRoom = pg => Math.round(ROOM[pg.photos.some(Boolean) ? 0 : 1] * (listsFilled(pg) ? 1 : 2));   // characters that sit well on the page
+  const fitText = () => fitOver ? 'The description is longer than the page holds and is cut off. Shorten it here, or use Shorten the description.' : '';
+  function checkFit() {
+    const d = frame.contentDocument, el = d && d.querySelector('.back .desc');
+    fitOver = !!el && el.scrollHeight > el.clientHeight + 2;
+    const note = document.getElementById('brFit'), pg = pages[at];
+    if (note && pg && !(shortState.get(pg) || {}).busy && !(shortState.get(pg) || {}).msg) note.textContent = fitText();
+  }
+  async function shorten(pg) {
+    const text = (pg.t.desc || '').trim(), lid = f('listing').value;
+    if ((shortState.get(pg) || {}).busy) return;
+    if (!text) { shortState.set(pg, { msg: 'There is no description to shorten.' }); draw(); return; }
+    shortState.set(pg, { busy: true }); if (shown(pg)) draw();
+    const fd = new FormData(); fd.append('csrf_token', f('csrf_token').value); fd.append('listing', lid); fd.append('text', text); fd.append('max', backRoom(pg));
+    let j = {};
+    try { j = await (await fetch(SHORTEN, { method: 'POST', body: fd, credentials: 'same-origin' })).json(); }
+    catch (e) { j = { error: 'The description could not be shortened. Try again, or shorten it by hand.' }; }
+    if (!pages.includes(pg) || f('listing').value !== lid) { shortState.delete(pg); return; }
+    if (j.error || typeof j.text !== 'string') { shortState.set(pg, { msg: j.error || 'The description could not be shortened. Try again, or shorten it by hand.' }); if (shown(pg)) draw(); return; }
+    if ((pg.t.desc || '').trim() !== text) { shortState.delete(pg); if (shown(pg)) draw(); return; }   // changed while it was being shortened: theirs stays
+    pg.t.desc = j.text;
+    shortState.set(pg, { was: text, msg: 'Shortened. Check it against the listing before you print.' });
+    if (shown(pg)) draw();
+    changed();
   }
 
   // ── The Details page, written from the listing ──
@@ -269,7 +324,7 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
     let j = {};
     try { j = await (await fetch(DETAILS, { method: 'POST', body: fd, credentials: 'same-origin' })).json(); }
     catch (e) { j = { error: 'The lists could not be written. Try again, or type them in.' }; }
-    if (!pages.includes(pg) || pg.type !== 'details' || f('listing').value !== lid) { aiState.delete(pg); return; }   // the page or the listing is gone
+    if (!pages.includes(pg) || !hasLists(pg) || f('listing').value !== lid) { aiState.delete(pg); return; }   // the page or the listing is gone
     if (j.error || !Array.isArray(j.lists)) { aiState.set(pg, { msg: j.error || 'The lists could not be written. Try again, or type them in.' }); if (shown(pg)) draw(); return; }
     if (auto && listsFilled(pg)) { aiState.delete(pg); if (shown(pg)) draw(); return; }   // typed in while it was being written: theirs stay
     for (let i = 1; i <= 4; i++) {
@@ -291,7 +346,10 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
 
   list.addEventListener('input', e => {
     const c = e.target.closest('.br-page'); if (!c || !e.target.dataset.t) return;
-    pages[+c.dataset.n].t[e.target.dataset.t] = e.target.value; changed();
+    const pg = pages[+c.dataset.n];
+    pg.t[e.target.dataset.t] = e.target.value;
+    if (e.target.dataset.t === 'desc' && (shortState.get(pg) || {}).msg) { const st = shortState.get(pg); delete st.msg; const note = document.getElementById('brFit'); if (note) note.textContent = fitText(); }
+    changed();
   });
   list.addEventListener('change', e => {
     const c = e.target.closest('.br-page'); if (!c || !('design' in e.target.dataset)) return;
@@ -310,6 +368,8 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
     else if (b.dataset.slot !== undefined) openPick(n, +b.dataset.slot);
     else if (b.dataset.adjust !== undefined) openCrop(n, +b.dataset.adjust);
     else if ('write' in b.dataset) writeDetails(pages[n], false);
+    else if ('shorten' in b.dataset) shorten(pages[n]);
+    else if ('unshorten' in b.dataset) { const st = shortState.get(pages[n]) || {}; if (st.was !== undefined) { pages[n].t.desc = st.was; shortState.delete(pages[n]); draw(); changed(); } }
   });
   document.querySelector('.br-add-btns').addEventListener('click', e => {
     const b = e.target.closest('[data-add]'); if (!b || pages.length >= MAX) return;
@@ -335,7 +395,7 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
   function openPick(n, i) {
     slot = [n, i];
     const cur = pages[n].photos[i];
-    document.getElementById('brPickH').textContent = 'Photo for page ' + (n + 1) + ', ' + DESIGNS[pages[n].type].name;
+    document.getElementById('brPickH').textContent = LEAVE ? 'Photo for the ' + SIDES[n].toLowerCase() : 'Photo for page ' + (n + 1) + ', ' + DESIGNS[pages[n].type].name;
     pick.querySelectorAll('.fl-photo').forEach(el => el.classList.toggle('on', el.dataset.id === cur));
     showTab(cur && cur.indexOf('upload:') === 0 || !mlsBox.querySelector('.fl-photo') ? 'own' : 'mls');
     pick.hidden = false; document.body.classList.add('br-lock');
@@ -374,7 +434,7 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
     crop = { n, i, c: ((pg.crop || [])[i] || [50, 50, 1]).slice(), el: box ? box.querySelector('img') : null, was: JSON.stringify((pg.crop || [])[i] || null) };
     cropImg.src = larges[id] || thumbs[id] || '';
     cropZoom.value = crop.c[2]; paint(cropImg, crop.c);
-    document.getElementById('brCropH').textContent = 'Adjust the photo on page ' + (n + 1);
+    document.getElementById('brCropH').textContent = LEAVE ? 'Adjust the photo on the ' + SIDES[n].toLowerCase() : 'Adjust the photo on page ' + (n + 1);
     cropBox.hidden = false; document.body.classList.add('br-lock');
   }
   function setCrop(c) {
@@ -456,7 +516,7 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
     frame.style.transform = 'translateY(' + (-at * (PH + GAP) * k) + 'px) scale(' + k + ')';
     frame.style.height = (Math.max(1, pages.length) * (PH + GAP)) + 'px';
     stage.style.height = Math.round(PH * k) + 'px';
-    document.getElementById('brAt').textContent = pages.length ? 'Page ' + (at + 1) + ' of ' + pages.length : '';
+    document.getElementById('brAt').textContent = pages.length ? (LEAVE ? SIDES[at] : 'Page ' + (at + 1) + ' of ' + pages.length) : '';
     document.getElementById('brPrev').disabled = at <= 0;
     document.getElementById('brNext').disabled = at >= pages.length - 1;
     if (!view.hidden) sizeView();
@@ -470,7 +530,7 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
     viewStage.style.width = Math.round(PW * k) + 'px'; viewStage.style.height = Math.round(PH * k) + 'px';
     viewFrame.style.height = (Math.max(1, pages.length) * (PH + GAP)) + 'px';
     viewFrame.style.transform = 'translateY(' + (-at * (PH + GAP) * k) + 'px) scale(' + k + ')';
-    document.getElementById('brViewAt').textContent = pages.length ? 'Page ' + (at + 1) + ' of ' + pages.length : '';
+    document.getElementById('brViewAt').textContent = pages.length ? (LEAVE ? SIDES[at] : 'Page ' + (at + 1) + ' of ' + pages.length) : '';
     document.getElementById('brViewPrev').disabled = at <= 0;
     document.getElementById('brViewNext').disabled = at >= pages.length - 1;
   }
@@ -490,7 +550,8 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
     try {
       const r = await fetch(RENDER, { method: 'POST', body: new FormData(form), credentials: 'same-origin' });
       const html = await r.text();
-      if (n === seq) { lastHtml = html; if (!view.hidden) viewFrame.srcdoc = html; await new Promise(done => { frame.onload = done; frame.srcdoc = html; setTimeout(done, 4000); }); stale = false; }
+      if (n === seq) { lastHtml = html; if (!view.hidden) viewFrame.srcdoc = html; await new Promise(done => { frame.onload = done; frame.srcdoc = html; setTimeout(done, 4000); }); stale = false;
+        if (LEAVE) { try { await frame.contentDocument.fonts.ready; } catch (e) {} checkFit(); } }
     } catch (e) {}
     finally { if (n === seq) busy.classList.remove('on'); }
   }
@@ -501,8 +562,8 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
     f('doc').value = JSON.stringify({ pages });
     const fd = new FormData(form);
     const cover = pages.find(p => p.type === 'cover'), first = pages.map(p => p.photos.find(Boolean)).find(Boolean);
-    fd.append('design_tool', 'brochure'); fd.append('design_id', savedId);
-    fd.append('design_name', (cover && cover.t.title) || (l ? l.headline || l.address : 'Brochure'));
+    fd.append('design_tool', TOOL); fd.append('design_id', savedId);
+    fd.append('design_name', (cover && cover.t.title) || (l ? l.headline || l.address : (LEAVE ? 'Leave-Behind' : 'Brochure')));
     fd.append('design_thumb', first && thumbs[first] ? thumbs[first] : '');
     btn.disabled = true; msg.textContent = 'Saving…';
     let j = {};
@@ -539,8 +600,9 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
     fillQr(listing(), s.qr || '');
     try { pages = (JSON.parse(s.doc || '{}').pages || []).filter(p => p && DESIGNS[p.type]).slice(0, MAX)
             .map(p => ({ type: p.type, photos: blank(p.type).photos.map((x, i) => (p.photos || [])[i] || ''), crop: (p.crop || []).slice(), t: Object.assign({}, p.t || {}), ...(p.ai ? { ai: 1 } : {}) })); } catch (e) { pages = []; }
-    touched = true;
-    loadListing(false);
+    const whole = !LEAVE ? pages.every(p => !DESIGNS[p.type].only) : (pages.length === 2 && pages[0].type === 'cover' && pages[1].type === 'back');
+    touched = whole;
+    loadListing(!whole);   // a saved form that is not this tool's shape starts fresh from the listing
   } else {
     fillQr(listing());
     loadListing(true);

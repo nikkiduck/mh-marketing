@@ -100,5 +100,6 @@ function brochure_from_request(mysqli $conn, array $ctx, array $in): array|strin
 /** "12-elkstone-pl-101-multi-page-brochure-20261212.pdf" */
 function brochure_filename(array $b): string {
     $slug = strtolower(trim(preg_replace('/[^a-z0-9]+/i', '-', (string)$b['listing']['address']), '-')) ?: 'listing';
-    return mb_substr($slug, 0, 60) . '-multi-page-brochure-' . date('Ymd') . '.pdf';
+    $leave = array_column($b['pages'], 'type') === ['cover', 'back'];   // the Listing Leave-Behind (portal/leave_behind.php)
+    return mb_substr($slug, 0, 60) . ($leave ? '-leave-behind-' : '-multi-page-brochure-') . date('Ymd') . '.pdf';
 }

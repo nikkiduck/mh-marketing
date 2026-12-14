@@ -37,7 +37,8 @@ const DESIGN_MAX_BYTES = 200 * 1024;    // one saved form
 function design_tools(): array {
     return ['listing' => ['Listing', 'post.php'], 'general' => ['General', 'general.php'], 'market' => ['Market Report', 'market_post.php'],
             'flyer' => ['Listing Flyer', 'flyer.php'],   // its three templates (the saved form's `layout`), 2026-12-12
-            'brochure' => ['Multi-Page Brochure', 'brochure.php']];   // the print brochure keeps its pages here too (inc/brochure.php, 2026-12-12)
+            'brochure' => ['Multi-Page Brochure', 'brochure.php'],   // the print brochure keeps its pages here too (inc/brochure.php, 2026-12-12)
+            'leave' => ['Listing Leave-Behind', 'leave_behind.php']];   // the two-sided landscape sheet, the same form with two fixed pages (2026-12-14)
 }
 
 function design_id_ok(string $id): bool { return (bool)preg_match('/^[a-f0-9]{12}$/', $id); }
@@ -132,7 +133,7 @@ function design_href(array $ctx, array $d): string {
 
 /** What a card calls it: "Listing Post", "Listing Story Set", "Market Report Story". */
 function design_kind_label(array $d): string {
-    if ($d['tool'] === 'brochure') return design_tools()['brochure'][0];
+    if ($d['tool'] === 'brochure' || $d['tool'] === 'leave') return design_tools()[$d['tool']][0];
     if ($d['tool'] === 'flyer') return ['brochure' => 'One-Page Brochure', 'twopage' => 'Two-Page Brochure'][$d['layout'] ?? ''] ?? 'Listing Flyer';
     return design_tools()[$d['tool']][0] . ' ' . ['post' => 'Post', 'square' => 'Post', 'story' => 'Story'][$d['size']] . (!empty($d['set']) ? ' Set' : '');
 }

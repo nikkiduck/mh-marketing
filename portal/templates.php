@@ -45,6 +45,7 @@ $tp_print = [
     ['Listing Flyer', $u('flyer.php'), 'A printed letter-sized flyer for a window or a sign: up to six photos, the details, your contact info and a QR code. Download the PDF.', 'Make a flyer ›'],
     ['One-Page Brochure', $u('flyer.php', ['layout' => 'brochure']), 'A single-sided brochure of a listing: three photos, the details and the full description, with your contact info and a QR code. Download the PDF.', 'Make a brochure ›'],
     ['Two-Page Brochure', $u('flyer.php', ['layout' => 'twopage']), 'A front and a back: up to seven photos, the details and the full description, with your contact info and a QR code on both sides. Download the PDF.', 'Make a brochure ›'],   // 2026-12-11
+    ['Listing Leave-Behind', $u('leave_behind.php'), 'A two-sided landscape sheet: a full photo on the front, and the description, the details, your contact info and a QR code on the back. Save it and come back to it. Download the PDF.', 'Make a leave-behind ›'],   // 2026-12-14
     ['Multi-Page Brochure', $u('brochure.php'), 'A landscape brochure built from pages: a cover, full-page photos, photos with text, a details page and a closing page with your contact info and a QR code. Save it and come back to it. Download the PDF.', 'Build a brochure ›'],   // 2026-12-12
 ];
 

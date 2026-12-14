@@ -47,6 +47,7 @@ require_once __DIR__ . '/flyer_render.php';
 const BROCHURE_W = 792;   // pt, landscape Letter
 const BROCHURE_H = 612;
 const BROCHURE_MAX_PAGES = 16;
+const BROCHURE_BACK_ROOM = [1400, 2000];   // the Back page's description: the characters that fit at 10 pt beside the lists, with photos and without (measured)
 
 /** design => ['name', 'photos' (how many), 'caps' => [the caption's text key per photo box], 'text' => [key => [label, max characters, rows (1 = a single box)]]]. */
 function brochure_designs(): array {
@@ -62,6 +63,9 @@ function brochure_designs(): array {
         'three'   => ['name' => 'Three Photos', 'photos' => 3, 'caps' => ['cap1', 'cap2', 'cap3'], 'text' => ['cap1' => $cap, 'cap2' => $cap, 'cap3' => $cap]],
         'four'    => ['name' => 'Four Photos', 'photos' => 4, 'caps' => ['cap1', 'cap2', 'cap3', 'cap4'], 'text' => ['cap1' => $cap, 'cap2' => $cap, 'cap3' => $cap, 'cap4' => $cap]],
         'details' => ['name' => 'Details', 'photos' => 3, 'caps' => ['cap1', 'cap2', 'cap3'], 'text' => ['title' => ['Heading', 40, 1], 'sub' => ['Small text beside it', 90, 1]] + $col(1) + $col(2) + $col(3) + $col(4) + ['cap1' => $cap, 'cap2' => $cap, 'cap3' => $cap]],
+        // The back of the Listing Leave-Behind (inc/brochure.php): the Details page, the description and the Closing page's strip on one side. `only`: not offered in the Multi-Page Brochure.
+        'back'    => ['name' => 'Back', 'only' => 'leave', 'photos' => 3, 'caps' => ['cap1', 'cap2', 'cap3'], 'text' => ['title' => ['Heading', 40, 1], 'sub' => ['Small text beside it', 90, 1], 'desc' => ['Description', 3000, 9]]
+                      + $col(1) + $col(2) + $col(3) + $col(4) + ['addr' => ['Address', 60, 1], 'place' => ['Small text under it', 90, 1], 'price' => ['Price', 40, 1], 'cap1' => $cap, 'cap2' => $cap, 'cap3' => $cap]],
         'closing' => ['name' => 'Closing Page', 'photos' => 1, 'caps' => ['cap1'], 'text' => ['title' => ['Title', 60, 1], 'sub' => ['Small text under it', 90, 1], 'price' => ['Price', 40, 1], 'cap1' => $cap]],
     ];
 }
@@ -136,23 +140,34 @@ body.screen .page + .page{margin-top:18pt}
 
 .two .ph + .ph{margin-top:10pt}
 
-.details .top{flex:none;display:flex;justify-content:space-between;align-items:baseline;gap:24pt;border-bottom:.75pt solid #aab1bd;padding-bottom:12pt}
-.details h2{font-family:'Cormorant Garamond',Georgia,serif;font-weight:500;font-size:28pt;line-height:1;margin:0;white-space:nowrap}
-.details .top span{text-align:right;min-width:0}
+.details .top,.back .top{flex:none;display:flex;justify-content:space-between;align-items:baseline;gap:24pt;border-bottom:.75pt solid #aab1bd;padding-bottom:12pt}
+.details h2,.back .top h2{font-family:'Cormorant Garamond',Georgia,serif;font-weight:500;font-size:28pt;line-height:1;margin:0;white-space:nowrap}
+.details .top span,.back .top span{text-align:right;min-width:0}
 .details .cols{flex:1 1 0;min-height:0;overflow:hidden;display:grid;gap:22pt;padding-top:20pt}
-.details .cols h3{font-size:7.5pt;font-weight:500;letter-spacing:.22em;text-transform:uppercase;margin:0 0 11pt;color:#5d6675}
+.details .cols h3,.back .cols h3{font-size:7.5pt;font-weight:500;letter-spacing:.22em;text-transform:uppercase;margin:0 0 11pt;color:#5d6675}
 .details .cols p{font-size:11pt;font-weight:300;line-height:1.3;margin:0 0 8pt}
 .details .strip{flex:none;height:150pt;display:grid;gap:10pt;margin-top:12pt}
 
-.closing .bar{flex:none;display:flex;align-items:center;gap:20pt;padding-top:16pt}
-.closing .bar .logo{height:58pt;width:auto;flex:none}
-.closing .bar .t{flex:1 1 0;min-width:0;border-left:.75pt solid #aab1bd;padding-left:20pt}
-.closing .bar h2{font-family:'Cormorant Garamond',Georgia,serif;font-weight:500;font-size:22pt;line-height:1.1;margin:0;white-space:nowrap;overflow:hidden}
-.closing .bar .t .caps{margin-top:4.5pt;line-height:1;color:#5d6675}
-.closing .bar .t .p{font-family:'Cormorant Garamond',Georgia,serif;font-weight:500;font-size:15pt;line-height:1;white-space:nowrap;margin-top:2pt}
-.closing .bar .who{flex:none;text-align:right}
-.closing .bar .who b{display:block;font-family:'Cormorant Garamond',Georgia,serif;font-weight:500;font-size:17pt;line-height:1.1;white-space:nowrap}
-.closing .bar .who span{display:block;font-size:7pt;letter-spacing:.14em;text-transform:uppercase;line-height:1.5;margin-top:3pt}
+.back .mid{flex:1 1 0;min-height:0;display:flex;gap:28pt;padding-top:16pt}
+.back .desc{flex:1.1 1 0;min-width:0;min-height:0;overflow:hidden;margin:0;font-weight:300;line-height:1.5;color:#3b424d;white-space:pre-line}
+.back .desc.wide{columns:2;column-gap:28pt}
+.back .cols{flex:1 1 0;min-width:0;min-height:0;overflow:hidden;display:grid;grid-template-columns:1fr 1fr;gap:14pt 20pt;align-content:start}
+.back .cols.wide{grid-template-columns:repeat(4,1fr);gap:22pt}
+.back .cols h3{margin-bottom:8pt}
+.back .cols p{font-size:9.5pt;font-weight:300;line-height:1.3;margin:0 0 5pt}
+.back .strip{flex:none;height:112pt;display:grid;gap:10pt;margin-top:14pt}
+.back .bar{padding-top:14pt}
+.back .bar.line{margin-top:14pt;border-top:.75pt solid #aab1bd}
+
+.bar{flex:none;display:flex;align-items:center;gap:20pt;padding-top:16pt}
+.bar .logo{height:58pt;width:auto;flex:none}
+.bar .t{flex:1 1 0;min-width:0;border-left:.75pt solid #aab1bd;padding-left:20pt}
+.bar h2{font-family:'Cormorant Garamond',Georgia,serif;font-weight:500;font-size:22pt;line-height:1.1;margin:0;white-space:nowrap;overflow:hidden}
+.bar .t .caps{margin-top:4.5pt;line-height:1;color:#5d6675}
+.bar .t .p{font-family:'Cormorant Garamond',Georgia,serif;font-weight:500;font-size:15pt;line-height:1;white-space:nowrap;margin-top:2pt}
+.bar .who{flex:none;text-align:right}
+.bar .who b{display:block;font-family:'Cormorant Garamond',Georgia,serif;font-weight:500;font-size:17pt;line-height:1.1;white-space:nowrap}
+.bar .who span{display:block;font-size:7pt;letter-spacing:.14em;text-transform:uppercase;line-height:1.5;margin-top:3pt}
 .qr{position:relative;width:58pt;height:58pt;flex:none}
 .qr svg{display:block;width:100%;height:100%}
 .qr .mark{position:absolute;left:50%;top:50%;width:17pt;height:17pt;transform:translate(-50%,-50%);background:#fff;padding:2.2pt}
@@ -189,6 +204,40 @@ CSS;
         $k = $designs[$pg['type']]['caps'][$on ? (int)($p['slot'] ?? $i) : $i] ?? '';
         $c = ($on && $k !== '') ? $t($pg, $k) : '';
         return $ph($pg, $i, trim($class . ($c !== '' ? ' shade' : '')), $lab($c, $side));
+    };
+
+    // Up to four short lists (c1h/c1 … c4h/c4): [the columns' HTML, how many].
+    $lists = function (array $pg, int $max) use ($e, $t): array {
+        $cols = '';  $nc = 0;
+        for ($i = 1; $i <= 4; $i++) {
+            $rows = array_values(array_filter(array_map('trim', explode("\n", str_replace("\r", '', $t($pg, "c{$i}")))), fn($s) => $s !== ''));
+            if (!$rows && $t($pg, "c{$i}h") === '') continue;
+            $nc++;
+            $cols .= '<div>' . ($t($pg, "c{$i}h") !== '' ? '<h3>' . $e($t($pg, "c{$i}h")) . '</h3>' : '')
+                   . implode('', array_map(fn($s) => '<p>' . $e($s) . '</p>', array_slice($rows, 0, $max))) . '</div>';
+        }
+        return [$cols, $nc];
+    };
+    // The photos picked, side by side; each keeps its `slot`, so its own caption and view. '' with none picked.
+    $strip = function (array $pg) use ($pc): string {
+        foreach ((array)($pg['photos'] ?? []) as $i => $p) if (is_array($p) && !isset($p['slot'])) $pg['photos'][$i]['slot'] = $i;
+        $shown = array_values(array_filter((array)($pg['photos'] ?? []), fn($p) => is_array($p) && (string)($p['url'] ?? '') !== ''));
+        if (!$shown) return '';
+        $one = ['type' => $pg['type'], 't' => $pg['t'] ?? [], 'photos' => $shown];
+        return '<div class="strip" style="grid-template-columns:repeat(' . count($shown) . ',1fr)">' . implode('', array_map(fn($i) => $pc($one, $i), range(0, count($shown) - 1))) . '</div>';
+    };
+    // The closing strip: the logo, the address with the town and the price under it, the agent, the QR code.
+    $bar = function (string $title, string $sub, string $price, string $class = '') use ($e, $b, $logoB, $mark, $name, $phone, $email): string {
+        $qr = trim((string)($b['qr_svg'] ?? ''));
+        return '<div class="bar' . ($class !== '' ? ' ' . $class : '') . '">'
+             . '<img class="logo" src="' . $e($logoB) . '" alt="Mont Haus International Realty">'
+             . '<div class="t">' . ($title !== '' ? '<h2>' . $e($title) . '</h2>' : '')
+             . ($sub !== '' ? '<div class="caps">' . $e($sub) . '</div>' : '')
+             . ($price !== '' ? '<div class="p">' . $e($price) . '</div>' : '') . '</div>'   // the price under the address (Nikki, 2026-12-12)
+             . '<div class="who">' . ($name !== '' ? '<b>' . $e($name) . '</b>' : '')
+             . '<span>' . implode('<br>', array_map($e, array_filter([$phone, $email, 'monthaus.com']))) . '</span></div>'
+             . ($qr !== '' ? '<div class="qr">' . $qr . '<span class="mark"><img src="' . $e($mark) . '" alt=""></span></div>' : '')
+             . '</div>';
     };
 
     $html = '';
@@ -244,38 +293,28 @@ CSS;
             $html .= '<div class="page four"><div class="grid">' . $pc($pg, 0) . $pc($pg, 1) . $pc($pg, 2) . $pc($pg, 3) . '</div>' . $run . '</div>';
             break;
         case 'details':
-            $cols = '';  $nc = 0;
-            for ($i = 1; $i <= 4; $i++) {
-                $rows = array_values(array_filter(array_map('trim', explode("\n", str_replace("\r", '', $t($pg, "c{$i}")))), fn($s) => $s !== ''));
-                if (!$rows && $t($pg, "c{$i}h") === '') continue;
-                $nc++;
-                $cols .= '<div>' . ($t($pg, "c{$i}h") !== '' ? '<h3>' . $e($t($pg, "c{$i}h")) . '</h3>' : '')
-                       . implode('', array_map(fn($s) => '<p>' . $e($s) . '</p>', array_slice($rows, 0, 9))) . '</div>';
-            }
-            $np = count(array_filter((array)($pg['photos'] ?? []), fn($p) => is_array($p) && (string)($p['url'] ?? '') !== ''));
-            $strip = '';
-            if ($np) {
-                $shown = array_values(array_filter((array)$pg['photos'], fn($p) => is_array($p) && (string)($p['url'] ?? '') !== ''));
-                foreach ($pg['photos'] as $i => $p) if (is_array($p) && !isset($p['slot'])) $pg['photos'][$i]['slot'] = $i;
-                $shown = array_values(array_filter((array)$pg['photos'], fn($p) => is_array($p) && (string)($p['url'] ?? '') !== ''));
-                $one = ['type' => 'details', 't' => $pg['t'] ?? [], 'photos' => $shown];   // each keeps its `slot`, so its own caption and view
-                $strip = '<div class="strip" style="grid-template-columns:repeat(' . $np . ',1fr)">' . implode('', array_map(fn($i) => $pc($one, $i), range(0, $np - 1))) . '</div>';
-            }
+            [$cols, $nc] = $lists($pg, 9);
             $html .= '<div class="page details"><div class="top"><h2>' . $e($t($pg, 'title') !== '' ? $t($pg, 'title') : 'The Details') . '</h2>'
                    . ($t($pg, 'sub') !== '' ? '<span class="caps" style="color:#5d6675">' . $e($t($pg, 'sub')) . '</span>' : '') . '</div>'
-                   . '<div class="cols" style="grid-template-columns:repeat(' . max(1, $nc, 4) . ',1fr)">' . $cols . '</div>' . $strip . $run . '</div>';
+                   . '<div class="cols" style="grid-template-columns:repeat(' . max(1, $nc, 4) . ',1fr)">' . $cols . '</div>' . $strip($pg) . $run . '</div>';
+            break;
+        case 'back':
+            // The Leave-Behind's back: the description beside the lists, the photos, then the closing strip. Without photos the text has their room.
+            [$cols, $nc] = $lists($pg, 6);
+            $st   = $strip($pg);
+            $desc = trim(preg_replace("/\n{3,}/", "\n\n", str_replace("\r", '', $t($pg, 'desc'))));
+            $n    = mb_strlen($desc);
+            $room = ($st === '' ? BROCHURE_BACK_ROOM[1] : BROCHURE_BACK_ROOM[0]) * ($nc ? 1 : 2);   // characters at 10 pt; twice that across the page
+            $pt   = $n <= $room ? 10 : ($n <= $room * 1.12 ? 9.5 : ($n <= $room * 1.25 ? 9 : 8.5));
+            $html .= '<div class="page back"><div class="top"><h2>' . $e($t($pg, 'title') !== '' ? $t($pg, 'title') : 'The Details') . '</h2>'
+                   . ($t($pg, 'sub') !== '' ? '<span class="caps" style="color:#5d6675">' . $e($t($pg, 'sub')) . '</span>' : '') . '</div>'
+                   . '<div class="mid">'
+                   . ($desc !== '' ? '<p class="desc' . ($nc ? '' : ' wide') . '" style="font-size:' . $pt . 'pt">' . $e($desc) . '</p>' : '')
+                   . ($nc ? '<div class="cols' . ($desc !== '' ? '' : ' wide') . '">' . $cols . '</div>' : '')
+                   . '</div>' . $st . $bar($t($pg, 'addr'), $t($pg, 'place'), $t($pg, 'price'), $st === '' ? 'line' : '') . '</div>';
             break;
         case 'closing':
-            $qr = trim((string)($b['qr_svg'] ?? ''));
-            $html .= '<div class="page closing">' . $pc($pg, 0, 'fill') . '<div class="bar">'
-                   . '<img class="logo" src="' . $e($logoB) . '" alt="Mont Haus International Realty">'
-                   . '<div class="t">' . ($t($pg, 'title') !== '' ? '<h2>' . $e($t($pg, 'title')) . '</h2>' : '')
-                   . ($t($pg, 'sub') !== '' ? '<div class="caps">' . $e($t($pg, 'sub')) . '</div>' : '')
-                   . ($t($pg, 'price') !== '' ? '<div class="p">' . $e($t($pg, 'price')) . '</div>' : '') . '</div>'   // the price under the address (Nikki, 2026-12-12)
-                   . '<div class="who">' . ($name !== '' ? '<b>' . $e($name) . '</b>' : '')
-                   . '<span>' . implode('<br>', array_map($e, array_filter([$phone, $email, 'monthaus.com']))) . '</span></div>'
-                   . ($qr !== '' ? '<div class="qr">' . $qr . '<span class="mark"><img src="' . $e($mark) . '" alt=""></span></div>' : '')
-                   . '</div></div>';
+            $html .= '<div class="page closing">' . $pc($pg, 0, 'fill') . $bar($t($pg, 'title'), $t($pg, 'sub'), $t($pg, 'price')) . '</div>';
             break;
         }
     }

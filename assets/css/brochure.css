@@ -102,3 +102,4 @@
 .br-crop-zoom input { flex: 1 1 auto; accent-color: var(--gold-deep); }
 .br-crop-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .br-crop-foot .sp-help { margin: 0; }
+.br-texts .br-fit { grid-column: 1 / -1; margin: -4px 0 12px; }
