@@ -128,6 +128,8 @@ function plan_admin_css(): string {
 
 /** True on the agents' side. */
 function plan_portal(): bool { return defined('PLAN_PORTAL') && PLAN_PORTAL; }
+/** The context inc/presenters.php is given: on the admin's side the whole roster and every team may be shown (2026-12-14). */
+function plan_mhp_ctx(array $ctx): array { return plan_portal() ? $ctx : $ctx + ['mhp_all' => true]; }
 
 /** May this portal context open the agents' Property Post + Set: everyone once it is open, until then an admin previewing an agent's portal. */
 function plan_portal_allowed(array $ctx): bool { return PLAN_PORTAL_OPEN || !empty($ctx['preview']); }
@@ -847,11 +849,13 @@ function plan_post_from_request(mysqli $conn, array $ctx, array $in): array|stri
     $main['name'] = $slug($headline !== '' ? $headline : ($label ?: $kind));
     // The person's own logo (inc/own_logo.php, 2026-12-07), the agents' side: on the post, or a set's opening card (the
     // closing card has its own tick, end_logo). Never in $common: the photo frames between take everything in it.
-    $own = plan_portal() ? ownlogo_from_request($ctx, $in) : null;
+    // The admin's property post (2026-12-14): a team's logo in the same place, and the headshot and Presented by below.
+    $mctx = plan_mhp_ctx($ctx); $cards = plan_portal() || $kind === 'property';
+    $own = plan_portal() ? ownlogo_from_request($ctx, $in) : ($cards ? mhp_team_logo_from_request($conn, $mctx, $in) : null);
     if ($own) $main['post']['own_logo'] = $own;
     // A headshot on the opening card (inc/presenters.php): the post itself, or a set's cover; never the closing card,
     // which has Presented by.
-    $face = plan_portal() ? mhp_face_from_request($conn, $ctx, $in) : null;
+    $face = $cards ? mhp_face_from_request($conn, $mctx, $in) : null;
     if ($face) $main['post']['face'] = $face;
 
     $out = ['kind' => $kind, 'set' => false, 'preview' => 0, 'frames' => [$main]];
@@ -907,7 +911,7 @@ function plan_post_from_request(mysqli $conn, array $ctx, array $in): array|stri
             $agentName = (string)$listing['agent'];
             // Presented by (inc/presenters.php, 2026-12-07, "just like Reels"): one or two, a headshot or a team's logo
             // each. It takes the place of the "Listed by" text.
-            $by = plan_portal() ? mhp_end_from_request($conn, $ctx, $in) : [];
+            $by = $cards ? mhp_end_from_request($conn, $mctx, $in) : [];
             // The closing card's own logo tick and place (fields end_logo…; Nikki, 2026-12-07: each card asks for its own).
             $endLogo = plan_portal() ? ownlogo_from_request($ctx, $in, 'bc', false, 'end_logo') : null;
             $endLines = [['text' => $lines[1]['text'] ?? '', 'style' => 'price']];

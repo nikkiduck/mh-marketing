@@ -28,8 +28,11 @@ require_once __DIR__ . '/own_logo.php';
 function mhp_lists(mysqli $conn, array $ctx): array {
     static $cache = [];
     $k = (int)($ctx['acct']['id'] ?? 0);
-    if (isset($cache[$k])) return $cache[$k];
     require_once __DIR__ . '/video.php';   // video_listing_presenters(), the team logos, the phones (inc/ads.php)
+    // The admin's builder (2026-12-14, $ctx['mhp_all'], set by plan_mhp_ctx() in inc/plan.php): the whole roster and
+    // every team, as the admin's Video page offers under Presented by.
+    if (!empty($ctx['mhp_all'])) return ['agents' => plan_agents($conn), 'teams' => mk_site_teams(), 'self' => 0];
+    if (isset($cache[$k])) return $cache[$k];
     $all = plan_agents($conn);
     $own = plan_own_listings($conn, $ctx);
     $ids = array_fill_keys(array_map('intval', (array)($ctx['ids'] ?? [])), true);
@@ -81,7 +84,7 @@ function mhp_pick(mysqli $conn, array $ctx, string $pick, bool $pic = true): ?ar
         $t = null; foreach ($L['teams'] as $x) if ($x['key'] === $key) $t = $x;
         if (!$t) return null;
         $lg = $pic ? video_team_logo($key) : null;
-        if ($lg) return ['headshot_url' => social_url($ctx, '/portal/video_team_logo.php', ['team' => $key, 'v' => $lg['v']]), 'headshot_file' => $lg['file'], 'logo' => true, 'dark' => $lg['dark']] + $by;
+        if ($lg) return ['headshot_url' => mhp_team_logo_url($ctx, $key, $lg), 'headshot_file' => $lg['file'], 'logo' => true, 'dark' => $lg['dark']] + $by;
         return ['name' => (string)$t['name']] + $by;   // no logo on file: the team's name
     }
     $a = $L['agents'][(int)$pick] ?? null;
@@ -95,6 +98,80 @@ function mhp_pick(mysqli $conn, array $ctx, string $pick, bool $pic = true): ?ar
         $by['headshot_file'] = ($f !== '' && is_file($f)) ? (realpath($f) ?: $f) : null;
     }
     return $by;
+}
+
+/** A team logo's address: the admin's own door, or the agents'. */
+function mhp_team_logo_url(array $ctx, string $key, array $lg): string {
+    return !empty($ctx['mhp_all']) ? '/video_team_logo.php?' . http_build_query(['team' => $key, 'v' => $lg['v']])
+                                   : social_url($ctx, '/portal/video_team_logo.php', ['team' => $key, 'v' => $lg['v']]);
+}
+
+// ── A team's logo on the opening card, the admin's builder (2026-12-14) ──────
+//
+// Nikki, 2026-12-14: "on the post and story covers and closing card we need
+// the ability to include an agent logo and headshot as with videos". The
+// agents' side has the person's own logo (inc/own_logo.php); the admin's has
+// the teams' logos, uploaded on the Video page (video_team_logo()). The fields
+// are own_logo's, plus own_logo_team, and the renderers are given the same
+// shape, so nothing that draws is changed. A dark logo is shown in white, as
+// said when it was uploaded.
+
+/** The teams with a logo on file: [key => ['name', 'lg']]. */
+function mhp_logo_teams(mysqli $conn, array $ctx): array {
+    $out = [];
+    foreach (mhp_lists($conn, $ctx)['teams'] as $t) if ($lg = video_team_logo((string)$t['key'])) $out[(string)$t['key']] = ['name' => (string)$t['name'], 'lg' => $lg];
+    return $out;
+}
+
+function mhp_team_logo_from_request(mysqli $conn, array $ctx, array $in, string $default_place = 'tl'): ?array {
+    if (empty($in['own_logo'])) return null;
+    $teams = mhp_logo_teams($conn, $ctx);
+    $key = (string)($in['own_logo_team'] ?? '');
+    if (!isset($teams[$key])) return null;
+    $lg = $teams[$key]['lg'];
+    $place = (string)($in['own_logo_place'] ?? '');
+    return [
+        'url' => mhp_team_logo_url($ctx, $key, $lg), 'file' => $lg['file'], 'white' => !empty($lg['dark']),
+        'place' => isset(ownlogo_places()[$place]) ? $place : $default_place,
+        'size'  => max(OWNLOGO_SIZE_MIN, min(OWNLOGO_SIZE_MAX, (int)($in['own_logo_size'] ?? 100))),
+        'dx'    => max(-300, min(300, (int)($in['own_logo_dx'] ?? 0))),
+        'dy'    => max(-300, min(300, (int)($in['own_logo_dy'] ?? 0))),
+    ];
+}
+
+/** The builder's Add a team logo rows, or '' when no team has a logo on file. */
+function mhp_team_logo_controls(mysqli $conn, array $ctx, string $default_place = 'tl'): string {
+    $e = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
+    $teams = mhp_logo_teams($conn, $ctx);
+    if (!$teams) return '';
+    $h  = '<div class="ol-box" id="tlBox">';
+    $h .= '<div class="sp-look"><label class="sp-check"><input type="checkbox" name="own_logo" value="1"> Add a team logo</label></div>';
+    $h .= '<div class="sp-look tl-on"><span class="sp-look-l">Team</span><label class="sp-field sp-inline"><select name="own_logo_team" aria-label="Which team">';
+    foreach ($teams as $k => $t) $h .= '<option value="' . $e($k) . '">' . $e($t['name']) . '</option>';
+    $h .= '</select></label></div>';
+    $h .= '<div class="sp-look tl-on"><span class="sp-look-l">Position</span>';
+    foreach (ownlogo_places() as $k => $t) $h .= '<label class="sp-pillopt"><input type="radio" name="own_logo_place" value="' . $e($k) . '"' . ($k === $default_place ? ' checked' : '') . '><span>' . $e($t) . '</span></label>';
+    $h .= '</div>';
+    $h .= '<div class="sp-look tl-on"><label class="sp-range">Size <input type="range" name="own_logo_size" min="' . OWNLOGO_SIZE_MIN . '" max="' . OWNLOGO_SIZE_MAX . '" step="5" value="100"><output>100%</output></label></div>';
+    $h .= '<div class="sp-look tl-on"><label class="sp-range">Nudge across <input type="range" name="own_logo_dx" min="-300" max="300" step="5" value="0"><output>0</output></label>'
+        . '<label class="sp-range">Nudge down <input type="range" name="own_logo_dy" min="-300" max="300" step="5" value="0"><output>0</output></label></div>';
+    $h .= '</div>';
+    $h .= <<<'JS'
+<script>
+(function () {
+  const box = document.getElementById('tlBox'); if (!box) return;
+  function sync() {
+    const on = box.querySelector('[name="own_logo"]').checked;
+    box.querySelectorAll('.tl-on').forEach(x => x.hidden = !on);
+    box.querySelectorAll('.sp-range input').forEach(r => { r.parentElement.querySelector('output').textContent = r.value + (r.name === 'own_logo_size' ? '%' : ''); });
+  }
+  const prev = window.mhFaceSync; window.mhFaceSync = () => { if (prev) prev(); sync(); };   // a saved piece put back into the form calls it
+  box.addEventListener('input', sync); box.addEventListener('change', sync);
+  sync();
+})();
+</script>
+JS;
+    return $h;
 }
 
 // ── The opening card's headshot ──────────────────────────────────────────────

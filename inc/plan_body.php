@@ -61,6 +61,10 @@ $themes = plan_themes($pk); $labels = plan_labels(); $styles = social_line_style
 $line_names = ['Text 1', 'Text 2', 'Text 3', 'Text 4'];   // the Broker Feature draws none (2026-11-05 evening)
 $pk_portal = plan_portal();   // the agents' side (property only)
 $pk_cards = $pk_portal && function_exists('ownlogo_controls') && function_exists('mhp_face_controls');   // the Opening Card and Closing Card sections (2026-12-07)
+// The admin's property builder has them too (Nikki, 2026-12-14: "as with videos"): any broker's headshot, a team's logo,
+// and Presented by on the closing card, from the whole roster. The listing's own brokers are picked to start with.
+$pk_cards_admin = !$pk_portal && $pk === 'property' && function_exists('mhp_team_logo_controls');
+if ($pk_cards_admin) { require_once __DIR__ . '/video.php'; $pk_mctx = plan_mhp_ctx($ctx); $pk_roster = plan_agents($conn); }
 // A General post (portal/general.php, 2026-12-03): the property builder with no listing (plan_general_listing()). The words
 // lower left as the agents' General Social opened, the logo on, no badge, four texts, no open house and no caption.
 $pk_general = $pk_portal && !empty($pk_general);
@@ -115,7 +119,7 @@ if ($pk_portal) $default_badge = $default_layout === 'center' ? 'center' : 'bott
             foreach (plan_listing_groups($pk_listings) as $gname => $group): ?>
             <optgroup label="<?= $e($gname) ?>">
               <?php foreach ($group as $l): $sel = $want !== '' ? $l['id'] === $want : $first; $first = false; ?>
-              <option value="<?= $e($l['id']) ?>" data-group="<?= $e($gname) ?>"<?= $sel ? ' selected' : '' ?>><?= $e(implode('  ·  ', array_filter([($l['address'] !== '' ? $l['address'] : 'Address withheld') . ', ' . $l['city'], $l['price_text'], social_status_words((string)$l['status']), $l['agent']]))) ?></option>
+              <option value="<?= $e($l['id']) ?>" data-group="<?= $e($gname) ?>"<?php if ($pk_cards_admin) { [$p1, $p2] = video_listing_presenters($l, $pk_roster); echo ' data-by="' . $e($p1) . '" data-by2="' . $e($p2) . '"'; } ?><?= $sel ? ' selected' : '' ?>><?= $e(implode('  ·  ', array_filter([($l['address'] !== '' ? $l['address'] : 'Address withheld') . ', ' . $l['city'], $l['price_text'], social_status_words((string)$l['status']), $l['agent']]))) ?></option>
               <?php endforeach; ?>
             </optgroup>
             <?php endforeach; ?>
@@ -125,7 +129,7 @@ if ($pk_portal) $default_badge = $default_layout === 'center' ? 'center' : 'bott
         <input type="hidden" name="variant" value="<?= $e(isset(plan_property_variants()[$pv]) ? $pv : 'featured') ?>">
         <div class="sp-set">
           <label class="sp-check"><input type="checkbox" name="set" value="1"<?= $default_size === 'story' ? ' checked' : '' ?>> Make a set (several photos as one story or carousel)</label>
-          <?php if (!$pk_cards): /* the agents' side has the Closing Card section below */ ?>
+          <?php if (!$pk_cards && !$pk_cards_admin): /* the Closing Card section below has it */ ?>
           <label class="sp-check sp-only-set"><input type="checkbox" name="endcard" value="1"> Add a closing card (the logo, the address, who listed it)</label>
           <?php endif; ?>
           <label class="sp-check"><input type="checkbox" name="openhouse" value="1"> Open house (the date and time above the headline)</label>
@@ -371,6 +375,19 @@ if ($pk_portal) $default_badge = $default_layout === 'center' ? 'center' : 'bott
           <div class="ol-row"><?= ownlogo_controls($ctx, 'spForm', '', 'bc', false, 'end_logo') ?></div>
         </div>
       </section>
+      <?php elseif ($pk_cards_admin): $pk_face = mhp_face_controls($conn, $pk_mctx); $pk_tl = mhp_team_logo_controls($conn, $pk_mctx); $pk_end = mhp_end_controls($conn, $pk_mctx); ?>
+      <?php if ($pk_face !== '' || $pk_tl !== ''): ?>
+      <section class="sp-step sp-cardsec">
+        <h2 class="sp-step-h" id="spOpenH">Headshot and Logo</h2>
+        <?php if ($pk_face !== ''): ?><div class="ol-row"><?= $pk_face ?></div><?php endif; ?>
+        <?php if ($pk_tl !== ''): ?><div class="ol-row"><?= $pk_tl ?></div><?php endif; ?>
+      </section>
+      <?php endif; ?>
+      <section class="sp-step sp-cardsec sp-only-set" hidden>
+        <h2 class="sp-step-h">Closing Card</h2>
+        <label class="sp-check"><input type="checkbox" name="endcard" value="1"> Add a closing card (the logo, the address, who listed it)</label>
+        <?php if ($pk_end !== ''): ?><div class="sp-only-end" hidden><div class="ol-row"><?= $pk_end ?></div></div><?php endif; ?>
+      </section>
       <?php endif; ?>
 
       <section class="sp-step">
@@ -534,7 +551,17 @@ if ($pk_portal) $default_badge = $default_layout === 'center' ? 'center' : 'bott
   const effLogo = (id, i) => { const c = frameLogos[id] || 'auto'; if (c !== 'auto') return c; return i >= 2 ? 'mark' : 'none'; };
   let allTiles = [];        // the photos the picker holds
 
-  // ── The story set (property, story size) ──
+  // The admin's builder (2026-12-14): the listing's own brokers or team start as the closing card's Presented by, and its
+  // first broker as the opening card's headshot (data-by / data-by2 on the listing's option; absent on the agents' side).
+  function pickPresenters() {
+    const o = f('listing') && f('listing').selectedOptions && f('listing').selectedOptions[0];
+    if (!o || o.dataset.by === undefined) return;
+    const put = (n, v) => { const el = f(n); if (el && [...el.options].some(x => x.value === v)) el.value = v; };
+    put('by', o.dataset.by || '0'); put('by2', o.dataset.by2 || '0');
+    const who = [o.dataset.by, o.dataset.by2].find(v => /^[1-9]\d*$/.test(v || ''));
+    if (who) put('face_who', who);
+  }
+
   const setOn = () => KIND === 'property' && f('set') && f('set').checked;   // any size since 2026-11-02 (a post or square set is a carousel)
   function syncSet() {
     form.querySelectorAll('.sp-only-set').forEach(el => el.hidden = !setOn());
@@ -1024,7 +1051,7 @@ if ($pk_portal) $default_badge = $default_layout === 'center' ? 'center' : 'bott
   form.addEventListener('input', e => {
     const n = e.target.name;
     if (n === 'caption') return;   // the caption is not drawn: no new preview
-    if (n === 'listing') capFill(true);
+    if (n === 'listing') { capFill(true); pickPresenters(); }
     if (n === 'listing' || n === 'agent' || n === 'loc') {
       if (n === 'agent') { const o = e.target.selectedOptions[0]; f('market').value = o ? o.dataset.market : ''; syncLayout(); }
       if (n === 'loc') fillTeam(true);
@@ -1101,6 +1128,7 @@ if ($pk_portal) $default_badge = $default_layout === 'center' ? 'center' : 'bott
   new ResizeObserver(scale).observe(stage); scale();
   if (KIND === 'broker') { const o = f('agent').selectedOptions[0]; f('market').value = o ? o.dataset.market : ''; }
   const restored = restoreSaved();
+  if (!restored || !('by' in SAVED)) pickPresenters();   // a piece saved before 2026-12-14 has none: the listing's own
   if (window.mhOwnLogoSync) window.mhOwnLogoSync();   // the Your logo rows follow a saved design's tick
   if (window.mhFaceSync) window.mhFaceSync();
   if (!restored) { fillTaglines(); fillTeam(true); }

@@ -4710,6 +4710,21 @@ licensed track cannot be baked in; it is added in Instagram.
   the same rules, the same 30 a day for an agent, counted together with
   their videos; only photos with no text are filled. A video opened as a
   post (`video_property_form()`) brings each photo's text with it.
+- **Headshot, team logo and Presented by on the admin's Property Post + Set**
+  (2026-12-14, Nikki: "on the post and story covers and closing card we need
+  the ability to include an agent logo and headshot as with videos"). The
+  agents' builder had its Opening Card and Closing Card sections since
+  2026-12-07; the admin's (`template_property.php`) has them too
+  (`$pk_cards_admin` in inc/plan_body.php): any broker's headshot and a
+  team's logo on the post or a set's cover, and Presented by (one or two,
+  a broker or a team) on the closing card. `plan_mhp_ctx()` (inc/plan.php)
+  hands inc/presenters.php `mhp_all`, which opens the whole roster and
+  every team, as the admin's Video page does. The team logo is the one
+  uploaded on the Video page (`mhp_team_logo_controls()` /
+  `mhp_team_logo_from_request()`, the fields `own_logo…` plus
+  `own_logo_team`), shown in white when it was uploaded as dark. A
+  listing's own brokers or team are picked to start with (`data-by` /
+  `data-by2` on the listing's option, `pickPresenters()`).
 - **Opening Card and Closing Card, a section each** (Nikki, 2026-12-07:
   "The opening/closing card setup is way too confusing right now. Have
   each as an option on its own card. Each should have a tick to include.
