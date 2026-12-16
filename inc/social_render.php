@@ -595,13 +595,21 @@ CSS;
     $cornerTop = 64 + ($full ? $top : 0); $low = ['tl' => 0, 'tr' => 0];
     $lh = ($logoKind === 'mark' ? 118 : 152);
     if ($full && $logo === 'top' && $topLogo !== '') $low['tr'] = $cornerTop + (int)round($lh * $opt['scale']);
-    if ($pill !== '') {
+    if ($pill !== '' && $badge !== 'bottom') {
         $pk_c = $badge === 'right' ? 'tr' : 'tl';
         $pillTop = ($full && $badge === 'right' && $logo === 'top') ? $cornerTop + (int)round($lh * $opt['scale']) + 28 : $cornerTop;
         $low[$pk_c] = max($low[$pk_c], $pillTop + 67);   // the badge: 27px text, 21 + 19 padding
     }
     if ($whenTop !== '') { $wc = $logo === 'top' ? 'tl' : 'tr'; $low[$wc] = max($low[$wc], 64 + $top + 92 + 46 * (1 + substr_count($whenTop, '<br'))); }
-    $corner = '<!--mh-corner tl=' . ($low['tl'] ? $low['tl'] + 28 - (64 + $top) : 0) . ' tr=' . ($low['tr'] ? $low['tr'] + 28 - (64 + $top) : 0) . '-->';
+    // The lower left corner (2026-12-16, Nikki: "If I choose headshot and have the text lower left they overlap"): with
+    // the text there (flow=1) the picture goes above the text, in the text's own block; on the centered layout bl says how
+    // far up the corner is taken by a Lower left Mont Haus logo and a Lower left badge.
+    $flow = ($full && $layout !== 'center') ? 1 : 0;
+    $up = 0;
+    if ($full && $logoLL && $topLogo !== '') $up = (int)round($lh * $opt['scale']);
+    if ($pill !== '' && $badge === 'bottom') $up = ($logoLL ? $lh + 28 : 0) + 67;
+    $corner = '<!--mh-corner tl=' . ($low['tl'] ? $low['tl'] + 28 - (64 + $top) : 0) . ' tr=' . ($low['tr'] ? $low['tr'] + 28 - (64 + $top) : 0)
+            . ' bl=' . ($up ? $up + 28 : 0) . ' flow=' . $flow . '-->';
 
     return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex">'
          . '<title>' . $e($headline !== '' ? $headline : 'Post') . '</title><style>' . $css . '</style></head><body>'

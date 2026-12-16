@@ -955,11 +955,20 @@ function plan_render_frame(array $frame, ?string $base = null, bool $export = fa
     // An upper corner that already holds the badge or the Mont Haus logo (social_render()'s mh-corner comment): the
     // picture starts under it, never over it (Nikki, 2026-12-14: "stack rather than overlay each other"). Its own
     // nudge still moves it from there.
-    if (preg_match('/<!--mh-corner tl=(\d+) tr=(\d+)-->/', $html, $m)) {
-        foreach (['face', 'own_logo'] as $k) {
+    if (preg_match('/<!--mh-corner tl=(\d+) tr=(\d+) bl=(\d+) flow=([01])-->/', $html, $m)) {
+        $inflow = [];
+        foreach (['face' => 220, 'own_logo' => 130] as $k => $unit) {
+            if (empty($frame['post'][$k])) continue;
             $pl = (string)($frame['post'][$k]['place'] ?? '');
-            $down = $pl === 'tl' ? (int)$m[1] : ($pl === 'tr' ? (int)$m[2] : 0);
-            if ($down > 0) $frame['post'][$k]['dy'] = (int)($frame['post'][$k]['dy'] ?? 0) + $down;
+            // Lower left, where the text is (2026-12-16): the picture goes above the text, in the text's own block, so it
+            // clears a headline of any length; beside each other when the headshot and the logo are both there.
+            if ($pl === 'bl' && $m[4] === '1') { $inflow[] = [$frame['post'][$k], $unit]; unset($frame['post'][$k]); continue; }
+            $down = $pl === 'tl' ? (int)$m[1] : ($pl === 'tr' ? (int)$m[2] : ($pl === 'bl' ? -(int)$m[3] : 0));
+            if ($down !== 0) $frame['post'][$k]['dy'] = (int)($frame['post'][$k]['dy'] ?? 0) + $down;
+        }
+        if ($inflow && ($at = strpos($html, '<div class="body">')) !== false) {
+            $at += strlen('<div class="body">');
+            $html = substr($html, 0, $at) . ownlogo_flow_html($inflow, $export) . substr($html, $at);
         }
     }
     // The headshot and the logo in the same place share it, side by side (2026-12-07), never one over the other.

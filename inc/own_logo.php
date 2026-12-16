@@ -181,6 +181,27 @@ function ownlogo_row_html(array $items, bool $export, float $edge = 64, float $t
     return $out . '</div>';
 }
 
+/**
+ * Pictures as a row in a card's own text block, above the text (2026-12-16: a headshot or logo placed lower left where
+ * the text is lower left stacks on the text, never over it). $items as ownlogo_row_html()'s; each keeps its size and nudge.
+ */
+function ownlogo_flow_html(array $items, bool $export, float $gap = 32, float $below = 30): string {
+    $n = fn(float $v) => rtrim(rtrim(number_format($v, 3, '.', ''), '0'), '.') . 'px';
+    $out = '';
+    foreach ($items as [$ol, $unit]) {
+        $src = ($export && !empty($ol['file'])) ? 'file://' . $ol['file'] : (string)($ol['url'] ?? '');
+        if ($src === '') continue;
+        $h = $unit * $ol['size'] / 100;
+        $dx = (int)($ol['dx'] ?? 0); $dy = (int)($ol['dy'] ?? 0);
+        $style = 'display:block;height:' . $n($h) . ';'
+               . (!empty($ol['square']) ? 'width:' . $n($h) . ';flex:none;object-fit:cover;' : 'width:auto;max-width:' . $n($h * 3.2) . ';min-width:0;flex:0 1 auto;object-fit:contain;')
+               . (($dx || $dy) ? "transform:translate({$dx}px,{$dy}px);" : '')
+               . (!empty($ol['white']) ? 'filter:brightness(0) invert(1);' : '');
+        $out .= '<img class="ownlogo" alt="" src="' . htmlspecialchars($src, ENT_QUOTES, 'UTF-8') . '" style="' . $style . '">';
+    }
+    return $out === '' ? '' : '<div class="ownflow" style="display:flex;align-items:flex-end;justify-content:flex-start;gap:' . $n($gap) . ';margin:0 0 ' . $n($below) . '">' . $out . '</div>';
+}
+
 /** The picture as one item of a printed page's footer row (a flex row): $pt is its height at 100 %, in points. */
 function ownlogo_print_html(?array $ol, bool $export, float $pt = 40): string {
     if (!$ol) return '';

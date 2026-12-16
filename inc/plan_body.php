@@ -560,6 +560,7 @@ if ($pk_portal) $default_badge = $default_layout === 'center' ? 'center' : 'bott
     put('by', o.dataset.by || '0'); put('by2', o.dataset.by2 || '0');
     const who = [o.dataset.by, o.dataset.by2].find(v => /^[1-9]\d*$/.test(v || ''));
     if (who) put('face_who', who);
+    if (window.mhByFill) window.mhByFill();   // their names and phones into the closing card's boxes
   }
 
   const setOn = () => KIND === 'property' && f('set') && f('set').checked;   // any size since 2026-11-02 (a post or square set is a carousel)
@@ -1130,6 +1131,7 @@ if ($pk_portal) $default_badge = $default_layout === 'center' ? 'center' : 'bott
   const restored = restoreSaved();
   if (!restored || !('by' in SAVED)) pickPresenters();   // a piece saved before 2026-12-14 has none: the listing's own
   if (window.mhOwnLogoSync) window.mhOwnLogoSync();   // the Your logo rows follow a saved design's tick
+  if (restored && ('by' in SAVED) && !('by_name' in SAVED) && window.mhByFill) window.mhByFill();   // saved before the Name and Phone boxes (2026-12-16): the roster's
   if (window.mhFaceSync) window.mhFaceSync();
   if (!restored) { fillTaglines(); fillTeam(true); }
   syncLayout(); syncTextSizes(); syncOH();

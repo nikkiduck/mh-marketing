@@ -4752,6 +4752,21 @@ licensed track cannot be baked in; it is added in Instagram.
   person's own logo, a team's logo or a headshot placed in that corner
   under them; its own nudge still moves it from there. The badge under an
   upper right Mont Haus logo follows the logo's drawn size (Logo size).
+  **Lower left** (2026-12-16, "If I choose headshot and have the text
+  lower left they overlap"): the comment also carries `bl=N flow=0|1`.
+  With the text lower left (`flow=1`) the picture is put inside the text's
+  own block, above the text (`ownlogo_flow_html()` in inc/own_logo.php),
+  so it clears a headline of any length; on the centered layout it starts
+  above a Lower left Mont Haus logo or badge (`bl`).
+- **Name, Phone, contact text and Website on a set's closing card** (Nikki,
+  2026-12-16: "add the agent's name and info here, just like the Video
+  template"). Under the closing card's Presented by, admin and agent
+  (`mhp_end_controls()`): Name and Phone for each of the two (`by_name`,
+  `by_phone`, `by2_name`, `by2_phone`), filled from the pick and free to
+  type over, More contact text (`by_extra`) and Website (`by_site`,
+  monthaus.com to start). The pick gives the picture, the boxes the text
+  (`mhp_end_from_request()`); a design saved before the boxes keeps the
+  roster's name and phone.
 - **Opening Card and Closing Card, a section each** (Nikki, 2026-12-07:
   "The opening/closing card setup is way too confusing right now. Have
   each as an option on its own card. Each should have a tick to include.

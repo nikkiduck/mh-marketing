@@ -60,14 +60,17 @@ function mhp_options(mysqli $conn, array $ctx, string $picked = '0', bool $teams
     $e = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
     $L = mhp_lists($conn, $ctx);
     $sel = fn(string $v) => $v === $picked ? ' selected' : '';
-    $h = '<option value="0"' . $sel('0') . '>None</option>';
+    // data-name / data-phone: what the closing card's Name and Phone boxes start with (2026-12-16), as on the Video page:
+    // a team with a logo on file needs no name.
+    $phones = $L['agents'] ? ads_agent_phones($conn) : [];
+    $h = '<option value="0" data-name="" data-phone=""' . $sel('0') . '>None</option>';
     $withTeams = $teams && $L['teams'];
     if ($withTeams) {
         $h .= '<optgroup label="Teams">';
-        foreach ($L['teams'] as $t) $h .= '<option value="t:' . $e($t['key']) . '"' . $sel('t:' . $t['key']) . '>' . $e($t['name']) . '</option>';
+        foreach ($L['teams'] as $t) $h .= '<option value="t:' . $e($t['key']) . '" data-name="' . $e(video_team_logo((string)$t['key']) ? '' : $t['name']) . '" data-phone=""' . $sel('t:' . $t['key']) . '>' . $e($t['name']) . '</option>';
         $h .= '</optgroup><optgroup label="Brokers">';
     }
-    foreach ($L['agents'] as $a) $h .= '<option value="' . (int)$a['id'] . '"' . $sel((string)(int)$a['id']) . '>' . $e($a['name']) . '</option>';
+    foreach ($L['agents'] as $a) $h .= '<option value="' . (int)$a['id'] . '" data-name="' . $e($a['name']) . '" data-phone="' . $e($phones[$a['id']] ?? '') . '"' . $sel((string)(int)$a['id']) . '>' . $e($a['name']) . '</option>';
     return $h . ($withTeams ? '</optgroup>' : '');
 }
 
@@ -235,11 +238,18 @@ function mhp_end_from_request(mysqli $conn, array $ctx, array $in): array {
     if (empty($in['by_on'])) return [];   // the closing card's own Add a headshot tick (2026-12-07)
     $pic = true;
     $out = [];
+    $one = fn(string $k, int $max) => mb_substr(trim((string)preg_replace('/\s+/', ' ', (string)(is_scalar($in[$k] ?? '') ? ($in[$k] ?? '') : ''))), 0, $max);
     foreach (['by', 'by2'] as $n) {
         $v = (string)($in[$n] ?? '0');
         if ($v === '0' || $v === '') continue;
-        if ($p = mhp_pick($conn, $ctx, $v, $pic)) $out[] = $p;
+        if (!($p = mhp_pick($conn, $ctx, $v, $pic))) continue;
+        // The Name and Phone boxes (Nikki, 2026-12-16: "add the agent's name and info here, just like the Video
+        // template"): the pick gives the picture, the boxes the text. A design saved before the boxes keeps the roster's.
+        if (array_key_exists("{$n}_name", $in)) { $p['name'] = $one("{$n}_name", 50); $p['phone'] = $one("{$n}_phone", 40); }
+        if ($p['name'] !== '' || $p['phone'] !== '' || $p['headshot_url'] !== '') $out[] = $p;
     }
+    // More contact text and the website, under them: carried on the first.
+    if ($out) { $out[0]['extra'] = $one('by_extra', 50); $out[0]['site'] = $one('by_site', 40); }
     return $out;
 }
 
@@ -250,13 +260,22 @@ function mhp_end_controls(mysqli $conn, array $ctx): string {
     $self = $L['self'] ? (string)$L['self'] : '0';
     return '<div class="ol-box mhp-end" id="mhpEnd">'
          . '<div class="sp-look"><label class="sp-check"><input type="checkbox" name="by_on" value="1"> Add a headshot</label></div>'
-         . '<div class="sp-two by-on" hidden><label class="sp-field">Presented by <select name="by">' . mhp_options($conn, $ctx, $self) . '</select></label>'
-         . '<label class="sp-field">Add a second (optional) <select name="by2">' . mhp_options($conn, $ctx, '0') . '</select></label></div>'
-         . '</div>'
+         . '<div class="by-on" hidden>'
+         . '<label class="sp-field">Presented by <select name="by">' . mhp_options($conn, $ctx, $self) . '</select></label>'
+         . '<div class="sp-two" style="margin-top:12px"><label class="sp-field">Name <input name="by_name" maxlength="50"></label><label class="sp-field">Phone <input name="by_phone" maxlength="40"></label></div>'
+         . '<label class="sp-field" style="margin-top:12px">Add a second broker or team (optional) <select name="by2">' . mhp_options($conn, $ctx, '0') . '</select></label>'
+         . '<div class="sp-two by2-on" style="margin-top:12px" hidden><label class="sp-field">Name <input name="by2_name" maxlength="50"></label><label class="sp-field">Phone <input name="by2_phone" maxlength="40"></label></div>'
+         . '<div class="sp-two" style="margin-top:12px"><label class="sp-field">More contact text (optional) <input name="by_extra" maxlength="50" placeholder="An email or an Instagram name"></label>'
+         . '<label class="sp-field">Website <input name="by_site" maxlength="40" value="monthaus.com"></label></div>'
+         . '</div></div>'
          . '<script>(function () { const box = document.getElementById("mhpEnd"); if (!box) return;'
-         . ' const sync = () => { box.querySelector(".by-on").hidden = !box.querySelector("[name=by_on]").checked; };'
+         . ' const q = n => box.querySelector("[name=" + n + "]");'
+         . ' const fill = n => { const d = (q(n).selectedOptions[0] || { dataset: {} }).dataset; q(n + "_name").value = d.name || ""; q(n + "_phone").value = d.phone || ""; };'   // the pick fills its Name and Phone; both stay editable
+         . ' const sync = () => { box.querySelector(".by-on").hidden = !q("by_on").checked; box.querySelector(".by2-on").hidden = q("by2").value === "0"; };'
          . ' const prev = window.mhFaceSync; window.mhFaceSync = () => { if (prev) prev(); sync(); };'
-         . ' box.addEventListener("input", sync); box.addEventListener("change", sync); sync(); })();</script>';
+         . ' window.mhByFill = () => { fill("by"); fill("by2"); sync(); };'   // the builder calls it when it picks the presenters itself
+         . ' box.addEventListener("change", e => { if (e.target.name === "by" || e.target.name === "by2") fill(e.target.name); });'
+         . ' box.addEventListener("input", sync); box.addEventListener("change", sync); fill("by"); fill("by2"); sync(); })();</script>';
 }
 
 /**
@@ -278,12 +297,15 @@ function mhp_end_html(array $list, bool $export, bool $dark, string $accent = ''
          . '.by img.tlogo{display:block;max-width:' . ($two ? 340 : 460) . "px;max-height:{$s}px;width:auto;height:auto;margin-bottom:18px}"
          . '.by img.tlogo.inv{filter:grayscale(1) invert(1) contrast(1.15);mix-blend-mode:screen}'
          . ".by b{font-family:'Cormorant Garamond',serif;font-weight:500;font-size:" . ($two ? 40 : 48) . 'px;line-height:1.15}'
-         . '.by span{font-size:' . ($two ? 24 : 27) . 'px;letter-spacing:.08em;margin-top:6px;font-variant-numeric:lining-nums}';
+         . '.by span{font-size:' . ($two ? 24 : 27) . 'px;letter-spacing:.08em;margin-top:6px;font-variant-numeric:lining-nums}'
+         . '.by .more{display:flex;flex-direction:column;align-items:center;margin-top:20px;font-size:25px;letter-spacing:.08em;line-height:1.5;font-variant-numeric:lining-nums}';
+    $more = '';
+    foreach (['extra', 'site'] as $k) if (trim((string)($list[0][$k] ?? '')) !== '') $more .= '<i style="font-style:normal">' . $e(trim((string)$list[0][$k])) . '</i>';
     $h = '';
     foreach ($list as $a) {
         $src = ($export && !empty($a['headshot_file'])) ? 'file://' . $a['headshot_file'] : (string)$a['headshot_url'];
         $pic = $src === '' ? '' : (!empty($a['logo']) ? '<img class="tlogo' . ((!empty($a['dark']) && $dark) ? ' inv' : '') . '" src="' . $e($src) . '" alt="">' : '<img class="shot" src="' . $e($src) . '" alt="">');
         $h .= '<div class="who">' . $pic . (trim($a['name']) !== '' ? '<b>' . $e($a['name']) . '</b>' : '') . (trim($a['phone']) !== '' ? '<span>' . $e($a['phone']) . '</span>' : '') . '</div>';
     }
-    return '<style>' . $css . '</style><div class="by"><small>Presented by</small><div class="pair">' . $h . '</div></div>';
+    return '<style>' . $css . '</style><div class="by"><small>Presented by</small><div class="pair">' . $h . '</div>' . ($more !== '' ? '<div class="more">' . $more . '</div>' : '') . '</div>';
 }
