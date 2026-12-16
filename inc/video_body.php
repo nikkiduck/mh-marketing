@@ -280,6 +280,7 @@ $vd_kind0 = in_array($vd_kind ?? '', ['mine', 'clip'], true) ? $vd_kind : ($vd_l
   const f = n => form.querySelector('[name="' + n + '"]');
   const val = n => (form.querySelector('[name="' + n + '"]:checked') || f(n) || {}).value || '';
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const MOVES = <?= json_encode(array_map(null, array_keys(video_moves()), array_values(video_moves()))) ?>;   // a photo's own movement: [key, text]
   const RENDER = <?= json_encode($render_url) ?>, EXPORT = <?= json_encode($export_url) ?>, CLIP = <?= json_encode($clip_url) ?>, LOGO = <?= json_encode($logo_url) ?>, PHOTOS = <?= json_encode($photos_url) ?>, UPLOAD = <?= json_encode($upload_url) ?>, DELETE_URL = <?= json_encode($delete_url) ?>, SUGGEST = <?= json_encode($suggest_url) ?>, CAPTION = <?= json_encode($caption_url ?? '') ?>;
   const PORTAL = <?= $vd_portal ? 'true' : 'false' ?>, LISTING_LABEL = <?= json_encode($vd_listing_label) ?>;
   // An endpoint's address with more put on its query (an agent's may already carry ?preview=).
@@ -292,7 +293,7 @@ $vd_kind0 = in_array($vd_kind ?? '', ['mine', 'clip'], true) ? $vd_kind : ($vd_l
   const photosEl = document.getElementById('vdPhotos'), picked = document.getElementById('vdPicked');
   const msg = document.getElementById('vdMsg'), bar = document.getElementById('vdBar'), make = document.getElementById('vdMake'), dl = document.getElementById('vdDownload');
   const listing = document.getElementById('vdListing'), clipSel = document.getElementById('vdClip'), upMsg = document.getElementById('vdUpMsg');
-  let order = [], caps = {}, zooms = {}, focus = {}, logoSet = {}, agentTouched = false, byTouched = false, by2Touched = false, addrTouched = false, endTouched = false, busy = false;
+  let order = [], caps = {}, zooms = {}, moves = {}, focus = {}, logoSet = {}, agentTouched = false, byTouched = false, by2Touched = false, addrTouched = false, endTouched = false, busy = false;
   // Three sources (Nikki, 2026-11-26): a listing's photos, My Photos (uploads and the stock library, no listing needed), a video clip.
   const isClip = () => val('kind') === 'clip', isMine = () => val('kind') === 'mine', isListing = () => !isClip() && !isMine();
   let gridFor = null;   // what the photo grid shows: 'mine', or 'l:' + a listing's id
@@ -348,11 +349,11 @@ $vd_kind0 = in_array($vd_kind ?? '', ['mine', 'clip'], true) ? $vd_kind : ($vd_l
   }
 
   // ── Photos: click to add in play order, click again to remove ──
-  // photos[], captions[], zooms[], focus_x[], focus_y[] and logos[] go to the server side by side, in play order.
+  // photos[], captions[], zooms[], focus_x[], focus_y[], logos[] and moves[] go to the server side by side, in play order.
   // The logo shows on a photo when its "Logo?" is ticked: the cover starts ticked, the rest do not.
   const logoOn = id => id in logoSet ? logoSet[id] : order.indexOf(id) === 0;
   function pick() {
-    picked.innerHTML = order.map(id => '<input type="hidden" name="photos[]" value="' + esc(id) + '"><input type="hidden" name="captions[]" value="' + esc(caps[id] || '') + '"><input type="hidden" name="zooms[]" value="' + (zooms[id] || 100) + '"><input type="hidden" name="focus_x[]" value="' + (focus[id] || [50, 50])[0] + '"><input type="hidden" name="focus_y[]" value="' + (focus[id] || [50, 50])[1] + '"><input type="hidden" name="logos[]" value="' + (logoOn(id) ? 1 : 0) + '">').join('');
+    picked.innerHTML = order.map(id => '<input type="hidden" name="photos[]" value="' + esc(id) + '"><input type="hidden" name="captions[]" value="' + esc(caps[id] || '') + '"><input type="hidden" name="zooms[]" value="' + (zooms[id] || 100) + '"><input type="hidden" name="focus_x[]" value="' + (focus[id] || [50, 50])[0] + '"><input type="hidden" name="focus_y[]" value="' + (focus[id] || [50, 50])[1] + '"><input type="hidden" name="logos[]" value="' + (logoOn(id) ? 1 : 0) + '"><input type="hidden" name="moves[]" value="' + esc(moves[id] || '') + '">').join('');
   }
   function paint() {
     photosEl.querySelectorAll('.sp-photo').forEach(el => {
@@ -371,6 +372,7 @@ $vd_kind0 = in_array($vd_kind ?? '', ['mine', 'clip'], true) ? $vd_kind : ($vd_l
       const t = photosEl.querySelector('.sp-photo[data-id="' + CSS.escape(id) + '"] img'), z = zooms[id] || 100;
       return '<div class="vd-cap" data-row="' + esc(id) + '">' + (order.length > 1 ? '<button type="button" class="vd-grip" title="Drag to change the order" aria-label="Drag to change the order">⋮⋮</button>' : '<span></span>') + '<span class="vd-cap-p" data-move="' + esc(id) + '" title="Drag to move this photo in the frame. Double-click to center it."><img src="' + esc(t ? t.src : '') + '" alt="" draggable="false"><b>' + (i === 0 ? 'COVER' : i + 1) + '</b></span><div class="vd-cap-b">'
         + '<div class="vd-row"><label class="vd-zoom">Zoom <input type="range" min="100" max="200" step="5" value="' + z + '" data-zoom="' + esc(id) + '"><output>' + z + '%</output></label><label class="vd-logo"><input type="checkbox" data-logo="' + esc(id) + '"' + (logoOn(id) ? ' checked' : '') + '> Logo?</label></div>'
+        + '<label class="vd-zoom">Movement <select data-mv="' + esc(id) + '" aria-label="Movement of ' + (i === 0 ? 'the cover photo' : 'photo ' + (i + 1)) + '">' + MOVES.map(([k, t]) => '<option value="' + k + '"' + ((moves[id] || '') === k ? ' selected' : '') + '>' + esc(t) + '</option>').join('') + '</select></label>'
         + (i > 0 ? '<textarea rows="2" maxlength="140" data-id="' + esc(id) + '" placeholder="Text for photo ' + (i + 1) + '">' + esc(caps[id] || '') + '</textarea>' : '')
         + '</div></div>';
     }).join('');
@@ -493,6 +495,8 @@ $vd_kind0 = in_array($vd_kind ?? '', ['mine', 'clip'], true) ? $vd_kind : ($vd_l
     const d = e.target.dataset;
     if (d.logo) { logoSet[d.logo] = e.target.checked; startAt = order.indexOf(d.logo); update(); }
     if (d.zoom) zoomLive(d.zoom, false);
+    // A photo's own movement (video_moves()): the preview starts again on that photo.
+    if ('mv' in d) { if (e.target.value) moves[d.mv] = e.target.value; else delete moves[d.mv]; startAt = order.indexOf(d.mv); update(); }
   });
   capsEl.addEventListener('input', e => {
     const d = e.target.dataset;
@@ -506,7 +510,7 @@ $vd_kind0 = in_array($vd_kind ?? '', ['mine', 'clip'], true) ? $vd_kind : ($vd_l
   // stock library, one folding group each, nothing picked to begin with. keep = the picks stay (after an upload or a removal).
   async function loadPhotos(keep) {
     const mine = isMine();
-    if (!keep) { order = []; caps = {}; zooms = {}; focus = {}; endBg = ''; logoSet = {}; suggested = {}; sugSeen = []; }
+    if (!keep) { order = []; caps = {}; zooms = {}; moves = {}; focus = {}; endBg = ''; logoSet = {}; suggested = {}; sugSeen = []; }
     paint();
     gridFor = mine ? 'mine' : 'l:' + listing.value;
     if (!mine && !listing.value) { photosEl.innerHTML = '<div class="sp-wait">Choose a listing to see its photos.</div>'; update(); return; }
@@ -861,7 +865,7 @@ $vd_kind0 = in_array($vd_kind ?? '', ['mine', 'clip'], true) ? $vd_kind : ($vd_l
     const mine = o => Object.fromEntries(order.filter(id => id in o).map(id => [id, o[id]]));
     // thumb and secs are for the card on the first page only: the cover's small picture and the video's length.
     const t = order.length ? photosEl.querySelector('.sp-photo[data-id="' + CSS.escape(order[0]) + '"] img') : null;
-    return { v: 1, fields, order: order.slice(), caps: mine(caps), zooms: mine(zooms), focus: mine(focus), logos: mine(logoSet), endBg, thumb: t ? t.src : '', secs: lastSecs };
+    return { v: 1, fields, order: order.slice(), caps: mine(caps), zooms: mine(zooms), moves: mine(moves), focus: mine(focus), logos: mine(logoSet), endBg, thumb: t ? t.src : '', secs: lastSecs };
   }
   const firstRow = t => String(t || '').split('\n')[0].trim();
   const savedName = () => firstRow(f('end_address').value) || firstRow(f('headline').value) || firstRow(f('line1').value) || 'Video';
@@ -898,7 +902,7 @@ $vd_kind0 = in_array($vd_kind ?? '', ['mine', 'clip'], true) ? $vd_kind : ($vd_l
     });
     const obj = o => (o && typeof o === 'object' && !Array.isArray(o)) ? Object.assign({}, o) : {};
     order = (Array.isArray(d.order) ? d.order : []).map(String).slice(0, MAXP);
-    caps = obj(d.caps); zooms = obj(d.zooms); focus = obj(d.focus); logoSet = obj(d.logos); endBg = String(d.endBg || ''); suggested = {}; sugSeen = [];
+    caps = obj(d.caps); zooms = obj(d.zooms); moves = obj(d.moves); focus = obj(d.focus); logoSet = obj(d.logos); endBg = String(d.endBg || ''); suggested = {}; sugSeen = [];
     if (isListing() && !listing.value) order = [];   // the listing has left the feed: its photos cannot be shown
     agentTouched = byTouched = by2Touched = addrTouched = endTouched = true;   // everything is as it was saved: nothing is filled in again
     document.getElementById('vdEndFields').hidden = !f('end').checked;

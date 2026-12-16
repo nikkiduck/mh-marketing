@@ -28,7 +28,8 @@
  *   photo's own seconds), end_hold (the closing card's), motion mix|zoom|pan,
  *   captions [photo's place => its own text] (video_captions()), logos
  *   [photo's place => bool] (video_logo_runs()), zooms
- *   [photo's place => 1..2] (video_photo_zoom()),
+ *   [photo's place => 1..2] (video_photo_zoom()), moves
+ *   [photo's place => a key of video_moves()] (video_photo_move()),
  *   label, headline (Enter = a new line), lines [3], words_show open|all,
  *   the look (video_look(): logo_kind full|mark|none, mark, badge,
  *   badge_color; video_logo_opts(): logo_scale, logo_dx, logo_dy,
@@ -129,7 +130,11 @@ function video_text_mid(array $v): int {
  * is wide for a 9:16 frame, so "pan the wide ones" was a pan on every photo:
  * Nikki, 2026-11-26). A photo with nothing to pan across always zooms.
  */
-function video_motion(string $mode, int $i, bool $wide): array {
+function video_motion(string $mode, int $i, bool $wide, string $own = ''): array {
+    // A photo's own movement, chosen on its row of the form (video_moves()), comes before the video's.
+    if ($wide && ($own === 'pan_r' || $own === 'pan_l')) return ['type' => 'pan', 'dir' => $own === 'pan_r' ? 1 : -1];
+    if ($own === 'zoom_in')  return ['type' => 'zoom', 'from' => 1.0, 'to' => 1.0 + VIDEO_ZOOM];
+    if ($own === 'zoom_out') return ['type' => 'zoom', 'from' => 1.0 + VIDEO_ZOOM, 'to' => 1.0];
     $pan = $wide && ($mode === 'pan' || ($mode === 'mix' && $i % 2 === 1));
     $turn = $mode === 'mix' ? intdiv($i, 2) : $i;   // in Mix each kind comes every other photo, so its direction turns every other time
     if ($pan) return ['type' => 'pan', 'dir' => $turn % 2 === 0 ? 1 : -1];
@@ -150,6 +155,20 @@ function video_photo_focus(array $v, int $i): array {
     $f = $v['focus'][$i] ?? null;
     $c = fn($n) => max(0.0, min(1.0, round((float)$n, 4)));
     return is_array($f) && count($f) >= 2 ? [$c(array_values($f)[0]), $c(array_values($f)[1])] : [0.5, 0.5];
+}
+
+/**
+ * The movements one photo can be given on its own row (Nikki, 2026-12-16: "a control to choose left-to-right or
+ * right-to-left pan? Ditto zoom far to near or near to far? On every photo?"). '' = Auto: the video's Movement decides,
+ * as before. A pan chosen for a photo with nothing to pan across (not wide for the frame) zooms, as it always has.
+ */
+function video_moves(): array {
+    return ['' => 'Auto', 'pan_r' => 'Pan left to right', 'pan_l' => 'Pan right to left', 'zoom_in' => 'Zoom far to near', 'zoom_out' => 'Zoom near to far'];
+}
+/** A photo's own movement: a key of video_moves(), '' for Auto. */
+function video_photo_move(array $v, int $i): string {
+    $m = (string)($v['moves'][$i] ?? '');
+    return isset(video_moves()[$m]) ? $m : '';
 }
 
 /** A photo's own zoom (1 to 2, 1 = the whole height), set on the form to crop a board's watermark out of the frame. */
@@ -480,7 +499,7 @@ function video_preview_html(array $v, ?string $base = null, string $clip_url = '
         $css .= ".s{$n}{animation:s{$n} {$secs}s linear infinite}";
         if ($s['type'] === 'photo') {
             foreach ([true, false] as $wide) {
-                $m = video_motion((string)($v['motion'] ?? 'mix'), $s['i'], $wide);
+                $m = video_motion((string)($v['motion'] ?? 'mix'), $s['i'], $wide, video_photo_move($v, (int)$s['i']));
                 $k = ($wide ? 'w' : 'n') . $n;
                 [$from, $to] = $m['type'] === 'pan'
                     ? ['transform:scale(var(--z,1));object-position:calc(var(--q,50%) - ' . $m['dir'] . '*var(--p,5%)) 50%', 'transform:scale(var(--z,1));object-position:calc(var(--q,50%) + ' . $m['dir'] . '*var(--p,5%)) 50%']

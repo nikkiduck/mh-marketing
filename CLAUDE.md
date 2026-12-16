@@ -4981,6 +4981,14 @@ licensed track cannot be baked in; it is added in Instagram.
   a transform). Without both a ten-slide video took about 1 GB and closed
   the page on an iPhone; with them about 150 MB. `vz()`, `vspare()` and the
   form still count in 1080 x 1920.
+  **Each photo has its own Movement** (Nikki, 2026-12-16; `video_moves()`:
+  Auto, Pan left to right, Pan right to left, Zoom far to near, Zoom near
+  to far), a select on the photo's row, posted as `moves[]` beside
+  `photos[]`, kept in a saved video as `moves` by photo id. Auto leaves the
+  video's Movement (Mix / Zoom / Pan) to decide; `video_motion()` takes
+  the photo's own as its fourth argument, so the preview and the export
+  follow it alike. A pan chosen for a photo that is not wide for the frame
+  zooms, as before.
 - `inc/video_export.php` (standalone): `video_build()`. **It was built for a box with under
   1 GB and no swap, and that shapes it** (the server is the 4 GB Lightsail
   plan since 2026-11-26, still no swap: an uncapped test encode that day

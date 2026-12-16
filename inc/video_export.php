@@ -183,7 +183,7 @@ function video_build(array $v, string $dir, ?callable $say = null): array {
             $p = video_fetch_photo($v['photos'][$s['i']], "{$dir}/photo-{$s['i']}.img");
             if (!$p) return $fail('Photo ' . ($s['i'] + 1) . ' could not be read. Take it out, or pick another, and try again.');
             $info = getimagesize($p);
-            $m = video_motion((string)($v['motion'] ?? 'mix'), $s['i'], video_is_wide((int)$info[0], (int)$info[1]));
+            $m = video_motion((string)($v['motion'] ?? 'mix'), $s['i'], video_is_wide((int)$info[0], (int)$info[1]), video_photo_move($v, (int)$s['i']));
             $ok = video_ffmpeg(array_merge(['-i', $p, '-vf', video_photo_filter($m, $F, video_photo_zoom($v, (int)$s['i']), video_photo_focus($v, (int)$s['i'])), '-frames:v', $F], $work, [$out]), $log);
             @unlink($p);
         } elseif ($s['type'] === 'clip') {
