@@ -142,10 +142,10 @@
 
       <label>Listing
         <select name="listing" id="lfbListing" required>
-          <?php if ($form['listing'] === 'keep'): ?><option value="keep" data-title="<?= ph($form['title']) ?>" selected><?= ph($form['title']) ?></option>
+          <?php if ($form['listing'] === 'keep'): ?><option value="keep" data-title="<?= ph($form['title']) ?>" data-l="<?= ph($form['lk'] ?? '') ?>" selected><?= ph($form['title']) ?></option>
           <?php elseif ($form['listing'] === ''): ?><option value="" data-title="">Choose a listing</option><?php endif; ?>
           <?php foreach ($choices as $k => $c): ?>
-          <option value="<?= ph($k) ?>" data-title="<?= ph($c['title']) ?>" <?= $form['listing'] === $k ? 'selected' : '' ?>><?= ph($c['text']) ?></option>
+          <option value="<?= ph($k) ?>" data-title="<?= ph($c['title']) ?>" data-l="<?= $c['market'] !== '' ? ph($c['market'] . '|' . $c['listing_key']) : '' ?>" <?= $form['listing'] === $k ? 'selected' : '' ?>><?= ph($c['text']) ?></option>
           <?php endforeach; ?>
         </select>
       </label>
@@ -170,6 +170,12 @@
         <label>To
           <input type="time" name="to" step="900" value="<?= ph($form['to']) ?>">
         </label>
+      </div>
+
+      <div class="lfb-photo" id="lfbPhoto" data-url="<?= ph($lfb_photos) ?>" hidden>
+        <p class="lfb-photo-h">Feature photo</p>
+        <input type="hidden" name="photo" id="lfbPhotoIn" value="<?= ph($form['photo'] ?? '') ?>">
+        <div class="lfb-photo-grid" id="lfbPhotoGrid"></div>
       </div>
 
       <div class="pt-actions">
@@ -223,4 +229,39 @@
   })();
   </script>
   <?php endif; ?>
+  <script>
+  (function () {
+    var sel = document.getElementById('lfbListing'), box = document.getElementById('lfbPhoto');
+    if (!sel || !box) return;
+    var grid = document.getElementById('lfbPhotoGrid'), inp = document.getElementById('lfbPhotoIn'), first = true, run = 0;
+    function load() {
+      var o = sel.options[sel.selectedIndex], l = o ? (o.dataset.l || '') : '', mine = ++run;
+      if (!first) inp.value = '';          // another listing: its first photo until one is chosen
+      first = false;
+      grid.textContent = ''; box.hidden = true;
+      if (!l) return;
+      var u = box.dataset.url; u += (u.indexOf('?') < 0 ? '?' : '&') + 'listing=' + encodeURIComponent(l);
+      fetch(u, { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : { photos: [] }; }).then(function (j) {
+        if (mine !== run) return;
+        var ph = (j.photos || []).filter(function (p) { return !p.own && !p.stock; });
+        if (ph.length < 2) return;
+        var on = ph.some(function (p) { return p.id === inp.value; }) ? inp.value : ph[0].id;
+        ph.forEach(function (p) {
+          var b = document.createElement('button'); b.type = 'button'; b.className = 'lfb-photo-t' + (p.id === on ? ' on' : '');
+          b.setAttribute('aria-pressed', p.id === on ? 'true' : 'false');
+          var im = document.createElement('img'); im.src = p.thumb; im.alt = ''; im.loading = 'lazy'; b.appendChild(im);
+          b.addEventListener('click', function () {
+            inp.value = p.id;
+            grid.querySelectorAll('.lfb-photo-t').forEach(function (x) { x.classList.remove('on'); x.setAttribute('aria-pressed', 'false'); });
+            b.classList.add('on'); b.setAttribute('aria-pressed', 'true');
+          });
+          grid.appendChild(b);
+        });
+        box.hidden = false;
+      }).catch(function () {});
+    }
+    sel.addEventListener('change', load);
+    load();
+  })();
+  </script>
 </div>

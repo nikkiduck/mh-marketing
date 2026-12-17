@@ -19,7 +19,7 @@ ff7f6a7531ce72989e7644e90d1e0e87  api/pipeline_webhook.php
 e7696b4c0f1fc78d519667c874f05858  api/whats_new.php
 aecf51ef4648648b5ab6d624b4fc662d  approvals.php
 1ffabb3b4b733bfb93b88cb4d30dcde8  assets/css/client-hotsheets.css
-ff5bd368834738cab6cfc372a7aec835  assets/css/feedback.css
+d14228d8ae006adeda54c6bc99ea7097  assets/css/feedback.css
 24ba7edcace4e458d8ea5b50303f629e  assets/css/elevation-print.css
 e21f7ff6086fdea2b3fec475c3bf1a73  assets/css/elevation.css
 53018e7d9820b6f905912f7b852221ee  assets/css/flyer.css
@@ -79,8 +79,8 @@ a02be204b2121f182e854f574914e8f7  inc/approvals.php
 ed63e93008d91724efd27d9a7df2b035  inc/captions.php
 1ce7589135faa6ef57c7b09bfb0c9a9f  inc/client_hotsheets.php
 ac38e25893d1bb65a00b69f75150cf88  inc/feedback.php
-361106290a276b8ca32b54e2626406e3  inc/feedback_body.php
-9b6fd7bc1ee82445a5099071ac04f3fb  inc/feedback_ctl.php
+eaaf9f6504344221aa630ad722262d5e  inc/feedback_body.php
+ea9005eee361000ac48bb9ce33a3f710  inc/feedback_ctl.php
 8c8c22043e9d5061639d41f99d998bb3  inc/collateral_shipping.php
 bf54ad01ab31ebadc47fdcbe7d6b56c9  inc/config.php
 42f96ef23c73d8f4258d2a1c072e94e7  inc/creatives.php
@@ -165,7 +165,7 @@ c30ccf40a1411cf123044bdef01339b0  portal/business_cards.php
 280621d4ce55de67aeb80ceb2daf6d5d  portal/client_hotsheets.php
 e0974d3eb7f56a6492365b490257d78f  portal/client_hotsheets_email.php
 ce50c3110383e4d7138d78d8602a33d2  portal/client_hotsheets_preview.php
-8fdd60cd0ce0f6aef093d534e2363e21  portal/feedback.php
+c0d887f193fad25e8fa442fd74d9de2c  portal/feedback.php
 86f08177842e97d4dd38f50f1e02dd6b  portal/feedback_sign.php
 cb04b8cf47f037cbd2b55793d85d7c73  portal/contact.php
 b8720514fd635c33fd3c94420a597627  portal/design_saved.php
@@ -230,7 +230,7 @@ fb2af5b7013b50a7afc3ae331edb5202  teams.php
 d83d0d57581a3d5b1966db1c5b727fe6  template_ad.php
 271be62fbf0d48a1f68694d1f0d7b957  template_branding.php
 9b2078fba354454246b6cd607ea6d49d  template_broker.php
-7c54a15dfa08a70eb05b57d9d407358a  template_feedback.php
+56659c2e09545cb37588eb79d8a1bd67  template_feedback.php
 d53b25e5747f89cbffd06b5f062574c8  template_flyer.php
 50ee6f82105dd263accb3d557099399d  template_general.php
 9fc0cd6c73e262d9684f788ace9b7c41  template_location.php

@@ -9,6 +9,7 @@
  *   $lfb_self   this page's address (the forms post to it; a POST redirects to it)
  *   $lfb_edit   fn(int id): the address that opens a form for editing
  *   $lfb_sign   fn(int id): the address of a form's printed sign
+ *   $lfb_photos the address that lists a listing's photos (portal/social_photos.php for this agent)
  */
 $slug = (string)($ctx['acct']['slug'] ?? '');
 $team = ($ctx['acct']['entity_type'] ?? '') === 'team';
@@ -38,6 +39,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'date'  => trim((string)($_POST['date'] ?? '')),
             'from'  => trim((string)($_POST['from'] ?? '')),
             'to'    => trim((string)($_POST['to'] ?? '')),
+            'photo' => trim((string)($_POST['photo'] ?? '')),   // one of the listing's photos, checked by the website
         ];
         if (isset($choices[$pick])) {
             $c = $choices[$pick];
@@ -54,7 +56,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $f['title'] = '';   // no listing chosen: the website answers "Choose the listing."
         }
         $r = lfb_call([], ['action' => 'save', 'agent' => $slug, 'id' => $id, 'kind' => $f['kind'], 'title' => $f['title'], 'city' => $f['city'],
-                           'market' => $f['market'], 'listing_key' => $f['listing_key'], 'date' => $f['date'], 'from' => $f['from'], 'to' => $f['to'], 'by' => $by]);
+                           'market' => $f['market'], 'listing_key' => $f['listing_key'], 'date' => $f['date'], 'from' => $f['from'], 'to' => $f['to'], 'photo' => $f['photo'], 'by' => $by]);
         if (isset($r['error'])) {
             $form = $f;
             $form_err = (string)$r['error'];
@@ -84,11 +86,12 @@ if ($slug !== '' && !$team) {
 }
 $edit_id = (int)($_GET['edit'] ?? 0);
 if ($form === null) {
-    $form = ['id' => 0, 'listing' => '', 'kind' => 'broker_open', 'title' => '', 'date' => '', 'from' => '', 'to' => ''];
+    $form = ['id' => 0, 'listing' => '', 'kind' => 'broker_open', 'title' => '', 'date' => '', 'from' => '', 'to' => '', 'photo' => ''];
     foreach ($forms as $x) if ((int)$x['id'] === $edit_id) {
         $k = 'm:' . $x['market'] . ':' . $x['listing_key'];
         $form = ['id' => $edit_id, 'listing' => isset($choices[$k]) ? $k : 'keep', 'kind' => (string)$x['kind'], 'title' => (string)$x['title'],
-                 'date' => (string)($x['date'] ?? ''), 'from' => (string)($x['from'] ?? ''), 'to' => (string)($x['to'] ?? '')];
+                 'date' => (string)($x['date'] ?? ''), 'from' => (string)($x['from'] ?? ''), 'to' => (string)($x['to'] ?? ''), 'photo' => (string)($x['photo'] ?? ''),
+                 'lk' => $x['market'] !== '' ? $x['market'] . '|' . $x['listing_key'] : ''];
     }
 }
 $csrf = '<input type="hidden" name="csrf_token" value="' . ph($_SESSION['csrf_token']) . '">';

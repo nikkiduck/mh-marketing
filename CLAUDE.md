@@ -2783,6 +2783,10 @@ gets a feedback form on monthaus.com/feedback/{code} with its own QR code.
   `$lfb_self`, `$lfb_edit`, `$lfb_sign`. With no agent chosen the admin
   page lists every agent's forms (the site's `?all=1`). feedback.css
   carries the portal pieces the admin frame lacks, under `.lfb-admin`.
+- **Feature photo** (2026-12-17): the form lists the chosen listing's
+  photos (`portal/social_photos.php`, the page sets `$lfb_photos`) and
+  posts the chosen one's board address as `photo`; the website keeps it
+  only when it is one of the listing's own. None chosen = the first photo.
 - `lfb_open()` is the one gate (both pages, the card and the menu entry in
   `portal_header()`): to open it to agents, change that function only.
 

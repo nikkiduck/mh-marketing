@@ -30,6 +30,7 @@ if ($agent_id) {
     $lfb_self = 'template_feedback.php?agent=' . $agent_id;
     $lfb_edit = fn(int $id): string => 'template_feedback.php?agent=' . $agent_id . '&edit=' . $id;
     $lfb_sign = fn(int $id): string => '/portal/feedback_sign.php?preview=' . $agent_id . '&id=' . $id . '&back=admin';
+    $lfb_photos = '/portal/social_photos.php?preview=' . $agent_id;
     require __DIR__ . '/inc/feedback_ctl.php';   // a POST saves and redirects before anything is drawn
 } else {
     $r = lfb_call(['all' => 1]);

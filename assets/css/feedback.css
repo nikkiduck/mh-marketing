@@ -65,6 +65,14 @@
 .lfb-when { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 14px; }
 @media (max-width: 520px) { .lfb-when { grid-template-columns: 1fr 1fr; } .lfb-when label:first-child { grid-column: 1 / -1; } .lfb-top { flex-wrap: wrap; } }
 
+/* Feature photo: the listing's photos, the chosen one ringed */
+.lfb-photo { margin: 0 0 20px; }
+.lfb-photo-h { font-weight: 500; margin: 0 0 8px; }
+.lfb-photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; max-height: 300px; overflow-y: auto; padding: 3px; }
+.lfb-photo-t { padding: 0; border: 0; background: var(--line); cursor: pointer; aspect-ratio: 3 / 2; overflow: hidden; border-radius: 6px; outline: 3px solid transparent; outline-offset: -3px; }
+.lfb-photo-t img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.lfb-photo-t.on { outline-color: var(--ink); box-shadow: 0 0 0 3px var(--ink); }
+
 .lfb-new .pt-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 
 /* Every agent's forms on the admin page: one block each */

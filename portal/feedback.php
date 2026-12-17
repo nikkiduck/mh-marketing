@@ -26,6 +26,7 @@ lfb_gate();
 $lfb_self = portal_url($ctx, '/portal/feedback.php');
 $lfb_edit = fn(int $id): string => portal_url($ctx, '/portal/feedback.php', ['edit' => $id]);
 $lfb_sign = fn(int $id): string => portal_url($ctx, '/portal/feedback_sign.php', ['id' => $id]);
+$lfb_photos = portal_url($ctx, '/portal/social_photos.php');
 require __DIR__ . '/../inc/feedback_ctl.php';
 
 portal_header($ctx, 'Listing Feedback', 'feedback');
