@@ -2788,6 +2788,11 @@ gets a feedback form on monthaus.com/feedback/{code} with its own QR code.
   one form's block is shown at a time, the one chosen, or the one just
   saved, opened or closed (`$_SESSION['pt_lfb_open']`), or `?form=<id>`.
   New Form sits under it.
+- **Compact controls** (Nikki, 2026-12-17: "pill buttons NEVER need to be
+  this big"; big inputs and buttons look "unprofessional and sprawling"):
+  the last block of feedback.css sets small pills (13px), 14px fields and
+  buttons, and puts New Form in a card. A new form on marketing starts at
+  these sizes; fields go back to 16px only under 640px (iOS zoom).
 - **Feature photo** (2026-12-17): the form lists the chosen listing's
   photos (`portal/social_photos.php`, the page sets `$lfb_photos`) and
   posts the chosen one's board address as `photo`; the website keeps it

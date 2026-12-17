@@ -107,3 +107,39 @@
 .lfb-admin .pt-form label { display: block; font-weight: 500; margin-bottom: 16px; }
 .lfb-admin .pt-form input[type=text] { display: block; width: 100%; margin-top: 6px; font: 16px var(--sans); padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--text); }
 .lfb-admin dl, .lfb-admin dd, .lfb-admin dt { font-weight: inherit; }
+
+/* Compact controls (Nikki, 2026-12-17: pills, inputs and buttons are never big; the form sits in a card).
+   After everything above, on the portal and in the admin frame alike. */
+.lfb .lfb-new { max-width: 560px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px 20px; }
+.lfb .lfb-new label { font-size: 13px; font-weight: 600; margin-bottom: 12px; }
+.lfb .lfb-new select, .lfb .lfb-new input:not([type=radio]):not([type=hidden]) { margin-top: 4px; font: 14px var(--sans); padding: 7px 10px; border-radius: 8px; }
+.lfb .lfb-pills { gap: 6px; margin: 2px 0 14px; }
+.lfb .lfb-pills span { padding: 4px 13px; border-width: 1px; font-size: 13px; font-weight: 500; }
+.lfb .lfb-when { gap: 10px; }
+.lfb .lfb-photo { margin-bottom: 14px; }
+.lfb .lfb-photo-h { font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+.lfb .lfb-photo-grid { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; max-height: 220px; }
+.lfb .lfb-new .pt-actions { margin-top: 4px; }
+.lfb .pt-btn, .lfb .lfb-top-r .lfb-edit { padding: 7px 14px; font-size: 14px; border-radius: 8px; }
+.lfb .lfb-pick { width: auto; min-width: min(100%, 320px); max-width: 100%; font-size: 14px; padding: 8px 36px 8px 10px; border-radius: 8px; margin-bottom: 16px; }
+.lfb .pt-h2 { font-size: 24px; margin-bottom: 10px; }
+.lfb .lfb-form { padding: 20px; }
+.lfb .lfb-form .pt-card-h { font-size: 22px; }
+.lfb .lfb-sub { font-size: 14px; margin-top: 4px; }
+.lfb .lfb-nums { margin: 14px 0; padding: 12px 0; gap: 10px 30px; }
+.lfb .lfb-nums dt { font-size: 12px; }
+.lfb .lfb-nums dd { font-size: 19px; }
+.lfb .lfb-share { padding: 14px; gap: 14px 18px; }
+.lfb .lfb-qr .pt-qr-img { width: 112px; height: 112px; }
+.lfb .lfb-share-r { gap: 10px; }
+.lfb .lfb-btns, .lfb .lfb-link, .lfb .lfb-acts { gap: 8px; }
+.lfb .lfb-link input { font-size: 14px; padding: 7px 10px; border-radius: 8px; }
+.lfb .lfb-acts { margin-top: 14px; }
+.lfb .pt-status { font-size: 11px; padding: 2px 10px; }
+.lfb-admin .lfb-row { padding: 14px 18px; margin-bottom: 10px; }
+.lfb-admin .lfb-row .pt-card-h { font-size: 20px; }
+.lfb-admin .lfb-row-n { font-size: 16px; }
+.lfb-admin .lfb-row-n small { font-size: 13px; }
+.lfb-admin .lfb-row-r .pt-btn { padding: 7px 14px; font-size: 14px; border-radius: 8px; }
+/* A phone: 16px in a field, or iOS zooms the page */
+@media (max-width: 640px) { .lfb .lfb-new select, .lfb .lfb-new input:not([type=radio]):not([type=hidden]), .lfb .lfb-pick, .lfb .lfb-link input { font-size: 16px; } }
