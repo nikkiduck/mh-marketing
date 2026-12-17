@@ -152,6 +152,8 @@ body.screen .page + .page{margin-top:18pt}
 .back .desc{flex:1.1 1 0;min-width:0;min-height:0;overflow:hidden;margin:0;font-weight:300;line-height:1.5;color:#3b424d;white-space:pre-line}
 .back .desc b{font-weight:600}
 .back .desc big{font-size:1.3em;line-height:1.25}
+.back .desc small{font-size:.8em}
+.back .desc .huge{font-size:1.7em;line-height:1.2}
 .back .desc.wide{columns:2;column-gap:28pt}
 .back .cols{flex:1 1 0;min-width:0;min-height:0;overflow:hidden;display:grid;grid-template-columns:1fr 1fr;gap:14pt 20pt;align-content:start}
 .back .cols.wide{grid-template-columns:repeat(4,1fr);gap:22pt}
@@ -326,26 +328,31 @@ CSS;
 }
 
 /**
- * A text box that takes a little formatting (the Back page's description;
- * Nikki, 2026-12-16: bold, italic, larger): the text as it is stored, with
- * <b>, <i> and <big> written in it and nothing else, as safe HTML. Everything
- * is escaped, only those three tags come back, a closing tag with no opening
- * one is dropped and an open one is closed at the end.
+ * A text box that takes formatting (the Back page's description; Nikki,
+ * 2026-12-16: bold, italic, larger, from the form's editor): the text as it
+ * is stored, with <b> <i> <u> <small> <big> <huge> written in it and nothing
+ * else, as safe HTML. Everything is escaped, only those tags come back, a
+ * closing tag with no opening one is dropped and an open one is closed at
+ * the end.
  */
+const BROCHURE_RICH = 'b|i|u|small|big|huge';
 function brochure_rich(string $s): string {
     $out = '';  $open = [];
-    foreach (preg_split('~(</?(?:b|i|big)>)~', $s, -1, PREG_SPLIT_DELIM_CAPTURE) as $i => $part) {
+    $tagHtml = fn(string $t, bool $close) => $t === 'huge' ? ($close ? '</span>' : '<span class="huge">') : ($close ? "</$t>" : "<$t>");
+    foreach (preg_split('~(</?(?:' . BROCHURE_RICH . ')>)~', $s, -1, PREG_SPLIT_DELIM_CAPTURE) as $i => $part) {
         if ($i % 2 === 0) { $out .= htmlspecialchars($part, ENT_QUOTES, 'UTF-8'); continue; }
         $tag = trim($part, '</>');
-        if ($part[1] !== '/') { if (!in_array($tag, $open, true)) { $open[] = $tag; $out .= $part; } continue; }
+        if ($part[1] !== '/') { if (!in_array($tag, $open, true)) { $open[] = $tag; $out .= $tagHtml($tag, false); } continue; }
         if (!in_array($tag, $open, true)) continue;
-        while (($t = array_pop($open)) !== null) { $out .= "</$t>"; if ($t === $tag) break; }   // what was opened inside it closes with it
+        $again = [];
+        while (($t = array_pop($open)) !== null) { $out .= $tagHtml($t, true); if ($t === $tag) break; array_unshift($again, $t); }
+        foreach ($again as $t) { $open[] = $t; $out .= $tagHtml($t, false); }   // what was opened inside it goes on
     }
-    while (($t = array_pop($open)) !== null) $out .= "</$t>";
+    while (($t = array_pop($open)) !== null) $out .= $tagHtml($t, true);
     return $out;
 }
-/** The same text with the three tags taken out: what is counted and what a writing request is sent. */
-function brochure_rich_plain(string $s): string { return preg_replace('~</?(?:b|i|big)>~', '', $s); }
+/** The same text with the tags taken out: what is counted and what a writing request is sent. */
+function brochure_rich_plain(string $s): string { return preg_replace('~</?(?:' . BROCHURE_RICH . ')>~', '', $s); }
 
 function brochure_placeholder_html(string $msg): string {
     return '<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body{margin:0}body{width:' . BROCHURE_W . 'pt;height:' . BROCHURE_H . 'pt;'

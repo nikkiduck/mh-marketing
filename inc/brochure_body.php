@@ -176,6 +176,10 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
     </div>
   </div>
 
+<?php if ($br_leave): // the description's editor: Quill, as on the profile's bio ?>
+<link rel="stylesheet" href="/assets/vendor/quill.snow.css">
+<script src="/assets/vendor/quill.js"></script>
+<?php endif; ?>
 <script>
 (function () {
   const LISTINGS = <?= json_encode(array_values($listings), JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) ?>;
@@ -258,11 +262,8 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
     for (const [k, [label, max, rows]] of Object.entries(d.text)) {
       if (caps.includes(k)) continue;   // a caption's box is under its photo
       const v = esc(pg.t[k] || '');
-      if (pg.type === 'back' && k === 'desc') {   // the description takes bold, italic and larger (richOut / brochure_rich())
-        h += '<div class="sp-field wide br-rich-w"><span id="brRichL">' + esc(label) + '</span>'
-          + '<div class="br-rich-bar"><button type="button" data-fmt="bold" title="Bold" aria-label="Bold"><b>B</b></button><button type="button" data-fmt="italic" title="Italic" aria-label="Italic"><i>I</i></button>'
-          + '<button type="button" data-fmt="big" title="Larger text" aria-label="Larger text">A<sup>+</sup></button><button type="button" data-fmt="plain" title="Take the formatting off">Plain</button></div>'
-          + '<div class="br-rich" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="brRichL" data-t="desc" data-rich>' + richIn(pg.t[k] || '') + '</div></div>';
+      if (pg.type === 'back' && k === 'desc') {   // the description is the portal's usual editor (Quill, as the profile's bio), mounted by mountRich()
+        h += '<div class="sp-field wide br-rich-w"><span>' + esc(label) + '</span><div class="br-rich" data-rich></div></div>';
       } else
       h += '<label class="sp-field' + (rows > 1 ? ' wide' : '') + (max <= 12 ? ' tiny' : '') + '">' + esc(label)
         + (rows > 1 ? '<textarea data-t="' + k + '" maxlength="' + max + '" rows="' + rows + '">' + v + '</textarea>'
@@ -283,6 +284,7 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
     tabs.innerHTML = pages.map((pg, n) => '<button type="button" class="br-tab' + (n === at ? ' on' : '') + '" data-go="' + n + '"><b>' + (n + 1) + '</b>' + esc(pageName(pg, n)) + '</button>').join('')
       + (LEAVE ? '' : '<button type="button" class="br-tab br-tab-add' + (addBox.hidden ? '' : ' on') + '" data-add-open>+ Add a page</button>');
     list.innerHTML = pages.length ? card(pages[at], at) : '<p class="sp-help">This brochure has no pages yet. Add one below.</p>';
+    if (pages.length) mountRich(pages[at]);
     document.querySelectorAll('.br-add-btn').forEach(b => b.disabled = pages.length >= MAX);
     document.getElementById('brFull').hidden = pages.length < MAX;
     show(at);
@@ -290,39 +292,62 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
     if (pg && hasLists(pg) && AI && !pg.ai && !listsFilled(pg)) writeDetails(pg, true);
   }
 
-  // ── The description's formatting: stored as text with <b>, <i> and <big> in it (the renderer's brochure_rich()) ──
-  const richIn = t => esc(t).replace(/&lt;(\/?)(b|i|big)&gt;/g, '<$1$2>').replace(/\n/g, '<br>');
-  const richPlain = t => String(t || '').replace(/<\/?(?:b|i|big)>/g, '');
-  function richOut(el) {
+  // ── The description's editor (Nikki, 2026-12-16: "a classic wysiwyg editor", the one the portal already has) ──
+  // Stored as text with a few tags written in it and nothing else: <b> <i> <u> <small> <big> <huge> (the renderer's brochure_rich()).
+  const RICH = { b: ['<strong>', '</strong>'], i: ['<em>', '</em>'], u: ['<u>', '</u>'], small: ['<span class="ql-size-small">', '</span>'],
+                 big: ['<span class="ql-size-large">', '</span>'], huge: ['<span class="ql-size-huge">', '</span>'] };
+  const richPlain = t => String(t || '').replace(/<\/?(?:b|i|u|small|big|huge)>/g, '');
+  function richIn(text) {   // the stored text as the editor's paragraphs; what is open at a line's end is closed and opened again on the next
+    let open = [], html = '<p>', empty = true;
+    const end = () => { html += open.slice().reverse().map(t => RICH[t][1]).join('') + (empty ? '<br>' : '') + '</p>'; };
+    String(text || '').split(/(<\/?(?:b|i|u|small|big|huge)>|\n)/).forEach(part => {
+      if (part === '') return;
+      if (part === '\n') { end(); html += '<p>' + open.map(t => RICH[t][0]).join(''); empty = true; return; }
+      const m = /^<(\/?)(b|i|u|small|big|huge)>$/.exec(part);
+      if (!m) { html += esc(part); empty = false; return; }
+      if (!m[1]) { if (!open.includes(m[2])) { open.push(m[2]); html += RICH[m[2]][0]; } return; }
+      if (!open.includes(m[2])) return;
+      let t; const again = [];
+      while ((t = open.pop())) { html += RICH[t][1]; if (t === m[2]) break; again.unshift(t); }
+      again.forEach(a => { open.push(a); html += RICH[a][0]; });
+    });
+    end();
+    return html;
+  }
+  function richOut(el) {   // the editor's paragraphs back to the stored text
     let out = '';
     const walk = node => node.childNodes.forEach(c => {
-      if (c.nodeType === 3) { out += c.nodeValue.replace(/\u00a0/g, ' ').replace(/\r/g, ''); return; }   // the box is pre-wrap: a line break typed in a text node is one
+      if (c.nodeType === 3) { out += c.nodeValue.replace(/\u00a0/g, ' ').replace(/[\r\n]/g, ''); return; }
       if (c.nodeType !== 1) return;
-      if (c.tagName === 'BR') { out += '\n'; return; }
-      const block = c.tagName === 'DIV' || c.tagName === 'P';
-      if (block && out !== '' && !out.endsWith('\n')) out += '\n';
-      const st = c.style, tags = [];
-      if (/^(B|STRONG)$/.test(c.tagName) || (st && /^(bold|[6-9]00)$/.test(st.fontWeight))) tags.push('b');
-      if (/^(I|EM)$/.test(c.tagName) || (st && st.fontStyle === 'italic')) tags.push('i');
-      if (c.tagName === 'BIG' || (c.tagName === 'FONT' && c.getAttribute('size')) || (st && st.fontSize)) tags.push('big');
+      if (c.tagName === 'BR') return;   // an empty paragraph's own
+      const block = c.tagName === 'P' || c.tagName === 'DIV', tags = [];
+      if (/^(B|STRONG)$/.test(c.tagName)) tags.push('b');
+      if (/^(I|EM)$/.test(c.tagName)) tags.push('i');
+      if (c.tagName === 'U') tags.push('u');
+      const size = /ql-size-(small|large|huge)/.exec(c.className || '');
+      if (size) tags.push(size[1] === 'large' ? 'big' : size[1]);
       tags.forEach(t => out += '<' + t + '>'); walk(c); tags.reverse().forEach(t => out += '</' + t + '>');
-      if (block && !out.endsWith('\n')) out += '\n';
+      if (block) out += '\n';
     });
     walk(el);
-    return out.replace(/<(b|i|big)><\/\1>/g, '').replace(/\n+$/, '');
+    return out.replace(/<(b|i|u|small|big|huge)><\/\1>/g, '').replace(/\n+$/, '');
   }
-  list.addEventListener('mousedown', e => { if (e.target.closest('[data-fmt]')) e.preventDefault(); });   // the selection stays in the description
-  list.addEventListener('paste', e => {   // pasted text comes in plain
-    if (!e.target.closest || !e.target.closest('[data-rich]')) return;
-    e.preventDefault(); document.execCommand('insertText', false, (e.clipboardData || window.clipboardData).getData('text'));
-  });
-  function format(pg, card, how) {
-    const ed = card.querySelector('[data-rich]'); if (!ed) return;
-    ed.focus();
-    if (how === 'bold' || how === 'italic') document.execCommand(how);
-    else if (how === 'big') document.execCommand('fontSize', false, '5');
-    else document.execCommand('removeFormat');
-    pg.t.desc = richOut(ed); changed();
+  function mountRich(pg) {
+    const holder = list.querySelector('[data-rich]'); if (!holder) return;
+    const max = (DESIGNS[pg.type].text.desc || [0, 3500])[1];
+    if (typeof Quill === 'undefined') {   // the editor's files did not load: the plain box, tags and all
+      holder.outerHTML = '<textarea data-t="desc" rows="9" maxlength="' + max + '">' + esc(pg.t.desc || '') + '</textarea>'; return;
+    }
+    const q = new Quill(holder, { theme: 'snow', formats: ['bold', 'italic', 'underline', 'size'],   // pasted text keeps these and nothing else
+      modules: { toolbar: [['bold', 'italic', 'underline'], [{ size: ['small', false, 'large', 'huge'] }], ['clean']] } });
+    q.clipboard.dangerouslyPasteHTML(richIn(pg.t.desc || ''), 'silent');
+    q.history.clear();
+    q.on('text-change', (a, b, source) => {
+      if (source !== 'user') return;
+      pg.t.desc = richOut(q.root).slice(0, max);
+      const st = shortState.get(pg); if (st && st.msg) { delete st.msg; const note = document.getElementById('brFit'); if (note) note.textContent = fitText(pg); }
+      changed();
+    });
   }
 
   // ── The Back page's description: does it fit, and Shorten the description ──
@@ -391,7 +416,7 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
   list.addEventListener('input', e => {
     const c = e.target.closest('.br-page'); if (!c || !e.target.dataset.t) return;
     const pg = pages[+c.dataset.n];
-    pg.t[e.target.dataset.t] = 'rich' in e.target.dataset ? richOut(e.target) : e.target.value;
+    pg.t[e.target.dataset.t] = e.target.value;
     if (e.target.dataset.t === 'desc' && (shortState.get(pg) || {}).msg) { const st = shortState.get(pg); delete st.msg; const note = document.getElementById('brFit'); if (note) note.textContent = fitText(); }
     changed();
   });
@@ -412,7 +437,6 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
     else if (b.dataset.slot !== undefined) openPick(n, +b.dataset.slot);
     else if (b.dataset.adjust !== undefined) openCrop(n, +b.dataset.adjust);
     else if ('write' in b.dataset) writeDetails(pages[n], false);
-    else if (b.dataset.fmt) format(pages[n], c, b.dataset.fmt);
     else if ('shorten' in b.dataset) shorten(pages[n]);
     else if ('unshorten' in b.dataset) { const st = shortState.get(pages[n]) || {}; if (st.was !== undefined) { pages[n].t.desc = st.was; shortState.delete(pages[n]); draw(); changed(); } }
   });
