@@ -3614,7 +3614,9 @@ portal/index.php. Each comes back in one edit.
   `brochure_ai_shorten()`): one Claude API request, the same daily count as
   the Details writer, with Put it back. The PDF is
   `...-leave-behind-<date>.pdf` (pages are exactly cover + back). Saved as
-  its own Saved Design tool, `leave`.
+  its own Saved Design tool, `leave`. **A new print template gets a card
+  in THREE lists:** portal/templates.php (`$tp_print`),
+  inc/templates_cards.php and the admins' digital_print.php (Print).
 - QR: `qrencode` (Debian package, installed 2026-10-13 with Nikki's OK) as
   inline SVG, level H, the triangle mark over the centre
   (assets/images/triangle_mark-black.svg). Choices (`flyer_qr_options()`;

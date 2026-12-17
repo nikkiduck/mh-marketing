@@ -56,6 +56,7 @@ $groups = [
         ['One-Page Brochure', 'template_flyer.php' . ($q !== '' ? $q . '&layout=brochure' : '?layout=brochure'), 'A single-sided brochure of one of the agent\'s listings: three photos, the details and the full description, with their contact info and a QR code.', 'Make a brochure ›', true, true],
         ['Two-Page Brochure', 'template_flyer.php' . ($q !== '' ? $q . '&layout=twopage' : '?layout=twopage'), 'A front and a back of one of the agent\'s listings: up to seven photos, the details and the full description, with their contact info and a QR code on both sides.', 'Make a brochure ›', true, true],
         // The portal's own page, seen as the agent (it has no admin copy): what is saved there is kept under the admin's name.
+        ['Listing Leave-Behind', 'portal/leave_behind.php' . ($agent_id ? '?preview=' . $agent_id : ''), 'A two-sided landscape sheet of one of the agent\'s listings: a full photo on the front, and the description, the details, their contact info and a QR code on the back.', 'Make a leave-behind ›', true, true],   // 2026-12-14; the portal's page too
         ['Multi-Page Brochure', 'portal/brochure.php' . ($agent_id ? '?preview=' . $agent_id : ''), 'A landscape brochure of one of the agent\'s listings built from pages: a cover, full-page photos, photos with text, a details page and a closing page with their contact info and a QR code.', 'Build a brochure ›', true, true],
     ]],
 ];
