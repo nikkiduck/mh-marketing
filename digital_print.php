@@ -45,6 +45,11 @@ $dp_when = function (int $t): string {
     try { return (new DateTime('@' . $t))->setTimezone(new DateTimeZone('America/Denver'))->format('M j, g:i A'); } catch (Throwable $x) { return ''; }
 };
 
+// The admin's own saved print pieces (Nikki, 2026-12-16): flyers, brochures and leave-behinds saved on the admin pages or in an agent's preview.
+require_once __DIR__ . '/inc/designs.php';
+$dp_designs = array_values(array_filter(design_list(['user' => ['id' => (int)($_SESSION['user_id'] ?? 0)]]), fn($d) => in_array($d['tool'], ['flyer', 'brochure', 'leave'], true)));
+$dp_del_url = $agents ? '/portal/design_saved.php?preview=' . (int)array_key_first($agents) : '';   // the portal's endpoint needs an account to stand on; the design is the admin's own
+
 // heading => [ note under the heading, the agent picker above the cards?, cards ]
 // a card: title, href, what it is, the link's words, shown, needs an agent
 $groups = [
@@ -55,9 +60,9 @@ $groups = [
         ['Listing Flyer', 'template_flyer.php' . $q, 'A printed letter-sized flyer of one of the agent\'s listings, for a window or a sign: up to six photos, the details, their contact info and a QR code.', 'Make a flyer ›', true, true],
         ['One-Page Brochure', 'template_flyer.php' . ($q !== '' ? $q . '&layout=brochure' : '?layout=brochure'), 'A single-sided brochure of one of the agent\'s listings: three photos, the details and the full description, with their contact info and a QR code.', 'Make a brochure ›', true, true],
         ['Two-Page Brochure', 'template_flyer.php' . ($q !== '' ? $q . '&layout=twopage' : '?layout=twopage'), 'A front and a back of one of the agent\'s listings: up to seven photos, the details and the full description, with their contact info and a QR code on both sides.', 'Make a brochure ›', true, true],
-        // The portal's own page, seen as the agent (it has no admin copy): what is saved there is kept under the admin's name.
-        ['Listing Leave-Behind', 'portal/leave_behind.php' . ($agent_id ? '?preview=' . $agent_id : ''), 'A two-sided landscape sheet of one of the agent\'s listings: a full photo on the front, and the description, the details, their contact info and a QR code on the back.', 'Make a leave-behind ›', true, true],   // 2026-12-14; the portal's page too
-        ['Multi-Page Brochure', 'portal/brochure.php' . ($agent_id ? '?preview=' . $agent_id : ''), 'A landscape brochure of one of the agent\'s listings built from pages: a cover, full-page photos, photos with text, a details page and a closing page with their contact info and a QR code.', 'Build a brochure ›', true, true],
+        // Their own admin page (template_brochure.php, 2026-12-16): the portal's form for the chosen agent, saved under the admin's own name.
+        ['Listing Leave-Behind', 'template_brochure.php' . ($q !== '' ? $q . '&kind=leave' : '?kind=leave'), 'A two-sided landscape sheet of one of the agent\'s listings: a full photo on the front, and the description, the details, their contact info and a QR code on the back.', 'Make a leave-behind ›', true, true],
+        ['Multi-Page Brochure', 'template_brochure.php' . $q, 'A landscape brochure of one of the agent\'s listings built from pages: a cover, full-page photos, photos with text, a details page and a closing page with their contact info and a QR code.', 'Build a brochure ›', true, true],
     ]],
 ];
 
@@ -81,7 +86,14 @@ admin_tool_header([
     .dp-saved-o { font-size:13px; font-weight:600; color:#4a5569; }
     a.dp-saved-row:hover { text-decoration:none; color:inherit; }
     a.dp-saved-row:hover .dp-saved-n { text-decoration:underline; }
-    .dp-saved-row.off .dp-saved-n { color:#6b7a8f; }',
+    .dp-saved-row.off .dp-saved-n { color:#6b7a8f; }
+    .dp-design-a { color:inherit; text-decoration:none; min-width:0; }
+    .dp-design-a:hover { color:inherit; text-decoration:none; }
+    .dp-design-a:hover .dp-saved-n { text-decoration:underline; }
+    .dp-design-do { display:flex; align-items:center; gap:14px; }
+    .dp-design-do form { margin:0; }
+    .dp-design-x { border:0; background:none; padding:0; font-size:13px; color:#8f2424; cursor:pointer; }
+    .dp-design-x:hover { text-decoration:underline; }',
 ]);
 
 $first = true;
@@ -122,6 +134,31 @@ foreach ($groups as $heading => [$sub, $picker, $cards]):
       <?php endforeach; ?>
       <?php if ($heading === 'Digital' && $super) include __DIR__ . '/inc/ads_compress_body.php'; ?>
     </div>
+    <?php if ($heading === 'Print' && $dp_designs): // the admin's own saved print pieces, each opened for the agent it was made for ?>
+    <div class="tl-card dp-ads" id="dpSaved" style="margin-top:16px">
+      <div class="dp-saved-h" style="margin-top:0;padding-top:0;border-top:0">Saved</div>
+      <div class="dp-saved" style="max-height:420px">
+        <?php foreach ($dp_designs as $d):
+            $who  = $d['agent'] && isset($agents[$d['agent']]) ? $agents[$d['agent']]['agent_name'] : '';
+            $meta = implode('  ·  ', array_filter([design_kind_label($d), $who, $dp_when($d['saved'])]));
+            $pic  = $d['thumb'] !== '' ? '<img src="' . $e($d['thumb']) . '" alt="" loading="lazy">' : '<div class="dp-saved-ph"></div>'; ?>
+        <div class="dp-saved-row dp-design">
+          <a href="<?= $e(design_admin_href($d)) ?>"><?= $pic ?></a>
+          <a href="<?= $e(design_admin_href($d)) ?>" class="dp-design-a"><div class="dp-saved-n"><?= $e($d['name']) ?></div><div class="dp-saved-m"><?= $e($meta) ?></div></a>
+          <div class="dp-design-do">
+            <a class="dp-saved-o" href="<?= $e(design_admin_href($d)) ?>">Open ›</a>
+            <?php if ($dp_del_url !== ''): ?>
+            <form method="post" action="<?= $e($dp_del_url) ?>" onsubmit="return confirm('Delete this saved piece?')">
+              <input type="hidden" name="csrf_token" value="<?= $e($csrf) ?>"><input type="hidden" name="back" value="admin"><input type="hidden" name="delete" value="<?= $e($d['id']) ?>">
+              <button type="submit" class="dp-design-x">Delete</button>
+            </form>
+            <?php endif; ?>
+          </div>
+        </div>
+        <?php endforeach; ?>
+      </div>
+    </div>
+    <?php endif; ?>
 <?php
     $first = false;
 endforeach;

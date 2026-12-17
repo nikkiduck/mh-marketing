@@ -3596,6 +3596,16 @@ portal/index.php. Each comes back in one edit.
   renderer's switch; the form draws its boxes from that list by itself.
   Not built: a person's own logo, drawing on a photo (her example's
   outlined aerial is an image the agent uploads).
+- **Admins make print pieces as themselves** (Nikki, 2026-12-16): every
+  Print card on digital_print.php opens an ADMIN page, never the agent's
+  portal in preview: template_flyer.php (the three flyers) and
+  template_brochure.php (Multi-Page Brochure; `?kind=leave` the
+  Leave-Behind), each the portal's own form in the admin frame for the agent
+  in the picker. Save works there as on the portal; a Saved Design records
+  the account it was made for (`agent`, design_write()), and
+  digital_print.php lists the admin's own saved flyers, brochures and
+  leave-behinds under Saved (Open for that agent, Delete). A new print
+  template needs its admin page too.
 - **An uploaded photo may be 30 MB** (Nikki, 2026-12-16; was 20):
   `SOCIAL_UPLOAD_MAX_MB` in inc/social.php, the one uploader of every
   template, print and social, agents and admins (portal/social_upload.php).

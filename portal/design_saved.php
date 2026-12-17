@@ -27,6 +27,7 @@ $json = function (array $a, int $code = 200): never {
     exit;
 };
 $list = portal_url($ctx, '/portal/templates.php') . '#tpSaved';
+if (($_POST['back'] ?? '') === 'admin' && is_elevated_admin()) $list = '/digital_print.php#dpSaved';   // the admins' own list (digital_print.php)
 $is_save = isset($_POST['design_tool']);
 if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !portal_csrf_ok()) {
     if ($is_save) $json(['error' => 'That page had been open too long. Reload it and try again.'], 400);

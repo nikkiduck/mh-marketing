@@ -39,7 +39,7 @@ $br_form    = $br_saved['form'] ?? null;
 $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_column($listings, 'id'), true);
 ?>
 <?php if (!$listings): ?>
-  <div class="pt-flash err">We do not see any live listings under your name yet. If that is wrong, email <a href="mailto:<?= PORTAL_MARKETING_EMAIL ?>"><?= PORTAL_MARKETING_EMAIL ?></a>.</div>
+  <div class="pt-flash err"><?= $tp_no_listings ?? 'We do not see any live listings under your name yet. If that is wrong, email <a href="mailto:' . PORTAL_MARKETING_EMAIL . '">' . PORTAL_MARKETING_EMAIL . '</a>.' ?></div>
 <?php else: ?>
   <?php if ($br_gone): ?><div class="pt-flash err">The listing this <?= $br_noun ?> was made for is no longer in your list. Its pages and text are here; choose a listing and pick the photos again.</div><?php endif; ?>
   <div class="sp-grid br-grid">
@@ -636,7 +636,7 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
     if (j.error || !j.id) { msg.textContent = j.error || 'That could not be saved. Please try again.'; return; }
     savedId = j.id; dirty = false;
     const u = new URL(location.href); u.searchParams.set('open', j.id); history.replaceState(null, '', u);
-    msg.textContent = 'Saved as "' + j.name + '". It is under Saved Designs on the Templates page.';
+    msg.textContent = 'Saved as "' + j.name + '". ' + <?= json_encode($br_saved_where ?? 'It is under Saved Designs on the Templates page.') ?>;
   }
   document.getElementById('brSave').addEventListener('click', save);
   window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });

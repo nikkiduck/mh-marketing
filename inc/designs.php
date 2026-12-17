@@ -75,7 +75,7 @@ function design_read(array $ctx, string $id): ?array {
     if (!is_array($s) || !is_array($s['form'] ?? null) || !isset(design_tools()[(string)($s['tool'] ?? '')])) return null;
     $thumb = is_string($s['thumb'] ?? null) && preg_match('~^(https://|/)[^\s"<>]{1,600}$~', $s['thumb']) ? $s['thumb'] : '';
     return ['id' => $id, 'tool' => (string)$s['tool'], 'name' => (string)($s['name'] ?? 'Design'), 'saved' => (int)($s['saved'] ?? 0),
-            'size' => design_size($s['form']), 'set' => !empty($s['form']['set']), 'layout' => is_string($s['form']['layout'] ?? null) ? $s['form']['layout'] : '', 'thumb' => $thumb, 'caption' => (string)($s['caption'] ?? ''), 'form' => $s['form']];
+            'size' => design_size($s['form']), 'set' => !empty($s['form']['set']), 'layout' => is_string($s['form']['layout'] ?? null) ? $s['form']['layout'] : '', 'thumb' => $thumb, 'agent' => (int)($s['agent'] ?? 0), 'caption' => (string)($s['caption'] ?? ''), 'form' => $s['form']];
 }
 
 /** This person's saved designs, newest first (each as design_read() gives it, without the form). */
@@ -91,11 +91,12 @@ function design_list(array $ctx): array {
 }
 
 /** Save one: over $id when it is this person's, else a new one. Its id, or null. */
-function design_write(array $ctx, string $id, string $tool, string $name, array $form, string $caption = '', string $thumb = ''): ?string {
+function design_write(array $ctx, string $id, string $tool, string $name, array $form, string $caption = '', string $thumb = '', int $agent = 0): ?string {
     if (!isset(design_tools()[$tool]) || ($dir = design_root($ctx)) === '') return null;
     if (!design_id_ok($id) || !is_file("{$dir}/{$id}.json")) $id = bin2hex(random_bytes(6));
     $name = mb_substr(trim((string)preg_replace('/\s+/', ' ', $name)), 0, 80);
     $json = json_encode(['id' => $id, 'tool' => $tool, 'name' => $name !== '' ? $name : design_tools()[$tool][0], 'saved' => time(),
+                         'agent' => $agent ?: (int)($ctx['acct']['id'] ?? 0),   // the account it was made for: how an admin's own list opens it for the right agent (2026-12-16)
                          'thumb' => mb_substr($thumb, 0, 600), 'caption' => mb_substr($caption, 0, 2200), 'form' => $form], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     if ($json === false || strlen($json) > DESIGN_MAX_BYTES) return null;
     $tmp = "{$dir}/{$id}.tmp";
@@ -112,7 +113,7 @@ function design_delete(array $ctx, string $id): bool {
 /** A second copy of one, named "{name} copy". The new id, or null. */
 function design_copy(array $ctx, string $id): ?string {
     $d = design_read($ctx, $id);
-    return $d ? design_write($ctx, '', $d['tool'], mb_substr($d['name'], 0, 75) . ' copy', $d['form'], $d['caption'], $d['thumb']) : null;
+    return $d ? design_write($ctx, '', $d['tool'], mb_substr($d['name'], 0, 75) . ' copy', $d['form'], $d['caption'], $d['thumb'], $d['agent']) : null;
 }
 
 /** Give one another name. A new name is not a new save: the design keeps its place in the list. */
@@ -149,6 +150,23 @@ function design_opened(array $ctx, string $tool): ?array {
     return $d;
 }
 
+/**
+ * A saved design for an ADMIN page (template_flyer.php, template_brochure.php;
+ * Nikki, 2026-12-16: she works and saves as herself there). The admin's own
+ * design named by ?open=, when it is one of $tools; else null. Read before
+ * the agent is known: it says which agent it was made for.
+ */
+function design_admin_opened(array $tools): ?array {
+    if (!isset($_GET['open'])) return null;
+    $d = design_read(['user' => ['id' => (int)($_SESSION['user_id'] ?? 0)]], (string)$_GET['open']);
+    return $d && in_array($d['tool'], $tools, true) ? $d : null;
+}
+/** Where an admin opens one of their saved print designs: the admin page, for the agent it was made for. */
+function design_admin_href(array $d): string {
+    $q = array_filter(['agent' => $d['agent'] ?: null, 'layout' => $d['tool'] === 'flyer' ? ($d['layout'] ?: null) : null, 'kind' => $d['tool'] === 'leave' ? 'leave' : null]) + ['open' => $d['id']];
+    return ($d['tool'] === 'flyer' ? 'template_flyer.php' : 'template_brochure.php') . '?' . http_build_query($q);
+}
+
 /** The Save for later button of a builder's action row. */
 function design_button(): string {
     return '<button type="button" class="sp-btn sp-btn-soft ds-save">Save for later</button>';
@@ -156,7 +174,7 @@ function design_button(): string {
 
 /** Where the button's answer shows ("Saved."), once in a builder. */
 function design_note(array $ctx): string {
-    return '<p class="sp-help ds-msg" id="dsMsg" data-list="' . ph(portal_url($ctx, '/portal/templates.php')) . '#tpSaved" hidden></p>';
+    return '<p class="sp-help ds-msg" id="dsMsg" data-list="' . ph($GLOBALS['DESIGN_LIST_URL'] ?? portal_url($ctx, '/portal/templates.php') . '#tpSaved') . '" hidden></p>';
 }
 
 /**

@@ -10,6 +10,7 @@
  * See digital_print.php (its landing since 2026-11-28) and inc/admin_tool_shell.php.
  */
 require_once __DIR__ . '/inc/flyer.php';
+require_once __DIR__ . '/inc/designs.php';
 require_once __DIR__ . '/inc/admin_tool_shell.php';
 require_login();
 require_role('admin');
@@ -17,7 +18,12 @@ if (empty($_SESSION['csrf_token'])) $_SESSION['csrf_token'] = bin2hex(random_byt
 
 $agents   = social_agent_choices($conn);
 $agent_id = (int)($_GET['agent'] ?? 0);
+// Save for later, as on the portal (Nikki, 2026-12-16): kept under the admin's own name, listed on digital_print.php.
+$fl_design = design_admin_opened(['flyer']);
+if ($fl_design && !isset($agents[$agent_id])) $agent_id = $fl_design['agent'];   // a saved flyer opens for the agent it was made for
 if (!isset($agents[$agent_id])) $agent_id = 0;
+$fl_save = true;
+$GLOBALS['DESIGN_LIST_URL'] = '/digital_print.php' . ($agent_id ? '?agent=' . $agent_id : '') . '#dpSaved';
 
 $ctx = null;
 if ($agent_id) {
@@ -42,7 +48,7 @@ admin_tool_header([
                . '<a class="btn btn-outline btn-sm" href="agents.php"><i class="ti ti-users"></i> Agent Roster</a>',
     'styles'  => ['/assets/css/social.css', '/assets/css/flyer.css'],
 ]);
-admin_agent_picker($agents, $agent_id, 'template_flyer.php');
+admin_agent_picker($agents, $agent_id, 'template_flyer.php', array_filter(['layout' => (string)($_GET['layout'] ?? ''), 'open' => $fl_design['id'] ?? '']));
 if ($ctx) {
     include __DIR__ . '/inc/flyer_body.php';
 } else {
