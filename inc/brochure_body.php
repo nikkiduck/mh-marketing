@@ -258,6 +258,12 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
     for (const [k, [label, max, rows]] of Object.entries(d.text)) {
       if (caps.includes(k)) continue;   // a caption's box is under its photo
       const v = esc(pg.t[k] || '');
+      if (pg.type === 'back' && k === 'desc') {   // the description takes bold, italic and larger (richOut / brochure_rich())
+        h += '<div class="sp-field wide br-rich-w"><span id="brRichL">' + esc(label) + '</span>'
+          + '<div class="br-rich-bar"><button type="button" data-fmt="bold" title="Bold" aria-label="Bold"><b>B</b></button><button type="button" data-fmt="italic" title="Italic" aria-label="Italic"><i>I</i></button>'
+          + '<button type="button" data-fmt="big" title="Larger text" aria-label="Larger text">A<sup>+</sup></button><button type="button" data-fmt="plain" title="Take the formatting off">Plain</button></div>'
+          + '<div class="br-rich" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="brRichL" data-t="desc" data-rich>' + richIn(pg.t[k] || '') + '</div></div>';
+      } else
       h += '<label class="sp-field' + (rows > 1 ? ' wide' : '') + (max <= 12 ? ' tiny' : '') + '">' + esc(label)
         + (rows > 1 ? '<textarea data-t="' + k + '" maxlength="' + max + '" rows="' + rows + '">' + v + '</textarea>'
                     : '<input data-t="' + k + '" maxlength="' + max + '" value="' + v + '">') + '</label>';
@@ -284,6 +290,41 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
     if (pg && hasLists(pg) && AI && !pg.ai && !listsFilled(pg)) writeDetails(pg, true);
   }
 
+  // ── The description's formatting: stored as text with <b>, <i> and <big> in it (the renderer's brochure_rich()) ──
+  const richIn = t => esc(t).replace(/&lt;(\/?)(b|i|big)&gt;/g, '<$1$2>').replace(/\n/g, '<br>');
+  const richPlain = t => String(t || '').replace(/<\/?(?:b|i|big)>/g, '');
+  function richOut(el) {
+    let out = '';
+    const walk = node => node.childNodes.forEach(c => {
+      if (c.nodeType === 3) { out += c.nodeValue.replace(/\u00a0/g, ' ').replace(/\r/g, ''); return; }   // the box is pre-wrap: a line break typed in a text node is one
+      if (c.nodeType !== 1) return;
+      if (c.tagName === 'BR') { out += '\n'; return; }
+      const block = c.tagName === 'DIV' || c.tagName === 'P';
+      if (block && out !== '' && !out.endsWith('\n')) out += '\n';
+      const st = c.style, tags = [];
+      if (/^(B|STRONG)$/.test(c.tagName) || (st && /^(bold|[6-9]00)$/.test(st.fontWeight))) tags.push('b');
+      if (/^(I|EM)$/.test(c.tagName) || (st && st.fontStyle === 'italic')) tags.push('i');
+      if (c.tagName === 'BIG' || (c.tagName === 'FONT' && c.getAttribute('size')) || (st && st.fontSize)) tags.push('big');
+      tags.forEach(t => out += '<' + t + '>'); walk(c); tags.reverse().forEach(t => out += '</' + t + '>');
+      if (block && !out.endsWith('\n')) out += '\n';
+    });
+    walk(el);
+    return out.replace(/<(b|i|big)><\/\1>/g, '').replace(/\n+$/, '');
+  }
+  list.addEventListener('mousedown', e => { if (e.target.closest('[data-fmt]')) e.preventDefault(); });   // the selection stays in the description
+  list.addEventListener('paste', e => {   // pasted text comes in plain
+    if (!e.target.closest || !e.target.closest('[data-rich]')) return;
+    e.preventDefault(); document.execCommand('insertText', false, (e.clipboardData || window.clipboardData).getData('text'));
+  });
+  function format(pg, card, how) {
+    const ed = card.querySelector('[data-rich]'); if (!ed) return;
+    ed.focus();
+    if (how === 'bold' || how === 'italic') document.execCommand(how);
+    else if (how === 'big') document.execCommand('fontSize', false, '5');
+    else document.execCommand('removeFormat');
+    pg.t.desc = richOut(ed); changed();
+  }
+
   // ── The Back page's description: does it fit, and Shorten the description ──
   const shortState = new WeakMap();   // page => { busy, msg, was: the text before it was shortened }
   let fitOver = false;                // the preview shows the description cut off
@@ -296,11 +337,11 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
     if (note && pg && !(shortState.get(pg) || {}).busy && !(shortState.get(pg) || {}).msg) note.textContent = fitText();
   }
   async function shorten(pg) {
-    const text = (pg.t.desc || '').trim(), lid = f('listing').value;
+    const text = (pg.t.desc || '').trim(), lid = f('listing').value;   // sent plain; what comes back has no formatting
     if ((shortState.get(pg) || {}).busy) return;
-    if (!text) { shortState.set(pg, { msg: 'There is no description to shorten.' }); draw(); return; }
+    if (!richPlain(text).trim()) { shortState.set(pg, { msg: 'There is no description to shorten.' }); draw(); return; }
     shortState.set(pg, { busy: true }); if (shown(pg)) draw();
-    const fd = new FormData(); fd.append('csrf_token', f('csrf_token').value); fd.append('listing', lid); fd.append('text', text); fd.append('max', backRoom(pg));
+    const fd = new FormData(); fd.append('csrf_token', f('csrf_token').value); fd.append('listing', lid); fd.append('text', richPlain(text)); fd.append('max', backRoom(pg));
     let j = {};
     try { j = await (await fetch(SHORTEN, { method: 'POST', body: fd, credentials: 'same-origin' })).json(); }
     catch (e) { j = { error: 'The description could not be shortened. Try again, or shorten it by hand.' }; }
@@ -350,7 +391,7 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
   list.addEventListener('input', e => {
     const c = e.target.closest('.br-page'); if (!c || !e.target.dataset.t) return;
     const pg = pages[+c.dataset.n];
-    pg.t[e.target.dataset.t] = e.target.value;
+    pg.t[e.target.dataset.t] = 'rich' in e.target.dataset ? richOut(e.target) : e.target.value;
     if (e.target.dataset.t === 'desc' && (shortState.get(pg) || {}).msg) { const st = shortState.get(pg); delete st.msg; const note = document.getElementById('brFit'); if (note) note.textContent = fitText(); }
     changed();
   });
@@ -371,6 +412,7 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
     else if (b.dataset.slot !== undefined) openPick(n, +b.dataset.slot);
     else if (b.dataset.adjust !== undefined) openCrop(n, +b.dataset.adjust);
     else if ('write' in b.dataset) writeDetails(pages[n], false);
+    else if (b.dataset.fmt) format(pages[n], c, b.dataset.fmt);
     else if ('shorten' in b.dataset) shorten(pages[n]);
     else if ('unshorten' in b.dataset) { const st = shortState.get(pages[n]) || {}; if (st.was !== undefined) { pages[n].t.desc = st.was; shortState.delete(pages[n]); draw(); changed(); } }
   });

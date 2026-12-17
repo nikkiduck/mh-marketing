@@ -3623,7 +3623,13 @@ portal/index.php. Each comes back in one edit.
   `brochure_ai_shorten()`): one Claude API request, the same daily count as
   the Details writer, with Put it back. The PDF is
   `...-leave-behind-<date>.pdf` (pages are exactly cover + back). Saved as
-  its own Saved Design tool, `leave`. **A new print template gets a card
+  its own Saved Design tool, `leave`. The Back page's description takes
+  bold, italic and larger text (Nikki, 2026-12-16): it is stored as text
+  with `<b>`, `<i>` and `<big>` written in it and nothing else
+  (`richOut()` in the form, `brochure_rich()` in the renderer, which
+  escapes everything and lets only those three tags back; counts and the
+  shortener use the text without them, and a shortened text comes back
+  plain). **A new print template gets a card
   in THREE lists:** portal/templates.php (`$tp_print`),
   inc/templates_cards.php and the admins' digital_print.php (Print).
 - QR: `qrencode` (Debian package, installed 2026-10-13 with Nikki's OK) as

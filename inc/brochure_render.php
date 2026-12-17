@@ -64,7 +64,7 @@ function brochure_designs(): array {
         'four'    => ['name' => 'Four Photos', 'photos' => 4, 'caps' => ['cap1', 'cap2', 'cap3', 'cap4'], 'text' => ['cap1' => $cap, 'cap2' => $cap, 'cap3' => $cap, 'cap4' => $cap]],
         'details' => ['name' => 'Details', 'photos' => 3, 'caps' => ['cap1', 'cap2', 'cap3'], 'text' => ['title' => ['Heading', 40, 1], 'sub' => ['Small text beside it', 90, 1]] + $col(1) + $col(2) + $col(3) + $col(4) + ['cap1' => $cap, 'cap2' => $cap, 'cap3' => $cap]],
         // The back of the Listing Leave-Behind (inc/brochure.php): the Details page, the description and the Closing page's strip on one side. `only`: not offered in the Multi-Page Brochure.
-        'back'    => ['name' => 'Back', 'only' => 'leave', 'photos' => 3, 'caps' => ['cap1', 'cap2', 'cap3'], 'text' => ['title' => ['Heading', 40, 1], 'sub' => ['Small text beside it', 90, 1], 'desc' => ['Description', 3000, 9]]
+        'back'    => ['name' => 'Back', 'only' => 'leave', 'photos' => 3, 'caps' => ['cap1', 'cap2', 'cap3'], 'text' => ['title' => ['Heading', 40, 1], 'sub' => ['Small text beside it', 90, 1], 'desc' => ['Description', 3500, 9]]
                       + $col(1) + $col(2) + $col(3) + $col(4) + ['addr' => ['Address', 60, 1], 'place' => ['Small text under it', 90, 1], 'price' => ['Price', 40, 1], 'cap1' => $cap, 'cap2' => $cap, 'cap3' => $cap]],
         'closing' => ['name' => 'Closing Page', 'photos' => 1, 'caps' => ['cap1'], 'text' => ['title' => ['Title', 60, 1], 'sub' => ['Small text under it', 90, 1], 'price' => ['Price', 40, 1], 'cap1' => $cap]],
     ];
@@ -150,6 +150,8 @@ body.screen .page + .page{margin-top:18pt}
 
 .back .mid{flex:1 1 0;min-height:0;display:flex;gap:28pt;padding-top:16pt}
 .back .desc{flex:1.1 1 0;min-width:0;min-height:0;overflow:hidden;margin:0;font-weight:300;line-height:1.5;color:#3b424d;white-space:pre-line}
+.back .desc b{font-weight:600}
+.back .desc big{font-size:1.3em;line-height:1.25}
 .back .desc.wide{columns:2;column-gap:28pt}
 .back .cols{flex:1 1 0;min-width:0;min-height:0;overflow:hidden;display:grid;grid-template-columns:1fr 1fr;gap:14pt 20pt;align-content:start}
 .back .cols.wide{grid-template-columns:repeat(4,1fr);gap:22pt}
@@ -303,13 +305,13 @@ CSS;
             [$cols, $nc] = $lists($pg, 6);
             $st   = $strip($pg);
             $desc = trim(preg_replace("/\n{3,}/", "\n\n", str_replace("\r", '', $t($pg, 'desc'))));
-            $n    = mb_strlen($desc);
+            $n    = mb_strlen(brochure_rich_plain($desc));
             $room = ($st === '' ? BROCHURE_BACK_ROOM[1] : BROCHURE_BACK_ROOM[0]) * ($nc ? 1 : 2);   // characters at 10 pt; twice that across the page
             $pt   = $n <= $room * .45 ? 12 : ($n <= $room * .7 ? 11 : ($n <= $room ? 10 : ($n <= $room * 1.12 ? 9.5 : ($n <= $room * 1.25 ? 9 : 8.5))));   // a short one is set larger
             $html .= '<div class="page back"><div class="top"><h2>' . $e($t($pg, 'title') !== '' ? $t($pg, 'title') : 'The Details') . '</h2>'
                    . ($t($pg, 'sub') !== '' ? '<span class="caps" style="color:#5d6675">' . $e($t($pg, 'sub')) . '</span>' : '') . '</div>'
                    . '<div class="mid">'
-                   . ($desc !== '' ? '<p class="desc' . ($nc ? '' : ' wide') . '" style="font-size:' . $pt . 'pt">' . $e($desc) . '</p>' : '')
+                   . ($desc !== '' ? '<p class="desc' . ($nc ? '' : ' wide') . '" style="font-size:' . $pt . 'pt">' . brochure_rich($desc) . '</p>' : '')
                    . ($nc ? '<div class="cols' . ($desc !== '' ? '' : ' wide') . '">' . $cols . '</div>' : '')
                    . '</div>' . $st . $bar($t($pg, 'addr'), $t($pg, 'place'), $t($pg, 'price'), $st === '' ? 'line' : '') . '</div>';
             break;
@@ -322,6 +324,28 @@ CSS;
     return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Brochure</title><style>' . $css . '</style></head>'
          . '<body' . ($export ? '' : ' class="screen"') . '>' . $html . '</body></html>';
 }
+
+/**
+ * A text box that takes a little formatting (the Back page's description;
+ * Nikki, 2026-12-16: bold, italic, larger): the text as it is stored, with
+ * <b>, <i> and <big> written in it and nothing else, as safe HTML. Everything
+ * is escaped, only those three tags come back, a closing tag with no opening
+ * one is dropped and an open one is closed at the end.
+ */
+function brochure_rich(string $s): string {
+    $out = '';  $open = [];
+    foreach (preg_split('~(</?(?:b|i|big)>)~', $s, -1, PREG_SPLIT_DELIM_CAPTURE) as $i => $part) {
+        if ($i % 2 === 0) { $out .= htmlspecialchars($part, ENT_QUOTES, 'UTF-8'); continue; }
+        $tag = trim($part, '</>');
+        if ($part[1] !== '/') { if (!in_array($tag, $open, true)) { $open[] = $tag; $out .= $part; } continue; }
+        if (!in_array($tag, $open, true)) continue;
+        while (($t = array_pop($open)) !== null) { $out .= "</$t>"; if ($t === $tag) break; }   // what was opened inside it closes with it
+    }
+    while (($t = array_pop($open)) !== null) $out .= "</$t>";
+    return $out;
+}
+/** The same text with the three tags taken out: what is counted and what a writing request is sent. */
+function brochure_rich_plain(string $s): string { return preg_replace('~</?(?:b|i|big)>~', '', $s); }
 
 function brochure_placeholder_html(string $msg): string {
     return '<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body{margin:0}body{width:' . BROCHURE_W . 'pt;height:' . BROCHURE_H . 'pt;'

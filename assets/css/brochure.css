@@ -103,3 +103,10 @@
 .br-crop-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .br-crop-foot .sp-help { margin: 0; }
 .br-texts .br-fit { grid-column: 1 / -1; margin: -4px 0 12px; }
+.br-rich-bar { display: flex; gap: 6px; margin: 6px 0 0; }
+.br-rich-bar button { min-width: 34px; height: 30px; padding: 0 10px; font: inherit; font-size: 14px; border: 1.5px solid var(--line); border-radius: 6px; background: #fff; color: var(--text-2); cursor: pointer; }
+.br-rich-bar button:hover { border-color: var(--gold-deep); color: var(--text); }
+.br-rich { margin-top: 6px; min-height: 190px; max-height: 420px; overflow-y: auto; resize: vertical; padding: 10px 12px; font-size: 14px; line-height: 1.45; color: var(--text); background: #fff; border: 1.5px solid var(--line); border-radius: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.br-rich:focus { outline: none; border-color: var(--gold-deep); box-shadow: 0 0 0 3px rgba(85,99,122,.15); }
+.br-rich b, .br-rich strong { font-weight: 700; }
+.br-rich big, .br-rich font[size] { font-size: 1.3em; }
