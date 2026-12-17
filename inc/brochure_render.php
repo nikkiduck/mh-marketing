@@ -148,14 +148,14 @@ body.screen .page + .page{margin-top:18pt}
 .details .cols p{font-size:11pt;font-weight:300;line-height:1.3;margin:0 0 8pt}
 .details .strip{flex:none;height:150pt;display:grid;gap:10pt;margin-top:12pt}
 
-.back .mid{flex:1 1 0;min-height:0;display:flex;gap:28pt;padding-top:16pt}
+.back .mid{flex:1 1 0;min-height:0;display:flex;gap:46pt;padding-top:16pt}
 .back .desc{flex:1.1 1 0;min-width:0;min-height:0;overflow:hidden;margin:0;font-weight:300;line-height:1.5;color:#3b424d;white-space:pre-line}
 .back .desc b{font-weight:600}
 .back .desc big{font-size:1.3em;line-height:1.25}
 .back .desc small{font-size:.8em}
 .back .desc .huge{font-size:1.7em;line-height:1.2}
 .back .desc.wide{columns:2;column-gap:28pt}
-.back .cols{flex:1 1 0;min-width:0;min-height:0;overflow:hidden;display:grid;grid-template-columns:1fr 1fr;gap:14pt 20pt;align-content:start}
+.back .cols{flex:1 1 0;min-width:0;min-height:0;overflow:hidden;display:grid;grid-template-columns:1fr 1fr;gap:14pt 16pt;align-content:start}
 .back .cols.wide{grid-template-columns:repeat(4,1fr);gap:22pt}
 .back .cols h3{margin-bottom:8pt}
 .back .cols p{font-size:9.5pt;font-weight:300;line-height:1.3;margin:0 0 5pt}
