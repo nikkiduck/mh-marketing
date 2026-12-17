@@ -74,6 +74,8 @@ function brochure_from_request(mysqli $conn, array $ctx, array $in): array|strin
         foreach ($pg['photos'] as $i => $ph) {
             if (str_starts_with($ph, 'upload:') && ($f = social_upload_print_file($ctx, substr($ph, 7)))) {   // the print copy goes in the PDF
                 $pg['photos'][$i] = ['id' => $ph, 'url' => social_upload_url($ctx, substr($ph, 7), 1600), 'file' => $f, 'pos' => $pg['crop'][$i], 'slot' => $i];
+            } elseif (str_starts_with($ph, 'stock:') && ($f = social_stock_file(substr($ph, 6)))) {   // the Stock Library tab (2026-12-16): the library's 2048 file
+                $pg['photos'][$i] = ['id' => $ph, 'url' => social_stock_url(substr($ph, 6), 2048), 'file' => $f, 'pos' => $pg['crop'][$i], 'slot' => $i];
             } elseif ($ph !== '' && in_array($ph, $allowed, true)) {
                 $pg['photos'][$i] = ['id' => $ph, 'url' => social_img($ph, 2048), 'file' => null, 'pos' => $pg['crop'][$i], 'slot' => $i];   // the board's own file, untouched
             } else {

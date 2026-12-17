@@ -27,6 +27,8 @@ if ($kind === 'property') {
     $out = array_merge($out, plan_upload_tiles($ctx), array_map(fn($t) => $t + ['stock' => true], plan_stock_tiles()));
 } elseif ($kind === 'library') {
     $out = array_merge(plan_upload_tiles($ctx), plan_stock_tiles());
+    // My Photos with a listing chosen for its text (2026-12-16): that listing's photos too, for the chooser's Listing Photos tab.
+    if ($fl = video_listing($conn, $ctx, (string)($_GET['from'] ?? ''))) $out = array_merge(plan_listing_tiles($fl), $out);
 } else {
     http_response_code(400); echo json_encode(['error' => 'kind?']); exit;
 }

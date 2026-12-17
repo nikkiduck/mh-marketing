@@ -56,6 +56,18 @@ function market_card_options_from_request(array $in, ?array $ctx = null): array 
     $bd     = (string)($in['backdrop'] ?? '');
     if (str_starts_with($bd, 'upload:')) {
         $backdrop = ($ctx && social_upload_file($ctx, substr($bd, 7))) ? $bd : '';   // only a photo this person uploaded
+    } elseif (str_starts_with($bd, 'https://')) {
+        // A listing's photo (the chooser's Listing Photos tab, 2026-12-16): one the site listed for a listing this person was
+        // offered this session, or for the listing the form names (photo_from: one of theirs; any Mont Haus one on the admin side).
+        $ok = false;
+        foreach ((array)($_SESSION['social_photos'] ?? []) as $list) if (in_array($bd, (array)$list, true)) { $ok = true; break; }
+        $from = (string)($in['photo_from'] ?? '');
+        if (!$ok && $ctx && $from !== '' && ($GLOBALS['conn'] ?? null) instanceof mysqli) {
+            $fl = social_listing($GLOBALS['conn'], $ctx, $from);
+            $mk = $fl ? [(string)$fl['market'], (string)$fl['listing_key']] : (empty($ctx['ids']) && substr_count($from, '|') === 1 ? explode('|', $from) : null);
+            if ($mk) $ok = in_array($bd, social_photos($mk[0], $mk[1]), true);
+        }
+        $backdrop = $ok ? $bd : '';
     } else {
         $backdrop = ($bd !== '' && preg_match('/^[a-z0-9-]+$/', $bd) && isset(social_stock()[$bd])) ? $bd : '';
     }
@@ -67,6 +79,7 @@ function market_card_options_from_request(array $in, ?array $ctx = null): array 
 /** The stock photo's (or the person's own photo's) URL for the preview, or its file on disk for the export (Chromium has no session). */
 function market_backdrop_src(string $name, bool $export, ?array $ctx = null): string {
     if ($name === '') return '';
+    if (str_starts_with($name, 'https://')) return social_img($name, $export ? 2048 : 1600);   // a listing's photo, checked by market_card_options_from_request()
     if (str_starts_with($name, 'upload:')) {
         if (!$ctx) return '';
         $id = substr($name, 7);

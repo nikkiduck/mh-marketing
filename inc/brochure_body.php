@@ -154,12 +154,15 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
         <h2 id="brPickH">Choose a photo</h2>
         <button type="button" class="br-pick-x" data-close aria-label="Close">×</button>
       </div>
-      <div class="fl-tabs" role="tablist">
-        <button type="button" class="fl-tab on" role="tab" data-tab="mls">MLS photos</button>
-        <button type="button" class="fl-tab" role="tab" data-tab="own">Upload your own</button>
+      <?php // Three tabs, as every template's chooser has since 2026-12-16 (Nikki): Listing Photos, Stock Library, Upload Your Own. ?>
+      <div class="fl-tabs fl-tabs-3" role="tablist">
+        <button type="button" class="fl-tab on" role="tab" data-tab="mls">Listing Photos</button>
+        <button type="button" class="fl-tab" role="tab" data-tab="stock">Stock Library</button>
+        <button type="button" class="fl-tab" role="tab" data-tab="own">Upload Your Own</button>
       </div>
       <div class="br-pick-body">
         <div id="brPaneMls"><div class="sp-photos fl-photos" id="brMls"><div class="sp-wait">Loading photos…</div></div></div>
+        <div id="brPaneStock" hidden><div class="sp-photos fl-photos" id="brStock"></div></div>
         <div id="brPaneOwn" hidden>
           <div class="sp-drop fl-drop" id="brDrop">
             <span id="brDropMsg">Drop a photo here, or <label class="sp-link" for="brFile">choose one</label>.</span>
@@ -382,8 +385,24 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
   function showTab(name) {
     pick.querySelectorAll('.fl-tab').forEach(t => t.classList.toggle('on', t.dataset.tab === name));
     document.getElementById('brPaneMls').hidden = name !== 'mls';
+    document.getElementById('brPaneStock').hidden = name !== 'stock';
     document.getElementById('brPaneOwn').hidden = name !== 'own';
   }
+  const stockBox = document.getElementById('brStock'), PICKED = () => slot ? [pages[slot[0]].photos[slot[1]]] : [];
+  // The Stock Library tab (2026-12-16): the library by area, each area shut until opened, as in every other chooser.
+  function stockHtml(list) {
+    const groups = [];
+    for (const p of list) { const n = p.group || 'Stock Library'; let g = groups.find(x => x[0] === n); if (!g) groups.push(g = [n, []]); g[1].push(p); }
+    return groups.map(([name, l], gi) => { const open = l.some(p => PICKED().includes(p.id));
+      return '<button type="button" class="sp-group sp-grp" data-grp="' + gi + '" aria-expanded="' + open + '">' + esc(name) + ' <b>' + l.length + '</b></button>'
+        + l.map(p => tile(p).replace('class="fl-photo', 'data-grp="' + gi + '"' + (open ? '' : ' hidden') + ' class="fl-photo')).join(''); }).join('');
+  }
+  stockBox.addEventListener('click', e => {
+    const h = e.target.closest('.sp-grp'); if (!h) return;
+    const open = h.getAttribute('aria-expanded') !== 'true'; h.setAttribute('aria-expanded', String(open));
+    stockBox.querySelectorAll('.fl-photo[data-grp="' + h.dataset.grp + '"]').forEach(t => t.hidden = !open);
+  });
+
   // The alert's Upload your own: the chooser on its upload tab, for the first photo of the open page (or of the first page that takes one).
   document.getElementById('brTipGo').addEventListener('click', () => {
     let n = at; if (!pages[n] || !DESIGNS[pages[n].type].photos) n = pages.findIndex(p => DESIGNS[p.type].photos);
@@ -397,7 +416,8 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
     const cur = pages[n].photos[i];
     document.getElementById('brPickH').textContent = LEAVE ? 'Photo for the ' + SIDES[n].toLowerCase() : 'Photo for page ' + (n + 1) + ', ' + DESIGNS[pages[n].type].name;
     pick.querySelectorAll('.fl-photo').forEach(el => el.classList.toggle('on', el.dataset.id === cur));
-    showTab(cur && cur.indexOf('upload:') === 0 || !mlsBox.querySelector('.fl-photo') ? 'own' : 'mls');
+    showTab(cur && cur.indexOf('stock:') === 0 ? 'stock' : (cur && cur.indexOf('upload:') === 0 || !mlsBox.querySelector('.fl-photo') ? 'own' : 'mls'));
+    if (cur && cur.indexOf('stock:') === 0) { const t = [...stockBox.querySelectorAll('.fl-photo')].find(el => el.dataset.id === cur); const h = t && stockBox.querySelector('.sp-grp[data-grp="' + t.dataset.grp + '"]'); if (h && h.getAttribute('aria-expanded') !== 'true') h.click(); }   // its area open
     pick.hidden = false; document.body.classList.add('br-lock');
   }
   function closePick() { pick.hidden = true; slot = null; document.body.classList.remove('br-lock'); }
@@ -496,13 +516,14 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
   async function loadListing(fresh) {
     const l = listing(); if (!l) return;
     mlsBox.innerHTML = '<div class="sp-wait">Loading photos…</div>';
-    const u = new URL(PHOTOS, location.origin); u.searchParams.set('listing', l.id);
+    const u = new URL(PHOTOS, location.origin); u.searchParams.set('listing', l.id); u.searchParams.set('stock', '1');
     let j = { photos: [] };
     try { j = await (await fetch(u, { credentials: 'same-origin' })).json(); } catch (e) {}
-    const all = j.photos || [], mls = all.filter(p => !p.own);
+    const all = j.photos || [], mls = all.filter(p => !p.own && !p.stock);
+    stockBox.innerHTML = stockHtml(all.filter(p => p.stock));
     thumbs = {}; larges = {}; all.forEach(p => { thumbs[p.id] = p.thumb; larges[p.id] = p.large || p.thumb; });
     remarks = j.remarks || '';
-    mlsBox.innerHTML = mls.length ? mls.map(tile).join('') : '<div class="sp-wait">This listing has no photos in the feed yet. Upload your own in the other tab.</div>';
+    mlsBox.innerHTML = mls.length ? mls.map(tile).join('') : '<div class="sp-wait">This listing has no photos in the feed yet. Use the Stock Library or upload your own.</div>';
     ownBox.innerHTML = all.filter(p => p.own).map(tile).join('');
     if (fresh) { pages = starter(l, mls); at = 0; dirty = false; touched = false; }
     else pages.forEach(pg => { pg.photos = pg.photos.map(id => thumbs[id] ? id : ''); pg.crop = pg.photos.map((id, i) => id ? (pg.crop || [])[i] || null : null); });   // a saved photo that is no longer offered leaves its box empty

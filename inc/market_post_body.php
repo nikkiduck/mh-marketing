@@ -165,21 +165,34 @@ foreach ($defs as $k => $d) if (!empty($d['photo']) && isset($stock[$d['photo']]
         <div class="ol-wrap ol-wrap-mid"><?= ownlogo_controls($ctx, 'mpForm', '', 'tr') ?></div>
         <?php endif; ?>
         <?php // None is a pill beside the step's name; the photos are two tabs, as on the Instagram tool (2026-12-01).
-        $mp_tabs = $upload_url !== '' ? ['own' => 'Upload Your Own', 'stock' => 'Stock Library'] : ['stock' => 'Stock Library']; ?>
+        // Three tabs since 2026-12-16 (Nikki: every template's chooser has Listing Photos, Stock Library, Upload Your Own).
+        $mp_listings = $mp_listings ?? [];
+        $mp_tabs = ($mp_listings ? ['mls' => 'Listing Photos'] : []) + ['stock' => 'Stock Library'] + ($upload_url !== '' ? ['own' => 'Upload Your Own'] : []); ?>
         <div class="sp-look">
           <span class="sp-look-l">Background photo</span>
           <label class="sp-pillopt"><input type="radio" name="backdrop" value=""<?= ($suggest[$market] ?? '') === '' ? ' checked' : '' ?>><span>None</span></label>
         </div>
         <?php if (count($mp_tabs) > 1): ?>
-        <div class="sp-tabs" id="mpTabs" role="tablist">
+        <div class="sp-tabs pt-tabs" id="mpTabs" role="tablist">
           <?php foreach ($mp_tabs as $k => $t): ?>
-          <button type="button" class="sp-tab<?= $k === array_key_first($mp_tabs) ? ' on' : '' ?>" role="tab" data-tab="<?= $e($k) ?>" aria-selected="<?= $k === array_key_first($mp_tabs) ? 'true' : 'false' ?>"><?= $e($t) ?></button>
+          <button type="button" class="sp-tab<?= $k === 'stock' ? ' on' : '' ?>" role="tab" data-tab="<?= $e($k) ?>" aria-selected="<?= $k === 'stock' ? 'true' : 'false' ?>"><?= $e($t) ?></button>
           <?php endforeach; ?>
         </div>
         <?php endif; ?>
         <div id="mpPhotos">
+          <?php if ($mp_listings): ?>
+          <div class="sp-pane" data-pane="mls" hidden>
+            <label class="sp-field pt-from">
+              <select name="photo_from" id="mpFrom" aria-label="Choose a listing">
+                <option value="">Choose a listing…</option>
+                <?php foreach ($mp_listings as $l): ?><option value="<?= $e($l['id']) ?>"><?= $e($l['label']) ?></option><?php endforeach; ?>
+              </select>
+            </label>
+            <div class="mp-photos" id="mpMls"></div>
+          </div>
+          <?php endif; ?>
           <?php if ($upload_url !== ''): ?>
-          <div class="sp-pane" data-pane="own">
+          <div class="sp-pane" data-pane="own" hidden>
             <div class="sp-drop" id="mpDrop">
               <label class="sp-btn sp-btn-sm sp-upbtn" for="mpFile">Choose a Photo</label>
               <span id="mpDropMsg" data-idle="From your phone or computer. On a computer you can also drop a photo here.">From your phone or computer. On a computer you can also drop a photo here.</span>
@@ -194,7 +207,7 @@ foreach ($defs as $k => $d) if (!empty($d['photo']) && isset($stock[$d['photo']]
             </div>
           </div>
           <?php endif; ?>
-          <div class="sp-pane" data-pane="stock"<?= $upload_url !== '' ? ' hidden' : '' ?>>
+          <div class="sp-pane" data-pane="stock">
             <div class="mp-photos">
               <?php // Each region folds under its header (Nikki, 2026-11-24: too much to scroll through) and every one starts shut, the
               // one holding the suggested photo too (Nikki, 2026-11-28: the library is "collapsed by default" everywhere).
@@ -230,7 +243,7 @@ foreach ($defs as $k => $d) if (!empty($d['photo']) && isset($stock[$d['photo']]
 <script src="/assets/js/template-save.js?v=<?= (int)@filemtime(__DIR__ . '/../assets/js/template-save.js') ?>"></script>
 <?php if ($mp_ds) echo design_script($ctx, 'market', 'mpForm', $mp_design ?? null, ['#mpMarket option:checked'], '.mp-photo input:checked'); ?>
 <script>
-(function () {
+(async function () {
   const SAVED = <?= json_encode($mp_ds ? ($mp_design['form'] ?? null) : null, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS) ?>;   // a saved design (inc/designs.php)
   const RENDER = <?= json_encode($render_url) ?>;
   const form = document.getElementById('mpForm'), frame = document.getElementById('mpFrame'),
@@ -295,6 +308,26 @@ foreach ($defs as $k => $d) if (!empty($d['photo']) && isset($stock[$d['photo']]
     photos.querySelectorAll('.sp-pane').forEach(p => p.hidden = p.dataset.pane !== k);
   }
   if (tabs) tabs.addEventListener('click', e => { const b = e.target.closest('.sp-tab'); if (b) showTab(b.dataset.tab); });
+  // Listing Photos (2026-12-16): a listing is chosen, its photos join the same radio group as the other two tabs' tiles.
+  const fromSel = document.getElementById('mpFrom'), mlsBox = document.getElementById('mpMls'), LISTING_URL = <?= json_encode($mp_listing_url ?? '') ?>;
+  async function loadListing(want) {
+    if (!fromSel) return;
+    const was = want !== undefined ? want : ((form.querySelector('input[name="backdrop"]:checked') || {}).value || '');
+    if (!fromSel.value) { mlsBox.innerHTML = ''; return; }
+    mlsBox.innerHTML = '<div class="sp-wait" style="grid-column:1 / -1">Loading photos…</div>';
+    const u = new URL(LISTING_URL, location.origin); u.searchParams.set('listing', fromSel.value);
+    let j = { photos: [] };
+    try { j = await (await fetch(u, { credentials: 'same-origin' })).json(); } catch (e) {}
+    const list = (j.photos || []).filter(p => /^https:/.test(p.id));
+    mlsBox.innerHTML = list.length ? list.map(p => '<label class="mp-photo"><input type="radio" name="backdrop" value="' + esc(p.id) + '"' + (p.id === was ? ' checked' : '') + '><img src="' + esc(p.thumb) + '" alt="" loading="lazy"></label>').join('')
+                                   : '<div class="sp-wait" style="grid-column:1 / -1">This listing has no photos in the feed yet.</div>';
+  }
+  if (fromSel) fromSel.addEventListener('change', async e => {
+    e.stopPropagation();   // the form's own listener would draw the preview before the photos are here
+    const cur = form.querySelector('#mpMls input[name="backdrop"]:checked');
+    await loadListing('');
+    if (cur) { form.querySelector('input[name="backdrop"][value=""]').checked = true; update(); }   // the photo in use was the other listing's
+  });
   // ── Your own photos (2026-10-19): the Instagram tool's uploads, shared. A new one lands under Your photos and is chosen;
   //    the x removes it (a confirm first) and falls back to None when it was the one in use. ──
   const UPLOAD = <?= json_encode($upload_url) ?>, DELETE_URL = <?= json_encode($delete_url) ?>;
@@ -355,6 +388,7 @@ foreach ($defs as $k => $d) if (!empty($d['photo']) && isset($stock[$d['photo']]
     mhDesignApply(form, SAVED, ['month', 'market']);
     if (window.mhOwnLogoSync) window.mhOwnLogoSync();
     backdropTouched = true;
+    if (fromSel && fromSel.value && /^https:/.test(String(SAVED.backdrop || ''))) await loadListing(String(SAVED.backdrop));   // a listing's photo: its tiles first
     let b = form.querySelector('input[name="backdrop"]:checked');
     if (!b) { b = form.querySelector('input[name="backdrop"][value=""]'); if (b) b.checked = true; }   // a photo since removed: None
     const pane = b && b.closest('.sp-pane'); if (pane && tabs) showTab(pane.dataset.pane);

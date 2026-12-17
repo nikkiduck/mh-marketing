@@ -1,0 +1,93 @@
+/**
+ * photo-tabs.js: one photo chooser for every template (Nikki, 2026-12-16: "I
+ * want it to function more like the chooser in the Client Email composer so
+ * there are tabs for Listing Photos, Stock Library, Upload Your Own. Too much
+ * vertical scrolling right now").
+ *
+ * Each builder still draws its own tiles into its own box, as it did. This
+ * sorts what it drew into three tabs and shows one at a time:
+ *
+ *   MHPhotoTabs(box, {
+ *     drop:    the upload drop zone (an element or a list), shown on Upload Your Own only
+ *     listing: an element shown on Listing Photos only (a "Choose a listing" box), optional
+ *     tile:    the tiles' selector, default '.sp-photo'
+ *     id:      tile => its photo id, default the tile's input value or data-id
+ *     picked:  () => the ids in use, default the tiles whose input is checked
+ *     empty:   { listing, stock, upload }: what a tab with nothing in it says
+ *   })  →  { show(tab), tab(), refresh() }
+ *
+ * A photo's tab is read from its id: 'upload:…' is the person's own, 'stock:…'
+ * (and the Mont Haus 'placeholder') the library, anything else a listing's.
+ * A 'none' tile is on every tab. The Listing Photos and Upload Your Own tabs
+ * show their photos at once (their one header is dropped); the Stock Library
+ * keeps its areas, each shut until opened. The box scrolls inside itself.
+ */
+(function () {
+  const TABS = [['listing', 'Listing Photos'], ['stock', 'Stock Library'], ['upload', 'Upload Your Own']];
+
+  window.MHPhotoTabs = function (box, opt) {
+    opt = opt || {};
+    if (!box || box.dataset.ptReady) return null;
+    box.dataset.ptReady = '1';
+    box.classList.add('pt-box');
+    const tileSel = opt.tile || '.sp-photo';
+    const idOf = opt.id || (t => { const i = t.querySelector('input'); return (i && i.value) || t.dataset.id || ''; });
+    const picked = opt.picked || (() => [...box.querySelectorAll(tileSel)].filter(t => { const i = t.querySelector('input'); return i && i.checked; }).map(idOf));
+    const tabOf = id => /^upload:/.test(id) ? 'upload' : ((/^stock:/.test(id) || id === 'placeholder') ? 'stock' : (id === 'none' ? 'all' : 'listing'));
+    const list = x => !x ? [] : (x.nodeType ? [x] : [...x]);
+    const says = Object.assign({ listing: 'No listing photos here.', stock: 'The stock library is empty.', upload: '' }, opt.empty || {});
+
+    const bar = document.createElement('div');
+    bar.className = 'pt-tabs'; bar.setAttribute('role', 'tablist');
+    bar.innerHTML = TABS.map(([k, t]) => '<button type="button" role="tab" data-tab="' + k + '">' + t + '</button>').join('');
+    const note = document.createElement('div'); note.className = 'pt-note'; note.hidden = true;
+    box.parentNode.insertBefore(bar, box);
+    box.parentNode.insertBefore(note, box);
+    list(opt.listing).forEach(el => box.parentNode.insertBefore(el, note));   // the "Choose a listing" box sits under the tabs
+    list(opt.drop).forEach(el => box.parentNode.insertBefore(el, note));      // and so does the drop zone, on its own tab
+
+    let cur = '', chosen = false, counts = { listing: 0, stock: 0, upload: 0 }, uploads = -1;
+
+    function paint() {
+      box.dataset.tab = cur;
+      bar.querySelectorAll('button').forEach(b => { const on = b.dataset.tab === cur; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
+      list(opt.drop).forEach(el => el.classList.toggle('pt-off', cur !== 'upload'));
+      list(opt.listing).forEach(el => el.classList.toggle('pt-off', cur !== 'listing'));
+      const waiting = !!box.querySelector('.sp-wait');
+      const text = (!waiting && cur && !counts[cur]) ? (says[cur] || '') : '';
+      note.textContent = text; note.hidden = text === '';
+      box.classList.toggle('pt-none', !waiting && !!cur && !counts[cur]);
+    }
+
+    function sort() {
+      counts = { listing: 0, stock: 0, upload: 0 };
+      let head = null;
+      for (const el of [...box.children]) {
+        if (el.matches(tileSel)) {
+          const t = tabOf(idOf(el));
+          el.dataset.pt = t;
+          if (t !== 'all') counts[t]++;
+          if (head && !head.dataset.pt) head.dataset.pt = t;
+          // A listing's photos and the person's own are shown at once: their header is dropped and nothing stays folded.
+          if (t === 'listing' || t === 'upload') { if (el.hidden) el.hidden = false; if (head && head.dataset.pt === t) head.dataset.ptSkip = '1'; }
+        } else if (el.matches('.sp-grp, .sp-group, .mp-group')) {
+          head = el; delete el.dataset.pt; delete el.dataset.ptSkip;
+        } else {
+          el.dataset.pt = 'all'; head = null;
+        }
+      }
+      [...box.children].forEach(el => { if (!el.dataset.pt) el.dataset.pt = 'all'; });
+      // Where to stand: where the person went; else with the photo in use; else the first tab that has photos.
+      const used = picked().map(tabOf).filter(t => t !== 'all');
+      if (uploads >= 0 && counts.upload > uploads) { cur = 'upload'; chosen = true; }   // a photo just arrived
+      else if (!chosen || !cur) cur = used[0] || (TABS.map(t => t[0]).find(k => counts[k]) || 'listing');
+      uploads = counts.upload;
+      paint();
+    }
+
+    bar.addEventListener('click', e => { const b = e.target.closest('button[data-tab]'); if (!b) return; cur = b.dataset.tab; chosen = true; paint(); });
+    new MutationObserver(sort).observe(box, { childList: true });
+    sort();
+    return { show: t => { cur = t; chosen = true; paint(); }, tab: () => cur, refresh: sort, follow: () => { chosen = false; sort(); } };
+  };
+})();

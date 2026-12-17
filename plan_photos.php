@@ -60,4 +60,10 @@ if ($kind === 'property' && plan_is_general($subject)) {
 } else {
     http_response_code(400); echo json_encode(['error' => 'kind?']); exit;
 }
+// A listing's photos for a post that has no listing of its own (the chooser's Listing Photos tab, 2026-12-16): ?from= is
+// one of the listings this person may use, and its photos lead the list. plan_photo() takes them from the session.
+$from = (string)($_GET['from'] ?? '');
+if ($from !== '' && !($kind === 'property' && !plan_is_general($subject)) && ($fl = plan_listings_for($conn, $ctx)[$from] ?? null)) {
+    $out = array_merge(plan_listing_tiles($fl), $out);
+}
 echo json_encode(['count' => count($out), 'suggest' => $suggest, 'photos' => array_values($out)], JSON_UNESCAPED_SLASHES);

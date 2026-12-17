@@ -109,11 +109,12 @@ if (!$sp_general && $listings) {
         <h2 class="sp-step-h"><span><?= $sp_general ? 2 : 3 ?></span>Photo</h2>
         <?php // Tabs (Nikki, 2026-11-24): the listing tool opens on the MLS photos, General Social on the upload, because
         // that is what people come for; the stock library is a tab of its own, folded into its regions.
-        $sp_tabs = $sp_general ? ['own' => 'Upload Your Own', 'stock' => 'Stock Library']
-                               : ['mls' => 'MLS Photos', 'own' => 'Upload Your Own', 'stock' => 'Stock Library']; ?>
-        <div class="sp-tabs" id="spTabs" role="tablist">
+        // The names, order and look every template's chooser has since 2026-12-16 (Nikki): Listing Photos, Stock Library, Upload Your Own.
+        $sp_tabs = $sp_general ? ['stock' => 'Stock Library', 'own' => 'Upload Your Own']
+                               : ['mls' => 'Listing Photos', 'stock' => 'Stock Library', 'own' => 'Upload Your Own']; ?>
+        <div class="sp-tabs pt-tabs" id="spTabs" role="tablist">
           <?php foreach ($sp_tabs as $k => $t): ?>
-          <button type="button" class="sp-tab<?= $k === array_key_first($sp_tabs) ? ' on' : '' ?>" role="tab" data-tab="<?= ph($k) ?>" aria-selected="<?= $k === array_key_first($sp_tabs) ? 'true' : 'false' ?>"><?= ph($t) ?></button>
+          <button type="button" class="sp-tab<?= $k === ($sp_general ? 'own' : 'mls') ? ' on' : '' ?>" role="tab" data-tab="<?= ph($k) ?>" aria-selected="<?= $k === ($sp_general ? 'own' : 'mls') ? 'true' : 'false' ?>"><?= ph($t) ?></button>
           <?php endforeach; ?>
         </div>
         <div id="spPhotos">
@@ -322,7 +323,7 @@ if (!$sp_general && $listings) {
   // The Photo step's tabs (2026-11-24): MLS Photos (the listing tool, shown first), Upload Your Own (first on
   // General Social), Stock Library. Every pane's tiles are one radio group, so the choice holds across tabs.
   const pane = k => photos.querySelector('#spPane' + k[0].toUpperCase() + k.slice(1));
-  const TAB_DEFAULT = tabs.querySelector('.sp-tab').dataset.tab;
+  const TAB_DEFAULT = tabs.querySelector('.sp-tab.on').dataset.tab;   // the listing tool opens on Listing Photos, General Social on the upload
   function showTab(k) {
     tabs.querySelectorAll('.sp-tab').forEach(b => { const on = b.dataset.tab === k; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
     photos.querySelectorAll('.sp-pane').forEach(p => p.hidden = p.dataset.pane !== k);

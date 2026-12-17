@@ -4070,6 +4070,33 @@ no caption text, only a Copy caption button per piece). A Story has no
 caption: the section is hidden and its box disabled (so nothing is saved
 with a story piece) whenever the size is Story.
 
+### The photo chooser: three tabs on every template (2026-12-16)
+
+Nikki: "tabs for Listing Photos, Stock Library, Upload Your Own. Too much
+vertical scrolling right now. I want all three available for all templates."
+
+- Every chooser has those three tabs, in that order, with those names, and
+  its photos scroll inside their own box. A new template's chooser gets them.
+- `assets/js/photo-tabs.js` (`MHPhotoTabs(box, {drop, listing, id, picked,
+  empty})`, styles `.pt-*` in social.css) sorts the tiles a builder already
+  draws into one box by their id (`upload:` own, `stock:` library, a URL =
+  a listing's). Used by the post builder (inc/plan_body.php), Video and
+  Digital Ads. The Listing Flyer, Multi-Page Brochure / Leave-Behind, Market
+  Report post and the older Instagram tool keep their own panes with the same
+  three names.
+- A post with no listing of its own (General, Broker, Location, Branding,
+  Market Report) has a "Choose a listing" box on Listing Photos (`photo_from`):
+  plan_photos.php `?from=`, the Market Report through portal/social_photos.php
+  (agents) or market_snapshot.php `?listing=` (admins). A posted listing photo
+  is accepted only when the site listed it for a listing this person was
+  offered (`$_SESSION['social_photos']`, re-read from `photo_from`):
+  `plan_photo()`, `market_card_options_from_request()`. Video's My Photos
+  takes the photos of the listing chosen there for its text.
+- The print templates take `stock:` photos (the library's 2048 file) since
+  the same day: inc/flyer.php, inc/brochure.php.
+- Not done: the admin's older General Social (template_general.php,
+  inc/social_body.php with `$sp_general`) has no Listing Photos tab.
+
 ### The stock library in a picker: by area, every area shut (2026-11-28)
 
 Nikki: "any time we have the stock photo library in any template or anywhere

@@ -67,13 +67,18 @@ $fl_gone = $fl_form && !in_array((string)($fl_form['listing'] ?? ''), array_colu
           <button type="button" class="fl-tip-go" data-tab="own">Upload your own ›</button>
         </div>
         <h2 class="sp-step-h"><span>2</span>Photos</h2>
-        <div class="fl-tabs" role="tablist">
-          <button type="button" class="fl-tab on" role="tab" data-tab="mls" aria-selected="true">MLS photos<em></em></button>
-          <button type="button" class="fl-tab" role="tab" data-tab="own" aria-selected="false">Upload your own<em></em></button>
+        <?php // Three tabs, as every template's chooser has since 2026-12-16 (Nikki): Listing Photos, Stock Library, Upload Your Own. ?>
+        <div class="fl-tabs fl-tabs-3" role="tablist">
+          <button type="button" class="fl-tab on" role="tab" data-tab="mls" aria-selected="true">Listing Photos<em></em></button>
+          <button type="button" class="fl-tab" role="tab" data-tab="stock" aria-selected="false">Stock Library<em></em></button>
+          <button type="button" class="fl-tab" role="tab" data-tab="own" aria-selected="false">Upload Your Own<em></em></button>
         </div>
         <p class="fl-hint" id="flOrderHint"></p>
         <div class="fl-pane" id="flPaneMls" role="tabpanel">
           <div class="sp-photos fl-photos" id="flPhotos"><div class="sp-wait">Loading photos…</div></div>
+        </div>
+        <div class="fl-pane" id="flPaneStock" role="tabpanel" hidden>
+          <div class="sp-photos fl-photos" id="flStock"></div>
         </div>
         <div class="fl-pane" id="flPaneOwn" role="tabpanel" hidden>
           <div class="sp-drop fl-drop" id="flDrop">
@@ -252,8 +257,24 @@ $fl_gone = $fl_form && !in_array((string)($fl_form['listing'] ?? ''), array_colu
   function showTab(name) {
     step.querySelectorAll('.fl-tab').forEach(t => { const on = t.dataset.tab === name; t.classList.toggle('on', on); t.setAttribute('aria-selected', on ? 'true' : 'false'); });
     document.getElementById('flPaneMls').hidden = name !== 'mls';
+    document.getElementById('flPaneStock').hidden = name !== 'stock';
     document.getElementById('flPaneOwn').hidden = name !== 'own';
   }
+  const stockBox = document.getElementById('flStock'), PICKED = () => picked;
+  // The Stock Library tab (2026-12-16): the library by area, each area shut until opened, as in every other chooser.
+  function stockHtml(list) {
+    const groups = [];
+    for (const p of list) { const n = p.group || 'Stock Library'; let g = groups.find(x => x[0] === n); if (!g) groups.push(g = [n, []]); g[1].push(p); }
+    return groups.map(([name, l], gi) => { const open = l.some(p => PICKED().includes(p.id));
+      return '<button type="button" class="sp-group sp-grp" data-grp="' + gi + '" aria-expanded="' + open + '">' + esc(name) + ' <b>' + l.length + '</b></button>'
+        + l.map(p => tile(p).replace('class="fl-photo', 'data-grp="' + gi + '"' + (open ? '' : ' hidden') + ' class="fl-photo')).join(''); }).join('');
+  }
+  stockBox.addEventListener('click', e => {
+    const h = e.target.closest('.sp-grp'); if (!h) return;
+    const open = h.getAttribute('aria-expanded') !== 'true'; h.setAttribute('aria-expanded', String(open));
+    stockBox.querySelectorAll('.fl-photo[data-grp="' + h.dataset.grp + '"]').forEach(t => t.hidden = !open);
+  });
+
   step.addEventListener('click', e => { const t = e.target.closest('[data-tab]'); if (t) showTab(t.dataset.tab); });
   function syncOrder() {
     order.innerHTML = picked.map(id => '<input type="hidden" name="photo[]" value="' + esc(id) + '">').join('');
@@ -262,8 +283,9 @@ $fl_gone = $fl_form && !in_array((string)($fl_form['listing'] ?? ''), array_colu
       el.classList.toggle('on', i >= 0);
       el.querySelector('i').textContent = i >= 0 ? String(i + 1) : '';
     });
-    const mine = picked.filter(id => id.indexOf('upload:') === 0).length;
-    step.querySelector('.fl-tab[data-tab="mls"] em').textContent = picked.length - mine ? (picked.length - mine) + ' on flyer' : '';
+    const mine = picked.filter(id => id.indexOf('upload:') === 0).length, lib = picked.filter(id => id.indexOf('stock:') === 0).length;
+    step.querySelector('.fl-tab[data-tab="stock"] em').textContent = lib ? lib + ' on flyer' : '';
+    step.querySelector('.fl-tab[data-tab="mls"] em').textContent = picked.length - mine - lib ? (picked.length - mine - lib) + ' on flyer' : '';
     step.querySelector('.fl-tab[data-tab="own"] em').textContent = mine ? mine + ' on flyer' : '';
   }
   step.addEventListener('click', e => {
@@ -277,16 +299,17 @@ $fl_gone = $fl_form && !in_array((string)($fl_form['listing'] ?? ''), array_colu
   async function loadPhotos() {
     const l = listing(); if (!l) return;
     photos.innerHTML = '<div class="sp-wait">Loading photos…</div>';
-    const u = new URL(PHOTOS, location.origin); u.searchParams.set('listing', l.id);
+    const u = new URL(PHOTOS, location.origin); u.searchParams.set('listing', l.id); u.searchParams.set('stock', '1');
     let j = { photos: [] };
     try { j = await (await fetch(u, { credentials: 'same-origin' })).json(); } catch (e) {}
-    const all = j.photos || [], mls = all.filter(p => !p.own);
+    const all = j.photos || [], mls = all.filter(p => !p.own && !p.stock), lib = all.filter(p => p.stock);
+    setTimeout(() => { stockBox.innerHTML = stockHtml(lib); syncOrder(); }, 0);   // drawn once the picks are known, so an area in use starts open
     if (!desc.dataset.touched) desc.value = fitDesc(j.remarks);
     if (restoring && !mls.length) { const have = all.map(p => p.id); const keep = (Array.isArray(restoring.photo) ? restoring.photo : []).filter(id => have.includes(id)); restoring = null;
-      photos.innerHTML = '<div class="sp-wait">This listing has no photos in the feed yet. Upload your own in the other tab.</div>'; picked = keep.slice(0, maxPhotos()); showTab('own'); syncOrder(); update(); return; }   // the brochure's description starts as the listing's own
+      photos.innerHTML = '<div class="sp-wait">This listing has no photos in the feed yet. Use the Stock Library or upload your own.</div>'; picked = keep.slice(0, maxPhotos()); showTab('own'); syncOrder(); update(); return; }   // the brochure's description starts as the listing's own
     own.innerHTML = all.filter(p => p.own).map(tile).join('');   // the agent's earlier uploads, whichever listing is chosen
     if (!mls.length) {
-      photos.innerHTML = '<div class="sp-wait">This listing has no photos in the feed yet. Upload your own in the other tab.</div>';
+      photos.innerHTML = '<div class="sp-wait">This listing has no photos in the feed yet. Use the Stock Library or upload your own.</div>';
       picked = []; showTab('own'); syncOrder(); update(); return;
     }
     // A headline from the opening of the listing description, unless the agent has typed one.

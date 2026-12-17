@@ -327,6 +327,7 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
     <div class="ad-info-b" id="adInfoB"></div>
   </dialog>
 
+<script src="/assets/js/photo-tabs.js?v=<?= (int)@filemtime(__DIR__ . '/../assets/js/photo-tabs.js') ?>"></script>
 <script>
 (function () {
   const form = document.getElementById('adForm');
@@ -551,10 +552,9 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
   function drawTiles() {
     const groups = [];
     for (const p of tiles) { const name = p.own ? 'Your photos' : (p.stock ? p.group : 'Listing photos'); let g = groups.find(x => x.name === name); if (!g) groups.push(g = { name: name, stock: !!p.stock, list: [] }); g.list.push(p); }
-    let html = listingTiles().length ? '' : '<p class="ad-none">This listing has no photos in the feed. Use one of your own or one from the stock library.</p>', lib = false;
+    let html = '';   // the chooser's tabs say when a listing has no photos (assets/js/photo-tabs.js, 2026-12-16)
     groups.forEach((g, gi) => {
       const open = openGroups.has(g.name);
-      if (g.stock && !lib) { lib = true; html += '<div class="ad-lib">Stock library</div>'; }
       html += '<button type="button" class="sp-group sp-grp" data-grp="' + gi + '" data-name="' + esc(g.name) + '" aria-expanded="' + open + '">' + esc(g.name) + ' <b>' + g.list.length + '</b></button>'
             + g.list.map(p => '<label class="sp-photo' + (p.own ? ' own' : '') + '" data-grp="' + gi + '" data-id="' + esc(p.id) + '"' + (open ? '' : ' hidden') + (p.caption ? ' title="' + esc(p.caption) + '"' : '') + '><img src="' + esc(p.thumb) + '" alt="" loading="lazy"><span class="ad-badge"></span>'
                 + (p.own ? '<button type="button" class="sp-del" data-id="' + esc(p.id) + '" title="Remove this photo" aria-label="Remove this photo">×</button>' : '') + '</label>').join('');
@@ -609,6 +609,10 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
   });
   // Her own photos: the Instagram tools' uploads. A new one lands under Your photos and goes on the slide in hand.
   const drop = document.getElementById('adDrop'), dropMsg = document.getElementById('adDropMsg'), fileIn = document.getElementById('adFile');
+  // The chooser's tabs: Listing Photos, Stock Library, Upload Your Own. The tab follows the photo of the slide in hand.
+  if (window.MHPhotoTabs) MHPhotoTabs(photos, { drop: drop, id: t => t.dataset.id || '',
+    picked: () => { const i = f('photo' + side() + '[' + act + ']'); return i && i.value ? [i.value] : []; },
+    empty: { listing: 'This listing has no photos in the feed. Use the Stock Library or upload your own.' } });
   async function upload(file) {
     if (!file) return;
     drop.classList.add('busy'); dropMsg.textContent = 'Uploading ' + file.name + '…';

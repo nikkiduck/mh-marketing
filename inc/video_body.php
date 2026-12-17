@@ -274,6 +274,7 @@ $vd_kind0 = in_array($vd_kind ?? '', ['mine', 'clip'], true) ? $vd_kind : ($vd_l
   </div>
 </form>
 
+<script src="/assets/js/photo-tabs.js?v=<?= (int)@filemtime(__DIR__ . '/../assets/js/photo-tabs.js') ?>"></script>
 <script>
 (function () {
   const form = document.getElementById('vdForm');
@@ -296,7 +297,9 @@ $vd_kind0 = in_array($vd_kind ?? '', ['mine', 'clip'], true) ? $vd_kind : ($vd_l
   let order = [], caps = {}, zooms = {}, moves = {}, focus = {}, logoSet = {}, agentTouched = false, byTouched = false, by2Touched = false, addrTouched = false, endTouched = false, busy = false;
   // Three sources (Nikki, 2026-11-26): a listing's photos, My Photos (uploads and the stock library, no listing needed), a video clip.
   const isClip = () => val('kind') === 'clip', isMine = () => val('kind') === 'mine', isListing = () => !isClip() && !isMine();
-  let gridFor = null;   // what the photo grid shows: 'mine', or 'l:' + a listing's id
+  let gridFor = null;   // what the photo grid shows: 'mine' (with the listing whose photos it borrows, if any), or 'l:' + a listing's id
+  // My Photos with a listing chosen for its text also offers that listing's photos, on the chooser's Listing Photos tab (2026-12-16).
+  const gridKey = () => isMine() ? 'mine' + (listing.value ? ':' + listing.value : '') : 'l:' + listing.value;
 
   // ── The preview ──
   // The frame is the stage's own size: the preview page fits itself to it (vfit() in video_preview_html()).
@@ -512,11 +515,11 @@ $vd_kind0 = in_array($vd_kind ?? '', ['mine', 'clip'], true) ? $vd_kind : ($vd_l
     const mine = isMine();
     if (!keep) { order = []; caps = {}; zooms = {}; moves = {}; focus = {}; endBg = ''; logoSet = {}; suggested = {}; sugSeen = []; }
     paint();
-    gridFor = mine ? 'mine' : 'l:' + listing.value;
+    gridFor = gridKey();
     if (!mine && !listing.value) { photosEl.innerHTML = '<div class="sp-wait">Choose a listing to see its photos.</div>'; update(); return; }
     if (!keep) photosEl.innerHTML = '<div class="sp-wait">Loading photos…</div>';
     const u = new URL(PHOTOS, location.href);
-    if (mine) u.searchParams.set('kind', 'library'); else { u.searchParams.set('kind', 'property'); u.searchParams.set('subject', listing.value); }
+    if (mine) { u.searchParams.set('kind', 'library'); if (listing.value) u.searchParams.set('from', listing.value); } else { u.searchParams.set('kind', 'property'); u.searchParams.set('subject', listing.value); }
     const asked = gridFor;
     let j = { photos: [] };
     try { j = await (await fetch(u, { credentials: 'same-origin' })).json(); } catch (e) {}
@@ -562,6 +565,9 @@ $vd_kind0 = in_array($vd_kind ?? '', ['mine', 'clip'], true) ? $vd_kind : ($vd_l
   });
   // My Photos: the person's own photos, one or several at a time; each joins the end of the play order.
   const drop = document.getElementById('vdDrop'), dropMsg = document.getElementById('vdDropMsg'), photoFile = document.getElementById('vdPhotoFile');
+  // The chooser's tabs (assets/js/photo-tabs.js, 2026-12-16): Listing Photos, Stock Library, Upload Your Own.
+  const ptabs = window.MHPhotoTabs ? MHPhotoTabs(photosEl, { drop: drop, id: t => t.dataset.id || '', picked: () => order.slice(),
+    empty: { listing: 'Choose a listing above to use its photos.' } }) : null;
   const dropAsk = 'Drop more here, or <label class="sp-link" for="vdPhotoFile">choose them</label>.';
   async function uploadPhotos(list) {
     const files = Array.from(list || []); if (!files.length) return;
@@ -717,7 +723,7 @@ $vd_kind0 = in_array($vd_kind ?? '', ['mine', 'clip'], true) ? $vd_kind : ($vd_l
     if (!endTouched && !restoring && lastKind !== k) { f('end').checked = !m && !c; document.getElementById('vdEndFields').hidden = m || c; }
     lastKind = k;
     if (!c && !m && !listing.value && !restoring) { listing.selectedIndex = 1; fromListing(); }
-    if (!c && gridFor !== (m ? 'mine' : 'l:' + listing.value)) { loadPhotos(); return; }
+    if (!c && gridFor !== gridKey()) { loadPhotos(m && String(gridFor).indexOf('mine') === 0); return; }   // My Photos keeps its picks when only the borrowed listing changes
     update();
   }
   form.addEventListener('change', e => {
@@ -727,7 +733,7 @@ $vd_kind0 = in_array($vd_kind ?? '', ['mine', 'clip'], true) ? $vd_kind : ($vd_l
     // Another source, or another listing's photos, is another video: it no longer saves over the one that was opened.
     if (n === 'kind' || (n === 'listing' && isListing())) savedId = '';
     if (n === 'kind') { syncKind(); return; }
-    if (n === 'listing') { fromListing(); if (isListing()) { loadPhotos(); return; } }
+    if (n === 'listing') { fromListing(); if (isListing()) { loadPhotos(); return; } if (isMine()) { loadPhotos(true).then(() => { if (ptabs && listing.value) ptabs.show('listing'); }); return; } }
     if (n === 'agent') { agentTouched = true; byTouched = false; fromAgent(1); syncBy(); }
     if (n === 'agent2') { agentTouched = true; by2Touched = false; fromAgent(2); syncBy(); }
     if (n === 'end') { endTouched = true; document.getElementById('vdEndFields').hidden = !f('end').checked; }
@@ -917,7 +923,7 @@ $vd_kind0 = in_array($vd_kind ?? '', ['mine', 'clip'], true) ? $vd_kind : ($vd_l
     if (!('caption' in fl) && listing.value) fillCaption(false);
     dl.hidden = true; tabR.disabled = true; show('preview');
     const want = order.length;
-    lastKind = val('kind'); gridFor = isMine() ? 'mine' : 'l:' + listing.value;
+    lastKind = val('kind'); gridFor = gridKey();
     restoring = true; syncKind(); restoring = false;
     if (!isClip()) await loadPhotos(true); else paint();
     const lost = want - order.length;

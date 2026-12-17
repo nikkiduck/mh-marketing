@@ -160,6 +160,8 @@ function flyer_post_from_request(mysqli $conn, array $ctx, array $in): array|str
         $ph = (string)$ph;
         if (str_starts_with($ph, 'upload:') && ($f = social_upload_print_file($ctx, substr($ph, 7)))) {   // the print copy goes in the PDF
             $photos[] = ['id' => $ph, 'url' => social_upload_url($ctx, substr($ph, 7), 1600), 'file' => $f];
+        } elseif (str_starts_with($ph, 'stock:') && ($f = social_stock_file(substr($ph, 6)))) {   // the Stock Library tab (2026-12-16): the library's 2048 file
+            $photos[] = ['id' => $ph, 'url' => social_stock_url(substr($ph, 6), 2048), 'file' => $f];
         } elseif (in_array($ph, $allowed, true)) {
             $photos[] = ['id' => $ph, 'url' => social_img($ph, 2048), 'file' => null];   // 2048 = the board's own file, untouched
         }

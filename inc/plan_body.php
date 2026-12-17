@@ -392,6 +392,16 @@ if ($pk_portal) $default_badge = $default_layout === 'center' ? 'center' : 'bott
 
       <section class="sp-step">
         <h2 class="sp-step-h"><?= $pk === 'broker' ? 'Backdrop' : 'Photo' ?></h2>
+        <?php // The chooser's three tabs (assets/js/photo-tabs.js, 2026-12-16). A post with no listing of its own takes a
+              // listing's photos from the Choose a listing box on the Listing Photos tab (photo_from, read by plan_photos.php).
+        if ($pk !== 'property' || $pk_general): $pk_from = plan_listings_for($conn, $ctx); ?>
+        <label class="sp-field pt-from" id="spFromWrap"<?= $pk_from ? '' : ' hidden' ?>>
+          <select name="photo_from" id="spFrom" aria-label="Choose a listing">
+            <option value="">Choose a listing…</option>
+            <?php foreach ($pk_from as $l): ?><option value="<?= $e($l['id']) ?>"><?= $e(($l['address'] !== '' ? $l['address'] : 'Address withheld') . ', ' . $l['city']) ?></option><?php endforeach; ?>
+          </select>
+        </label>
+        <?php endif; ?>
         <div class="sp-photos" id="spPhotos"><div class="sp-wait">Loading photos…</div></div>
         <div class="sp-drop" id="spDrop">
           <span id="spDropMsg">Drop a photo here, or <label class="sp-link" for="spFile">choose one</label>.</span>
@@ -469,6 +479,7 @@ if ($pk_portal) $default_badge = $default_layout === 'center' ? 'center' : 'bott
   </div>
 
 <script src="/assets/js/template-save.js?v=<?= (int)@filemtime(__DIR__ . '/../assets/js/template-save.js') ?>"></script>
+<script src="/assets/js/photo-tabs.js?v=<?= (int)@filemtime(__DIR__ . '/../assets/js/photo-tabs.js') ?>"></script>
 <script>
 (function () {
   const KIND = <?= json_encode($pk) ?>, GENERAL = <?= json_encode($pk_general) ?>, PORTAL = <?= json_encode($pk_portal) ?>;   // GENERAL: the agents' General post, the property builder with no listing
@@ -832,6 +843,7 @@ if ($pk_portal) $default_badge = $default_layout === 'center' ? 'center' : 'bott
     if (!selectId) { coverFx = null; frameFx = {}; }   // a new subject: its own framing
     photos.innerHTML = '<div class="sp-wait">Loading photos…</div>';
     const u = new URL(PHOTOS, location.origin); u.searchParams.set('kind', KIND); u.searchParams.set('subject', subject());
+    if (fromSel && fromSel.value) u.searchParams.set('from', fromSel.value);   // a listing's photos for a post with no listing of its own
     let j = { photos: [] };
     try { j = await (await fetch(u, { credentials: 'same-origin' })).json(); } catch (e) {}
     allTiles = j.photos || [];
@@ -867,6 +879,18 @@ if ($pk_portal) $default_badge = $default_layout === 'center' ? 'center' : 'bott
     else framerSet(sel ? sel.large : '', sel ? sel.id : '');
     syncSet(); update();
   }
+  // The chooser's tabs (assets/js/photo-tabs.js): Listing Photos, Stock Library, Upload Your Own. In a set the photos in
+  // use are the frames; the tab follows the first of them.
+  const fromSel = document.getElementById('spFrom');
+  const ptabs = window.MHPhotoTabs ? MHPhotoTabs(photos, {
+    drop: drop, listing: document.getElementById('spFromWrap'),
+    picked: () => (setOn() && frames.length) ? frames.slice() : [...form.querySelectorAll('input[name="photo"]:checked')].map(i => i.value),
+    empty: { listing: fromSel ? 'Choose a listing to use its photos.' : 'This listing has no photos in the feed yet.', upload: '' },
+  }) : null;
+  if (fromSel) fromSel.addEventListener('change', () => {
+    const now = (form.querySelector('input[name="photo"]:checked') || {}).value;
+    loadPhotos(now).then(() => { if (ptabs) ptabs.show('listing'); });
+  });
   // A group header folds or unfolds its tiles.
   photos.addEventListener('click', e => {
     const h = e.target.closest('.sp-grp'); if (!h) return;

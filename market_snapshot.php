@@ -14,6 +14,14 @@ require_once __DIR__ . '/inc/market.php';
 require_once __DIR__ . '/inc/admin_tool_shell.php';   // the admin page frame, shared with the template tools (2026-10-21)
 require_login();
 require_role('admin');
+require_once __DIR__ . '/inc/plan.php';   // plan_listings(), plan_listing_tiles(): the chooser's Listing Photos tab (2026-12-16)
+// ?listing=<id>: that Mont Haus listing's photos, for the Listing Photos tab (remembered in the session, so a posted one can be checked).
+if (isset($_GET['listing'])) {
+    header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store');
+    $l = plan_listings($conn)[(string)$_GET['listing']] ?? null;
+    echo json_encode(['photos' => $l ? array_values(plan_listing_tiles($l)) : []], JSON_UNESCAPED_SLASHES);
+    exit;
+}
 if (empty($_SESSION['csrf_token'])) $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 
 $months = market_months();
@@ -32,6 +40,8 @@ $uploads      = social_uploads($ctx);
 $upload_url   = social_url($ctx, '/portal/social_upload.php');
 $delete_url   = social_url($ctx, '/portal/social_delete.php');
 $upload_thumb = fn(string $id) => social_upload_url($ctx, $id, 400);
+$mp_listings = array_map(fn($l) => ['id' => (string)$l['id'], 'label' => ((string)$l['address'] !== '' ? (string)$l['address'] : 'Address withheld') . ', ' . (string)$l['city']], array_values(plan_listings($conn)));
+$mp_listing_url = '/market_snapshot.php';
 $board_names = [];   // the picker's groups, from the month's boards.json
 foreach (($data['boards'] ?? []) as $b) $board_names[(string)$b['market']] = (string)$b['name'];
 $csrf   = (string)$_SESSION['csrf_token'];

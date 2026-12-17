@@ -689,6 +689,11 @@ function plan_photo(array $ctx, string $photo, ?array $listing = null, ?array $a
         $f = mk_photo_file($u);
         if ($f !== '' && is_file($f)) return [$u, realpath($f) ?: $f];
     }
+    // A photo of another listing this person was shown in this session (the chooser's Listing Photos tab on a post with
+    // no listing of its own, 2026-12-16): one the site listed, never a free URL.
+    if ($photo !== '' && (!$listing || !in_array($photo, (array)($_SESSION['social_photos'][$listing['id']] ?? []), true))) {
+        foreach ((array)($_SESSION['social_photos'] ?? []) as $offered) if (in_array($photo, (array)$offered, true)) return [social_img($photo, 1600), null];
+    }
     if ($listing) {
         $allowed = (array)($_SESSION['social_photos'][$listing['id']] ?? []);
         if ((string)$listing['primary_photo'] !== '') $allowed[] = (string)$listing['primary_photo'];
@@ -740,6 +745,10 @@ function plan_social_type(string $format): string {
 function plan_post_from_request(mysqli $conn, array $ctx, array $in): array|string {
     $kind   = isset(plan_kinds()[(string)($in['kind'] ?? '')]) ? (string)$in['kind'] : 'property';
     if (plan_portal()) $kind = 'property';   // the agents' side makes property posts, of the agent's own listings, and nothing else
+    // The listing whose photos the chooser's Listing Photos tab lent this post (photo_from, 2026-12-16): a saved piece
+    // opened in a later session asks the site for them again, so plan_photo() knows them.
+    $pf = (string)(is_scalar($in['photo_from'] ?? '') ? ($in['photo_from'] ?? '') : '');
+    if ($pf !== '' && empty($_SESSION['social_photos'][$pf]) && ($pfl = plan_listings_for($conn, $ctx)[$pf] ?? null)) plan_listing_tiles($pfl);
     $format = isset(social_formats()[(string)($in['size'] ?? '')]) ? (string)$in['size'] : 'post';
     $theme  = isset(plan_themes($kind)[(string)($in['theme'] ?? '')]) ? (string)$in['theme'] : 'dark';
     $mark   = isset(social_marks()[(string)($in['mark'] ?? '')]) ? (string)$in['mark'] : 'triangle';

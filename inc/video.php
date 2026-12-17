@@ -498,6 +498,8 @@ function video_from_request(mysqli $conn, array $ctx, array $in): array|string {
     $v = ['kind' => $kind, 'photos' => [], 'clip' => null];
     if ($kind === 'photos') {
         if (!$mine && !$listing) return 'Choose a listing to see the video.';
+        // My Photos borrowing its listing's photos: a saved video opened in a later session asks the site for them again.
+        if ($mine && $listing && empty($_SESSION['social_photos'][$listing['id']])) plan_listing_tiles($listing);
         // captions[] and zooms[] run beside photos[]: each photo's own text (three rows at most, blank for none), its own zoom (100 to 200) and whether it shows the logo (1 or 0).
         $ids = array_values(array_map('strval', (array)($in['photos'] ?? [])));
         $texts = array_values(array_map('strval', (array)($in['captions'] ?? [])));
@@ -510,8 +512,9 @@ function video_from_request(mysqli $conn, array $ctx, array $in): array|string {
         foreach ($ids as $n => $id) {
             if ($id === '' || count($v['photos']) >= VIDEO_MAX_PHOTOS) continue;
             // My Photos takes an upload of this person's or a stock photo and nothing else; a listing may be chosen there only to fill the text in.
-            if ($mine && !(str_starts_with($id, 'upload:') ? social_upload_file($ctx, substr($id, 7)) : (str_starts_with($id, 'stock:') ? social_stock_file(substr($id, 6)) : null))) continue;
-            [$url, $file] = plan_photo($ctx, $id, $mine ? null : $listing);
+            // Since 2026-12-16 also a photo of the listing chosen there (the chooser's Listing Photos tab): one the site listed for it.
+            if ($mine && !(str_starts_with($id, 'upload:') ? social_upload_file($ctx, substr($id, 7)) : (str_starts_with($id, 'stock:') ? social_stock_file(substr($id, 6)) : ($listing && in_array($id, (array)($_SESSION['social_photos'][$listing['id']] ?? []), true))))) continue;
+            [$url, $file] = plan_photo($ctx, $id, $listing);
             // A board photo has no file here: the preview takes the site's 1600 copy, the export its 2048 (the board's own file).
             $v['photos'][] = [$url, $file, $file ? '' : str_replace('&w=1600', '&w=2048', $url)];
             $rows = array_slice(array_values(array_filter(array_map(fn($r) => trim(preg_replace('/\s+/', ' ', $r)), explode("\n", str_replace("\r", '', $texts[$n] ?? ''))), 'strlen')), 0, 3);
