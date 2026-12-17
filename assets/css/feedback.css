@@ -64,3 +64,33 @@
 .lfb-pills input:focus-visible + span { outline: 2px solid var(--gold); }
 .lfb-when { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 14px; }
 @media (max-width: 520px) { .lfb-when { grid-template-columns: 1fr 1fr; } .lfb-when label:first-child { grid-column: 1 / -1; } .lfb-top { flex-wrap: wrap; } }
+
+.lfb-new .pt-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+
+/* Every agent's forms on the admin page: one block each */
+.lfb-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin: 0 0 14px; padding: 20px 24px; }
+.lfb-row .pt-card-h { margin: 0; overflow-wrap: anywhere; }
+.lfb-row-r { display: flex; align-items: center; gap: 16px; flex: none; }
+.lfb-row-n { font-size: 20px; font-weight: 500; }
+.lfb-row-n small { font-size: 14px; font-weight: 400; color: var(--muted); }
+.lfb-row-r .pt-btn { padding: 9px 20px; font-size: 15px; }
+
+/* The admin frame (template_feedback.php) has no portal.css: the portal pieces this page uses, as they look there */
+.lfb-admin { --btn: #4a5566; --btn-hover: #353e4b; --ok: #2f6b45; --warn: #8a5a12; --panel: #eceff3; font-family: var(--sans); font-size: 16px; color: var(--text); }
+.lfb-admin .pt-card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; }
+.lfb-admin .pt-card-h { font-family: var(--serif); font-size: 26px; font-weight: 500; }
+.lfb-admin .pt-h2 { font-family: var(--serif); font-weight: 500; font-size: 28px; margin: 0 0 12px; color: var(--text); }
+.lfb-admin .pt-section { margin-bottom: 28px; scroll-margin-top: 90px; }
+.lfb-admin .pt-none { color: var(--muted); font-size: 16px; margin: 0 0 16px; }
+.lfb-admin .pt-flash.ok { background: #e8f3ec; color: var(--ok); }
+.lfb-admin .pt-btn { display: inline-block; border: 0; border-radius: 10px; padding: 13px 20px; font: 500 16px var(--sans); cursor: pointer; text-decoration: none; text-align: center; }
+.lfb-admin .pt-btn.main { background: var(--btn); color: #fff; }
+.lfb-admin .pt-btn.main:hover { background: var(--btn-hover); color: #fff; }
+.lfb-admin .pt-btn.quiet { background: transparent; color: var(--text); border: 1px solid var(--line); }
+.lfb-admin .pt-status { display: inline-block; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; font-weight: 500; padding: 3px 12px; border-radius: 999px; background: #e8f3ec; color: var(--ok); }
+.lfb-admin .pt-status.off { background: #eceff3; color: var(--warn); }
+.lfb-admin .pt-qr-img { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 4px; }
+.lfb-admin .pt-qr-img svg { width: 100%; height: 100%; display: block; }
+.lfb-admin .pt-form label { display: block; font-weight: 500; margin-bottom: 16px; }
+.lfb-admin .pt-form input[type=text] { display: block; width: 100%; margin-top: 6px; font: 16px var(--sans); padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--text); }
+.lfb-admin dl, .lfb-admin dd, .lfb-admin dt { font-weight: inherit; }

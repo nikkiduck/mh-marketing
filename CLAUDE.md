@@ -2774,7 +2774,16 @@ gets a feedback form on monthaus.com/feedback/{code} with its own QR code.
   downloads (scanned on the page before saving, as on qr_codes.php), the
   link, every response. **Print Sign** (`portal/feedback_sign.php`) is a
   Letter page of two half sheets, printed from the browser.
-- `lfb_open()` is the one gate (pages and the menu entry in
+- **The admin side** (Nikki, 2026-12-17: "under Print Templates ... rather
+  than having its own card"): a card in the Print group of Digital + Print
+  (`digital_print.php`) opens `template_feedback.php?agent=<id>`, the same
+  page in the admin frame for the agent chosen in the picker, never the
+  portal in preview. Both pages are `inc/feedback_ctl.php` (the POST and
+  the loading) then `inc/feedback_body.php` (the page); each sets
+  `$lfb_self`, `$lfb_edit`, `$lfb_sign`. With no agent chosen the admin
+  page lists every agent's forms (the site's `?all=1`). feedback.css
+  carries the portal pieces the admin frame lacks, under `.lfb-admin`.
+- `lfb_open()` is the one gate (both pages, the card and the menu entry in
   `portal_header()`): to open it to agents, change that function only.
 
 ## Dynamic QR codes (qr.monthaus.com, 2026-09-28)

@@ -67,7 +67,7 @@ header('X-Robots-Tag: noindex');
 <body>
 <div class="bar">
   <button type="button" onclick="window.print()">Print</button>
-  <a href="<?= ph(portal_url($ctx, '/portal/feedback.php')) ?>">Back</a>
+  <a href="<?= ph(($_GET['back'] ?? '') === 'admin' ? '/template_feedback.php?agent=' . (int)$ctx['acct']['id'] : portal_url($ctx, '/portal/feedback.php')) ?>">Back</a>
 </div>
 <div class="sheet">
   <?php for ($i = 0; $i < 2; $i++): ?>
