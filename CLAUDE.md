@@ -3606,6 +3606,16 @@ portal/index.php. Each comes back in one edit.
   digital_print.php lists the admin's own saved flyers, brochures and
   leave-behinds under Saved (Open for that agent, Delete). A new print
   template needs its admin page too.
+- **A design an admin makes for an agent is the agent's too** (Nikki,
+  2026-12-17): it stays ONE file, in the admin's folder, and the agent it
+  was made for (`agent`) lists, opens, saves over, renames and deletes it
+  there (inc/designs.php: `design_file()` finds it, `design_admin_dirs()` =
+  the folders of the users whose role is admin or super_admin). Both see the
+  same design; a Duplicate is the agent's own. The uploads it shows are
+  hard-linked into the reader's own uploads on first read
+  (`design_bring_uploads()`), both ways, since an upload is only served
+  from the reader's own folder. A design with no `agent` recorded is
+  shared with nobody.
 - **An uploaded photo may be 30 MB** (Nikki, 2026-12-16; was 20):
   `SOCIAL_UPLOAD_MAX_MB` in inc/social.php, the one uploader of every
   template, print and social, agents and admins (portal/social_upload.php).

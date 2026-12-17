@@ -27,6 +27,15 @@
  * portal/design_saved.php writes; the Templates page lists (Open, Duplicate,
  * Rename, Delete); a builder opened with ?open=<id> shows one. A duplicate is
  * a second file with " copy" on the name.
+ *
+ * A design an ADMIN makes for an agent is the agent's too (Nikki, 2026-12-17:
+ * "it needs to show on their portal as well as mine"). It stays ONE file, in
+ * the admin's folder, with `agent` = the account it was made for: the agent's
+ * list, Open, Save, Rename and Delete reach it there (design_file()), so
+ * both see the same design and a change by either is the other's too. The
+ * photos either of them uploaded for it are linked into the other's own
+ * uploads the first time it is read (design_bring_uploads()), because an
+ * upload is only ever served from the reader's own folder.
  */
 require_once __DIR__ . '/social.php';
 
@@ -68,49 +77,128 @@ function design_size(array $form): string {
     return in_array($s, ['post', 'square', 'story'], true) ? $s : 'post';
 }
 
-/** One saved design, whole: ['id', 'tool', 'name', 'saved', 'size', 'thumb', 'caption', 'form'], or null. */
-function design_read(array $ctx, string $id): ?array {
-    if (!design_id_ok($id) || ($dir = design_root($ctx)) === '') return null;
-    $s = json_decode((string)@file_get_contents("{$dir}/{$id}.json"), true);
-    if (!is_array($s) || !is_array($s['form'] ?? null) || !isset(design_tools()[(string)($s['tool'] ?? '')])) return null;
-    $thumb = is_string($s['thumb'] ?? null) && preg_match('~^(https://|/)[^\s"<>]{1,600}$~', $s['thumb']) ? $s['thumb'] : '';
-    return ['id' => $id, 'tool' => (string)$s['tool'], 'name' => (string)($s['name'] ?? 'Design'), 'saved' => (int)($s['saved'] ?? 0),
-            'size' => design_size($s['form']), 'set' => !empty($s['form']['set']), 'layout' => is_string($s['form']['layout'] ?? null) ? $s['form']['layout'] : '', 'thumb' => $thumb, 'agent' => (int)($s['agent'] ?? 0), 'caption' => (string)($s['caption'] ?? ''), 'form' => $s['form']];
+/** The designs folders of the admins other than this person: where a design an admin made FOR this account lives. [user id => folder]. */
+function design_admin_dirs(array $ctx): array {
+    static $memo = [];
+    $me = (int)$ctx['user']['id'];
+    if ((int)($ctx['acct']['id'] ?? 0) <= 0 || !defined('CREATIVES_DIR')) return [];
+    if (isset($memo[$me])) return $memo[$me];
+    $out = [];
+    $conn = $GLOBALS['conn'] ?? null;
+    try {
+        if ($conn instanceof mysqli && ($r = $conn->query("SELECT id FROM users WHERE role IN ('admin', 'super_admin')"))) {
+            foreach ($r->fetch_all(MYSQLI_ASSOC) as $u) {
+                $dir = rtrim(CREATIVES_DIR, '/') . '/social/users/' . (int)$u['id'] . '/designs';
+                if ((int)$u['id'] !== $me && is_dir($dir)) $out[(int)$u['id']] = $dir;
+            }
+        }
+    } catch (Throwable $e) {}
+    return $memo[$me] = $out;
 }
 
-/** This person's saved designs, newest first (each as design_read() gives it, without the form). */
+/**
+ * Where one design is kept, for this person: [file, the user id whose folder
+ * it is in]. Their own folder first; else an admin's, when that design was
+ * made for the account this person is working as. Null when it is neither.
+ */
+function design_file(array $ctx, string $id): ?array {
+    if (!design_id_ok($id) || ($dir = design_root($ctx)) === '') return null;
+    if (is_file("{$dir}/{$id}.json")) return ["{$dir}/{$id}.json", (int)$ctx['user']['id']];
+    $acct = (int)($ctx['acct']['id'] ?? 0);
+    foreach (design_admin_dirs($ctx) as $uid => $adir) {
+        if (!is_file("{$adir}/{$id}.json")) continue;
+        $s = json_decode((string)@file_get_contents("{$adir}/{$id}.json"), true);
+        if (is_array($s) && $acct > 0 && (int)($s['agent'] ?? 0) === $acct) return ["{$adir}/{$id}.json", $uid];
+    }
+    return null;
+}
+
+/**
+ * The uploads a shared design shows, linked into this person's own uploads
+ * (the screen copy, the thumbnail, the print copy), from the folder of the
+ * other person who works on it: the admin who made it, or, for that admin,
+ * the people signed in as the agent it was made for. A hard link: no second
+ * copy on disk, and removing one side's photo leaves the other's.
+ */
+function design_bring_uploads(array $ctx, array $s, int $owner): void {
+    $ids = preg_match_all('~upload:([a-f0-9]{16})~', (string)json_encode($s['form'] ?? []), $m) ? $m[1] : [];
+    if (preg_match('~social_asset\.php\?[^"\s]*?\bid=([a-f0-9]{16})~', (string)($s['thumb'] ?? ''), $t)) $ids[] = $t[1];   // the card's picture is an upload too
+    if (!$ids) return;
+    $me = (int)$ctx['user']['id'];
+    $mine = social_upload_dir($ctx);
+    $missing = array_values(array_filter(array_unique($ids), fn($id) => !is_file("{$mine}/{$id}.jpg")));
+    if (!$missing) return;
+    $from = [];
+    if ($owner !== $me) $from[] = $owner;
+    elseif (($agent = (int)($s['agent'] ?? 0)) > 0 && $agent !== (int)($ctx['acct']['id'] ?? 0)) {
+        $conn = $GLOBALS['conn'] ?? null;
+        try {
+            if ($conn instanceof mysqli && ($r = $conn->query('SELECT id FROM users WHERE intake_id = ' . $agent))) foreach ($r->fetch_all(MYSQLI_ASSOC) as $u) if ((int)$u['id'] !== $me) $from[] = (int)$u['id'];
+        } catch (Throwable $e) {}
+    }
+    if (!$from) return;
+    if (!is_dir($mine)) { if (!@mkdir($mine, 02775, true)) return; social_open_dirs($mine); }
+    foreach ($missing as $id) foreach ($from as $uid) {
+        $src = rtrim(CREATIVES_DIR, '/') . '/social/users/' . $uid . '/uploads';
+        if (!is_file("{$src}/{$id}.jpg")) continue;
+        foreach (['', '-thumb', '-print'] as $kind) {
+            $a = "{$src}/{$id}{$kind}.jpg"; $b = "{$mine}/{$id}{$kind}.jpg";
+            if (is_file($a) && !is_file($b) && !@link($a, $b)) @copy($a, $b);
+        }
+        break;
+    }
+}
+
+/** One saved design, whole: ['id', 'tool', 'name', 'saved', 'size', 'thumb', 'caption', 'form'], or null. `shared`: it is kept in an admin's folder, made for this account. */
+function design_read(array $ctx, string $id): ?array {
+    if (!($at = design_file($ctx, $id))) return null;
+    $s = json_decode((string)@file_get_contents($at[0]), true);
+    if (!is_array($s) || !is_array($s['form'] ?? null) || !isset(design_tools()[(string)($s['tool'] ?? '')])) return null;
+    design_bring_uploads($ctx, $s, $at[1]);
+    $thumb = is_string($s['thumb'] ?? null) && preg_match('~^(https://|/)[^\s"<>]{1,600}$~', $s['thumb']) ? $s['thumb'] : '';
+    return ['id' => $id, 'tool' => (string)$s['tool'], 'name' => (string)($s['name'] ?? 'Design'), 'saved' => (int)($s['saved'] ?? 0),
+            'size' => design_size($s['form']), 'set' => !empty($s['form']['set']), 'layout' => is_string($s['form']['layout'] ?? null) ? $s['form']['layout'] : '', 'thumb' => $thumb, 'agent' => (int)($s['agent'] ?? 0), 'shared' => $at[1] !== (int)$ctx['user']['id'], 'caption' => (string)($s['caption'] ?? ''), 'form' => $s['form']];
+}
+
+/** This person's saved designs, and the ones an admin made for the account they work as, newest first (each as design_read() gives it, without the form). */
 function design_list(array $ctx): array {
     if (($dir = design_root($ctx)) === '') return [];
     $out = [];
-    foreach (glob($dir . '/*.json') ?: [] as $file) {
-        $d = design_read($ctx, basename($file, '.json'));
-        if ($d) { unset($d['form'], $d['caption']); $out[] = $d; }
+    foreach (array_merge([$dir], array_values(design_admin_dirs($ctx))) as $d1) {
+        foreach (glob($d1 . '/*.json') ?: [] as $file) {
+            $d = design_read($ctx, basename($file, '.json'));
+            if ($d) { unset($d['form'], $d['caption']); $out[$d['id']] = $d; }
+        }
     }
+    $out = array_values($out);
     usort($out, fn($a, $b) => $b['saved'] <=> $a['saved']);
     return $out;
 }
 
-/** Save one: over $id when it is this person's, else a new one. Its id, or null. */
+/** Save one: over $id when it is this person's or one an admin made for their account (it stays where it is), else a new one. Its id, or null. */
 function design_write(array $ctx, string $id, string $tool, string $name, array $form, string $caption = '', string $thumb = '', int $agent = 0): ?string {
     if (!isset(design_tools()[$tool]) || ($dir = design_root($ctx)) === '') return null;
-    if (!design_id_ok($id) || !is_file("{$dir}/{$id}.json")) $id = bin2hex(random_bytes(6));
+    $at = design_file($ctx, $id);
+    if ($at) { $dir = dirname($at[0]); if ($at[1] !== (int)$ctx['user']['id']) $agent = (int)($ctx['acct']['id'] ?? 0); }
+    else $id = bin2hex(random_bytes(6));
     $name = mb_substr(trim((string)preg_replace('/\s+/', ' ', $name)), 0, 80);
     $json = json_encode(['id' => $id, 'tool' => $tool, 'name' => $name !== '' ? $name : design_tools()[$tool][0], 'saved' => time(),
-                         'agent' => $agent ?: (int)($ctx['acct']['id'] ?? 0),   // the account it was made for: how an admin's own list opens it for the right agent (2026-12-16)
+                         'agent' => $agent ?: (int)($ctx['acct']['id'] ?? 0),   // the account it was made for: how an admin's own list opens it for the right agent, and how that agent sees it (2026-12-16)
                          'thumb' => mb_substr($thumb, 0, 600), 'caption' => mb_substr($caption, 0, 2200), 'form' => $form], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     if ($json === false || strlen($json) > DESIGN_MAX_BYTES) return null;
     $tmp = "{$dir}/{$id}.tmp";
     if (file_put_contents($tmp, $json) === false || !rename($tmp, "{$dir}/{$id}.json")) { @unlink($tmp); return null; }
     @chmod("{$dir}/{$id}.json", 0664);
-    foreach (array_slice(design_list($ctx), DESIGN_MAX) as $old) @unlink("{$dir}/{$old['id']}.json");
+    $own = design_root($ctx);
+    foreach (array_slice(array_values(array_filter(design_list($ctx), fn($d) => !$d['shared'])), DESIGN_MAX) as $old) @unlink("{$own}/{$old['id']}.json");
     return $id;
 }
 
 function design_delete(array $ctx, string $id): bool {
-    return design_id_ok($id) && ($dir = design_root($ctx)) !== '' && @unlink("{$dir}/{$id}.json");
+    return ($at = design_file($ctx, $id)) !== null && @unlink($at[0]);
 }
 
-/** A second copy of one, named "{name} copy". The new id, or null. */
+/** A second copy of one, named "{name} copy", in this person's own folder. The new id, or null. */
 function design_copy(array $ctx, string $id): ?string {
     $d = design_read($ctx, $id);
     return $d ? design_write($ctx, '', $d['tool'], mb_substr($d['name'], 0, 75) . ' copy', $d['form'], $d['caption'], $d['thumb'], $d['agent']) : null;
@@ -119,8 +207,8 @@ function design_copy(array $ctx, string $id): ?string {
 /** Give one another name. A new name is not a new save: the design keeps its place in the list. */
 function design_rename(array $ctx, string $id, string $name): bool {
     $name = mb_substr(trim((string)preg_replace('/\s+/', ' ', $name)), 0, 80);
-    if ($name === '' || !design_read($ctx, $id)) return false;
-    $file = design_root($ctx) . "/{$id}.json";
+    if ($name === '' || !design_read($ctx, $id) || !($at = design_file($ctx, $id))) return false;
+    $file = $at[0];
     $s = json_decode((string)@file_get_contents($file), true);
     if (!is_array($s)) return false;
     $s['name'] = $name;

@@ -141,7 +141,9 @@ foreach ($groups as $heading => [$sub, $picker, $cards]):
         <?php foreach ($dp_designs as $d):
             $who  = $d['agent'] && isset($agents[$d['agent']]) ? $agents[$d['agent']]['agent_name'] : '';
             $meta = implode('  ·  ', array_filter([design_kind_label($d), $who, $dp_when($d['saved'])]));
-            $pic  = $d['thumb'] !== '' ? '<img src="' . $e($d['thumb']) . '" alt="" loading="lazy">' : '<div class="dp-saved-ph"></div>'; ?>
+            $th   = $d['thumb'];   // a photo the agent uploaded and saved it with: served through the agent's portal, so it needs the agent
+            if ($d['agent'] && str_starts_with($th, '/portal/') && !str_contains($th, 'preview=')) $th .= (str_contains($th, '?') ? '&' : '?') . 'preview=' . $d['agent'];
+            $pic  = $th !== '' ? '<img src="' . $e($th) . '" alt="" loading="lazy">' : '<div class="dp-saved-ph"></div>'; ?>
         <div class="dp-saved-row dp-design">
           <a href="<?= $e(design_admin_href($d)) ?>"><?= $pic ?></a>
           <a href="<?= $e(design_admin_href($d)) ?>" class="dp-design-a"><div class="dp-saved-n"><?= $e($d['name']) ?></div><div class="dp-saved-m"><?= $e($meta) ?></div></a>
