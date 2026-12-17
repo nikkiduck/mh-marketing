@@ -24,6 +24,9 @@ $ctx = portal_context($conn);
 social_gate();
 if (!tpl_flow($ctx)) { require __DIR__ . '/../inc/templates_cards.php'; return; }   // agents keep the cards until the new flow opens
 $tp_saved = design_list($ctx);
+// An admin viewing as an agent sees their OWN saved designs (they are kept per person): leave out the ones made for
+// another agent (Nikki, 2026-12-16). One with no agent recorded (saved before that day) still shows.
+if (!empty($ctx['preview'])) $tp_saved = array_values(array_filter($tp_saved, fn($d) => !$d['agent'] || $d['agent'] === (int)$ctx['acct']['id']));
 $tp_save_url = portal_url($ctx, '/portal/design_saved.php');
 $csrf = (string)$_SESSION['csrf_token'];
 
