@@ -65,6 +65,11 @@
 .lfb-when { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 14px; }
 @media (max-width: 520px) { .lfb-when { grid-template-columns: 1fr 1fr; } .lfb-when label:first-child { grid-column: 1 / -1; } .lfb-top { flex-wrap: wrap; } }
 
+/* Existing Forms: the dropdown that opens one form's block */
+.lfb-pick { display: block; width: 100%; max-width: 640px; margin: 0 0 20px; font: 16px var(--sans); padding: 12px 40px 12px 14px; border: 1px solid var(--line); border-radius: 10px; color: var(--text); cursor: pointer;
+            appearance: none; -webkit-appearance: none; background: #fff url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'><path d='M2.5 5l4.5 4.5L11.5 5' fill='none' stroke='%236b7a8f' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/></svg>") no-repeat right 14px center; }
+.lfb-form[hidden] { display: none; }
+
 /* Feature photo: the listing's photos, the chosen one ringed */
 .lfb-photo { margin: 0 0 20px; }
 .lfb-photo-h { font-weight: 500; margin: 0 0 8px; }

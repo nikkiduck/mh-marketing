@@ -18,8 +18,16 @@
 
   <?php if (!$form['id'] && $form_err === ''): ?>
   <section class="pt-section">
-    <h2 class="pt-h2">Your Forms</h2>
-    <?php if (!$forms): ?><p class="pt-none">None yet. Make your first one below.</p><?php endif; ?>
+    <h2 class="pt-h2">Existing Forms</h2>
+    <?php if (!$forms): ?><p class="pt-none">None yet. Make your first one below.</p>
+    <?php else: // one form at a time (Nikki, 2026-12-17: they build up, so not a block for each) ?>
+    <select class="lfb-pick" id="lfbPick" aria-label="Existing Forms">
+      <option value="">Choose a form</option>
+      <?php foreach ($forms as $x): $pn = (int)(((array)$x['tally'])['n'] ?? 0); ?>
+      <option value="<?= (int)$x['id'] ?>" <?= (int)$x['id'] === $lfb_open_id ? 'selected' : '' ?>><?= ph(implode(' · ', array_filter([(string)$x['title'], (string)$x['kind_label'], (string)$x['when'], $pn === 1 ? '1 response' : $pn . ' responses', $x['status'] === 'active' ? '' : 'Closed']))) ?></option>
+      <?php endforeach; ?>
+    </select>
+    <?php endif; ?>
     <?php foreach ($forms as $x):
         $on  = $x['status'] === 'active';
         $qr  = lfb_qr_ensure($conn, $ctx, $x);
@@ -28,7 +36,7 @@
         $n   = (int)($t['n'] ?? 0);
         $lab = (array)$x['labels'];
         $rs  = (array)$x['responses']; ?>
-    <div class="pt-card lfb-form">
+    <div class="pt-card lfb-form" data-form="<?= (int)$x['id'] ?>"<?= (int)$x['id'] === $lfb_open_id ? '' : ' hidden' ?>>
       <div class="lfb-top">
         <div>
           <h3 class="pt-card-h"><?= ph($x['title']) ?></h3>
@@ -71,7 +79,7 @@
         <div class="lfb-share-r">
           <?php if ($qr): ?>
           <div class="lfb-btns">
-            <a class="pt-btn main" href="<?= ph($lfb_sign((int)$x['id'])) ?>" target="_blank" rel="noopener">Print Sign</a>
+            <a class="pt-btn main" href="<?= ph($lfb_sign((int)$x['id'])) ?>" target="_blank" rel="noopener">Print Form</a>
             <button type="button" class="pt-btn quiet" data-dl="png" data-code="<?= ph($qr['code']) ?>" data-url="<?= ph($qurl) ?>">QR Code PNG</button>
             <button type="button" class="pt-btn quiet" data-dl="svg" data-code="<?= ph($qr['code']) ?>" data-url="<?= ph($qurl) ?>">QR Code SVG</button>
           </div>
@@ -262,6 +270,15 @@
     }
     sel.addEventListener('change', load);
     load();
+  })();
+  </script>
+  <script>
+  (function () {
+    var pick = document.getElementById('lfbPick');
+    if (!pick) return;
+    pick.addEventListener('change', function () {
+      document.querySelectorAll('.lfb-form[data-form]').forEach(function (c) { c.hidden = c.dataset.form !== pick.value; });
+    });
   })();
   </script>
 </div>

@@ -69,7 +69,7 @@ if ($ctx) {
       <div class="lfb-row-r">
         <span class="lfb-row-n"><?= (int)$f['responses'] ?> <small><?= (int)$f['responses'] === 1 ? 'response' : 'responses' ?></small></span>
         <span class="pt-status <?= $on ? '' : 'off' ?>"><?= $on ? 'Open' : 'Closed' ?></span>
-        <?php if ($aid): ?><a class="pt-btn main" href="template_feedback.php?agent=<?= $aid ?>">Open</a><?php endif; ?>
+        <?php if ($aid): ?><a class="pt-btn main" href="template_feedback.php?agent=<?= $aid ?>&amp;form=<?= (int)$f['id'] ?>">Open</a><?php endif; ?>
       </div>
     </div>
     <?php endforeach;

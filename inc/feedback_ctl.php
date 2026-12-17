@@ -63,11 +63,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } else {
             lfb_qr_ensure($conn, $ctx, ['code' => (string)$r['code'], 'url' => (string)$r['url'], 'title' => $f['title']]);
             $_SESSION['pt_lfb_flash'] = ['ok', $id ? 'Saved.' : 'Saved. Its QR code is ready.'];
+            $_SESSION['pt_lfb_open'] = (int)($r['id'] ?? 0);   // the page comes back with this form open
         }
     } elseif ($action === 'status') {
         $to = (string)($_POST['status'] ?? '');
         $r = lfb_call([], ['action' => 'status', 'agent' => $slug, 'id' => (int)($_POST['id'] ?? 0), 'status' => $to]);
         if (!isset($r['error']) && $to === 'deleted' && preg_match('~/([a-z0-9]{12})$~', (string)($r['url'] ?? ''), $m)) lfb_qr_pause($conn, $ctx, $m[1]);
+        if (!isset($r['error']) && $to !== 'deleted') $_SESSION['pt_lfb_open'] = (int)($r['id'] ?? 0);
         $_SESSION['pt_lfb_flash'] = isset($r['error']) ? ['err', (string)$r['error']]
             : ['ok', ['active' => 'It is open again.', 'closed' => 'Closed. Its page says the form is closed.', 'deleted' => 'Deleted.'][$to] ?? 'Done.'];
     }
@@ -84,6 +86,9 @@ if ($slug !== '' && !$team) {
     if (isset($r['error'])) $load_err = $r['error'] === 'agent not found' ? 'This agent is not on the website yet, so there is no page to put a form on.' : (string)$r['error'];
     else { $forms = (array)($r['forms'] ?? []); if (!empty($r['kinds'])) $kinds = (array)$r['kinds']; }
 }
+// The form shown under Existing Forms: the one just saved, opened or closed, or ?form=<id>; none until one is chosen.
+$lfb_open_id = (int)($_SESSION['pt_lfb_open'] ?? ($_GET['form'] ?? 0));
+unset($_SESSION['pt_lfb_open']);
 $edit_id = (int)($_GET['edit'] ?? 0);
 if ($form === null) {
     $form = ['id' => 0, 'listing' => '', 'kind' => 'broker_open', 'title' => '', 'date' => '', 'from' => '', 'to' => '', 'photo' => ''];

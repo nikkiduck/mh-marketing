@@ -2772,7 +2772,7 @@ gets a feedback form on monthaus.com/feedback/{code} with its own QR code.
 - The page shows each form as its own block: scans, responses, average
   impression, the count of each answer, the QR code with PNG and SVG
   downloads (scanned on the page before saving, as on qr_codes.php), the
-  link, every response. **Print Sign** (`portal/feedback_sign.php`) is a
+  link, every response. **Print Form** (`portal/feedback_sign.php`; called Print Sign until Nikki renamed it the day it was made) is a
   Letter page of two half sheets, printed from the browser.
 - **The admin side** (Nikki, 2026-12-17: "under Print Templates ... rather
   than having its own card"): a card in the Print group of Digital + Print
@@ -2783,6 +2783,11 @@ gets a feedback form on monthaus.com/feedback/{code} with its own QR code.
   `$lfb_self`, `$lfb_edit`, `$lfb_sign`. With no agent chosen the admin
   page lists every agent's forms (the site's `?all=1`). feedback.css
   carries the portal pieces the admin frame lacks, under `.lfb-admin`.
+- **Existing Forms is a dropdown** (Nikki, 2026-12-17: "these could build
+  up quite quickly so we don't want to have the big block for every one"):
+  one form's block is shown at a time, the one chosen, or the one just
+  saved, opened or closed (`$_SESSION['pt_lfb_open']`), or `?form=<id>`.
+  New Form sits under it.
 - **Feature photo** (2026-12-17): the form lists the chosen listing's
   photos (`portal/social_photos.php`, the page sets `$lfb_photos`) and
   posts the chosen one's board address as `photo`; the website keeps it
