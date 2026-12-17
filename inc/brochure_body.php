@@ -166,7 +166,7 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
         <div id="brPaneOwn" hidden>
           <div class="sp-drop fl-drop" id="brDrop">
             <span id="brDropMsg">Drop a photo here, or <label class="sp-link" for="brFile">choose one</label>.</span>
-            <small>JPG, PNG or WEBP, up to 20 MB. Original, full-size files print best.</small>
+            <small>JPG, PNG or WEBP, up to <?= SOCIAL_UPLOAD_MAX_MB ?> MB. Original, full-size files print best.</small>
             <input type="file" id="brFile" accept="image/jpeg,image/png,image/webp,image/*" hidden>
           </div>
           <div class="sp-photos fl-photos" id="brOwn"></div>

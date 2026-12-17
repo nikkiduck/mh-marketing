@@ -3596,6 +3596,15 @@ portal/index.php. Each comes back in one edit.
   renderer's switch; the form draws its boxes from that list by itself.
   Not built: a person's own logo, drawing on a photo (her example's
   outlined aerial is an image the agent uploads).
+- **An uploaded photo may be 30 MB** (Nikki, 2026-12-16; was 20):
+  `SOCIAL_UPLOAD_MAX_MB` in inc/social.php, the one uploader of every
+  template, print and social, agents and admins (portal/social_upload.php).
+  The server's php.ini stops a file at 25M and a request at 30M, so
+  `.htaccess` lifts both for that one file name (`<Files
+  "social_upload.php">`, 32M and 36M): raising the limit again means both
+  places. A photo over 100 megapixels is refused before it is opened
+  (`SOCIAL_UPLOAD_MAX_PX`); GD's memory is outside PHP's memory_limit and a
+  60 megapixel file takes about half a GB while it is turned.
 - **Listing Leave-Behind (Nikki, 2026-12-14, an agent's request;
   portal/leave_behind.php):** a two-sided LANDSCAPE Letter sheet, the same
   white margin. It is the Multi-Page Brochure's form with two fixed pages

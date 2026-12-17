@@ -53,3 +53,15 @@ RedirectMatch 404 (?i)^/assets/.*\.(php[0-9]*|phtml|phar|pht)(/|$)
     Header always set Referrer-Policy "strict-origin-when-cross-origin"
     Header always set Strict-Transport-Security "max-age=31536000" env=HTTPS
 </IfModule>
+
+# ── Photo uploads up to 30 MB (Nikki, 2026-12-16) ───────────
+#    The server's php.ini stops a file at 25M and a request at 30M. Lifted
+#    for the templates' one upload endpoint only (portal/social_upload.php;
+#    its own limit is SOCIAL_UPLOAD_MAX_MB in inc/social.php). Not in the
+#    vhost copy of these rules: without it uploads fall back to 25M.
+<IfModule php_module>
+    <Files "social_upload.php">
+        php_value upload_max_filesize 32M
+        php_value post_max_size 36M
+    </Files>
+</IfModule>

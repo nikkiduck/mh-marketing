@@ -62,7 +62,9 @@ const PLAN_PORTAL_OPEN = true;   // open to every agent since 2026-12-03 evening
  */
 function tpl_flow(array $ctx): bool { return PLAN_PORTAL_OPEN || !empty($ctx['preview']); }
 
-const SOCIAL_UPLOAD_MAX = 20 * 1024 * 1024;    // bytes; the server allows 25M
+const SOCIAL_UPLOAD_MAX_MB = 30;   // one uploaded photo (Nikki, 2026-12-16: 30 MB, was 20). PHP's own limits are lifted for portal/social_upload.php alone, in .htaccess
+const SOCIAL_UPLOAD_MAX = SOCIAL_UPLOAD_MAX_MB * 1024 * 1024;
+const SOCIAL_UPLOAD_MAX_PX = 100000000;   // width x height; past this a photo does not fit in memory to be prepared
 /**
  * The long side of an upload's print copy (Nikki, 2026-11-17: keep an agent's
  * own photo as if it were printed alone on a Letter page at 300 dpi; 11 in x
@@ -384,14 +386,17 @@ function social_store_upload(array $ctx, string $field): array {
     if ($err !== UPLOAD_ERR_OK) {
         return ['error' => [
             UPLOAD_ERR_NO_FILE   => 'No photo arrived. Please try again.',
-            UPLOAD_ERR_INI_SIZE  => 'That photo is larger than the server allows (' . ini_get('upload_max_filesize') . ').',
+            UPLOAD_ERR_INI_SIZE  => 'That photo is over ' . SOCIAL_UPLOAD_MAX_MB . ' MB. Please use a smaller one.',
             UPLOAD_ERR_FORM_SIZE => 'That photo is too large.',
             UPLOAD_ERR_PARTIAL   => 'The upload was interrupted. Please try again.',
         ][$err] ?? "Upload failed (code {$err})."];
     }
     $tmp = $_FILES[$field]['tmp_name'] ?? '';
     if ($tmp === '' || !is_uploaded_file($tmp)) return ['error' => 'The upload did not arrive. Please try again.'];
-    if (($_FILES[$field]['size'] ?? 0) > SOCIAL_UPLOAD_MAX) return ['error' => 'That photo is over 20 MB. Please use a smaller one.'];
+    if (($_FILES[$field]['size'] ?? 0) > SOCIAL_UPLOAD_MAX) return ['error' => 'That photo is over ' . SOCIAL_UPLOAD_MAX_MB . ' MB. Please use a smaller one.'];
+    $wh = @getimagesize($tmp);
+    if ($wh && $wh[0] * $wh[1] > SOCIAL_UPLOAD_MAX_PX) return ['error' => 'That photo is too large to prepare (' . number_format($wh[0]) . ' x ' . number_format($wh[1]) . ' pixels). Export it at 10,000 pixels on the long side or smaller.'];
+    @ini_set('memory_limit', '1536M');   // a 30 MB photographer's file opens to several hundred MB, and a turned one is held twice
     $mime = (string)@mime_content_type($tmp);
     if (!in_array($mime, ['image/jpeg', 'image/png', 'image/webp'], true)) {
         return ['error' => 'Please use a JPG, PNG or WEBP photo' . (in_array($mime, ['image/heic', 'image/heif'], true) ? ' (this one is HEIC; your phone can export it as JPG)' : '') . '.'];

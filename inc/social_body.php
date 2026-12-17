@@ -125,7 +125,7 @@ if (!$sp_general && $listings) {
             <div class="sp-drop" id="spDrop">
               <label class="sp-btn sp-btn-sm sp-upbtn" for="spFile">Choose a Photo</label>
               <span id="spDropMsg" data-idle="From your phone or computer. On a computer you can also drop a photo here.">From your phone or computer. On a computer you can also drop a photo here.</span>
-              <small>JPG, PNG or WEBP, up to 20 MB.</small>
+              <small>JPG, PNG or WEBP, up to <?= SOCIAL_UPLOAD_MAX_MB ?> MB.</small>
               <input type="file" id="spFile" accept="image/jpeg,image/png,image/webp,image/*" hidden>
             </div>
             <div class="sp-photos" id="spPaneOwn"></div>

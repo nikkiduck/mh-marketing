@@ -83,7 +83,7 @@ $fl_gone = $fl_form && !in_array((string)($fl_form['listing'] ?? ''), array_colu
         <div class="fl-pane" id="flPaneOwn" role="tabpanel" hidden>
           <div class="sp-drop fl-drop" id="flDrop">
             <span id="flDropMsg">Drop your photos here, or <label class="sp-link" for="flFile">choose them</label>.</span>
-            <small>JPG, PNG or WEBP, up to 20 MB each. Original, full-size files print best.</small>
+            <small>JPG, PNG or WEBP, up to <?= SOCIAL_UPLOAD_MAX_MB ?> MB each. Original, full-size files print best.</small>
             <input type="file" id="flFile" accept="image/jpeg,image/png,image/webp,image/*" multiple hidden>
           </div>
           <div class="sp-photos fl-photos" id="flOwn"></div>
