@@ -2772,7 +2772,7 @@ gets a feedback form on monthaus.com/feedback/{code} with its own QR code.
 - The page shows each form as its own block: scans, responses, average
   impression, the count of each answer, the QR code with PNG and SVG
   downloads (scanned on the page before saving, as on qr_codes.php), the
-  link, every response. **Print Form** (`portal/feedback_sign.php`; called Print Sign until Nikki renamed it the day it was made) is a
+  link, every response. **Print QR Code Sign** (`portal/feedback_sign.php`) and **Print Feedback Form** (the same page with `&paper=1`: the questions on paper to fill in by hand, no QR code; Nikki, 2026-12-17: agents get both). The sign is a
   Letter page of two half sheets, printed from the browser.
 - **The admin side** (Nikki, 2026-12-17: "under Print Templates ... rather
   than having its own card"): a card in the Print group of Digital + Print

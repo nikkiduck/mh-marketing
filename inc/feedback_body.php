@@ -79,7 +79,8 @@
         <div class="lfb-share-r">
           <?php if ($qr): ?>
           <div class="lfb-btns">
-            <a class="pt-btn main" href="<?= ph($lfb_sign((int)$x['id'])) ?>" target="_blank" rel="noopener">Print Form</a>
+            <a class="pt-btn main" href="<?= ph($lfb_sign((int)$x['id'])) ?>" target="_blank" rel="noopener">Print QR Code Sign</a>
+            <a class="pt-btn main" href="<?= ph($lfb_sign((int)$x['id']) . '&paper=1') ?>" target="_blank" rel="noopener">Print Feedback Form</a>
             <button type="button" class="pt-btn quiet" data-dl="png" data-code="<?= ph($qr['code']) ?>" data-url="<?= ph($qurl) ?>">QR Code PNG</button>
             <button type="button" class="pt-btn quiet" data-dl="svg" data-code="<?= ph($qr['code']) ?>" data-url="<?= ph($qurl) ?>">QR Code SVG</button>
           </div>
