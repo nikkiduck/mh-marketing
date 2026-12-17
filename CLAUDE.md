@@ -2750,6 +2750,33 @@ asked for that morning plus Updated). The request and the raw JSON are in a
 `<details>` that is closed until opened, with Download JSON and Copy. To
 name a new field, add it to `apd_catalog()`: nothing else lists them.
 
+## Listing Feedback (2026-12-17, super admin only while it is tried)
+
+My Tools > Listing Feedback (`portal/feedback.php`, `inc/feedback.php`,
+functions `lfb_*`, `assets/css/feedback.css`). An agent picks one of their
+listings (live MLS listings, then pocket listings: `lfb_listing_choices()`)
+and an event (Broker Open, Open House, Showing) with its date and hours, and
+gets a feedback form on monthaus.com/feedback/{code} with its own QR code.
+
+- **The website stores everything**: the form, what visitors send in, the
+  email of each response to the agent, the open house leads (the site's
+  api/feedback.php through `lfb_call()`, AGENT_SYNC_TOKEN; site
+  docs/HANDOFF-listing-feedback.md). No table here. A change to a form's
+  fields is made in both.
+- **The QR code is an ordinary `qr_codes` row** owned by the agent's
+  account, made on the first save (`lfb_qr_ensure()`): code `fb` + the first
+  six characters of the form's code (eight characters, so the triangle
+  fits), label "Feedback: {name}", destination the form's page. It is in
+  the agent's QR Codes list and counts scans like any other. A deleted
+  form's code is paused, never deleted (`lfb_qr_pause()`).
+- The page shows each form as its own block: scans, responses, average
+  impression, the count of each answer, the QR code with PNG and SVG
+  downloads (scanned on the page before saving, as on qr_codes.php), the
+  link, every response. **Print Sign** (`portal/feedback_sign.php`) is a
+  Letter page of two half sheets, printed from the browser.
+- `lfb_open()` is the one gate (pages and the menu entry in
+  `portal_header()`): to open it to agents, change that function only.
+
 ## Dynamic QR codes (qr.monthaus.com, 2026-09-28)
 
 Printed QR codes encode `https://qr.monthaus.com/<code>`; where each one opens

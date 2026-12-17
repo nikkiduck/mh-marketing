@@ -1,0 +1,66 @@
+/* feedback.css: Listing Feedback on the agent portal (portal/feedback.php, 2026-12-17).
+   Loaded after portal.css; colors are its variables. */
+
+/* A form: its own block */
+.lfb-form { margin: 0 0 24px; padding: 24px; }
+.lfb-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
+.lfb-top .pt-card-h { margin: 0; overflow-wrap: anywhere; }
+.lfb-sub { color: var(--muted); font-size: 16px; margin: 6px 0 0; }
+.lfb-top-r { display: flex; align-items: center; gap: 12px; flex: none; }
+.lfb-top-r .lfb-edit { padding: 9px 20px; font-size: 15px; }
+
+.lfb-nums { display: flex; flex-wrap: wrap; gap: 12px 34px; margin: 18px 0; padding: 16px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.lfb-nums dt { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.lfb-nums dd { margin: 2px 0 0; font-size: 22px; font-weight: 500; }
+.lfb-nums dd small { font-size: 14px; font-weight: 400; color: var(--muted); }
+
+/* The count of each answer, as bars */
+.lfb-tally { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px 40px; margin: 0 0 22px; }
+.lfb-tally h4 { margin: 0 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 500; }
+.lfb-tally p { position: relative; display: flex; justify-content: space-between; gap: 12px; margin: 0; padding: 8px 0 12px; font-size: 16px; }
+.lfb-tally p b { font-weight: 500; }
+.lfb-tally p::after { content: ''; position: absolute; left: 0; right: 0; bottom: 4px; height: 4px; border-radius: 2px; background: var(--panel); }
+.lfb-tally p i { position: absolute; left: 0; bottom: 4px; height: 4px; border-radius: 2px; background: var(--btn); z-index: 1; }
+
+/* The QR code and the link */
+.lfb-share { display: flex; flex-wrap: wrap; gap: 20px 24px; align-items: flex-start; padding: 20px; background: var(--paper); border: 1px solid var(--line); border-radius: 12px; }
+.lfb-qr .pt-qr-img { width: 140px; height: 140px; }
+.lfb-share-r { flex: 1 1 320px; min-width: 0; display: grid; gap: 14px; }
+.lfb-btns, .lfb-link { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.lfb-btns .pt-btn, .lfb-link .pt-btn { padding: 11px 16px; font-size: 15px; }
+.lfb-link input { flex: 1 1 260px; min-width: 0; font: 15px var(--sans); padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--text); }
+
+/* Every response: its own block */
+.lfb-responses { margin: 22px 0 0; }
+.lfb-responses summary { cursor: pointer; font-family: var(--serif); font-size: 22px; font-weight: 500; padding: 4px 0; }
+.lfb-responses summary span { font-family: var(--sans); font-size: 14px; color: var(--muted); margin-left: 6px; }
+.lfb-r { margin: 14px 0 0; padding: 18px 20px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+.lfb-r-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; align-items: baseline; }
+.lfb-r p { margin: 0; }
+.lfb-r-name { font-size: 18px; font-weight: 500; overflow-wrap: anywhere; }
+.lfb-r-name small { font-size: 15px; font-weight: 400; color: var(--muted); margin-left: 6px; }
+.lfb-r-at { font-size: 14px; color: var(--muted); }
+.lfb-r-reach { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 15px; margin-top: 4px !important; overflow-wrap: anywhere; }
+.lfb-r-a { display: flex; flex-wrap: wrap; gap: 10px 30px; margin: 14px 0 0; }
+.lfb-r-a dt { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.lfb-r-a dd { margin: 2px 0 0; font-size: 16px; font-weight: 500; }
+.lfb-r-q { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-top: 14px !important; }
+.lfb-r-t { font-size: 16px; line-height: 1.55; margin-top: 3px !important; overflow-wrap: anywhere; }
+
+.lfb-acts { align-items: center; margin-top: 20px; }
+.lfb-acts form { margin: 0; }
+.lfb-acts .pt-btn { padding: 11px 16px; font-size: 15px; }
+
+/* The form for a new one */
+.lfb-new { max-width: 620px; }
+.lfb-new select, .lfb-new input[type=date], .lfb-new input[type=time] { display: block; width: 100%; min-width: 0; margin-top: 6px; font: 16px var(--sans);
+  padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--text); }
+.lfb-new select:focus, .lfb-new input:focus { outline: 2px solid var(--gold); border-color: var(--gold); }
+.lfb-pills { display: flex; flex-wrap: wrap; gap: 10px; margin: 4px 0 20px; }
+.lfb-pills label { margin: 0; cursor: pointer; position: relative; }
+.lfb-pills input { position: absolute; opacity: 0; }
+.lfb-pills span { display: block; padding: 10px 20px; border: 2px solid var(--line); border-radius: 999px; background: var(--card); font-weight: 500; }
+.lfb-pills input:checked + span { border-color: var(--ink); background: var(--ink); color: #fff; }   /* dark fill, white text */
+.lfb-pills input:focus-visible + span { outline: 2px solid var(--gold); }
+.lfb-when { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 14px; }
+@media (max-width: 520px) { .lfb-when { grid-template-columns: 1fr 1fr; } .lfb-when label:first-child { grid-column: 1 / -1; } .lfb-top { flex-wrap: wrap; } }

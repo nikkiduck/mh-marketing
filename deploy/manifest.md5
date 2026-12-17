@@ -19,6 +19,7 @@ ff7f6a7531ce72989e7644e90d1e0e87  api/pipeline_webhook.php
 e7696b4c0f1fc78d519667c874f05858  api/whats_new.php
 aecf51ef4648648b5ab6d624b4fc662d  approvals.php
 1ffabb3b4b733bfb93b88cb4d30dcde8  assets/css/client-hotsheets.css
+1e46a2336ec8ed8c9bd4e8c37e512f53  assets/css/feedback.css
 24ba7edcace4e458d8ea5b50303f629e  assets/css/elevation-print.css
 e21f7ff6086fdea2b3fec475c3bf1a73  assets/css/elevation.css
 53018e7d9820b6f905912f7b852221ee  assets/css/flyer.css
@@ -77,6 +78,7 @@ a02be204b2121f182e854f574914e8f7  inc/approvals.php
 1146dc1070d51e9918bfa7581a8611c5  inc/campaign_share.php
 ed63e93008d91724efd27d9a7df2b035  inc/captions.php
 1ce7589135faa6ef57c7b09bfb0c9a9f  inc/client_hotsheets.php
+ac38e25893d1bb65a00b69f75150cf88  inc/feedback.php
 8c8c22043e9d5061639d41f99d998bb3  inc/collateral_shipping.php
 bf54ad01ab31ebadc47fdcbe7d6b56c9  inc/config.php
 42f96ef23c73d8f4258d2a1c072e94e7  inc/creatives.php
@@ -113,7 +115,7 @@ d741fec25850f0da5208d55ba77b08c5  inc/plan_agent_render.php
 7587ec23d2d6d3e8f5e906ad5c1bc404  inc/plan_body.php
 fa30cc9902056cf22eed557601e01459  inc/plan_render.php
 d984908991d6f1b5bc1b02cf2cae940f  inc/plan_store.php
-a4544ffb94b4c30ed48b551ec8143263  inc/portal.php
+526a611f0cb277df147dced9008f0b90  inc/portal.php
 46c31499e8af5f928e0b9ec282966570  inc/portal_hotsheets.php
 702d09fdeda660a5177df439db5b9c96  inc/presenters.php
 e95a776269b03da9987c013db93112dc  inc/qr.php
@@ -161,6 +163,8 @@ c30ccf40a1411cf123044bdef01339b0  portal/business_cards.php
 280621d4ce55de67aeb80ceb2daf6d5d  portal/client_hotsheets.php
 e0974d3eb7f56a6492365b490257d78f  portal/client_hotsheets_email.php
 ce50c3110383e4d7138d78d8602a33d2  portal/client_hotsheets_preview.php
+b1ef395bc67f43953afa8b691026826f  portal/feedback.php
+7d136430e95de0b3f6440f90833efb7b  portal/feedback_sign.php
 cb04b8cf47f037cbd2b55793d85d7c73  portal/contact.php
 b8720514fd635c33fd3c94420a597627  portal/design_saved.php
 ad3c5476adbdec87297e3849dc78af99  portal/elevation.php
