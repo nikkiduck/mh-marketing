@@ -47,7 +47,7 @@
 .lfb-r-q { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-top: 14px !important; }
 .lfb-r-t { font-size: 16px; line-height: 1.55; margin-top: 3px !important; overflow-wrap: anywhere; }
 
-.lfb-acts { align-items: center; margin-top: 20px; }
+.lfb-acts { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 20px; }
 .lfb-acts form { margin: 0; }
 .lfb-acts .pt-btn { padding: 11px 16px; font-size: 15px; }
 
