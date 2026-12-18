@@ -63,8 +63,8 @@ $groups = [
         // Their own admin page (template_brochure.php, 2026-12-16): the portal's form for the chosen agent, saved under the admin's own name.
         ['Listing Leave-Behind', 'template_brochure.php' . ($q !== '' ? $q . '&kind=leave' : '?kind=leave'), 'A two-sided landscape sheet of one of the agent\'s listings: a full photo on the front, and the description, the details, their contact info and a QR code on the back.', 'Make a leave-behind ›', true, true],
         ['Multi-Page Brochure', 'template_brochure.php' . $q, 'A landscape brochure of one of the agent\'s listings built from pages: a cover, full-page photos, photos with text, a details page and a closing page with their contact info and a QR code.', 'Build a brochure ›', true, true],
-        // Listing Feedback (2026-12-17): a feedback form with its QR code and printed sign; its own admin page, the super admin's while it is tried (lfb_open()).
-        ['Listing Feedback', 'template_feedback.php' . $q, 'A feedback form for a broker open, an open house or a showing of one of the agent\'s listings, with its QR code, a printed sign and every response.', 'Make a form ›', $super, true],
+        // Listing Feedback (2026-12-17): a feedback form with its QR code and printed sign; its own admin page, every admin's since it was opened to agents the same day.
+        ['Listing Feedback', 'template_feedback.php' . $q, 'A feedback form for a broker open, an open house or a showing of one of the agent\'s listings, with its QR code, a printed sign and every response.', 'Make a form ›', true, true],
     ]],
 ];
 

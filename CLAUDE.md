@@ -2797,8 +2797,11 @@ gets a feedback form on monthaus.com/feedback/{code} with its own QR code.
   photos (`portal/social_photos.php`, the page sets `$lfb_photos`) and
   posts the chosen one's board address as `photo`; the website keeps it
   only when it is one of the listing's own. None chosen = the first photo.
-- `lfb_open()` is the one gate (both pages, the card and the menu entry in
-  `portal_header()`): to open it to agents, change that function only.
+- **Open to every agent since 2026-12-17** (Nikki: "Let us make it live on
+  the agent portals now"): My Tools > Listing Feedback on every portal
+  (not a team section), and the Digital + Print card for every admin, who
+  may make forms for an agent on the admin page. `lfb_open()` is still the
+  one gate: closing it again is that function only.
 
 ## Dynamic QR codes (qr.monthaus.com, 2026-09-28)
 

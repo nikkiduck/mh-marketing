@@ -7,7 +7,7 @@
  * agent chosen in the picker: ?agent=<marketing account id>. A form belongs
  * to that agent (the website stores it under them), so there is nothing of
  * the admin's own to save. With no agent chosen: every agent's forms, each a
- * link to its agent. Super admins only while it is being tried (lfb_open()).
+ * link to its agent. Every admin, since it was opened to agents (2026-12-17).
  */
 require_once __DIR__ . '/inc/portal.php';
 require_once __DIR__ . '/inc/social.php';
@@ -31,6 +31,7 @@ if ($agent_id) {
     $lfb_edit = fn(int $id): string => 'template_feedback.php?agent=' . $agent_id . '&edit=' . $id;
     $lfb_sign = fn(int $id): string => '/portal/feedback_sign.php?preview=' . $agent_id . '&id=' . $id . '&back=admin';
     $lfb_photos = '/portal/social_photos.php?preview=' . $agent_id;
+    $lfb_admin  = true;
     require __DIR__ . '/inc/feedback_ctl.php';   // a POST saves and redirects before anything is drawn
 } else {
     $r = lfb_call(['all' => 1]);

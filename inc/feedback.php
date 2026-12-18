@@ -11,16 +11,17 @@
  * qr.monthaus.com code (qr_codes), named after the form (lfb_qr_code()), so
  * it is drawn, counted and listed like any other. No table of its own.
  *
- * SUPER ADMIN ONLY while it is being tried (Nikki, 2026-12-17): lfb_open()
- * is the one test, used by the pages and the menu. To open it to agents,
- * change that function and nothing else.
+ * OPEN TO EVERY AGENT since 2026-12-17 (Nikki: "Let's make it live on the
+ * agent portals now"), the evening it was made; it was the super admin's
+ * alone for its first hours. lfb_open() is still the one test, used by the
+ * pages and the menu: closing it again is that function and nothing else.
  */
 require_once __DIR__ . '/boards.php';
 require_once __DIR__ . '/qr.php';
 
-/** May the signed-in person see Listing Feedback? The real person's role, also in "View as agent". */
+/** May the signed-in person see Listing Feedback? Everyone who is signed in, since 2026-12-17. */
 function lfb_open(): bool {
-    return is_super_admin();
+    return true;
 }
 
 /** The gate of the pages: a plain 404 for anyone it is not open to. */

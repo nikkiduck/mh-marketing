@@ -53,7 +53,7 @@ d86ae4ad5815939257c1bc445e77079b  cron/parse_pipeline_events.php
 186349322785bc496bc4f29ca6a96787  cron/sync_anyprop_roster.php
 9dddab8687cd2f97f513702b9a7f0a7d  cron/sync_hot_sheet_listings.php
 5d9e2d5f48ab17d4e0acc7b4cad22bec  cron/video_job.php
-f853571e355c1ecd512497ab5fa40f54  digital_print.php
+4131d36b57ad0a53b39018bd00e6d50d  digital_print.php
 f32e288def93742e583d55fb02ab9b18  forgot-password.php
 4e248c3304ab97d08b5ec507f8b6b9e0  hot_sheet_preview.php
 4ba218c544f473278a06edf382693d3e  inc/_footer.php
@@ -78,9 +78,9 @@ a02be204b2121f182e854f574914e8f7  inc/approvals.php
 1146dc1070d51e9918bfa7581a8611c5  inc/campaign_share.php
 ed63e93008d91724efd27d9a7df2b035  inc/captions.php
 1ce7589135faa6ef57c7b09bfb0c9a9f  inc/client_hotsheets.php
-ac38e25893d1bb65a00b69f75150cf88  inc/feedback.php
+09c83368682fc7801133aeca74807acd  inc/feedback.php
 a353cffd8c36336710b16e82024e1389  inc/feedback_body.php
-f073b252706cca2d1ffad59b9b5223ed  inc/feedback_ctl.php
+df682477a31e23702b38baa88431a5ad  inc/feedback_ctl.php
 8c8c22043e9d5061639d41f99d998bb3  inc/collateral_shipping.php
 bf54ad01ab31ebadc47fdcbe7d6b56c9  inc/config.php
 42f96ef23c73d8f4258d2a1c072e94e7  inc/creatives.php
@@ -117,7 +117,7 @@ d741fec25850f0da5208d55ba77b08c5  inc/plan_agent_render.php
 7587ec23d2d6d3e8f5e906ad5c1bc404  inc/plan_body.php
 fa30cc9902056cf22eed557601e01459  inc/plan_render.php
 d984908991d6f1b5bc1b02cf2cae940f  inc/plan_store.php
-526a611f0cb277df147dced9008f0b90  inc/portal.php
+a2582b09e7e73da01456a863dfc920f1  inc/portal.php
 46c31499e8af5f928e0b9ec282966570  inc/portal_hotsheets.php
 702d09fdeda660a5177df439db5b9c96  inc/presenters.php
 e95a776269b03da9987c013db93112dc  inc/qr.php
@@ -230,7 +230,7 @@ fb2af5b7013b50a7afc3ae331edb5202  teams.php
 d83d0d57581a3d5b1966db1c5b727fe6  template_ad.php
 271be62fbf0d48a1f68694d1f0d7b957  template_branding.php
 9b2078fba354454246b6cd607ea6d49d  template_broker.php
-4862ac9e0857fae41d78de634003498f  template_feedback.php
+c80b0c4f3c5cbdd35a02e29a8a9a2b4d  template_feedback.php
 d53b25e5747f89cbffd06b5f062574c8  template_flyer.php
 50ee6f82105dd263accb3d557099399d  template_general.php
 9fc0cd6c73e262d9684f788ace9b7c41  template_location.php

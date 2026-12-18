@@ -624,7 +624,7 @@ function portal_nav(): array {
 /** The group key a leaf belongs to ('' for a top-level page). */
 function portal_nav_group(string $active): string {
     if ($active === 'hotsheets') return 'profile';
-    if ($active === 'feedback') return 'tools';   // Listing Feedback: in the menu for a super admin only (portal_header())
+    if ($active === 'feedback') return 'tools';   // Listing Feedback (added to the menu in portal_header())
     if ($active === 'clienths') return 'tools';   // Client Hot Sheets: in the menu for a super admin only (portal_header())
     foreach (portal_nav() as $k => $item) {
         if ($k === $active) return $k;
@@ -734,8 +734,8 @@ function portal_header(array $ctx, string $title, string $active, array $jump = 
     }
     // Client Hot Sheets (2026-12-10): being built, in My Tools for a super admin only (Nikki). The page has the same test (chs_open(), inc/client_hotsheets.php).
     if (is_super_admin()) $nav['tools'][2]['clienths'] = ['Client Hot Sheets', '/portal/client_hotsheets.php'];
-    // Listing Feedback (2026-12-17): being tried, in My Tools for a super admin only (Nikki). The page has the same test (lfb_open(), inc/feedback.php).
-    if (is_super_admin()) $nav['tools'][2]['feedback'] = ['Listing Feedback', '/portal/feedback.php'];
+    // Listing Feedback (2026-12-17): in My Tools for every agent since the evening it was made (Nikki). A team's own section has none: a form belongs to one agent.
+    if (($ctx['acct']['entity_type'] ?? 'agent') !== 'team') $nav['tools'][2]['feedback'] = ['Listing Feedback', '/portal/feedback.php'];
     $group = portal_nav_group($active);
     // What's New (2026-11-14): the bell is in the bar on every page; every notice the person has not seen is also in
     // a banner at the top of the page (several at once, one close for all), on the first page they open only: shown once, closed or not (2026-11-29). Worked out by portal_context() (wn_portal_state()).

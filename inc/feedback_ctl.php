@@ -9,6 +9,7 @@
  *   $lfb_self   this page's address (the forms post to it; a POST redirects to it)
  *   $lfb_edit   fn(int id): the address that opens a form for editing
  *   $lfb_sign   fn(int id): the address of a form's printed sign
+ *   $lfb_admin  true on the admin page (optional)
  *   $lfb_photos the address that lists a listing's photos (portal/social_photos.php for this agent)
  */
 $slug = (string)($ctx['acct']['slug'] ?? '');
@@ -24,7 +25,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $by = strtolower((string)($ctx['user']['email'] ?? ''));
     if (!portal_csrf_ok()) {
         $_SESSION['pt_lfb_flash'] = ['err', 'That page had been open too long. Please try again.'];
-    } elseif ($ctx['preview'] && !is_super_admin()) {
+    } elseif ($ctx['preview'] && !is_super_admin() && empty($lfb_admin)) {   // an admin looking at an agent's portal; on the admin page ($lfb_admin) admins make forms for agents
         $_SESSION['pt_lfb_flash'] = ['err', 'This is a preview: their forms are theirs to change.'];
     } elseif ($slug === '' || $team) {
         $_SESSION['pt_lfb_flash'] = ['err', 'A feedback form belongs to one agent.'];
