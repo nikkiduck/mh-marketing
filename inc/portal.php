@@ -616,7 +616,7 @@ function portal_nav(): array {
             'ads'    => ['Advertising', '/portal/advertising.php'],
             'orders' => ['Collateral', '/portal/orders.php'],
             'memberships' => ['Memberships', '/portal/memberships.php'],   // chambers, associations, clubs Mont Haus joined for them (2026-10-14); portal_header() leaves it out for a person with none
-            'approvals' => ['Approvals', '/portal/approvals.php'],   // creative sent for their approval (2026-11-29); portal_header() leaves it out for a person who has never been sent any
+            'approvals' => ['Approvals', '/portal/approvals.php'],   // creative sent for their approval (2026-11-29); in every agent's menu since 2026-12-20 (Nikki), sent anything or not
         ]],
         'tools'     => ['My Tools', null, [
             'social'    => ['Templates', '/portal/templates.php'],   // "Templates" (Nikki, 2026-10-13): a landing with the Instagram Post and Listing Flyer tools, which switch between each other. First under My Tools since 2026-11-28 (Nikki)
@@ -734,7 +734,7 @@ function portal_send_item(array $ctx): array {
 
 function portal_header(array $ctx, string $title, string $active, array $jump = []): void {
     $nav   = portal_nav();
-    if (empty($ctx['approvals']['n']) && $active !== 'approvals') unset($nav['marketing'][2]['approvals']);   // Approvals: in the menu once they have been sent something
+    if (($ctx['approvals'] ?? null) === null && $active !== 'approvals') unset($nav['marketing'][2]['approvals']);   // Approvals: in everyone's menu (Nikki, 2026-12-20: a spot to go and see if anything is waiting); left out only while the tables are missing
     if (empty($ctx['memberships']) && $active !== 'memberships') unset($nav['marketing'][2]['memberships']);   // Memberships: in the menu only for someone who has one (Nikki, 2026-12-19: it confused everyone else)
     if ($send = portal_send_item($ctx)) {
         if (empty($send['send'][2])) $nav['tools'][2] = $send + $nav['tools'][2];   // the single B2B Portal link: in My Tools too

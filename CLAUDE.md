@@ -5908,8 +5908,10 @@ notes on the agent's portal, and the answer emailed back.
   sent. The sender's "See their page" is the portal with `?preview=`, which
   shows the draft marked as one, with the buttons off; "See the email" and
   "Email me a test" show the email before it goes.
-- **Approvals is in the portal's My Marketing menu only for a person who has
-  been sent something**; Home leads with a row per item waiting for an answer.
+- **Approvals is in every agent's My Marketing menu**, sent anything or not
+  (Nikki, 2026-12-20: a spot to go and see if anything is waiting; the page
+  says so when nothing is); Home leads with a row per item waiting for an
+  answer.
 - **The item's name is a label, not a headline** (Nikki: "it doesn't need to
   be that huge title size"): `.pt-ap-title` on its page, small on the Home
   row and the list cards, 17px in both emails.

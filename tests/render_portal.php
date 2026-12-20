@@ -1004,7 +1004,7 @@ $apclear = function () use ($SB) { foreach (glob($SB . '/apmail/*') ?: [] as $f)
 ok('home leads with what is waiting for his approval, and the menu has Approvals', $c === 200 && no_fatal($b) && has($b, 'Waiting for your approval') && has($b, 'Vail Daily Half Page')
    && has($b, '/portal/approvals.php?id=91') && has($b, '>Approvals<') && !has($b, 'JH DRAFT POSTCARD') && !has($b, 'KC SECRET') && !has($b, 'WB Summer'), $b);
 [$c, , $b] = req('sierrah', '/portal/');
-ok('someone who has been sent nothing: no banner and no Approvals in the menu', $c === 200 && no_fatal($b) && !has($b, 'Waiting for your approval') && !has($b, '>Approvals<'), $b);
+ok('someone who has been sent nothing: no banner, and Approvals is in the menu all the same', $c === 200 && no_fatal($b) && !has($b, 'Waiting for your approval') && has($b, '>Approvals<'), $b);
 [$c, , $b] = req('sierrah', '/portal/approvals.php');
 ok('…and the page itself says nothing is waiting', $c === 200 && no_fatal($b) && has($b, 'Nothing is waiting for you') && !has($b, 'Vail Daily') && !has($b, 'KC SECRET'), $b);
 [$c, , $b] = req('jackson', '/portal/approvals.php');
