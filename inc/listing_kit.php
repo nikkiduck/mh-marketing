@@ -32,6 +32,8 @@ require_once __DIR__ . '/video.php';
 require_once __DIR__ . '/feedback.php';
 require_once __DIR__ . '/qr.php';
 require_once __DIR__ . '/market_data.php';
+require_once __DIR__ . '/market.php';         // market_attach_feed(): the report's feed towns
+require_once __DIR__ . '/financials.php';
 
 /** The papers a request about digital ad space can name (Nikki, 2026-12-20). */
 const KIT_AD_PAPERS = ['aspen' => 'Aspen Daily News', 'vail' => 'Vail Daily'];
@@ -176,11 +178,80 @@ function kit_qr_codes(mysqli $conn, array $ctx, array $k): array {
     return $out;
 }
 
-/** The Market Snapshot card of the listing's town ('' when the report has no page of its own for it: the link then opens the builder on the listing's board). */
-function kit_market_key(array $k): string {
-    $city = strtolower($k['city']);
-    if ($city !== '') foreach (market_card_defs() as $key => $d) if (strtolower((string)($d['town'] ?? '')) === $city) return (string)$key;
-    return $k['market'];
+/**
+ * A town whose report is another town's (Nikki, 2026-12-20: "Mountain Village
+ * should bring up Telluride report always"). Lower case => the report's town.
+ */
+const KIT_MARKET_TOWN = ['mountain village' => 'Telluride'];
+
+/**
+ * The Market Snapshot place a listing's kit opens: [card key, its title].
+ * The report place whose name is the listing's town (KIT_MARKET_TOWN first),
+ * among the newest month's places; a town with no place of its own opens its
+ * board's first place. ['', ''] when no month is on file.
+ */
+function kit_market_place(array $k): array {
+    try {
+        $month = market_pick_month('');
+        $data = $month !== '' ? market_load($month) : null;
+        if (!$data) return ['', ''];
+        market_attach_feed($data);
+        $cards = market_cards($data);
+        $town = strtolower(KIT_MARKET_TOWN[strtolower($k['city'])] ?? $k['city']);
+        if ($town !== '') foreach ($cards as $key => $d) {
+            if (empty($d['county']) && empty($d['metro']) && strtolower((string)$d['title']) === $town) return [(string)$key, (string)$d['title']];
+        }
+        $key = market_card_key($k['market'], $data);
+        return [(string)$key, (string)($cards[$key]['title'] ?? '')];
+    } catch (Throwable $e) { error_log('kit_market_place: ' . $e->getMessage()); return ['', '']; }
+}
+
+/**
+ * The account's ads for this listing that are running or about to: an ad is
+ * FOR a listing when a link of its art opens the listing's page on
+ * monthaus.com (the Target URL the ad was given; never its name or art).
+ * The account's own ads and its teams', as portal/advertising.php lists
+ * them; a month ad shared among agents has its art on the ad its split_group
+ * names. [['id', 'title' => "Vail Daily · 633 W Main", 'state' => 'Active' | 'Starts …', 'team' => the team's name or ''], …].
+ */
+function kit_ads(mysqli $conn, array $ctx, array $k): array {
+    if (!preg_match('~^https://(?:www\.)?monthaus\.com/listing/(\d+)(?:[/?#]|$)~', $k['url'], $m)) return [];
+    $for = fn(?string $u): bool => (bool)preg_match('~^https?://(?:www\.|site\.)?monthaus\.com/listing/' . $m[1] . '(?:[/?#]|$)~i', trim((string)$u));
+    try {
+        $camps = [];
+        foreach ($ctx['scopes'] as $scope) {
+            $sid = (int)$scope['id'];
+            $r = $conn->query("SELECT * FROM marketing_campaigns WHERE intake_id = {$sid} ORDER BY COALESCE(start_date, created_at) DESC, id DESC");
+            foreach ($r ? $r->fetch_all(MYSQLI_ASSOC) : [] as $c) {
+                if (portal_is_membership($c)) continue;
+                $state = portal_campaign_state($c);
+                if ($state !== 'Active' && !str_starts_with($state, 'Starts')) continue;
+                $camps[(int)$c['id']] = $c + ['_state' => $state, '_team' => $scope['team'] ? (string)$scope['name'] : ''];
+            }
+        }
+        if (!$camps) return [];
+        $art_of = [];   // the ad holding the art => the rows that show it
+        foreach ($camps as $cid => $c) {
+            $g = (int)($c['split_group'] ?? 0);
+            $art_of[!empty($c['buy_id']) && $g > 0 ? $g : $cid][] = $cid;
+        }
+        $hit = [];
+        foreach ($camps as $cid => $c) if ($for($c['target_url'] ?? '')) $hit[$cid] = true;
+        $in = implode(',', array_map('intval', array_keys($art_of)));
+        $sets = ["SELECT campaign_id, target_url AS u FROM marketing_campaign_assets WHERE campaign_id IN ({$in})"];
+        if (mk_table_exists($conn, 'marketing_ad_creatives')) $sets[] = "SELECT campaign_id, link AS u FROM marketing_ad_creatives WHERE campaign_id IN ({$in})";
+        foreach ($sets as $sql) {
+            $r = $conn->query($sql);
+            foreach ($r ? $r->fetch_all(MYSQLI_ASSOC) : [] as $a) if ($for($a['u'])) foreach ($art_of[(int)$a['campaign_id']] ?? [] as $cid) $hit[$cid] = true;
+        }
+        $out = [];
+        foreach ($camps as $cid => $c) {
+            if (empty($hit[$cid])) continue;
+            $out[] = ['id' => $cid, 'title' => implode(' · ', array_filter([portal_platform_label((string)$c['platform']), trim((string)($c['name'] ?? ''))])),
+                      'state' => $c['_state'], 'team' => $c['_team']];
+        }
+        return $out;
+    } catch (Throwable $e) { error_log('kit_ads: ' . $e->getMessage()); return []; }
 }
 
 /** The title a request about ad space is kept under, which is also how the kit finds it again. */

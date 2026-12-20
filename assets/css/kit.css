@@ -71,3 +71,6 @@ form.kit-rows-go { margin: 0; text-decoration: none; }
 .kit-check { font-size: 15px; display: inline-flex; align-items: center; gap: 7px; }
 .kit-ad-note { display: block; font-size: 13px; font-weight: 600; color: var(--muted, #6b7a8f); margin: 0 0 10px; }
 .kit-ad-note textarea { display: block; width: 100%; margin-top: 4px; font: 400 16px var(--sans, sans-serif); color: inherit; border: 1px solid #cfd6df; border-radius: 8px; padding: 8px 10px; resize: vertical; box-sizing: border-box; }
+
+/* An ad of this listing's: "Running now" in green, as Active is on the Advertising page */
+.kit-on.live { color: var(--ok, #2d6a4a); font-weight: 600; }

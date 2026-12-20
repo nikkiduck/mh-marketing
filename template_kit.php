@@ -23,7 +23,7 @@ $agent_id = (int)($_GET['agent'] ?? 0);
 if (!isset($agents[$agent_id])) $agent_id = 0;
 
 $ctx = null; $kit = null; $kit_all = []; $kit_flash = null; $kit_admin = true;
-$kit_new = []; $kit_saved = []; $kit_forms = []; $kit_codes = []; $kit_asked = [];
+$kit_new = []; $kit_saved = []; $kit_forms = []; $kit_codes = []; $kit_asked = []; $kit_ads = []; $kit_place = '';
 $kit_self = fn(string $id = ''): string => 'template_kit.php?' . http_build_query(['agent' => $agent_id] + ($id !== '' ? ['l' => $id] : []));
 if ($agent_id) {
     $_GET['preview'] = $agent_id;          // the chosen agent's account, as the eye icon does
@@ -34,6 +34,7 @@ if ($agent_id) {
     if ($kit) {
         $pid = $kit['plan_id'];
         $a = fn(string $page, array $q = []): string => $page . '?' . http_build_query(['agent' => $agent_id] + $q);
+        [$mkey, $kit_place] = $kit['pocket'] ? ['', ''] : kit_market_place($kit);
         $social = is_super_admin();   // the Social Media area's pages are a super admin's (plan_gate())
         $kit_new = [
             'reel'     => $pid !== '' && $social ? 'template_video.php?' . http_build_query(['new' => 1, 'listing' => $pid]) : '',
@@ -44,7 +45,7 @@ if ($agent_id) {
             'brochure' => $a('template_brochure.php', ['listing' => $kit['id']]),
             'flyer'    => $a('template_flyer.php', ['listing' => $kit['id']]),
             'feedback' => kit_can_feedback($ctx) ? $a('template_feedback.php', ['listing' => $kit['pocket'] ? $kit['id'] : 'm:' . $kit['market'] . ':' . $kit['listing_key']]) : '',
-            'market_post'   => $pid !== '' && $social ? 'market_snapshot.php?' . http_build_query(['listing' => $pid]) : '',
+            'market_post'   => $mkey !== '' && $social ? 'market_snapshot.php?' . http_build_query(['market' => $mkey]) : '',
             'market_report' => 'market_report.php',
             'qr'       => 'qr_codes.php?intake=' . $agent_id,
         ];
@@ -52,11 +53,13 @@ if ($agent_id) {
         $kit_forms = kit_feedback($ctx, $kit);
         $kit_codes = kit_qr_codes($conn, $ctx, $kit);
         $kit_asked = kit_ad_requests($conn, $ctx, $kit);
+        $kit_ads   = kit_ads($conn, $ctx, $kit);
     }
 }
 $kit_item = fn(array $it, string $group): array => $it['video']
     ? ['template_video.php?open=' . rawurlencode($it['id']), 'template_video.php?copy=' . rawurlencode($it['id'])]
     : [design_is_print($it['design']['tool']) ? design_admin_href($it['design']) : design_href($ctx, $it['design']), ''];
+$kit_ad = fn(array $ad): string => 'agent.php?' . http_build_query(['id' => $agent_id, 'tab' => 'advertising']);
 $kit_form = fn(array $x): string => 'template_feedback.php?' . http_build_query(['agent' => $agent_id, 'form' => (int)$x['id']]);
 
 admin_tool_header([

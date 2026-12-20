@@ -36,10 +36,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $kit_flash = $_SESSION['pt_kit_flash'] ?? null;
 unset($_SESSION['pt_kit_flash']);
 
-$kit_new = []; $kit_saved = []; $kit_forms = []; $kit_codes = []; $kit_asked = [];
+$kit_new = []; $kit_saved = []; $kit_forms = []; $kit_codes = []; $kit_asked = []; $kit_ads = []; $kit_place = '';
 if ($kit) {
     $pid = $kit['plan_id'];   // the Listing Post's and the video's own id for it ('' when their list does not have it)
     $social = plan_portal_allowed($ctx);
+    [$mkey, $kit_place] = $kit['pocket'] ? ['', ''] : kit_market_place($kit);
     $kit_new = [
         'reel'     => $pid !== '' ? $u('video.php', ['new' => 1, 'kind' => 'listing', 'listing' => $pid]) : '',
         'carousel' => $pid !== '' && $social ? $u('post.php', ['listing' => $pid, 'size' => 'post', 'set' => 1]) : '',
@@ -49,7 +50,7 @@ if ($kit) {
         'brochure' => $u('brochure.php', ['listing' => $kit['id']]),
         'flyer'    => $u('flyer.php', ['listing' => $kit['id']]),
         'feedback' => kit_can_feedback($ctx) ? $u('feedback.php', ['listing' => $kit['pocket'] ? $kit['id'] : 'm:' . $kit['market'] . ':' . $kit['listing_key']]) : '',
-        'market_post'   => $kit['pocket'] ? '' : $u('market_post.php', ['market' => kit_market_key($kit), 'format' => 'post']),
+        'market_post'   => $mkey !== '' ? $u('market_post.php', ['market' => $mkey, 'format' => 'post']) : '',
         'market_report' => $u('market.php'),
         'qr'       => $u('qr.php'),
     ];
@@ -57,10 +58,12 @@ if ($kit) {
     $kit_forms = kit_feedback($ctx, $kit);
     $kit_codes = kit_qr_codes($conn, $ctx, $kit);
     $kit_asked = kit_ad_requests($conn, $ctx, $kit);
+    $kit_ads   = kit_ads($conn, $ctx, $kit);
 }
 $kit_item = fn(array $it, string $group): array => $it['video']
     ? [$u('video.php', ['open' => $it['id']]), $u('video.php', ['copy' => $it['id']])]
     : [design_href($ctx, $it['design']), ''];
+$kit_ad = fn(array $ad): string => $u('advertising.php', ['id' => (int)$ad['id']]);
 $kit_form = fn(array $x): string => $u('feedback.php', ['form' => (int)$x['id']]);
 
 portal_header($ctx, 'Listing Kit', 'kit');

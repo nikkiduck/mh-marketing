@@ -15,7 +15,9 @@
  *   $kit_item   fn(array $item, string $group): [open href, duplicate href or '']
  *   $kit_form   fn(array $form): the address that opens one feedback form
  *   $kit_flash  ['ok' | 'err', text] or null
- * and, with a listing open: $kit_saved, $kit_forms, $kit_codes, $kit_asked.
+ *   $kit_ad     fn(array $ad): the address that opens one ad
+ * and, with a listing open: $kit_saved, $kit_forms, $kit_codes, $kit_asked,
+ * $kit_ads (kit_ads()) and $kit_place (the report place's title).
  *
  * Every tool is an option (Nikki, 2026-12-20): no ticks, no order, no "done".
  */
@@ -162,7 +164,7 @@ $kit_mls = !$kit['pocket'];
     <h2 class="kit-sec-h">Market Report</h2>
     <div class="kit-opt">
       <div class="kit-opt-top">
-        <h3 class="kit-opt-h"><?= $e($kit['city'] !== '' ? $kit['city'] : 'This market') ?></h3>
+        <h3 class="kit-opt-h"><?= $e($kit_place !== '' ? $kit_place : ($kit['city'] !== '' ? $kit['city'] : 'This market')) ?></h3>
         <div class="kit-opt-go">
           <?php if ($kit_new['market_post'] !== ''): ?><a class="kit-btn" href="<?= $e($kit_new['market_post']) ?>">Snapshot post</a><?php endif; ?>
           <?php if ($kit_new['market_report'] !== ''): ?><a class="kit-btn" href="<?= $e($kit_new['market_report']) ?>">Report and PDF</a><?php endif; ?>
@@ -173,7 +175,18 @@ $kit_mls = !$kit['pocket'];
   <?php endif; ?>
 
   <section class="kit-sec">
-    <h2 class="kit-sec-h">Digital ad space</h2>
+    <h2 class="kit-sec-h">Digital ads</h2>
+    <?php if ($kit_ads): ?>
+    <ul class="kit-rows">
+      <?php foreach ($kit_ads as $ad): ?>
+      <li>
+        <a class="kit-rows-name" href="<?= $e($kit_ad($ad)) ?>"><?= $e($ad['title'] !== '' ? $ad['title'] : 'Ad') ?><?php if ($ad['team'] !== ''): ?> <small><?= $e($ad['team']) ?></small><?php endif; ?></a>
+        <span class="kit-rows-meta"><span class="kit-on<?= $ad['state'] === 'Active' ? ' live' : '' ?>"><?= $e($ad['state'] === 'Active' ? 'Running now' : $ad['state']) ?></span></span>
+        <a class="kit-rows-go" href="<?= $e($kit_ad($ad)) ?>">Open</a>
+      </li>
+      <?php endforeach; ?>
+    </ul>
+    <?php endif; ?>
     <?php if ($kit_asked): ?>
     <ul class="kit-rows">
       <?php foreach ($kit_asked as $a): ?>
@@ -195,8 +208,8 @@ $kit_mls = !$kit['pocket'];
         <textarea name="note" rows="2" maxlength="2000"></textarea></label>
       <button type="submit" class="kit-btn main">Send</button>
     </form>
-    <?php elseif (!$kit_asked): ?>
-    <p class="kit-none">No request about ad space has been sent for this listing.</p>
+    <?php elseif (!$kit_asked && !$kit_ads): ?>
+    <p class="kit-none">No ad is running for this listing, and no request about ad space has been sent.</p>
     <?php endif; ?>
   </section>
 <script>

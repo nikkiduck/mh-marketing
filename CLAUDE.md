@@ -2838,6 +2838,14 @@ tool opening its ADMIN page). Both draw `inc/kit_body.php`; the work is
   News and / or Vail Daily (`KIT_AD_PAPERS`), saved in `marketing_requests`
   (kind `ad_space`, found again by its title) and emailed like the QR code
   request. Nothing is sent in a preview. Admins see the requests, not the form.
+- **Ads running for the listing** (`kit_ads()`): an ad is FOR a listing when
+  a link of the ad or its art opens the listing's page on monthaus.com (the
+  Target URL; never the ad's name). Active and about-to-start ads of the
+  account and its teams, as portal/advertising.php finds them.
+- **Market Report place** (`kit_market_place()`): the report place named
+  like the listing's town, else the board's first place.
+  `KIT_MARKET_TOWN` sends a town to another town's report: Mountain Village
+  always opens Telluride (Nikki, 2026-12-20).
 - Not built yet: the Open House and Broker sign-in sheets (stage 2; Sierrah
   Smith's two PDFs are the model), going back to the kit after a save.
 
