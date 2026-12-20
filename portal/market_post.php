@@ -46,7 +46,7 @@ portal_header($ctx, $mp_title, 'social');
   <p class="pt-soon">From the Market Report.</p>
   <h1 class="pt-h1"><?= ph($mp_title) ?></h1>
   <p class="pt-lead">One place's month on a card: the median sale price, closed sales, days on market and months of supply. Pick the place and the look, then download.</p>
-  <p class="tp-back"><a href="<?= ph(portal_url($ctx, '/portal/templates_social.php')) ?>">‹ Social Templates</a></p>
+  <p class="tp-back"><a href="<?= ph(portal_url($ctx, '/portal/templates_social.php')) ?>">‹ Back to Social Templates</a></p>
 <?php if ($month === ''): ?>
   <div class="pt-flash err">No market data is on file yet. The snapshot cards appear here once a month's figures are published.</div>
 <?php else:

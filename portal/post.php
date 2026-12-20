@@ -65,7 +65,7 @@ portal_header($ctx, $pk_title, 'social');
 </style>
   <h1 class="pt-h1"><?= ph($pk_title) ?></h1>
   <p class="pt-lead">A post or story from one of your listings: one picture, or tick Make a set for several photos as one carousel or story.</p>
-  <p class="tp-back"><a href="<?= ph(portal_url($ctx, '/portal/templates_social.php')) ?>">‹ Social Templates</a></p>
+  <p class="tp-back"><a href="<?= ph(portal_url($ctx, '/portal/templates_social.php')) ?>">‹ Back to Social Templates</a></p>
 <?php if (!$pk_listings): ?>
   <div class="pt-flash err">We do not see any live listings under your name yet. If that is wrong, email <a href="mailto:<?= ph(PORTAL_MARKETING_EMAIL) ?>"><?= ph(PORTAL_MARKETING_EMAIL) ?></a>.</div>
 <?php else:

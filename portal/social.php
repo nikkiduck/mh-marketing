@@ -42,6 +42,6 @@ portal_header($ctx, 'Listing Post/Story', 'social');
 <link rel="stylesheet" href="/assets/css/social.css?v=<?= (int)@filemtime(__DIR__ . '/../assets/css/social.css') ?>">
   <h1 class="pt-h1">Listing Post/Story</h1>
   <p class="pt-lead">Pick a listing, choose and frame the photo, edit the text, and download. For a post that is not about a listing, use <a href="<?= ph(portal_url($ctx, '/portal/general.php')) ?>">General Social</a>.</p>
-  <p class="tp-back"><a href="<?= ph(portal_url($ctx, '/portal/templates_social.php')) ?>">‹ Social Templates</a></p>
+  <p class="tp-back"><a href="<?= ph(portal_url($ctx, '/portal/templates_social.php')) ?>">‹ Back to Social Templates</a></p>
 <?php include __DIR__ . '/../inc/social_body.php';   // the form and its script, shared with the admin side (2026-10-21)
 portal_footer();

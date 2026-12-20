@@ -35,6 +35,6 @@ portal_header($ctx, 'Multi-Page Brochure', 'social');
   <p class="pt-soon">Print Templates</p>
   <h1 class="pt-h1">Multi-Page Brochure</h1>
   <p class="pt-lead">A printed brochure of one of your listings, Letter size, landscape. Add pages, choose a design for each, pick its photos, check the text, and download the PDF. Save it to come back later.</p>
-  <p class="tp-back"><a href="<?= ph(portal_url($ctx, '/portal/templates_print.php')) ?>">‹ Print Templates</a></p>
+  <p class="tp-back"><a href="<?= ph(portal_url($ctx, '/portal/templates_print.php')) ?>">‹ Back to Print Templates</a></p>
 <?php include __DIR__ . '/../inc/brochure_body.php';
 portal_footer();

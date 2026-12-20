@@ -3326,8 +3326,16 @@ a posted `mark=faint` falls back to the triangle.
   `design_list_for()` and `design_list_url()` (inc/designs.php) decide
   which list a design is on, and portal/design_saved.php returns to it;
   the list itself is inc/templates_saved.php. Builders link back to their
-  own page ("‹ Social Templates" / "‹ Print Templates"). A new print
-  template joins `DESIGN_PRINT_TOOLS` and the print page's cards.
+  own page ("‹ Back to Social Templates" / "‹ Back to Print Templates").
+  A new print template joins `DESIGN_PRINT_TOOLS` and the print page's
+  cards, whose text is one short sentence each (hers: no photo counts, QR
+  code or "Download the PDF" on every card). **A saved PRINT design's card
+  is its own first page, small** (hers: "an actual scaled down image of
+  the item proportionally"): portal/design_page.php draws the saved form
+  with the builder's renderer and the card shows it in a frame scaled to
+  the card (`.tp-design-pic.page`, upright for a flyer, `wide` for the
+  brochure and leave-behind). Nothing is stored. A social design's card is
+  still its photo.
 - **The agents' social chooser is one set of choices, not cards** (Nikki,
   2026-12-03; now on portal/templates_social.php, `.tp-create` in social.css): Create a
   New Social Post > Post, Story or Reel > (a story: Static or Video) >

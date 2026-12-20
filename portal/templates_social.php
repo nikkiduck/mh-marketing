@@ -56,7 +56,7 @@ portal_header($ctx, 'Social Templates', 'social');
 <link rel="stylesheet" href="/assets/css/social.css?v=<?= (int)@filemtime(__DIR__ . '/../assets/css/social.css') ?>">
   <h1 class="pt-h1">Social Templates</h1>
   <p class="pt-lead">Posts, stories and reels, as pictures or video.</p>
-  <p class="tp-back"><a href="<?= ph($u('templates.php')) ?>">‹ Templates</a></p>
+  <p class="tp-back"><a href="<?= ph($u('templates.php')) ?>">‹ Back to Templates</a></p>
 
   <section class="sp-step tp-create" id="tpNew">
     <h2 class="sp-step-h">Create a New Social Post</h2>

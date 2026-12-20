@@ -8,6 +8,9 @@
  * on the social page, saved videos (`video` => true, with id, name, saved,
  * thumb, label, post).
  *
+ * A print design's card is its first page, drawn small by
+ * portal/design_page.php in a frame; a social one's is its photo.
+ *
  * A design: Open, Duplicate, Rename, Delete (portal/design_saved.php).
  * A video: Open, Duplicate (the editor opens with all of it as a new
  * video), Post version for a listing's, Delete (portal/video_saved.php).
@@ -15,7 +18,7 @@
 $tp_save_url = portal_url($ctx, '/portal/design_saved.php');
 $tp_day = fn(int $t) => (new DateTimeImmutable('@' . $t))->setTimezone(new DateTimeZone('America/Denver'))->format('M j');
 ?>
-  <h2 class="tp-group" id="tpSaved">Saved Designs</h2>
+  <h2 class="tp-group tp-group-saved" id="tpSaved">Saved Designs</h2>
   <p class="tp-none" id="tpNone"<?= $tp_items ? ' hidden' : '' ?>><?= ph($tp_none) ?></p>
   <div class="tp-designs" id="tpDesigns">
     <?php foreach ($tp_items as $d):
@@ -33,7 +36,11 @@ $tp_day = fn(int $t) => (new DateTimeImmutable('@' . $t))->setTimezone(new DateT
     </article>
     <?php else: $open = design_href($ctx, $d); ?>
     <article class="tp-design">
+      <?php if (design_is_print($d['tool'])): $wide = $d['tool'] !== 'flyer';   /* the design's own first page, small: a Letter page, upright (816 x 1056) or on its side */ ?>
+      <a class="tp-design-pic page<?= $wide ? ' wide' : '' ?>" href="<?= ph($open) ?>" aria-label="Open <?= ph($d['name']) ?>"><iframe src="<?= ph(portal_url($ctx, '/portal/design_page.php', ['id' => $d['id']])) ?>" width="<?= $wide ? 1056 : 816 ?>" height="<?= $wide ? 816 : 1056 ?>" loading="lazy" scrolling="no" tabindex="-1" aria-hidden="true"></iframe></a>
+      <?php else: ?>
       <a class="tp-design-pic<?= $d['size'] === 'story' ? ' story' : '' ?>" href="<?= ph($open) ?>"><?php if ($d['thumb'] !== ''): ?><img src="<?= ph($d['thumb']) ?>" alt="" loading="lazy"><?php endif; ?></a>
+      <?php endif; ?>
       <h3 class="tp-design-h"><a href="<?= ph($open) ?>"><?= ph($d['name']) ?></a></h3>
       <p class="tp-design-meta"><?= ph(design_kind_label($d)) ?> · <?= ph($tp_day($d['saved'])) ?></p>
       <form class="tp-design-acts" method="post" action="<?= ph($tp_save_url) ?>">
@@ -48,6 +55,12 @@ $tp_day = fn(int $t) => (new DateTimeImmutable('@' . $t))->setTimezone(new DateT
     <?php endif; endforeach; ?>
   </div>
 <script>
+// A print design's card is its first page in a frame, scaled to the card's width.
+(function () {
+  const fit = a => { const f = a.firstElementChild; f.style.transform = 'scale(' + (a.clientWidth / f.width) + ')'; };
+  const ro = new ResizeObserver(es => es.forEach(e => fit(e.target)));
+  document.querySelectorAll('.tp-design-pic.page').forEach(a => { fit(a); ro.observe(a); });
+})();
 // Saved designs: Rename asks for the name, Delete asks first.
 document.querySelectorAll('form.tp-design-acts').forEach(f => f.addEventListener('submit', e => {
   const b = e.submitter; if (!b) return;

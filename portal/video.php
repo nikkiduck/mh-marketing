@@ -54,6 +54,6 @@ portal_header($ctx, $vd_title, 'social');
 </style>
   <h1 class="pt-h1"><?= ph($vd_title) ?></h1>
   <p class="pt-lead">A story or reel as a video: a listing's photos in motion, your own photos, or a video clip you upload, with the logo, your text and a closing card. It downloads as an MP4; add music in Instagram when you post.</p>
-  <p class="tp-back"><?php if ($vd_edit && !tpl_flow($ctx)): ?><a href="<?= ph($vd_href()) ?>">‹ Saved videos</a><?php else: ?><a href="<?= ph(portal_url($ctx, '/portal/templates_social.php')) ?>">‹ Social Templates</a><?php endif; ?></p>
+  <p class="tp-back"><?php if ($vd_edit && !tpl_flow($ctx)): ?><a href="<?= ph($vd_href()) ?>">‹ Saved videos</a><?php else: ?><a href="<?= ph(portal_url($ctx, '/portal/templates_social.php')) ?>">‹ Back to Social Templates</a><?php endif; ?></p>
 <?php include __DIR__ . ($vd_edit ? '/../inc/video_body.php' : '/../inc/video_list.php');
 portal_footer();
