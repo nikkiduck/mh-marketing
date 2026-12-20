@@ -57,7 +57,7 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
             foreach ($groups as $gname => $group): if (!$group) continue; ?>
             <optgroup label="<?= ph($gname) ?>">
               <?php foreach ($group as $l): ?>
-              <option value="<?= ph($l['id']) ?>"><?= ph(implode('  ·  ', array_filter([$l['address'] . ', ' . $l['city'], $l['price_text'], flyer_status_words((string)$l['status'])]))) ?></option>
+              <option value="<?= ph($l['id']) ?>"<?= (string)$l['id'] === (string)($_GET['listing'] ?? '') ? ' selected' : '' /* opened for this listing (Listing Kit, 2026-12-20) */ ?>><?= ph(implode('  ·  ', array_filter([$l['address'] . ', ' . $l['city'], $l['price_text'], flyer_status_words((string)$l['status'])]))) ?></option>
               <?php endforeach; ?>
             </optgroup>
             <?php endforeach; ?>

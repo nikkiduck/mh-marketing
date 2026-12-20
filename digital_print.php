@@ -56,6 +56,10 @@ $groups = [
     'Digital' => ['', false, [
         ['Digital Ads', 'template_ad.php', 'A property ad for the Vail Daily and Aspen Daily News sites in seven sizes: up to five slides as a looping GIF under 1 MB, or the slides as hi-res JPGs.', 'Make an ad ›', $super, false],
     ]],
+    // Listing Kit (2026-12-20): one page per listing with every tool for it; shown to whoever kit_open() says.
+    'Listing Kit' => ['', false, [
+        ['Listing Kit', 'template_kit.php' . $q, 'One page for one of an agent\'s listings: every tool for marketing it, each opening with the listing chosen, and what has been made for it.', 'Open a kit ›', kit_open(), false],
+    ]],
     'Print' => ['Made from one agent\'s listings, with their contact info. Choose the agent, then the piece.', true, [
         ['Listing Flyer', 'template_flyer.php' . $q, 'A printed letter-sized flyer of one of the agent\'s listings, for a window or a sign: up to six photos, the details, their contact info and a QR code.', 'Make a flyer ›', true, true],
         ['One-Page Brochure', 'template_flyer.php' . ($q !== '' ? $q . '&layout=brochure' : '?layout=brochure'), 'A single-sided brochure of one of the agent\'s listings: three photos, the details and the full description, with their contact info and a QR code.', 'Make a brochure ›', true, true],

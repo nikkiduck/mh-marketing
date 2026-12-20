@@ -24,7 +24,7 @@ require_once __DIR__ . '/../inc/designs.php';
 $ctx = plan_gate($conn);
 $pk = 'property';
 $pk_listings = plan_listings_for($conn, $ctx);
-$pk_preset = ['listing' => (string)($_GET['listing'] ?? ''), 'variant' => 'featured', 'size' => (string)($_GET['size'] ?? 'post')];
+$pk_preset = ['listing' => (string)($_GET['listing'] ?? ''), 'variant' => 'featured', 'size' => (string)($_GET['size'] ?? 'post'), 'set' => !empty($_GET['set'])];
 $pk_plan = null; $pk_saved = null; $pk_video = null; $pk_video_note = '';
 if (isset($_GET['video'])) {
     require_once __DIR__ . '/../inc/video.php';

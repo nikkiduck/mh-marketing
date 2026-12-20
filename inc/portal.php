@@ -628,9 +628,27 @@ function portal_nav(): array {
     ];
 }
 
+/**
+ * LISTING KIT (inc/listing_kit.php): who may see it. SUPER ADMIN ONLY while
+ * it is being built (Nikki, 2026-12-20): the real person's role, also in
+ * "View as agent". To open it to agents, change this function and nothing else.
+ */
+function kit_open(): bool {
+    return is_super_admin();
+}
+
+/** Listing Kit is in the menu when it is open to the person and the account has a listing: one in the MLS feed, or a pocket listing. */
+function portal_kit_in_menu(array $ctx): bool {
+    $conn = $GLOBALS['conn'] ?? null;
+    if (!kit_open() || !($conn instanceof mysqli)) return false;
+    try { return (bool)portal_listings($conn, $ctx) || (bool)portal_pocket_listings($conn, $ctx); }
+    catch (Throwable $e) { error_log('portal_kit_in_menu: ' . $e->getMessage()); return false; }
+}
+
 /** The group key a leaf belongs to ('' for a top-level page). */
 function portal_nav_group(string $active): string {
     if ($active === 'hotsheets') return 'profile';
+    if ($active === 'kit') return 'tools';        // Listing Kit (added to the menu in portal_header())
     if ($active === 'feedback') return 'tools';   // Listing Feedback (added to the menu in portal_header())
     if ($active === 'clienths') return 'tools';   // Client Hot Sheets: in the menu for a super admin only (portal_header())
     foreach (portal_nav() as $k => $item) {
@@ -744,6 +762,8 @@ function portal_header(array $ctx, string $title, string $active, array $jump = 
     if (is_super_admin()) $nav['tools'][2]['clienths'] = ['Client Hot Sheets', '/portal/client_hotsheets.php'];
     // Listing Feedback (2026-12-17): in My Tools for every agent since the evening it was made (Nikki). A team's own section has none: a form belongs to one agent.
     if (($ctx['acct']['entity_type'] ?? 'agent') !== 'team') $nav['tools'][2]['feedback'] = ['Listing Feedback', '/portal/feedback.php'];
+    // Listing Kit (2026-12-20): one page per listing with every tool for it. First under My Tools, and only for a person with a listing (Nikki: "if someone has no listings, they shouldn't even see this section").
+    if ($active === 'kit' || portal_kit_in_menu($ctx)) $nav['tools'][2] = ['kit' => ['Listing Kit', '/portal/kit.php']] + $nav['tools'][2];
     $group = portal_nav_group($active);
     // What's New (2026-11-14): the bell is in the bar on every page; every notice the person has not seen is also in
     // a banner at the top of the page (several at once, one close for all), on the first page they open only: shown once, closed or not (2026-11-29). Worked out by portal_context() (wn_portal_state()).

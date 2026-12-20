@@ -30,6 +30,7 @@ if (isset($_GET['open']) || isset($_GET['copy'])) {
     if (!$vd_open) { header('Location: ' . $vd_list_url); exit; }
 }
 $vd_listings = video_listings($conn, $ctx);
+$vd_pick = isset($_GET['new']) && isset($vd_listings[(string)($_GET['listing'] ?? '')]) ? (string)$_GET['listing'] : '';   // a new video opened for one listing (Listing Kit, 2026-12-20), as template_video.php takes it
 $vd_agents   = video_agents($conn, $ctx);
 $vd_clips    = video_clips($ctx);
 $csrf = (string)$_SESSION['csrf_token'];
@@ -56,4 +57,14 @@ portal_header($ctx, $vd_title, 'social');
   <p class="pt-lead">A story or reel as a video: a listing's photos in motion, your own photos, or a video clip you upload, with the logo, your text and a closing card. It downloads as an MP4; add music in Instagram when you post.</p>
   <p class="tp-back"><?php if ($vd_edit && !tpl_flow($ctx)): ?><a href="<?= ph($vd_href()) ?>">‹ Saved videos</a><?php else: ?><a href="<?= ph(portal_url($ctx, '/portal/templates_social.php')) ?>">‹ Back to Social Templates</a><?php endif; ?></p>
 <?php include __DIR__ . ($vd_edit ? '/../inc/video_body.php' : '/../inc/video_list.php');
+if ($vd_edit && $vd_pick !== ''): // the editor has started on its first listing: choosing this one is the same as choosing it by hand ?>
+<script>
+(function () {
+  var s = document.getElementById('vdListing'), id = <?= json_encode($vd_pick, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES) ?>;
+  if (!s || s.value === id) return;
+  s.value = id;
+  if (s.value === id) s.dispatchEvent(new Event('change', { bubbles: true }));
+})();
+</script>
+<?php endif;
 portal_footer();

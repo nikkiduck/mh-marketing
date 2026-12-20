@@ -2803,6 +2803,44 @@ gets a feedback form on monthaus.com/feedback/{code} with its own QR code.
   may make forms for an agent on the admin page. `lfb_open()` is still the
   one gate: closing it again is that function only.
 
+## Listing Kit (2026-12-20, SUPER ADMIN ONLY, on branch `listing-kit` until deployed)
+
+One page per listing that gathers the tools for marketing it and, under each,
+what the person has already made for that listing (Nikki, 2026-12-20). **The
+tools are options, not required and not recommendations**: no ticks, no order,
+no "done". My Tools > Listing Kit (`portal/kit.php`), first in the menu and
+only for an account with a listing (`portal_kit_in_menu()`); admins from
+Digital + Print > Listing Kit (`template_kit.php`, the agent picker, every
+tool opening its ADMIN page). Both draw `inc/kit_body.php`; the work is
+`inc/listing_kit.php`.
+
+- **Who sees it: `kit_open()` in inc/portal.php** (super admins). To open it
+  to agents, change that function and nothing else.
+- **Nothing new is stored for saved work.** The kit reads what the builders
+  already keep: a saved design's form `listing`, a saved video's
+  `fields.listing`, a feedback form's market + listing_key on the website.
+  A listing's id is the builders' own (`market|listing_key`); the Listing
+  Post and the video use the admin list's id, which can be the other board's
+  for a property on two boards, so a kit listing carries both (`ids`,
+  `plan_id`). A pocket listing (`p:{id}`) has the options that need no MLS
+  listing.
+- **Saved work is each person's own** (their designs and videos, and designs
+  an admin made for their account). A co-lister does not see the other's.
+- **Every builder opens on a listing with `?listing=`**: post.php (also
+  `set=1` for a carousel), video.php (`new=1&kind=listing`), flyer.php,
+  brochure.php, leave_behind.php, feedback.php (`m:{market}:{key}`), and
+  the admin pages the same. A new listing tool takes it too and gets a row
+  in kit_body.php.
+- **QR codes**: the account's codes with where each goes now. Most agents
+  keep one Yard Sign and one Open House code on their listings page (Nikki),
+  so "Point at this listing" asks first; it posts to portal/qr.php.
+- **Digital ad space**: a request to the marketing team naming Aspen Daily
+  News and / or Vail Daily (`KIT_AD_PAPERS`), saved in `marketing_requests`
+  (kind `ad_space`, found again by its title) and emailed like the QR code
+  request. Nothing is sent in a preview. Admins see the requests, not the form.
+- Not built yet: the Open House and Broker sign-in sheets (stage 2; Sierrah
+  Smith's two PDFs are the model), going back to the kit after a save.
+
 ## Dynamic QR codes (qr.monthaus.com, 2026-09-28)
 
 Printed QR codes encode `https://qr.monthaus.com/<code>`; where each one opens

@@ -128,7 +128,7 @@ if ($pk_portal) $default_badge = $default_layout === 'center' ? 'center' : 'bott
         <?php $pv = (string)($pk_preset['variant'] ?? 'featured'); /* the slot's content kind: it sets the badge the page opens with, nothing else */ ?>
         <input type="hidden" name="variant" value="<?= $e(isset(plan_property_variants()[$pv]) ? $pv : 'featured') ?>">
         <div class="sp-set">
-          <label class="sp-check"><input type="checkbox" name="set" value="1"<?= $default_size === 'story' ? ' checked' : '' ?>> Make a set (several photos as one story or carousel)</label>
+          <label class="sp-check"><input type="checkbox" name="set" value="1"<?= $default_size === 'story' || !empty($pk_preset['set']) ? ' checked' : '' /* a carousel asked for by the link (Listing Kit, 2026-12-20) */ ?>> Make a set (several photos as one story or carousel)</label>
           <?php if (!$pk_cards && !$pk_cards_admin): /* the Closing Card section below has it */ ?>
           <label class="sp-check sp-only-set"><input type="checkbox" name="endcard" value="1"> Add a closing card (the logo, the address, who listed it)</label>
           <?php endif; ?>
