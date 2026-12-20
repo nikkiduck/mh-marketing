@@ -11,6 +11,8 @@ require_once __DIR__ . '/../inc/brand_embed.php';
 
 $ctx = portal_context($conn);
 $bg  = portal_brand_guidelines();
+// The page's link to Logo Downloads keeps an admin's preview.
+$bg['html'] = str_replace('href="/portal/logos.php"', 'href="' . ph(portal_url($ctx, '/portal/logos.php')) . '"', $bg['html']);
 $css = portal_scope_css((string)@file_get_contents(__DIR__ . '/../brand-guidelines/assets/css/brand-guidelines.css'));
 
 portal_header($ctx, 'Brand Guidelines', 'brand');
@@ -23,7 +25,7 @@ portal_header($ctx, 'Brand Guidelines', 'brand');
 </style>
   <p class="pt-back"><a href="<?= ph(portal_url($ctx, '/portal/brand.php')) ?>">← Brand Tools</a></p>
   <h1 class="pt-h1">Brand Guidelines</h1>
-  <p class="pt-lead">How the Mont Haus identity is used, and the logo files to download. Print partners and designers can be sent the public copy at <a href="/brand-guidelines/" target="_blank" rel="noopener">marketing.monthaus.com/brand-guidelines</a>.</p>
+  <p class="pt-lead">How the Mont Haus identity is used. Print partners and designers can be sent the public copy at <a href="/brand-guidelines/" target="_blank" rel="noopener">marketing.monthaus.com/brand-guidelines</a>.</p>
   <?php if ($bg['jump']): // the page's own sections, under the title where they read as part of the page (Nikki, 2026-10-18) ?>
   <nav class="pt-jump" aria-label="On this page"><?php foreach ($bg['jump'] as $id => $label): ?><a href="#<?= ph($id) ?>"><?= ph($label) ?></a><?php endforeach; ?></nav>
   <?php endif; ?>

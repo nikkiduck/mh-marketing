@@ -3197,6 +3197,12 @@ Plan and status: `docs/AGENT_PORTAL_PLAN.md`. Built so far: Phases 0, 1, 2
   change (how the small triangles' EPS files were added on 2026-12-20:
   all sixteen files are there since). Never redraw or convert a
   logo: a new file comes from Nikki. Agent portal only.
+  **Since 2026-12-20 (Nikki) Logo Downloads is the first Brand Tools card
+  and the one place for logo files:** the guidelines' Downloads section
+  (the logo ZIP and SVGs) is gone from brand-guidelines/index.html; its
+  section, still `#downloads`, is one link to `/portal/logos.php`, which
+  portal/brand_guidelines.php rewrites to keep an admin's preview. On the
+  public page that link asks for a sign-in.
   **The short bio is gone (Nikki, 2026-10-12):** `bio_short` is no longer
   read or written anywhere (the column stays). 2026-10-13 (Nikki): the
   contact form is the FOOTER of every portal page (portal_footer() reads the
