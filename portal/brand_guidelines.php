@@ -11,8 +11,6 @@ require_once __DIR__ . '/../inc/brand_embed.php';
 
 $ctx = portal_context($conn);
 $bg  = portal_brand_guidelines();
-// The page's link to Logo Downloads keeps an admin's preview.
-$bg['html'] = str_replace('href="/portal/logos.php"', 'href="' . ph(portal_url($ctx, '/portal/logos.php')) . '"', $bg['html']);
 $css = portal_scope_css((string)@file_get_contents(__DIR__ . '/../brand-guidelines/assets/css/brand-guidelines.css'));
 
 portal_header($ctx, 'Brand Guidelines', 'brand');
