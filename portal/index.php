@@ -184,7 +184,7 @@ portal_header($ctx, 'Home', 'home');
     </a>
     <a class="pt-card" href="<?= ph(portal_url($ctx, '/portal/templates.php')) ?>">
       <h2 class="pt-card-h">Templates</h2>
-      <p class="pt-card-sub">Social templates: Instagram posts and stories for your listings, and a market snapshot card. Print templates: a listing flyer.</p>
+      <p class="pt-card-sub">Social templates: posts, stories and reels. Print templates: flyers and brochures.</p>
       <span class="pt-card-go">See the templates ›</span>
     </a>
     <a class="pt-card" href="<?= ph(portal_url($ctx, '/portal/qr.php', $qr_n === 0 ? ['request' => 1] : [])) ?>">

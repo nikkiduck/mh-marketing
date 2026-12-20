@@ -8,8 +8,8 @@
  *     [+ design_name] [+ design_thumb]   → saved (a new one, or over the one
  *     named); JSON {id, name}. The builder's Save for later button.
  *   copy=<id>     → a second copy; the browser goes to the builder with it open
- *   rename=<id> + name=<text>   → back to the Templates page's list
- *   delete=<id>   → back to the Templates page's list
+ *   rename=<id> + name=<text>   → back to the list it is on (Social or Print Templates)
+ *   delete=<id>   → back to the list it is on
  */
 require_once __DIR__ . '/../inc/portal.php';
 require_once __DIR__ . '/../inc/plan.php';
@@ -26,7 +26,10 @@ $json = function (array $a, int $code = 200): never {
     echo json_encode($a, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     exit;
 };
-$list = portal_url($ctx, '/portal/templates.php') . '#tpSaved';
+// Back to the list the design is on: Social Templates or Print Templates (Nikki, 2026-12-20).
+$ds_named = (string)($_POST['delete'] ?? $_POST['rename'] ?? $_POST['copy'] ?? '');
+$ds_was = $ds_named !== '' ? design_read($ctx, $ds_named) : null;
+$list = $ds_was ? design_list_url($ctx, $ds_was['tool']) : portal_url($ctx, '/portal/templates.php');
 if (($_POST['back'] ?? '') === 'admin' && is_elevated_admin()) $list = '/digital_print.php#dpSaved';   // the admins' own list (digital_print.php)
 $is_save = isset($_POST['design_tool']);
 if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !portal_csrf_ok()) {

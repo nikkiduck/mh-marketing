@@ -40,6 +40,6 @@ portal_header($ctx, 'Listing Leave-Behind', 'social');
   <p class="pt-soon">Print Templates</p>
   <h1 class="pt-h1">Listing Leave-Behind</h1>
   <p class="pt-lead">A two-sided sheet of one of your listings, Letter size, landscape: a full photo on the front, and the description, the details and your contact info on the back. Save it to come back later.</p>
-  <p class="tp-back"><a href="<?= ph(portal_url($ctx, '/portal/templates.php')) ?>">‹ Templates</a></p>
+  <p class="tp-back"><a href="<?= ph(portal_url($ctx, '/portal/templates_print.php')) ?>">‹ Print Templates</a></p>
 <?php include __DIR__ . '/../inc/brochure_body.php';
 portal_footer();

@@ -3309,8 +3309,27 @@ a posted `mark=faint` falls back to the triangle.
   before; any failure sends the form the plain way.
 - The Home page's Templates card opens portal/templates.php (it pointed at
   the listing tool, which is how agents "skipped" the Templates page).
-- **The agents' Templates page is one chooser, not cards** (Nikki,
-  2026-12-03; portal/templates.php, `.tp-create` in social.css): Create a
+- **Templates is two doors, each with its own page and its own Saved
+  Designs** (Nikki, 2026-12-20): portal/templates.php is only the heading
+  and two cards. **Social Templates** (portal/templates_social.php) has the
+  chooser below and ONE Saved Designs list of the saved posts, stories AND
+  videos, newest first (a video: Open, Duplicate, Post version, Delete).
+  **The chooser's order since 2026-12-20 (hers): What is it about?
+  (Listing, Market Report, General / Other) > Video or Static (not asked
+  for the market report, which has no video) > Post or Story (not asked
+  for a video: a story and a reel are the same video, titled Listing Video
+  or General Video).** The older order described below is history;
+  portal/video.php with no video open redirects there, so there is no
+  Saved videos page on the agents' side. **Print Templates**
+  (portal/templates_print.php) has the five print cards and the saved
+  flyers, brochures and leave-behinds only. `DESIGN_PRINT_TOOLS`,
+  `design_list_for()` and `design_list_url()` (inc/designs.php) decide
+  which list a design is on, and portal/design_saved.php returns to it;
+  the list itself is inc/templates_saved.php. Builders link back to their
+  own page ("‹ Social Templates" / "‹ Print Templates"). A new print
+  template joins `DESIGN_PRINT_TOOLS` and the print page's cards.
+- **The agents' social chooser is one set of choices, not cards** (Nikki,
+  2026-12-03; now on portal/templates_social.php, `.tp-create` in social.css): Create a
   New Social Post > Post, Story or Reel > (a story: Static or Video) >
   Listing, Market Report or General / Other. The `$tp_go` map there is the
   one list of where each pick goes, and each builder opens already set:
@@ -3323,9 +3342,8 @@ a posted `mark=faint` falls back to the triangle.
   listing or of the person's own photos or clip (General Reel since
   2026-12-03, her word). There is no market report video. The choices are
   pills the size of every builder's (`.tp-opt`; she, of the first, larger
-  ones: "None of the pill buttons should be this big"). Under
-  the chooser: Saved Designs, a Saved videos link and the two Print
-  Templates cards. The admin's Templates page is unchanged. While
+  ones: "None of the pill buttons should be this big"). The admin's
+  Templates page is unchanged. While
   `tpl_flow()` is false an agent gets the cards page and the old titles
   (General Social, Market Snapshot, Video).
 - **Every template saves** (Nikki, 2026-12-12: "make all templates

@@ -20,11 +20,14 @@ $ctx = video_gate($conn);
 $vd_href = fn(array $q = []) => portal_url($ctx, '/portal/video.php', $q);
 
 $vd_edit = isset($_GET['new']) || isset($_GET['open']) || isset($_GET['copy']);
+// The saved videos are listed with the saved posts and stories on the Social Templates page (Nikki, 2026-12-20: one spot for video and static).
+$vd_list_url = tpl_flow($ctx) ? portal_url($ctx, '/portal/templates_social.php') . '#tpSaved' : $vd_href();
+if (!$vd_edit && tpl_flow($ctx)) { header('Location: ' . $vd_list_url); exit; }
 $vd_copy = !isset($_GET['open']) && isset($_GET['copy']);
 $vd_open = null;
 if (isset($_GET['open']) || isset($_GET['copy'])) {
     $vd_open = video_saved_read($ctx, (string)($_GET['open'] ?? $_GET['copy']));
-    if (!$vd_open) { header('Location: ' . $vd_href()); exit; }
+    if (!$vd_open) { header('Location: ' . $vd_list_url); exit; }
 }
 $vd_listings = video_listings($conn, $ctx);
 $vd_agents   = video_agents($conn, $ctx);
@@ -37,7 +40,9 @@ $suggest_url = video_ai_enabled() ? $u('video_suggest.php') : '';
 $upload_url = portal_url($ctx, '/portal/social_upload.php'); $delete_url = portal_url($ctx, '/portal/social_delete.php');
 
 $vd_kind = (string)($_GET['kind'] ?? '');   // listing | mine | clip: what a new video starts from
-$vd_title = !tpl_flow($ctx) ? 'Video' : (!$vd_edit ? 'Saved Videos' : (($_GET['for'] ?? '') === 'reel' ? ($vd_kind === 'mine' || $vd_kind === 'clip' ? 'General Reel' : 'Listing Reel') : (($_GET['for'] ?? '') === 'story' ? ($vd_kind === 'mine' || $vd_kind === 'clip' ? 'General Video Story' : 'Listing Video Story') : 'Video')));
+$vd_mine = $vd_kind === 'mine' || $vd_kind === 'clip';
+$vd_for = (string)($_GET['for'] ?? '');   // an older link's reel | story; the chooser no longer asks (2026-12-20)
+$vd_title = !tpl_flow($ctx) ? 'Video' : ($vd_for === 'reel' ? ($vd_mine ? 'General Reel' : 'Listing Reel') : ($vd_for === 'story' ? ($vd_mine ? 'General Video Story' : 'Listing Video Story') : ($vd_mine ? 'General Video' : ($vd_kind === 'listing' ? 'Listing Video' : 'Video'))));
 portal_header($ctx, $vd_title, 'social');
 ?>
 <link rel="stylesheet" href="/assets/css/social.css?v=<?= (int)@filemtime(__DIR__ . '/../assets/css/social.css') ?>">
@@ -49,6 +54,6 @@ portal_header($ctx, $vd_title, 'social');
 </style>
   <h1 class="pt-h1"><?= ph($vd_title) ?></h1>
   <p class="pt-lead">A story or reel as a video: a listing's photos in motion, your own photos, or a video clip you upload, with the logo, your text and a closing card. It downloads as an MP4; add music in Instagram when you post.</p>
-  <p class="tp-back"><?php if ($vd_edit): ?><a href="<?= ph($vd_href()) ?>">‹ Saved videos</a><?php else: ?><a href="<?= ph(portal_url($ctx, '/portal/templates.php')) ?>">‹ Templates</a><?php endif; ?></p>
+  <p class="tp-back"><?php if ($vd_edit && !tpl_flow($ctx)): ?><a href="<?= ph($vd_href()) ?>">‹ Saved videos</a><?php else: ?><a href="<?= ph(portal_url($ctx, '/portal/templates_social.php')) ?>">‹ Social Templates</a><?php endif; ?></p>
 <?php include __DIR__ . ($vd_edit ? '/../inc/video_body.php' : '/../inc/video_list.php');
 portal_footer();

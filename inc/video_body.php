@@ -887,7 +887,7 @@ $vd_kind0 = in_array($vd_kind ?? '', ['mine', 'clip'], true) ? $vd_kind : ($vd_l
     savedId = j.id;
     // The address now names this saved video: a reload opens it, and does not copy or start again.
     try { const u = new URL(location.href); u.searchParams.delete('new'); u.searchParams.delete('copy'); u.searchParams.set('open', savedId); history.replaceState(null, '', u.pathname + u.search); } catch (e) {}
-    if (!quiet) say('Saved. It is on the Saved videos page, to open or replicate later.');
+    if (!quiet) say(<?= json_encode(video_portal() && tpl_flow($ctx) ? 'Saved. It is under Saved Designs on the Social Templates page, to open or duplicate later.' : 'Saved. It is on the Saved videos page, to open or replicate later.') ?>);
     return true;
   }
   document.getElementById('vdSave').addEventListener('click', () => saveVideo(busy));
