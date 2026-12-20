@@ -7,6 +7,7 @@
  * Since 2026-10-18 the three open INSIDE the portal (portal/brand_guidelines.php,
  * business_cards.php, yard_signs.php: same header and menu, so people can get
  * back); the public pages stay for vendors. Nothing here is per account.
+ * Logo Downloads (portal/logos.php) is its own card since 2026-12-19.
  */
 require_once __DIR__ . '/../inc/portal.php';
 
@@ -16,6 +17,9 @@ $items = [
     ['Brand guidelines', portal_url($ctx, '/portal/brand_guidelines.php'),
      'Colors, type, how the logo is used, and the logo files for download.',
      'See the guidelines ›'],
+    ['Logo Downloads', portal_url($ctx, '/portal/logos.php'),
+     'Black and white, PNG and EPS.',
+     'Get the logos ›'],
     ['Business card templates', portal_url($ctx, '/portal/business_cards.php'),
      'Current MH business card designs.',
      'See the designs ›'],

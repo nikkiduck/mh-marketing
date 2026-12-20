@@ -3182,6 +3182,20 @@ Plan and status: `docs/AGENT_PORTAL_PLAN.md`. Built so far: Phases 0, 1, 2
   draw the galleries' pictures in portal cards with `portal_lightbox()`.
   portal_header() now draws a page's anchor row under a group's sub-tabs
   too (`.pt-subnav-wrap.jump`).
+  **Logo Downloads (Nikki, 2026-12-19):** a fourth Brand Tools card opens
+  `portal/logos.php`, a plain table, one row per logo version (full logo,
+  M mark, triangle mark, small triangles, each in black and in white; a
+  white one sits on the dark fill): clicking the picture downloads a ZIP of
+  the EPS and the transparent PNG (built on request with ZipArchive), and
+  the Web and Print columns download the PNG or the EPS alone. The files
+  are Nikki's own from her Final Logos folder, kept in
+  `brand-guidelines/assets/logos/downloads/` under one base name per
+  version; the page's `$logos` list is the only thing served (the request
+  picks a key and a kind, never a path). A version with no EPS in the
+  folder shows PNG alone and its picture downloads the PNG; adding
+  `{base}.eps` to the folder turns its EPS link and ZIP on with no code
+  change (the small triangles have no EPS yet). Never redraw or convert a
+  logo: a new file comes from Nikki. Agent portal only.
   **The short bio is gone (Nikki, 2026-10-12):** `bio_short` is no longer
   read or written anywhere (the column stays). 2026-10-13 (Nikki): the
   contact form is the FOOTER of every portal page (portal_footer() reads the
