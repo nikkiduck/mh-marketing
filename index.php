@@ -30,7 +30,7 @@ require_once __DIR__ . '/inc/admin_tool_shell.php';
 require_login();
 // Agents land in their portal instead of this admin page's 403 (2026-10-01).
 // Not a guard loop: /portal/ never sends anyone back here.
-if (($_SESSION['user_role'] ?? '') === 'agent') { header('Location: /portal/'); exit; }
+if (in_array($_SESSION['user_role'] ?? '', ['agent', 'coordinator'], true)) { header('Location: /portal/'); exit; }
 require_role('admin');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') { header('Location: /agents.php', true, 307); exit; }

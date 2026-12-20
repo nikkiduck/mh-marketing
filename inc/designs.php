@@ -86,7 +86,7 @@ function design_admin_dirs(array $ctx): array {
     $out = [];
     $conn = $GLOBALS['conn'] ?? null;
     try {
-        if ($conn instanceof mysqli && ($r = $conn->query("SELECT id FROM users WHERE role IN ('admin', 'super_admin')"))) {
+        if ($conn instanceof mysqli && ($r = $conn->query("SELECT id FROM users WHERE role IN ('admin', 'super_admin', 'coordinator')"))) {   // a coordinator's designs are their account's too (2026-12-20)
             foreach ($r->fetch_all(MYSQLI_ASSOC) as $u) {
                 $dir = rtrim(CREATIVES_DIR, '/') . '/social/users/' . (int)$u['id'] . '/designs';
                 if ((int)$u['id'] !== $me && is_dir($dir)) $out[(int)$u['id']] = $dir;
@@ -94,6 +94,17 @@ function design_admin_dirs(array $ctx): array {
         }
     } catch (Throwable $e) {}
     return $memo[$me] = $out;
+}
+
+/**
+ * The accounts whose designs this person has: the one they work as, and the
+ * teams they are in (Nikki, 2026-12-20: what the Weber Boxer Group's
+ * coordinator saves is "also saved under WBG for Jon/Scott").
+ */
+function design_accounts(array $ctx): array {
+    $ids = [(int)($ctx['acct']['id'] ?? 0)];
+    foreach ((array)($ctx['teams'] ?? []) as $t) $ids[] = (int)($t['id'] ?? 0);
+    return array_values(array_unique(array_filter($ids)));
 }
 
 /**
@@ -108,7 +119,7 @@ function design_file(array $ctx, string $id): ?array {
     foreach (design_admin_dirs($ctx) as $uid => $adir) {
         if (!is_file("{$adir}/{$id}.json")) continue;
         $s = json_decode((string)@file_get_contents("{$adir}/{$id}.json"), true);
-        if (is_array($s) && $acct > 0 && (int)($s['agent'] ?? 0) === $acct) return ["{$adir}/{$id}.json", $uid];
+        if (is_array($s) && $acct > 0 && in_array((int)($s['agent'] ?? 0), design_accounts($ctx), true)) return ["{$adir}/{$id}.json", $uid];
     }
     return null;
 }
@@ -133,7 +144,7 @@ function design_bring_uploads(array $ctx, array $s, int $owner): void {
     elseif (($agent = (int)($s['agent'] ?? 0)) > 0 && $agent !== (int)($ctx['acct']['id'] ?? 0)) {
         $conn = $GLOBALS['conn'] ?? null;
         try {
-            if ($conn instanceof mysqli && ($r = $conn->query('SELECT id FROM users WHERE intake_id = ' . $agent))) foreach ($r->fetch_all(MYSQLI_ASSOC) as $u) if ((int)$u['id'] !== $me) $from[] = (int)$u['id'];
+            if ($conn instanceof mysqli && ($r = $conn->query('SELECT id FROM users WHERE intake_id = ' . $agent . ' OR intake_id IN (SELECT member_id FROM team_members WHERE team_id = ' . $agent . ')'))) foreach ($r->fetch_all(MYSQLI_ASSOC) as $u) if ((int)$u['id'] !== $me) $from[] = (int)$u['id'];
         } catch (Throwable $e) {}
     }
     if (!$from) return;
@@ -179,7 +190,13 @@ function design_list(array $ctx): array {
 function design_write(array $ctx, string $id, string $tool, string $name, array $form, string $caption = '', string $thumb = '', int $agent = 0): ?string {
     if (!isset(design_tools()[$tool]) || ($dir = design_root($ctx)) === '') return null;
     $at = design_file($ctx, $id);
-    if ($at) { $dir = dirname($at[0]); if ($at[1] !== (int)$ctx['user']['id']) $agent = (int)($ctx['acct']['id'] ?? 0); }
+    if ($at) {
+        $dir = dirname($at[0]);
+        if ($at[1] !== (int)$ctx['user']['id']) {   // someone else's, made for an account of this person's: it stays that account's (a team's stays the team's)
+            $was = (int)((json_decode((string)@file_get_contents($at[0]), true) ?: [])['agent'] ?? 0);
+            $agent = in_array($was, design_accounts($ctx), true) ? $was : (int)($ctx['acct']['id'] ?? 0);
+        }
+    }
     else $id = bin2hex(random_bytes(6));
     $name = mb_substr(trim((string)preg_replace('/\s+/', ' ', $name)), 0, 80);
     $json = json_encode(['id' => $id, 'tool' => $tool, 'name' => $name !== '' ? $name : design_tools()[$tool][0], 'saved' => time(),

@@ -91,7 +91,7 @@ function video_teams(mysqli $conn, array $ctx): array {
     $all = mk_site_teams();
     if (!video_portal()) return $all;
     $slug = (string)($ctx['acct']['slug'] ?? '');
-    $mine = array_map(fn($t) => strtolower(trim((string)$t['name'])), (array)$ctx['teams']);
+    $mine = function_exists('portal_team_names') ? portal_team_names($ctx) : array_map(fn($t) => strtolower(trim((string)$t['name'])), (array)$ctx['teams']);
     $named = [];
     foreach (video_listings($conn, $ctx) as $l) { $p = video_listing_presenters($l, [])[0]; if (str_starts_with($p, 't:')) $named[substr($p, 2)] = true; }
     return array_values(array_filter($all, fn($t) => ($slug !== '' && in_array($slug, $t['members'], true)) || in_array(strtolower($t['name']), $mine, true) || isset($named[$t['key']])));

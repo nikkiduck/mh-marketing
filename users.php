@@ -37,9 +37,10 @@ require_role('super_admin');          // calls require_login() itself
 
 $me       = current_user();
 $me_id    = (int)($me['id'] ?? 0);
-$ROLES    = ['agent', 'admin', 'super_admin'];
+$ROLES    = ['agent', 'coordinator', 'admin', 'super_admin'];
 $ROLE_LBL = [
     'agent'       => 'Agent',
+    'coordinator' => 'Social Media Coordinator',   // Templates, Market Report and Brand Tools for ONE account, a team's included (2026-12-20; inc/auth.php)
     'admin'       => 'Admin',
     'super_admin' => 'Super admin',
 ];
@@ -64,9 +65,9 @@ $csrf = $_SESSION['csrf_token'];
  * mangled. Scaffolding for the deploy window, like mk_column_exists() — once the
  * migration is everywhere this can go.
  */
-function mk_role_enum_has_super_admin(mysqli $conn): bool {
-    static $ok = null;
-    if ($ok !== null) return $ok;
+function mk_role_enum_has_super_admin(mysqli $conn, string $value = 'super_admin'): bool {
+    static $memo = [];
+    if (isset($memo[$value])) return $memo[$value];
     $ok = false;
     $s = $conn->prepare(
         "SELECT COLUMN_TYPE FROM information_schema.COLUMNS
@@ -77,9 +78,9 @@ function mk_role_enum_has_super_admin(mysqli $conn): bool {
         $s->execute();
         $row = $s->get_result()->fetch_assoc();
         $s->close();
-        $ok = $row && stripos((string)$row['COLUMN_TYPE'], "'super_admin'") !== false;
+        $ok = $row && stripos((string)$row['COLUMN_TYPE'], "'" . $value . "'") !== false;
     }
-    return $ok;
+    return $memo[$value] = $ok;
 }
 
 $has_sa_enum = mk_role_enum_has_super_admin($conn);
@@ -91,16 +92,18 @@ $has_entra   = mk_column_exists($conn, 'users', 'entra_object_id');
 // this is a plain choice, never derived from the email.
 $has_portal = mk_column_exists($conn, 'users', 'intake_id');
 $accounts   = [];   // id => label
+$team_accounts = [];   // id => true: a team's row, which only a coordinator's login may point at (an agent's team shows on their own portal)
 if ($has_portal) {
     $has_et = mk_column_exists($conn, 'marketing_intakes', 'entity_type');
     $res = $conn->query("SELECT id, agent_name" . ($has_et ? ', entity_type' : '') . "
                            FROM marketing_intakes
                           WHERE is_active = 1 AND status <> 'archived'"
-                        . ($has_et ? " AND entity_type NOT IN ('staff', 'team', 'corporate')" : '') . "
+                        . ($has_et ? " AND entity_type NOT IN ('staff', 'corporate')" : '') . "
                           ORDER BY agent_name");
     if ($res) {
         while ($a = $res->fetch_assoc()) {
-            $accounts[(int)$a['id']] = $a['agent_name'] . (($a['entity_type'] ?? '') === 'team' ? ' (team)' : '');
+            $accounts[(int)$a['id']] = $a['agent_name'] . (($a['entity_type'] ?? '') === 'team' ? ' (team: for a coordinator)' : '');
+            if (($a['entity_type'] ?? '') === 'team') $team_accounts[(int)$a['id']] = true;
         }
     }
 }
@@ -117,6 +120,14 @@ function mk_save_account(mysqli $conn, int $user_id, int $iid): void {
 if (!$has_sa_enum) {
     // Offering a value the column cannot hold is how somebody gets locked out.
     $ROLES = ['agent', 'admin'];
+}
+// The same for 'coordinator' until sql/users_role_coordinator.sql has run.
+if (!mk_role_enum_has_super_admin($conn, 'coordinator')) $ROLES = array_values(array_diff($ROLES, ['coordinator']));
+/** A team's account is for a coordinator only. '' when the choice is fine, else why not. */
+function mk_account_role_problem(int $iid, string $role, array $team_accounts): string {
+    if ($iid > 0 && isset($team_accounts[$iid]) && $role !== 'coordinator') return 'A team account is for a Social Media Coordinator. An agent is linked to their own account and sees the team there.';
+    if ($role === 'coordinator' && $iid <= 0) return 'A Social Media Coordinator needs a portal account: the agent or team they work for.';
+    return '';
 }
 
 /** Roles that may actually be assigned from the form. */
@@ -192,6 +203,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($iid < 0) {
             $redirect('err', 'That marketing account is not available — nothing was created.');
         }
+        if ($has_portal && ($why = mk_account_role_problem($iid, $role, $team_accounts)) !== '') $redirect('err', $why . ' Nothing was created.');
 
         // password stays NULL: this account signs in with Microsoft.
         $null = null;
@@ -244,6 +256,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($iid < 0) {
             $redirect('err', 'That marketing account is not available — nothing changed.', $id);
         }
+        if ($has_portal && ($why = mk_account_role_problem($iid, $role, $team_accounts)) !== '') $redirect('err', $why . ' Nothing changed.', $id);
 
         // Read the current row: the two guards below both need to know what it
         // is now, not what the form says it should be.
@@ -339,7 +352,7 @@ $sql = "SELECT id, first_name, last_name, email, role, is_active, last_login, cr
                $sso_cols
           FROM users
       ORDER BY is_active DESC,
-               FIELD(role, 'super_admin', 'admin', 'agent'),
+               FIELD(role, 'super_admin', 'admin', 'coordinator', 'agent'),
                last_name, first_name";
 $users = [];
 if ($res = $conn->query($sql)) {
@@ -511,6 +524,7 @@ function ago(?string $dt): string {
     .chip.role-super_admin { background:#efe6fa; color:#5b21b6; }
     .chip.role-admin       { background:#e4f0fb; color:#4a5569; }
     .chip.role-agent       { background:#f1f3f5; color:#4b5563; }
+    .chip.role-coordinator { background:#e9f3ec; color:#2f5b3f; }
     .chip.you              { background:#e8f6ee; color:#1e6b3f; margin-left:6px; }
     .chip.off              { background:#f1f3f5; color:#6b7280; }
     .chip.linked           { background:#e8f6ee; color:#1e6b3f; }

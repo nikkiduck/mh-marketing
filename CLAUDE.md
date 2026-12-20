@@ -230,6 +230,35 @@ when no active super_admin has one and otherwise never touches the column.
 value in `alter_users_role_v1.sql` and `password` became nullable in
 `sso_schema.sql`, both already run.
 
+### Social Media Coordinator (role `coordinator`, 2026-12-20)
+
+Staff who make social posts and print pieces for ONE account (Nikki: "a purely
+Social Media Coordinator or Marketing Coordinator tier"; first for Weber Boxer
+Group). Needs `sql/users_role_coordinator.sql`; until it has run Portal Users
+does not offer the role.
+
+- **Their account is `users.intake_id`**, set on Portal Users, and it may be a
+  TEAM's row (for every other role a team row is refused there and by the
+  portal). `portal_context()` then gives the team's own context: `ids` = the
+  team and its members, so the listing pickers show everything a member lists
+  or co-lists on any board; `ctx['coordinator']` is true. Widening someone to
+  more accounts later is a new decision (one account per login today).
+- **`COORDINATOR_PAGES` in inc/auth.php is the whole of what they may open**:
+  Templates (posts, stories, sets, video, flyer, brochures, leave-behind, saved
+  designs), Market Report, Brand Tools, the Contact marketing form. Every other
+  page, portal or admin, is a 403 from `coordinator_gate()`, which
+  `require_login()` calls (session role) and `portal_context()` calls again
+  with the role as the database has it. **A new portal page is closed to them
+  until it is added to that list.** No spend, advertising, collateral,
+  approvals, profile, Hot Sheets, QR codes, Listing Feedback.
+- Their menu is those three places (`portal_header()`); the bell shows portal
+  notices only. They have no MH Send: its accounts come from the roster of
+  agents and a coordinator is not on it.
+- **What they save is the account's too**: a design is kept in their own
+  folder with `agent` = the account, and every member of that team sees, opens
+  and saves it (`design_accounts()` in inc/designs.php; a team's design stays
+  the team's when a member saves over it). Saved VIDEOS are still per person.
+
 ### The role is never taken from the post
 
 It is checked against a whitelist before any write. This is not routine input
