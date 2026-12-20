@@ -4171,7 +4171,8 @@ until someone writes the catchy name. Headline: "Featured Listing: <name>"
 for a sale, "Now Booking: <name>" for a rental. Tags: our agents on the
 listing through agent_mls_ids (a team id tags every member, never an outside
 co-list agent); no Instagram on the profile = the name; a Weber Boxer Group
-RENTAL tags Sara Perkowski alone (`CAPTION_TEAM_*`). Rentals show no rate.
+RENTAL tags Jonathan Boxer and not Scott (`CAPTION_TEAM_*`; Sara Perkowski
+until she left, 2026-12-20). An archived agent is never tagged. Rentals show no rate.
 **Five hashtags, by one rule (Nikki, 2026-11-12: Instagram now limits a
 caption to five):** `caption_tags()` makes them from the listing's facts
 (town, town + realestate or rental, coloradorealestate or vacationrental,
