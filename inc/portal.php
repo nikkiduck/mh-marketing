@@ -331,6 +331,13 @@ function portal_context(mysqli $conn): array {
     // Approvals (2026-11-29): what has been sent to them, and what is waiting for an answer. null until sql/approvals_v1.sql has run.
     try { $ctx['approvals'] = ap_ready($conn) ? ap_portal_summary($conn, $ctx) : null; }
     catch (Throwable $e) { error_log('approvals: ' . $e->getMessage()); $ctx['approvals'] = null; }
+    // Memberships (2026-12-19): in the menu only for a person, or a team of theirs, that has one on record.
+    $ctx['memberships'] = 0;
+    try {
+        $sin = implode(',', array_map(fn($s) => (int)$s['id'], $scopes)) ?: '0';
+        $r = $conn->query("SELECT COUNT(*) FROM marketing_campaigns WHERE medium = 'membership' AND intake_id IN ({$sin})");
+        $ctx['memberships'] = $r ? (int)$r->fetch_row()[0] : 0;
+    } catch (Throwable $e) { error_log('memberships: ' . $e->getMessage()); }
     return $ctx;
 }
 
@@ -608,7 +615,7 @@ function portal_nav(): array {
             'spend'  => ['Spend', '/portal/spend.php'],
             'ads'    => ['Advertising', '/portal/advertising.php'],
             'orders' => ['Collateral', '/portal/orders.php'],
-            'memberships' => ['Memberships', '/portal/memberships.php'],   // chambers, associations, clubs Mont Haus joined for them (2026-10-14)
+            'memberships' => ['Memberships', '/portal/memberships.php'],   // chambers, associations, clubs Mont Haus joined for them (2026-10-14); portal_header() leaves it out for a person with none
             'approvals' => ['Approvals', '/portal/approvals.php'],   // creative sent for their approval (2026-11-29); portal_header() leaves it out for a person who has never been sent any
         ]],
         'tools'     => ['My Tools', null, [
@@ -728,6 +735,7 @@ function portal_send_item(array $ctx): array {
 function portal_header(array $ctx, string $title, string $active, array $jump = []): void {
     $nav   = portal_nav();
     if (empty($ctx['approvals']['n']) && $active !== 'approvals') unset($nav['marketing'][2]['approvals']);   // Approvals: in the menu once they have been sent something
+    if (empty($ctx['memberships']) && $active !== 'memberships') unset($nav['marketing'][2]['memberships']);   // Memberships: in the menu only for someone who has one (Nikki, 2026-12-19: it confused everyone else)
     if ($send = portal_send_item($ctx)) {
         if (empty($send['send'][2])) $nav['tools'][2] = $send + $nav['tools'][2];   // the single B2B Portal link: in My Tools too
         $nav += $send;                                                              // and after My Tools: that link, or the MH Send menu

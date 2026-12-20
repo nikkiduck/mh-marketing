@@ -3104,7 +3104,13 @@ Plan and status: `docs/AGENT_PORTAL_PLAN.md`. Built so far: Phases 0, 1, 2
   rows out (`portal_is_membership()`); Home gets a fourth card per scope
   ("You are a member of Ridgway Chamber of Commerce, renewing soon.",
   ended ones not counted). On Spend the line is the organization's name
-  with the kind "Membership".
+  with the kind "Membership". **Only a person who has one sees the word
+  (Nikki, 2026-12-19: it confused everyone else).** `portal_context()`
+  counts the membership rows of the person's scopes into
+  `$ctx['memberships']`; `portal_header()` drops Memberships from the My
+  Marketing menu when that is 0, and Home's "No … yet" text never names
+  memberships. Nobody is named in the code: adding a membership on an
+  agent's Advertising tab is what turns it on for them.
 - `portal/advertising.php` and `portal/orders.php`: cards (picture: an ad's
   is the whole ad small in its own shape, `.pt-adpic`, never a cropped
   square, and a click on it opens the file in `portal_lightbox()`; title,
@@ -3150,7 +3156,7 @@ Plan and status: `docs/AGENT_PORTAL_PLAN.md`. Built so far: Phases 0, 1, 2
   the list the same day (the agent page has them).
 - **Menu and My Profile (Nikki, 2026-10-12).** The nav is main tabs with
   sub-menus (`portal_nav()` in inc/portal.php, one place): Home · My
-  Profile · My Marketing (Spend, Advertising, Collateral, Memberships) · My Tools
+  Profile · My Marketing (Spend, Advertising, Collateral; Memberships only for a person who has one) · My Tools
   (Elevation Planner, Market Report since 2026-10-18, Social Templates = portal/social.php, QR Codes, Brand
   Tools). Desktop: dropdowns; phones (< 720px): a Menu button opens a
   stacked list with every group's pages under its name; a page in a group

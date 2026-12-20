@@ -57,10 +57,10 @@ function portal_home_cards(array $ctx, array $scope, array $n): void {
     $who = $scope['team'] ? 'the team has' : 'you\'ve';
     // An empty card is scrolling for nothing (Nikki, 2026-10-17): the kinds with
     // nothing in them become one line under the cards that have something.
+    // Memberships are never named there (Nikki, 2026-12-19): only the person who has one sees the word.
     $empty = [];
     if ($ads['n'] === 0) $empty[] = 'advertising';
     if ($ord['n'] === 0) $empty[] = 'collateral';
-    if ($mem['n'] === 0) $empty[] = 'memberships';
     if (!$fin['months']) $empty[] = 'marketing spend';
     $none = $empty ? 'No ' . (count($empty) > 1 ? implode(', ', array_slice($empty, 0, -1)) . ' or ' . end($empty) : $empty[0]) . ' yet.' : '';
     ?>
