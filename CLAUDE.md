@@ -3194,7 +3194,8 @@ Plan and status: `docs/AGENT_PORTAL_PLAN.md`. Built so far: Phases 0, 1, 2
   picks a key and a kind, never a path). A version with no EPS in the
   folder shows PNG alone and its picture downloads the PNG; adding
   `{base}.eps` to the folder turns its EPS link and ZIP on with no code
-  change (the small triangles have no EPS yet). Never redraw or convert a
+  change (how the small triangles' EPS files were added on 2026-12-20:
+  all sixteen files are there since). Never redraw or convert a
   logo: a new file comes from Nikki. Agent portal only.
   **The short bio is gone (Nikki, 2026-10-12):** `bio_short` is no longer
   read or written anywhere (the column stays). 2026-10-13 (Nikki): the
