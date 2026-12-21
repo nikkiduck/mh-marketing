@@ -71,8 +71,10 @@ function require_login(): void {
 /**
  * The Social Media Coordinator (users.role 'coordinator', Nikki 2026-12-20: "a
  * purely Social Media Coordinator or Marketing Coordinator tier"): staff who
- * make social posts and print pieces for ONE account, the agent or team their
- * login is linked to on Portal Users (Weber Boxer Group to start). They have
+ * make social posts and print pieces for the agent or team their login is
+ * linked to on Portal Users (Weber Boxer Group to start), and for any other
+ * account ticked for them there ("Also works for", coordinator_accounts; they
+ * work for one at a time: coordinator_accounts() in inc/portal.php). They have
  * the portal's Templates (saved designs and videos included), Market Report
  * and Brand Tools, and nothing else: no spend, billing, advertising,
  * collateral, approvals, profile, Hot Sheets, QR codes, and no admin page.
@@ -84,7 +86,7 @@ function require_login(): void {
  */
 const COORDINATOR_PAGES = [
     // Templates: the chooser, saved designs, the person's own logo and uploads
-    'templates.php', 'design_saved.php', 'own_logo.php', 'social.php', 'social_asset.php', 'social_delete.php', 'social_export.php',
+    'templates.php', 'templates_social.php', 'templates_print.php', 'design_saved.php', 'design_page.php', 'own_logo.php', 'social.php', 'social_asset.php', 'social_delete.php', 'social_export.php',
     'social_photos.php', 'social_render.php', 'social_upload.php',
     // listing and general posts, stories and sets
     'post.php', 'post_export.php', 'post_photos.php', 'post_render.php', 'general.php',

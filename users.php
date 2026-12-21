@@ -123,6 +123,27 @@ if (!$has_sa_enum) {
 }
 // The same for 'coordinator' until sql/users_role_coordinator.sql has run.
 if (!mk_role_enum_has_super_admin($conn, 'coordinator')) $ROLES = array_values(array_diff($ROLES, ['coordinator']));
+// The other accounts a coordinator works for (Nikki, 2026-12-21: "we may offer his services to other agents"): ticked
+// on their Edit form under "Also works for", kept in coordinator_accounts (sql/users_role_coordinator.sql). They work
+// for one at a time, chosen in the bar at the top of their portal (coordinator_accounts() in inc/portal.php).
+$has_coord_accts = in_array('coordinator', $ROLES, true) && mk_table_exists($conn, 'coordinator_accounts');
+$coord_also = [];   // user id => [account id, …]
+if ($has_coord_accts && ($res = $conn->query('SELECT user_id, intake_id FROM coordinator_accounts'))) {
+    while ($row = $res->fetch_assoc()) $coord_also[(int)$row['user_id']][] = (int)$row['intake_id'];
+}
+/** Saves a coordinator's ticks: the posted `also` accounts that are real, without their Portal account. Anyone else has none. */
+function mk_save_coord_also(mysqli $conn, int $user_id, string $role, int $iid, array $accounts): void {
+    $conn->query('DELETE FROM coordinator_accounts WHERE user_id = ' . $user_id);
+    if ($role !== 'coordinator') return;
+    $s = $conn->prepare('INSERT IGNORE INTO coordinator_accounts (user_id, intake_id) VALUES (?, ?)');
+    if (!$s) return;
+    foreach (array_unique(array_map('intval', (array)($_POST['also'] ?? []))) as $a) {
+        if ($a <= 0 || $a === $iid || !isset($accounts[$a])) continue;
+        $s->bind_param('ii', $user_id, $a);
+        $s->execute();
+    }
+    $s->close();
+}
 /** A team's account is for a coordinator only. '' when the choice is fine, else why not. */
 function mk_account_role_problem(int $iid, string $role, array $team_accounts): string {
     if ($iid > 0 && isset($team_accounts[$iid]) && $role !== 'coordinator') return 'A team account is for a Social Media Coordinator. An agent is linked to their own account and sees the team there.';
@@ -293,6 +314,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $s->execute();
         $s->close();
         if ($has_portal) mk_save_account($conn, $id, $iid);
+        if ($has_portal && $has_coord_accts && (isset($_POST['also_shown']) || $role !== 'coordinator')) mk_save_coord_also($conn, $id, $role, $iid, $accounts);
 
         $note = '';
         if (strtolower((string)$cur['email']) !== $email && $has_entra) {
@@ -525,6 +547,11 @@ function ago(?string $dt): string {
     .chip.role-admin       { background:#e4f0fb; color:#4a5569; }
     .chip.role-agent       { background:#f1f3f5; color:#4b5563; }
     .chip.role-coordinator { background:#e9f3ec; color:#2f5b3f; }
+    .us-also { margin:12px 0 0; }
+    .us-also-h { font-size:11.5px; font-weight:600; color:#6b7280; margin-bottom:5px; }
+    .us-also-list { columns:3 190px; column-gap:18px; max-height:220px; overflow:auto; border:1px solid #e5e7eb; border-radius:6px; padding:8px 10px; background:#fff; }
+    .us-also-list label { display:block; font-size:13px; color:#111; font-weight:400; padding:2px 0; break-inside:avoid; cursor:pointer; }
+    .us-also-list input { width:auto; margin-right:5px; }
     .chip.you              { background:#e8f6ee; color:#1e6b3f; margin-left:6px; }
     .chip.off              { background:#f1f3f5; color:#6b7280; }
     .chip.linked           { background:#e8f6ee; color:#1e6b3f; }
@@ -700,7 +727,8 @@ function ago(?string $dt): string {
               $ua = (int)($u['intake_id'] ?? 0); ?>
               <?php if ($ua > 0): ?>
                 <div class="us-meta" style="margin-top:4px" title="What they see in the agent portal">
-                  Portal: <?= h($accounts[$ua] ?? ('account #' . $ua . ', not active')) ?><?= ($acct_use[$ua] ?? 0) > 1 ? ' · shared' : '' ?>
+                  Portal: <?= h(preg_replace('/ \(team: for a coordinator\)$/', ' (team)', $accounts[$ua] ?? ('account #' . $ua . ', not active'))) ?><?= ($acct_use[$ua] ?? 0) > 1 ? ' · shared' : '' ?>
+                  <?php foreach ($role === 'coordinator' ? ($coord_also[(int)$u['id']] ?? []) : [] as $ca): if (isset($accounts[$ca]) && $ca !== $ua): ?><br>Also: <?= h(preg_replace('/ \(team: for a coordinator\)$/', ' (team)', $accounts[$ca])) ?><?php endif; endforeach; ?>
                 </div>
               <?php elseif ($role === 'agent'): ?>
                 <br><span class="chip pending" style="margin-top:4px" title="Signs in, but sees an 'almost there' page until linked">No portal account</span>
@@ -801,6 +829,18 @@ function ago(?string $dt): string {
                 </div>
                 <?php endif; ?>
               </div>
+              <?php if ($has_portal && $has_coord_accts && $role === 'coordinator'):
+                $mine = $coord_also[$uid] ?? []; ?>
+              <div class="us-also">
+                <input type="hidden" name="also_shown" value="1">
+                <div class="us-also-h">Also works for</div>
+                <div class="us-also-list">
+                  <?php foreach ($accounts as $aid => $alabel): if ($aid === $ua) continue; ?>
+                    <label><input type="checkbox" name="also[]" value="<?= $aid ?>"<?= in_array($aid, $mine, true) ? ' checked' : '' ?>> <?= h(preg_replace('/ \(team: for a coordinator\)$/', ' (team)', $alabel)) ?></label>
+                  <?php endforeach; ?>
+                </div>
+              </div>
+              <?php endif; ?>
               <div class="us-edit-actions">
                 <button type="submit" class="btn-mh primary us-mini"><i class="ti ti-device-floppy"></i> Save</button>
                 <button type="button" class="btn-mh ghost us-mini" data-toggle="e-<?= $uid ?>">Cancel</button>

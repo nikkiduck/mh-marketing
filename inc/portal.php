@@ -251,6 +251,20 @@ function portal_context(mysqli $conn): array {
 
     $preview = false;
     $iid = (int)($user['intake_id'] ?? 0);
+    // A coordinator may work for several accounts (2026-12-21), one at a time: the one picked in the bar at the top,
+    // kept in the session; the Portal account on Portal Users until they pick, and again if the pick is taken away.
+    $coord_accts = [];
+    if ($coord) {
+        $coord_accts = coordinator_accounts($conn, (int)$user['id'], $iid);
+        if (isset($_GET['work_for']) && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
+            if (isset($coord_accts[(int)$_GET['work_for']])) $_SESSION['coord_account'] = (int)$_GET['work_for'];
+            header('Location: /portal/templates.php', true, 302);
+            exit();
+        }
+        $pick = (int)($_SESSION['coord_account'] ?? 0);
+        if (isset($coord_accts[$pick])) $iid = $pick;
+        elseif ($coord_accts && !isset($coord_accts[$iid])) $iid = (int)array_key_first($coord_accts);
+    }
     if (!$coord && is_elevated_admin() && isset($_GET['preview'])) {
         $iid = (int)$_GET['preview'];
         $preview = true;
@@ -331,7 +345,7 @@ function portal_context(mysqli $conn): array {
     $r  = $conn->query("SELECT DISTINCT market FROM agent_mls_ids WHERE intake_id IN ({$in}) AND mls_agent_id <> ''");
     while ($r && ($m = $r->fetch_row())) $markets[] = (string)$m[0];
     $ctx = ['user' => $user, 'acct' => $acct, 'ids' => array_values(array_unique($ids)), 'preview' => $preview,
-            'teams' => $teams, 'scopes' => $scopes, 'markets' => $markets, 'coordinator' => $coord];
+            'teams' => $teams, 'scopes' => $scopes, 'markets' => $markets, 'coordinator' => $coord, 'coord_accounts' => $coord_accts];
     // What's New (2026-11-14): worked out here, while the connection is open; portal_header() only draws it.
     try { $ctx['whats_new'] = wn_portal_state($conn, $ctx); }
     catch (Throwable $e) { error_log('whats_new: ' . $e->getMessage()); $ctx['whats_new'] = ['items' => [], 'new' => [], 'new_more' => 0, 'latest' => 0, 'can_mark' => false]; }
@@ -351,6 +365,28 @@ function portal_context(mysqli $conn): array {
     try { $ctx['listings_n'] = [count(portal_listings($conn, $ctx)), count(portal_pocket_listings($conn, $ctx))]; }
     catch (Throwable $e) { error_log('listings_n: ' . $e->getMessage()); }
     return $ctx;
+}
+
+/**
+ * The accounts a Social Media Coordinator works for, [id => name]: the Portal account of their login (users.intake_id)
+ * first, then the ones ticked for them on Portal Users (coordinator_accounts, sql/users_role_coordinator.sql), by name.
+ * Only accounts that are active and an agent's or a team's. Without the table, the Portal account alone.
+ */
+function coordinator_accounts(mysqli $conn, int $user_id, int $main): array {
+    $ids = [$main];
+    try {
+        if (mk_table_exists($conn, 'coordinator_accounts') && ($r = $conn->query('SELECT intake_id FROM coordinator_accounts WHERE user_id = ' . $user_id))) {
+            foreach ($r->fetch_all(MYSQLI_ASSOC) as $row) $ids[] = (int)$row['intake_id'];
+        }
+    } catch (Throwable $e) { error_log('coordinator_accounts: ' . $e->getMessage()); }
+    $ids = array_values(array_unique(array_filter($ids, fn($i) => $i > 0)));
+    if (!$ids) return [];
+    $out = [];
+    $et = mk_column_exists($conn, 'marketing_intakes', 'entity_type');
+    $r = $conn->query('SELECT id, agent_name FROM marketing_intakes WHERE id IN (' . implode(',', $ids) . ") AND is_active = 1 AND status <> 'archived'"
+                    . ($et ? " AND entity_type NOT IN ('staff', 'corporate')" : '') . ' ORDER BY (id = ' . $main . ') DESC, agent_name, id');
+    while ($r && ($row = $r->fetch_assoc())) $out[(int)$row['id']] = (string)$row['agent_name'];
+    return $out;
 }
 
 /**
@@ -821,7 +857,16 @@ function portal_header(array $ctx, string $title, string $active, array $jump = 
 </head>
 <body>
 <?php if ($coord): ?>
+  <?php if (count($ctx['coord_accounts'] ?? []) > 1): // several accounts (2026-12-21): the one they work for now, changed here ?>
+  <div class="pt-preview"><label for="pt-work-for">You are working for</label>
+    <select id="pt-work-for" class="pt-work-for" onchange="location.href='/portal/templates.php?work_for='+encodeURIComponent(this.value)">
+      <?php foreach ($ctx['coord_accounts'] as $ca_id => $ca_name): ?>
+      <option value="<?= (int)$ca_id ?>"<?= (int)$ca_id === (int)$ctx['acct']['id'] ? ' selected' : '' ?>><?= ph($ca_name) ?></option>
+      <?php endforeach; ?>
+    </select></div>
+  <?php else: ?>
   <div class="pt-preview">You are working for <strong><?= ph($ctx['acct']['agent_name']) ?></strong>.</div>
+  <?php endif; ?>
 <?php elseif ($ctx['preview']): ?>
   <div class="pt-preview">Preview: you are seeing <strong><?= ph($ctx['acct']['agent_name']) ?></strong>'s portal as they see it.
     <a href="/agent.php?id=<?= (int)$ctx['acct']['id'] ?>">Back to their page</a></div>

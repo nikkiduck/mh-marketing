@@ -136,7 +136,14 @@ function design_accounts(array $ctx): array {
  */
 function design_file(array $ctx, string $id): ?array {
     if (!design_id_ok($id) || ($dir = design_root($ctx)) === '') return null;
-    if (is_file("{$dir}/{$id}.json")) return ["{$dir}/{$id}.json", (int)$ctx['user']['id']];
+    if (is_file("{$dir}/{$id}.json")) {
+        // A coordinator works for one account at a time (2026-12-21): of their own designs, only the ones made for it.
+        if (!empty($ctx['coordinator'])) {
+            $was = (int)((json_decode((string)@file_get_contents("{$dir}/{$id}.json"), true) ?: [])['agent'] ?? 0);
+            if ($was > 0 && !in_array($was, design_accounts($ctx), true)) return null;
+        }
+        return ["{$dir}/{$id}.json", (int)$ctx['user']['id']];
+    }
     $acct = (int)($ctx['acct']['id'] ?? 0);
     foreach (design_admin_dirs($ctx) as $uid => $adir) {
         if (!is_file("{$adir}/{$id}.json")) continue;

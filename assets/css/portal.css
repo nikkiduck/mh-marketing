@@ -40,6 +40,7 @@ img { max-width: 100%; }
 /* ── Header ─────────────────────────────────────────────────────────────── */
 .pt-preview { background: #fdf3e2; color: var(--warn); font-size: 14px; padding: 8px 16px; text-align: center; }
 .pt-preview a { margin-left: 8px; }
+.pt-work-for { font: inherit; font-size: 14px; font-weight: 600; color: var(--ink); background: #fff; border: 1px solid #e3cfa5; border-radius: 4px; padding: 2px 6px; margin-left: 6px; max-width: 60vw; }
 .pt-top { background: var(--ink); }
 .pt-top-in { max-width: 960px; margin: 0 auto; padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; }
 .pt-logo img { height: 56px; display: block; }

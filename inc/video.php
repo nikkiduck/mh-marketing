@@ -254,6 +254,16 @@ const VIDEO_SAVED_MAX_BYTES = 300 * 1024;    // one saved form
 
 function video_saved_id_ok(string $id): bool { return (bool)preg_match('/^[a-f0-9]{12}$/', $id); }
 
+/**
+ * A coordinator works for one account at a time (2026-12-21): of their saved videos, only the ones made for it
+ * (`acct`, recorded on every save since that day). Everyone else's videos are all theirs.
+ */
+function video_saved_mine(array $ctx, array $s): bool {
+    if (empty($ctx['coordinator'])) return true;
+    $was = (int)($s['acct'] ?? 0);
+    return $was === 0 || $was === (int)($ctx['acct']['id'] ?? 0);
+}
+
 /** This person's saved videos, newest first: [['id', 'name', 'saved' => unix time, 'kind', 'photos', 'secs', 'thumb'], …]. */
 function video_saved_list(array $ctx): array {
     if (($dir = video_root($ctx, 'saved')) === '') return [];
@@ -261,6 +271,7 @@ function video_saved_list(array $ctx): array {
     foreach (glob($dir . '/*.json') ?: [] as $file) {
         $s = json_decode((string)@file_get_contents($file), true);
         if (!is_array($s) || !video_saved_id_ok((string)($s['id'] ?? ''))) continue;
+        if (!video_saved_mine($ctx, $s)) continue;
         // What a card on the first page shows, from what the page saved: the source, the photos picked, the length, the cover's small picture.
         $d = is_array($s['data'] ?? null) ? $s['data'] : [];
         $thumb = is_string($d['thumb'] ?? null) && preg_match('~^(https://|/)[^\s"<>]{1,600}$~', $d['thumb']) ? $d['thumb'] : '';
@@ -278,6 +289,7 @@ function video_saved_list(array $ctx): array {
 function video_saved_read(array $ctx, string $id): ?array {
     if (!video_saved_id_ok($id) || ($dir = video_root($ctx, 'saved')) === '') return null;
     $s = json_decode((string)@file_get_contents("{$dir}/{$id}.json"), true);
+    if (is_array($s) && !video_saved_mine($ctx, $s)) return null;
     return is_array($s) && is_array($s['data'] ?? null) ? ['id' => $id, 'name' => (string)($s['name'] ?? 'Video'), 'saved' => (int)($s['saved'] ?? 0), 'data' => $s['data']] : null;
 }
 
@@ -286,7 +298,7 @@ function video_saved_write(array $ctx, string $id, string $name, array $data): ?
     if (($dir = video_root($ctx, 'saved')) === '') return null;
     if (!video_saved_id_ok($id) || !is_file("{$dir}/{$id}.json")) $id = bin2hex(random_bytes(6));
     $name = mb_substr(trim(preg_replace('/\s+/', ' ', $name)), 0, 80);
-    $json = json_encode(['id' => $id, 'name' => $name !== '' ? $name : 'Video', 'saved' => time(), 'data' => $data], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    $json = json_encode(['id' => $id, 'name' => $name !== '' ? $name : 'Video', 'saved' => time(), 'acct' => (int)($ctx['acct']['id'] ?? 0), 'data' => $data], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     if ($json === false || strlen($json) > VIDEO_SAVED_MAX_BYTES + 1024) return null;
     $tmp = "{$dir}/{$id}.tmp";
     if (file_put_contents($tmp, $json) === false || !rename($tmp, "{$dir}/{$id}.json")) { @unlink($tmp); return null; }
