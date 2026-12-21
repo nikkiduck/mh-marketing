@@ -5,7 +5,7 @@
  * tools for marketing it, each opening with this listing already chosen, and
  * under each what you have already made for it. See inc/listing_kit.php.
  *
- * SUPER ADMIN ONLY while it is being built: kit_open() (inc/portal.php).
+ * Open to every agent since 2026-12-21: kit_open() (inc/portal.php).
  *
  *   GET          the picker (the kit itself when there is one listing)
  *   GET  ?l=ID   that listing's kit

@@ -630,12 +630,13 @@ function portal_nav(): array {
 }
 
 /**
- * LISTING KIT (inc/listing_kit.php): who may see it. SUPER ADMIN ONLY while
- * it is being built (Nikki, 2026-12-20): the real person's role, also in
- * "View as agent". To open it to agents, change this function and nothing else.
+ * LISTING KIT (inc/listing_kit.php): who may see it. OPEN TO EVERY AGENT
+ * since 2026-12-21 (Nikki: "Let's make this live on the agent portals");
+ * super admin only on 2026-12-20 while it was built. This function is the
+ * one switch.
  */
 function kit_open(): bool {
-    return is_super_admin();
+    return true;
 }
 
 /** Listing Kit is in the menu when it is open to the person and the account has a listing: one in the MLS feed, or a pocket listing. */

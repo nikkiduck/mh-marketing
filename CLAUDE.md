@@ -2803,7 +2803,7 @@ gets a feedback form on monthaus.com/feedback/{code} with its own QR code.
   may make forms for an agent on the admin page. `lfb_open()` is still the
   one gate: closing it again is that function only.
 
-## Listing Kit (2026-12-20, SUPER ADMIN ONLY, on branch `listing-kit` until deployed)
+## Listing Kit (live 2026-12-20, OPEN TO EVERY AGENT since 2026-12-21)
 
 One page per listing that gathers the tools for marketing it and, under each,
 what the person has already made for that listing (Nikki, 2026-12-20). **The
@@ -2814,8 +2814,9 @@ Digital + Print > Listing Kit (`template_kit.php`, the agent picker, every
 tool opening its ADMIN page). Both draw `inc/kit_body.php`; the work is
 `inc/listing_kit.php`.
 
-- **Who sees it: `kit_open()` in inc/portal.php** (super admins). To open it
-  to agents, change that function and nothing else.
+- **Who sees it: `kit_open()` in inc/portal.php**: every agent since
+  2026-12-21 (Nikki), in the menu only for an account with a listing. That
+  function is the one switch.
 - **Nothing new is stored for saved work.** The kit reads what the builders
   already keep: a saved design's form `listing`, a saved video's
   `fields.listing`, a feedback form's market + listing_key on the website.
