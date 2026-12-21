@@ -14,7 +14,15 @@
  *     id:      tile => its photo id, default the tile's input value or data-id
  *     picked:  () => the ids in use, default the tiles whose input is checked
  *     empty:   { listing, stock, upload }: what a tab with nothing in it says
- *   })  →  { show(tab), tab(), refresh() }
+ *     start:   the tab the chooser opens on ('listing', 'stock' or 'upload'), or a function giving it; none
+ *              (or '') = the tab of the photo in use
+ *   })  →  { show(tab), tab(), refresh(), follow() }
+ *
+ * Where it stands (Nikki, 2026-12-21): on the builder's `start` tab (a listing template on Listing Photos, a
+ * general one on Upload Your Own), and after that wherever the person went. With no `start` (a saved design, the
+ * admin's other kinds) it stands with the photo in use. It never moves by itself because photos arrived: a
+ * builder that has just taken an upload calls show('upload'), and follow() sends it back to the start (another
+ * listing, another kind).
  *
  * A photo's tab is read from its id: 'upload:…' is the person's own, 'stock:…'
  * (and the Mont Haus 'placeholder') the library, anything else a listing's.
@@ -46,7 +54,8 @@
     list(opt.listing).forEach(el => box.parentNode.insertBefore(el, note));   // the "Choose a listing" box sits under the tabs
     list(opt.drop).forEach(el => box.parentNode.insertBefore(el, note));      // and so does the drop zone, on its own tab
 
-    let cur = '', chosen = false, counts = { listing: 0, stock: 0, upload: 0 }, uploads = -1;
+    let cur = '', chosen = false, counts = { listing: 0, stock: 0, upload: 0 };
+    const start = () => { const s = typeof opt.start === 'function' ? opt.start() : opt.start; return TABS.some(t => t[0] === s) ? s : ''; };
 
     function paint() {
       box.dataset.tab = cur;
@@ -77,11 +86,12 @@
         }
       }
       [...box.children].forEach(el => { if (!el.dataset.pt) el.dataset.pt = 'all'; });
-      // Where to stand: where the person went; else with the photo in use; else the first tab that has photos.
-      const used = picked().map(tabOf).filter(t => t !== 'all');
-      if (uploads >= 0 && counts.upload > uploads) { cur = 'upload'; chosen = true; }   // a photo just arrived
-      else if (!chosen || !cur) cur = used[0] || (TABS.map(t => t[0]).find(k => counts[k]) || 'listing');
-      uploads = counts.upload;
+      // Where to stand: where the person went; else the builder's start tab; else with the photo in use; else the
+      // first tab that has photos.
+      if (!chosen || !cur) {
+        const used = picked().map(tabOf).filter(t => t !== 'all');
+        cur = start() || used[0] || (TABS.map(t => t[0]).find(k => counts[k]) || 'listing');
+      }
       paint();
     }
 

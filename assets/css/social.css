@@ -15,16 +15,16 @@
 .tp-create .sp-step-h { margin-bottom: 6px; }
 .tp-row { margin-top: 16px; }
 .tp-row[hidden] { display: none; }
-.tp-q { margin: 0 0 6px; font-size: 13px; color: var(--muted); }
+.tp-q { margin: 0 0 10px; font-size: 13px; color: var(--muted); }
 .tp-opts { display: flex; flex-wrap: wrap; gap: 6px; }
 /* The choices are pills the size of every builder's (Nikki, 2026-12-03: "None of the pill buttons should be this big"). */
 .tp-opt { display: inline-block; font: inherit; font-size: 12.5px; line-height: inherit; color: var(--text); background: #fff; border: 1.5px solid var(--line); border-radius: 999px;
           padding: 4px 11px; white-space: nowrap; cursor: pointer; text-decoration: none; transition: border-color .15s, background .15s; }
 .tp-opt[hidden] { display: none; }
-.tp-opt:hover { border-color: var(--gold); text-decoration: none; }
-.tp-opt.on { border-color: var(--gold-deep); background: #eceff3; color: var(--gold-deep); font-weight: 500; }
-a.tp-opt::after { content: " ›"; color: var(--gold-deep); }
-.tp-opt:focus-visible { outline: 2px solid var(--gold-deep); outline-offset: 2px; }
+.tp-opt:hover { border-color: var(--slate); text-decoration: none; }
+.tp-opt.on { border-color: var(--slate-deep); background: #eceff3; color: var(--slate-deep); font-weight: 500; }
+a.tp-opt::after { content: " ›"; color: var(--slate-deep); }
+.tp-opt:focus-visible { outline: 2px solid var(--slate-deep); outline-offset: 2px; }
 .tp-saved { margin: 18px 0 0; font-size: 15px; }
 /* Saved designs (inc/designs.php, 2026-12-03): the Templates page's list, and Save for later in a builder. */
 .tp-none { color: var(--muted, #6b7a8f); font-size: 15px; margin: 0 0 6px; }
@@ -33,6 +33,11 @@ a.tp-opt::after { content: " ›"; color: var(--gold-deep); }
 .tp-design-pic { display: block; aspect-ratio: 3 / 4; border-radius: 8px; overflow: hidden; background: #e6e9ee; }
 .tp-design-pic.story { aspect-ratio: 9 / 16; }
 .tp-design-pic img { display: block; width: 100%; height: 100%; object-fit: cover; }
+/* A print design's card: its own first page, small (portal/design_page.php in a frame the script scales; Nikki, 2026-12-20). A Letter page, upright or on its side. */
+.tp-design-pic.page { aspect-ratio: 8.5 / 11; position: relative; background: #fff; border: 1px solid var(--line, #dfe3e8); border-radius: 4px; }
+.tp-design-pic.page.wide { aspect-ratio: 11 / 8.5; }
+.tp-design-pic.page iframe { position: absolute; top: 0; left: 0; border: 0; transform-origin: 0 0; pointer-events: none; }
+.tp-group.tp-group-saved { margin-top: 48px; }   /* room above Saved Designs (Nikki, 2026-12-20) */
 .tp-design-h { font-family: var(--sans); font-size: 15px; font-weight: 600; line-height: 1.3; margin: 8px 0 2px; overflow-wrap: anywhere; }
 .tp-design-h a { color: inherit; text-decoration: none; }
 .tp-design-meta { color: var(--muted, #6b7a8f); font-size: 13px; margin: 0 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -45,7 +50,7 @@ a.tp-opt::after { content: " ›"; color: var(--gold-deep); }
 .tp-back { margin: -8px 0 22px; font-size: 15px; }
 /* A card that is new (Templates > Video, 2026-11-28). */
 .tp-new { display: inline-block; vertical-align: middle; margin-left: 8px; padding: 3px 9px 2px; border-radius: 999px; background: var(--btn, #4a5566); color: #fff; font: 600 11px/1.3 var(--sans); letter-spacing: .08em; text-transform: uppercase; }
-.tp-back a { color: var(--gold-deep); text-decoration: none; }
+.tp-back a { color: var(--slate-deep); text-decoration: none; }
 .tp-back a:hover { text-decoration: underline; }
 
 .sp-grid { display: grid; grid-template-columns: 1fr; gap: 24px; }
@@ -57,7 +62,7 @@ a.tp-opt::after { content: " ›"; color: var(--gold-deep); }
 .sp-stage { position: relative; width: 100%; max-width: 360px; margin: 0 auto; overflow: hidden; border-radius: 10px;
             background: #1f242c; box-shadow: 0 6px 24px rgba(0,0,0,.14); }
 .sp-stage iframe { position: absolute; left: 0; top: 0; width: 1080px; height: 1440px; border: 0; transform-origin: 0 0; pointer-events: none; background: #1f242c; }
-.sp-busy { position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--gold); opacity: 0; transition: opacity .2s; }
+.sp-busy { position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--slate); opacity: 0; transition: opacity .2s; }
 .sp-busy.on { opacity: 1; animation: sp-pulse 1s ease-in-out infinite alternate; }
 @keyframes sp-pulse { from { opacity: .35; } to { opacity: 1; } }
 .sp-cap { text-align: center; color: var(--muted); font-size: 14px; margin: 10px 0 0; }
@@ -65,7 +70,7 @@ a.tp-opt::after { content: " ›"; color: var(--gold-deep); }
 .sp-btn-sm { font-size: 15px; padding: 10px 20px; }
 
 .sp-step { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px 18px 20px; margin: 0 0 16px; }
-.sp-step-h { font-family: var(--serif); font-size: 26px; font-weight: 500; margin: 0 0 14px; display: flex; align-items: center; gap: 12px; }
+.sp-step-h { font-family: var(--sans); font-size: 18px; font-weight: 500; color: var(--slate-deep); margin: 0 0 14px; display: flex; align-items: center; gap: 12px; }
 .sp-step-h span { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 50%;
                   background: var(--ink); color: #fff; font-family: var(--sans); font-size: 15px; font-weight: 500; }   /* white (Nikki, 2026-11-24): the accent went dark on dark with the slate scheme */
 
@@ -78,15 +83,15 @@ a.tp-opt::after { content: " ›"; color: var(--gold-deep); }
                 transition: border-color .15s, background .15s; }
 .sp-choice-in b { font-size: 18px; font-weight: 500; }
 .sp-choice-in small { color: var(--muted); font-size: 14px; display: block; }
-.sp-choice input:checked + .sp-choice-in { border-color: var(--gold-deep); background: #eceff3; }
-.sp-choice input:focus-visible + .sp-choice-in, .sp-photo input:focus-visible + img, .sp-pillopt input:focus-visible + span { outline: 2px solid var(--gold-deep); outline-offset: 2px; }
+.sp-choice input:checked + .sp-choice-in { border-color: var(--slate-deep); background: #eceff3; }
+.sp-choice input:focus-visible + .sp-choice-in, .sp-photo input:focus-visible + img, .sp-pillopt input:focus-visible + span { outline: 2px solid var(--slate-deep); outline-offset: 2px; }
 .sp-look { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; }   /* wraps on a phone; the pills stay one line each (2026-10-15) */
 .sp-look:first-of-type { margin-top: 0; }
 .sp-kind { margin-top: 14px; max-width: 360px; }
 .sp-look-l { color: var(--muted); font-size: 13px; margin-right: 4px; }
 /* The pills are the size of the admin builders' on every page (Nikki, 2026-12-03, of the larger ones the agents' pages had: "None of the pill buttons should be this big"). */
 .sp-pillopt span { display: inline-block; padding: 4px 11px; border: 1.5px solid var(--line); border-radius: 999px; font-size: 12.5px; white-space: nowrap; }
-.sp-pillopt input:checked + span { border-color: var(--gold-deep); background: #eceff3; color: var(--gold-deep); font-weight: 500; }
+.sp-pillopt input:checked + span { border-color: var(--slate-deep); background: #eceff3; color: var(--slate-deep); font-weight: 500; }
 /* The badge's color pills: a dot of the color before its name (2026-11-24). */
 .sp-swatch { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin: 0 6px -1px 0; border: 1px solid rgba(31,36,44,.3); }
 /* Phones (Nikki, 2026-11-24): smaller pills, so a row of choices stays on one line where it can. */
@@ -105,8 +110,8 @@ a.tp-opt::after { content: " ›"; color: var(--gold-deep); }
 .sp-tab { flex: 0 1 auto; font: inherit; font-size: 15px; color: var(--muted); background: none; border: 0; border-bottom: 3px solid transparent; margin-bottom: -1px;
           padding: 8px 14px 9px; cursor: pointer; white-space: nowrap; }
 .sp-tab:hover { color: var(--text); }
-.sp-tab.on { color: var(--gold-deep); font-weight: 500; border-bottom-color: var(--gold-deep); }
-.sp-tab:focus-visible { outline: 2px solid var(--gold-deep); outline-offset: -2px; }
+.sp-tab.on { color: var(--slate-deep); font-weight: 500; border-bottom-color: var(--slate-deep); }
+.sp-tab:focus-visible { outline: 2px solid var(--slate-deep); outline-offset: -2px; }
 @media (max-width: 559px) { .sp-tabs { justify-content: space-between; } .sp-tab { font-size: 14px; padding: 8px 6px 9px; } }
 .sp-pane .sp-drop { margin-top: 0; text-align: center; padding: 22px 16px; background: #f6f7f9; }
 .sp-pane .sp-drop > span { display: block; margin-top: 10px; }
@@ -125,7 +130,7 @@ a.tp-opt::after { content: " ›"; color: var(--gold-deep); }
 .sp-photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 @media (min-width: 560px) { .sp-photos { grid-template-columns: repeat(4, 1fr); } }
 .sp-photo img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; border: 3px solid transparent; transition: border-color .15s; background: #dfe3e8; }
-.sp-photo input:checked + img { border-color: var(--gold-deep); }
+.sp-photo input:checked + img { border-color: var(--slate-deep); }
 .sp-del { position: absolute; right: 7px; top: 7px; width: 24px; height: 24px; border-radius: 50%; border: 0; padding: 0; cursor: pointer; font: 500 17px/22px var(--sans);
           color: #fff; background: rgba(31,36,44,.72); opacity: 0; transition: opacity .15s, background .15s; }
 .sp-photo:hover .sp-del, .sp-del:focus-visible { opacity: 1; }
@@ -138,10 +143,10 @@ a.tp-opt::after { content: " ›"; color: var(--gold-deep); }
 .sp-wait { grid-column: 1 / -1; color: var(--muted); font-size: 15px; padding: 8px 0; }
 .sp-drop { margin-top: 12px; border: 2px dashed var(--line); border-radius: 12px; padding: 14px 16px; font-size: 15px; color: var(--muted);
            transition: border-color .15s, background .15s; }
-.sp-drop.over { border-color: var(--gold-deep); background: #eceff3; }
+.sp-drop.over { border-color: var(--slate-deep); background: #eceff3; }
 .sp-drop.busy { opacity: .7; }
 .sp-drop small { display: block; font-size: 13px; margin-top: 4px; }
-.sp-link { color: var(--gold-deep); text-decoration: underline; cursor: pointer; }
+.sp-link { color: var(--slate-deep); text-decoration: underline; cursor: pointer; }
 .sp-framing { margin-top: 16px; }
 .sp-framer { position: relative; width: 100%; max-width: 360px; aspect-ratio: 1080 / 960; overflow: hidden; border-radius: 10px; background: #2d333d;
              cursor: grab; touch-action: none; user-select: none; }
@@ -153,7 +158,7 @@ a.tp-opt::after { content: " ›"; color: var(--gold-deep); }
                   background: rgba(31,36,44,.6); padding: 5px 8px; border-radius: 4px; pointer-events: none; }
 .sp-framer.empty .sp-framer-hint { display: none; }
 .sp-zoom { display: flex; align-items: center; gap: 12px; max-width: 360px; margin-top: 10px; font-size: 15px; color: var(--muted); }
-.sp-zoom input[type=range] { flex: 1; accent-color: var(--gold-deep); }
+.sp-zoom input[type=range] { flex: 1; accent-color: var(--slate-deep); }
 .sp-framing > small { display: block; color: var(--muted); font-size: 13px; margin-top: 6px; }
 
 /* Words */
@@ -163,7 +168,7 @@ a.tp-opt::after { content: " ›"; color: var(--gold-deep); }
 .sp-field input, .sp-field select, .sp-field textarea { display: block; width: 100%; margin-top: 4px; font: inherit; font-size: 14px; line-height: 1.45; color: var(--text); resize: vertical;
                                     padding: 6px 10px; border: 1px solid #c9d0d9; border-radius: 8px; background: #fff; }
 .sp-field select { appearance: none; -webkit-appearance: none; padding-right: 36px; cursor: pointer; background: #fff url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'><path d='M2.5 5l4.5 4.5L11.5 5' fill='none' stroke='%236f6857' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/></svg>") no-repeat right 12px center; }
-.sp-field input:focus, .sp-field select:focus { outline: none; border-color: var(--gold-deep); box-shadow: 0 0 0 3px rgba(85,99,122,.15); }
+.sp-field input:focus, .sp-field select:focus { outline: none; border-color: var(--slate-deep); box-shadow: 0 0 0 3px rgba(85,99,122,.15); }
 .sp-two, .sp-when, .sp-line { display: grid; grid-template-columns: 1fr; gap: 12px; }
 @media (min-width: 560px) {
   .sp-two { grid-template-columns: 1fr 1fr; }
@@ -178,13 +183,13 @@ a.tp-opt::after { content: " ›"; color: var(--gold-deep); }
           padding: 14px 26px; cursor: pointer; }
 .sp-btn:hover { background: var(--btn-hover, #353e4b); }
 .sp-btn:disabled { opacity: .6; cursor: default; }
-.sp-btn-alt { background: #fff; border: 2px solid var(--gold); color: var(--gold-deep); padding: 12px 24px; }
+.sp-btn-alt { background: #fff; border: 2px solid var(--slate); color: var(--slate-deep); padding: 12px 24px; }
 .sp-help { flex-basis: 100%; color: var(--muted); font-size: 14px; margin: 0; }
 
 /* The Social Media Plan templates (inc/plan_body.php, 2026-11-02): tick rows, the team list, the
    story set's play order on the tiles, and the frame pills under the preview. */
 .sp-check { display: flex; align-items: flex-start; gap: 8px; font-size: 14px; color: var(--text); margin: 8px 0 0; cursor: pointer; }
-.sp-check input { margin-top: 3px; accent-color: var(--gold-deep); flex: none; }
+.sp-check input { margin-top: 3px; accent-color: var(--slate-deep); flex: none; }
 .sp-set { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
 .sp-set .sp-hint { margin: 8px 0 0; }
 .sp-team { margin-top: 14px; }
@@ -201,7 +206,7 @@ a.tp-opt::after { content: " ›"; color: var(--gold-deep); }
 
 /* The Cutout style's backdrop picker (2026-11-02): a None tile beside the stock thumbnails. */
 .sp-none { display: flex; align-items: center; justify-content: center; aspect-ratio: 1; border-radius: 8px; border: 3px solid transparent; background: linear-gradient(135deg, #1f242c 50%, #f6f7f9 50%); color: #fff; font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; text-shadow: 0 1px 3px rgba(0,0,0,.5); }
-.sp-photo input:checked + .sp-none { border-color: var(--gold-deep); }
+.sp-photo input:checked + .sp-none { border-color: var(--slate-deep); }
 
 /* The Suggested Caption (2026-11-12): its bar of small buttons and the count. */
 .sp-capbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; }

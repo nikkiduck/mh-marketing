@@ -154,7 +154,7 @@ admin_tool_header([
     .pl-strip small { font-size:12px; color:#6b7a8f; }
     .pl-strip small.done { color:#2f7a4f; font-weight:600; }
     .pl-week { display:flex; align-items:center; gap:14px; margin:0 0 14px; flex-wrap:wrap; }
-    .pl-week h2 { font-family:"Cormorant Garamond",Georgia,serif; font-weight:500; font-size:26px; margin:0; color:#1f242c; }
+    .pl-week h2 { font-family:"Public Sans","Helvetica Neue",Helvetica,Arial,sans-serif; font-weight:500; font-size:18px; margin:0; color:#4a5569; }
     .pl-week a { font-size:13px; color:#4a5569; text-decoration:none; border:1px solid #dfe3e8; border-radius:999px; padding:5px 12px; background:#fff; }
     .pl-week a:hover { border-color:#4a5566; }
     .pl-week .pl-this { color:#6b7a8f; font-size:13px; }

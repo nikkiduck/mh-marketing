@@ -64,12 +64,12 @@ function admin_tool_header(array $o): void {
     @media (min-width:640px) { .tl-cards { grid-template-columns:1fr 1fr; } }
     .tl-card { display:block; background:#fff; border:1px solid #dfe3e8; border-radius:14px; padding:20px; color:inherit; text-decoration:none; transition:border-color .15s, box-shadow .15s; }
     .tl-card:hover { border-color:#4a5566; box-shadow:0 4px 18px rgba(0,0,0,.06); text-decoration:none; color:inherit; }
-    .tl-card h3 { font-family:'Cormorant Garamond', Georgia, serif; font-weight:500; font-size:24px; margin:0 0 6px; color:#1f242c; }
+    .tl-card h3 { font-family:'Public Sans', 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight:500; font-size:18px; margin:0 0 6px; color:#4a5569; }
     .tl-card p { font-size:14px; color:#6b7a8f; margin:0 0 10px; line-height:1.5; }
     .tl-card span { font-size:13px; font-weight:600; color:#4a5569; }
     .tl-card.off { opacity:.55; pointer-events:none; }
     /* The bodies reuse the portal's social.css, which expects portal.css's tokens. */
-    .wrap { --ink:#2b3038; --gold:#4a5566; --gold-deep:#4a5569; --paper:#f6f7f9; --card:#ffffff; --line:#dfe3e8; --text:#1f242c; --muted:#6b7a8f;
+    .wrap { --ink:#2b3038; --slate:#4a5566; --slate-deep:#4a5569; --paper:#f6f7f9; --card:#ffffff; --line:#dfe3e8; --text:#1f242c; --muted:#6b7a8f;
             --serif:'Cormorant Garamond', Georgia, serif; --sans:'Public Sans', 'Helvetica Neue', Helvetica, Arial, sans-serif; }
     .wrap .pt-flash { border-radius:10px; padding:14px 16px; margin:0 0 20px; font-size:15px; }
     .wrap .pt-flash.err { background:#fbeaea; color:#8f2424; }

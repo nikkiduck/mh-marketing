@@ -24,7 +24,7 @@ require_once __DIR__ . '/../inc/designs.php';
 $ctx = plan_gate($conn);
 $pk = 'property';
 $pk_listings = plan_listings_for($conn, $ctx);
-$pk_preset = ['listing' => (string)($_GET['listing'] ?? ''), 'variant' => 'featured', 'size' => (string)($_GET['size'] ?? 'post')];
+$pk_preset = ['listing' => (string)($_GET['listing'] ?? ''), 'variant' => 'featured', 'size' => (string)($_GET['size'] ?? 'post'), 'set' => !empty($_GET['set'])];
 $pk_plan = null; $pk_saved = null; $pk_video = null; $pk_video_note = '';
 if (isset($_GET['video'])) {
     require_once __DIR__ . '/../inc/video.php';
@@ -65,7 +65,7 @@ portal_header($ctx, $pk_title, 'social');
 </style>
   <h1 class="pt-h1"><?= ph($pk_title) ?></h1>
   <p class="pt-lead">A post or story from one of your listings: one picture, or tick Make a set for several photos as one carousel or story.</p>
-  <p class="tp-back"><?php if ($pk_video): ?><a href="<?= ph(portal_url($ctx, '/portal/video.php')) ?>">‹ Saved videos</a><?php else: ?><a href="<?= ph(portal_url($ctx, '/portal/templates.php')) ?>">‹ Templates</a><?php endif; ?></p>
+  <p class="tp-back"><a href="<?= ph(portal_url($ctx, '/portal/templates_social.php')) ?>">‹ Back to Social Templates</a></p>
 <?php if (!$pk_listings): ?>
   <div class="pt-flash err">We do not see any live listings under your name yet. If that is wrong, email <a href="mailto:<?= ph(PORTAL_MARKETING_EMAIL) ?>"><?= ph(PORTAL_MARKETING_EMAIL) ?></a>.</div>
 <?php else:

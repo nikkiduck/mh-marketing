@@ -220,7 +220,7 @@ admin_tool_header([
     .ap-flash { border-radius:10px; padding:10px 14px; font-size:14px; margin:0 0 16px; background:#e9f3ec; border:1px solid #bfe0c9; color:#1f5a35; }
     .ap-flash.err { background:#fbeaea; border-color:#f0c9c9; color:#8f2424; }
     .ap-box { background:#fff; border:1px solid #dfe3e8; border-radius:14px; padding:18px 20px; margin:0 0 20px; }
-    .ap-box h2 { font-family:"Cormorant Garamond",Georgia,serif; font-weight:500; font-size:24px; margin:0 0 12px; color:#1f242c; }
+    .ap-box h2 { font-family:"Public Sans","Helvetica Neue",Helvetica,Arial,sans-serif; font-weight:500; font-size:18px; margin:0 0 12px; color:#4a5569; }
     .ap-field { margin:0 0 14px; }
     .ap-field > label { display:block; font-size:12px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:#6b7a8f; margin:0 0 4px; }
     .ap-field input[type=text], .ap-field textarea, .ap-field select { width:100%; font:inherit; font-size:14px; color:#1f242c; border:1px solid #c9d0d9; border-radius:8px; padding:8px 10px; background:#fff; }

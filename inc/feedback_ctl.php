@@ -92,7 +92,9 @@ $lfb_open_id = (int)($_SESSION['pt_lfb_open'] ?? ($_GET['form'] ?? 0));
 unset($_SESSION['pt_lfb_open']);
 $edit_id = (int)($_GET['edit'] ?? 0);
 if ($form === null) {
-    $form = ['id' => 0, 'listing' => '', 'kind' => 'broker_open', 'title' => '', 'date' => '', 'from' => '', 'to' => '', 'photo' => ''];
+    $form = ['id' => 0, 'listing' => isset($choices[(string)($_GET['listing'] ?? '')]) ? (string)$_GET['listing'] : '',   // opened for this listing (Listing Kit, 2026-12-20)
+             'kind' => 'broker_open', 'title' => '', 'date' => '', 'from' => '', 'to' => '', 'photo' => ''];
+    if ($form['listing'] !== '') $form['title'] = $choices[$form['listing']]['title'];
     foreach ($forms as $x) if ((int)$x['id'] === $edit_id) {
         $k = 'm:' . $x['market'] . ':' . $x['listing_key'];
         $form = ['id' => $edit_id, 'listing' => isset($choices[$k]) ? $k : 'keep', 'kind' => (string)$x['kind'], 'title' => (string)$x['title'],

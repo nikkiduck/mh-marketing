@@ -62,7 +62,7 @@ if ($sp_flow) {
 </style>
   <h1 class="pt-h1"><?= ph($sp_title) ?></h1>
   <p class="pt-lead">A post or story that is not about a listing: your own photo or one from the stock library, your text, the logo where you want it. Tick Make a set for several photos as one carousel or story.</p>
-  <p class="tp-back"><a href="<?= ph(portal_url($ctx, '/portal/templates.php')) ?>">‹ Templates</a></p>
+  <p class="tp-back"><a href="<?= ph(portal_url($ctx, '/portal/templates_social.php')) ?>">‹ Back to Social Templates</a></p>
     <?php
     include __DIR__ . '/../inc/plan_body.php';
     portal_footer();
@@ -73,6 +73,6 @@ portal_header($ctx, $sp_title, 'social');
 <link rel="stylesheet" href="/assets/css/social.css?v=<?= (int)@filemtime(__DIR__ . '/../assets/css/social.css') ?>">
   <h1 class="pt-h1"><?= ph($sp_title) ?></h1>
   <p class="pt-lead">A post, square or story that is not about a listing: choose a Mont Haus stock photo or upload your own, place the text and the logo, and download. If you'd like to create a custom post, you may download the MH logos from the Brand Tools tab.</p>
-  <p class="tp-back"><a href="<?= ph(portal_url($ctx, '/portal/templates.php')) ?>">‹ Templates</a></p>
+  <p class="tp-back"><a href="<?= ph(portal_url($ctx, '/portal/templates_social.php')) ?>">‹ Back to Social Templates</a></p>
 <?php include __DIR__ . '/../inc/social_body.php';
 portal_footer();

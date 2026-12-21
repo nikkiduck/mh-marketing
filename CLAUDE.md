@@ -1181,13 +1181,23 @@ send's outbound email templates). Change those only if Nikki asks.
   `creative.php?pocket=` here and `portal/asset.php?pocket=` on the portal
   (owning account only). Handlers add_pocket / update_pocket / pocket_status /
   delete_pocket in agent.php; the card carries a green "Pocket" chip and a
-  status select; edit forms sit under the grid. **Admins only for now**
-  (Nikki, 2026-10-14; agents entering their own is a decision for Jonathan).
+  status select; edit forms sit under the grid. Admins only until
+  2026-12-21; **since then an agent adds and changes their own** on the
+  portal's My Listings (`portal/listings.php`, action `pocket_save`: the
+  same fields without the notes, which that page neither shows nor writes;
+  a new one is saved for the person or, with "For", one of their teams; a
+  row may be changed when its `intake_id` is one of the context's ids;
+  Sold or Withdrawn takes it off the portal and leaves it here).
   The portal's My Profile shows Available and Under Contract ones after the
   MLS listings (`portal_pocket_listings()`, badge "Pocket listing", "Not on
   the MLS or the website.", never the notes). Nothing public reads the
   table: not the roster feed, not Hot Sheets, and not the Templates tools
-  (Nikki: no). When the property later lists on an MLS its feed card
+  (Nikki said no in October; on 2026-12-21 she asked for pocket listings in
+  the templates: built and tested the same day, then HELD at her word ("I
+  need to think about it more"). It waits on branch `pocket-templates`
+  (commit 0fa03a8, taken back out of `main` so `main` matches the server;
+  to land it, revert that revert on `main`, then deploy its 23 files
+  together with her OK). When the property later lists on an MLS its feed card
   appears on its own; mark the pocket row Sold or Withdrawn by hand (no
   address auto-hide: the two can legitimately overlap for a day).
 
@@ -2235,9 +2245,15 @@ stale one.
 
 ## Layout / CSS
 
+**Headings (Nikki, 2026-12-21), portal and admin alike:** H1 is 28px serif
+(`.pt-h1`, `.mk-page-header h1`). H2 and card titles are sans, 18px, weight
+500, in the link slate (`.pt-h2`, `.sp-step-h`, `.pt-card-h`; admin `h2` and
+`.card-title` in mh-theme.css, and the box headings in the admin pages'
+own styles). A new heading takes these, not a serif size of its own.
+
 **Text on slate or any dark fill is white (Nikki, 2026-12-13: "I keep
 repeating myself").** A button, badge, pill, number or tab whose fill is
-slate or dark (`--gold`, `--gold-deep`, `--btn`, `--ink`, or any dark hex)
+slate or dark (`--slate`, `--slate-deep`, `--btn`, `--ink`, or any dark hex)
 takes `#fff` text, or `--ink-text` on the dark bar. Never `--ink`, `--text`,
 `--text-2`, `--muted` or another slate on it: `--ink` is a dark color here.
 The same rule is in the site's and MH Send's CLAUDE.md. Check every new
@@ -2832,6 +2848,53 @@ gets a feedback form on monthaus.com/feedback/{code} with its own QR code.
   may make forms for an agent on the admin page. `lfb_open()` is still the
   one gate: closing it again is that function only.
 
+## Listing Kit (live 2026-12-20, OPEN TO EVERY AGENT since 2026-12-21)
+
+One page per listing that gathers the tools for marketing it and, under each,
+what the person has already made for that listing (Nikki, 2026-12-20). **The
+tools are options, not required and not recommendations**: no ticks, no order,
+no "done". My Tools > Listing Kit (`portal/kit.php`), first in the menu and
+only for an account with a listing (`portal_kit_in_menu()`); admins from
+Digital + Print > Listing Kit (`template_kit.php`, the agent picker, every
+tool opening its ADMIN page). Both draw `inc/kit_body.php`; the work is
+`inc/listing_kit.php`.
+
+- **Who sees it: `kit_open()` in inc/portal.php**: every agent since
+  2026-12-21 (Nikki), in the menu only for an account with a listing. That
+  function is the one switch.
+- **Nothing new is stored for saved work.** The kit reads what the builders
+  already keep: a saved design's form `listing`, a saved video's
+  `fields.listing`, a feedback form's market + listing_key on the website.
+  A listing's id is the builders' own (`market|listing_key`); the Listing
+  Post and the video use the admin list's id, which can be the other board's
+  for a property on two boards, so a kit listing carries both (`ids`,
+  `plan_id`). A pocket listing (`p:{id}`) has the options that need no MLS
+  listing.
+- **Saved work is each person's own** (their designs and videos, and designs
+  an admin made for their account). A co-lister does not see the other's.
+- **Every builder opens on a listing with `?listing=`**: post.php (also
+  `set=1` for a carousel), video.php (`new=1&kind=listing`), flyer.php,
+  brochure.php, leave_behind.php, feedback.php (`m:{market}:{key}`), and
+  the admin pages the same. A new listing tool takes it too and gets a row
+  in kit_body.php.
+- **QR codes**: the account's codes with where each goes now. Most agents
+  keep one Yard Sign and one Open House code on their listings page (Nikki),
+  so "Point at this listing" asks first; it posts to portal/qr.php.
+- **Digital ad space**: a request to the marketing team naming Aspen Daily
+  News and / or Vail Daily (`KIT_AD_PAPERS`), saved in `marketing_requests`
+  (kind `ad_space`, found again by its title) and emailed like the QR code
+  request. Nothing is sent in a preview. Admins see the requests, not the form.
+- **Ads running for the listing** (`kit_ads()`): an ad is FOR a listing when
+  a link of the ad or its art opens the listing's page on monthaus.com (the
+  Target URL; never the ad's name). Active and about-to-start ads of the
+  account and its teams, as portal/advertising.php finds them.
+- **Market Report place** (`kit_market_place()`): the report place named
+  like the listing's town, else the board's first place.
+  `KIT_MARKET_TOWN` sends a town to another town's report: Mountain Village
+  always opens Telluride (Nikki, 2026-12-20).
+- Not built yet: the Open House and Broker sign-in sheets (stage 2; Sierrah
+  Smith's two PDFs are the model), going back to the kit after a save.
+
 ## Dynamic QR codes (qr.monthaus.com, 2026-09-28)
 
 Printed QR codes encode `https://qr.monthaus.com/<code>`; where each one opens
@@ -3184,8 +3247,16 @@ Plan and status: `docs/AGENT_PORTAL_PLAN.md`. Built so far: Phases 0, 1, 2
   admin preview; the checklist count, Profile meter and Subs marks left
   the list the same day (the agent page has them).
 - **Menu and My Profile (Nikki, 2026-10-12).** The nav is main tabs with
-  sub-menus (`portal_nav()` in inc/portal.php, one place): Home · My
-  Profile · My Marketing (Spend, Advertising, Collateral; Memberships only for a person who has one) · My Tools
+  sub-menus (`portal_nav()` in inc/portal.php, one place): Home ·
+  Profile · Marketing (Spend, Advertising, Collateral; Memberships only for a person who has one) · Listings · Tools
+  (no "My" on the menu since 2026-12-20, Nikki: "to save room", nor on the home page's headings since 2026-12-21; the Profile page's title keeps it; older notes here still say My Tools).
+  **Listings and Tools are two menus since 2026-12-21** (Nikki: the one list "is getting SO long").
+  Listings: My Listings (`portal/listings.php`, her name for it: the MLS listings, the pocket
+  listings and the form to add a pocket listing), Listing Kit (for everyone, with a listing or without, since 2026-12-21; with none `portal/kit.php` says what My Listings says and has its Add a Pocket Listing button), Listing
+  Feedback (not a team), Client Hot Sheets (super admin). Tools: Templates, Brand Tools, QR Codes,
+  Market Report, Elevation Planner. A new tool about a listing goes in Listings. `portal_context()`
+  counts the account's listings once (`listings_n` = [MLS, pocket]) for the home page; the menu
+  reads no database (My Profile closes it before the header).
   (Elevation Planner, Market Report since 2026-10-18, Social Templates = portal/social.php, QR Codes, Brand
   Tools). Desktop: dropdowns; phones (< 720px): a Menu button opens a
   stacked list with every group's pages under its name; a page in a group
@@ -3338,8 +3409,35 @@ a posted `mark=faint` falls back to the triangle.
   before; any failure sends the form the plain way.
 - The Home page's Templates card opens portal/templates.php (it pointed at
   the listing tool, which is how agents "skipped" the Templates page).
-- **The agents' Templates page is one chooser, not cards** (Nikki,
-  2026-12-03; portal/templates.php, `.tp-create` in social.css): Create a
+- **Templates is two doors, each with its own page and its own Saved
+  Designs** (Nikki, 2026-12-20): portal/templates.php is only the heading
+  and two cards. **Social Templates** (portal/templates_social.php) has the
+  chooser below and ONE Saved Designs list of the saved posts, stories AND
+  videos, newest first (a video: Open, Duplicate, Post version, Delete).
+  **The chooser's order since 2026-12-20 (hers): What is it about?
+  (Listing, Market Report, General / Other) > Video or Static (not asked
+  for the market report, which has no video) > Post or Story (not asked
+  for a video: a story and a reel are the same video, titled Listing Video
+  or General Video).** The older order described below is history;
+  portal/video.php with no video open redirects there, so there is no
+  Saved videos page on the agents' side. **Print Templates**
+  (portal/templates_print.php) has the five print cards and the saved
+  flyers, brochures and leave-behinds only. `DESIGN_PRINT_TOOLS`,
+  `design_list_for()` and `design_list_url()` (inc/designs.php) decide
+  which list a design is on, and portal/design_saved.php returns to it;
+  the list itself is inc/templates_saved.php. Builders link back to their
+  own page ("‹ Back to Social Templates" / "‹ Back to Print Templates").
+  A new print template joins `DESIGN_PRINT_TOOLS` and the print page's
+  cards, whose text is one short sentence each (hers: no photo counts, QR
+  code or "Download the PDF" on every card). **A saved PRINT design's card
+  is its own first page, small** (hers: "an actual scaled down image of
+  the item proportionally"): portal/design_page.php draws the saved form
+  with the builder's renderer and the card shows it in a frame scaled to
+  the card (`.tp-design-pic.page`, upright for a flyer, `wide` for the
+  brochure and leave-behind). Nothing is stored. A social design's card is
+  still its photo.
+- **The agents' social chooser is one set of choices, not cards** (Nikki,
+  2026-12-03; now on portal/templates_social.php, `.tp-create` in social.css): Create a
   New Social Post > Post, Story or Reel > (a story: Static or Video) >
   Listing, Market Report or General / Other. The `$tp_go` map there is the
   one list of where each pick goes, and each builder opens already set:
@@ -3352,9 +3450,8 @@ a posted `mark=faint` falls back to the triangle.
   listing or of the person's own photos or clip (General Reel since
   2026-12-03, her word). There is no market report video. The choices are
   pills the size of every builder's (`.tp-opt`; she, of the first, larger
-  ones: "None of the pill buttons should be this big"). Under
-  the chooser: Saved Designs, a Saved videos link and the two Print
-  Templates cards. The admin's Templates page is unchanged. While
+  ones: "None of the pill buttons should be this big"). The admin's
+  Templates page is unchanged. While
   `tpl_flow()` is false an agent gets the cards page and the old titles
   (General Social, Market Snapshot, Video).
 - **Every template saves** (Nikki, 2026-12-12: "make all templates
@@ -3936,6 +4033,14 @@ a feature of the Instagram template area "dressed up a little".
   `market_snapshot.php` for admins whose login has no linked account
   (Nikki). Both sides draw the same bodies (`inc/market_report_body.php`,
   `inc/market_post_body.php`). A home card and a Templates card link them.
+- **A place's full report (2026-12-20):** the market's "Report for" box
+  (and a row of either town table) opens one county or town's full report
+  in the page: what monthaus.com/market-reports/{month}/{place} shows,
+  from the same models (`market_page_boot()` in inc/market_page.php, put
+  in the page as `pages`; `drawPlace()` in market-report.js), with a link
+  to the public page. The same box chooses the place of the PDF flyer and
+  of the snapshot post. A change to a tile is made in inc/market_page.php.
+  Deployed 2026-12-20 (her OK), admin side and agent portal.
 - **The card's type since 2026-10-19 is Nikki's InDesign pass** (her
   market-snapshot-story.pdf, sizes read from the PDF): eyebrow 41, title
   105, month line 50 regular, median label 36, median 162, change 46 in
@@ -4200,7 +4305,8 @@ until someone writes the catchy name. Headline: "Featured Listing: <name>"
 for a sale, "Now Booking: <name>" for a rental. Tags: our agents on the
 listing through agent_mls_ids (a team id tags every member, never an outside
 co-list agent); no Instagram on the profile = the name; a Weber Boxer Group
-RENTAL tags Sara Perkowski alone (`CAPTION_TEAM_*`). Rentals show no rate.
+RENTAL tags Jonathan Boxer and not Scott (`CAPTION_TEAM_*`; Sara Perkowski
+until she left, 2026-12-20). An archived agent is never tagged. Rentals show no rate.
 **Five hashtags, by one rule (Nikki, 2026-11-12: Instagram now limits a
 caption to five):** `caption_tags()` makes them from the listing's facts
 (town, town + realestate or rental, coloradorealestate or vacationrental,
@@ -4230,7 +4336,7 @@ vertical scrolling right now. I want all three available for all templates."
 - Every chooser has those three tabs, in that order, with those names, and
   its photos scroll inside their own box. A new template's chooser gets them.
 - `assets/js/photo-tabs.js` (`MHPhotoTabs(box, {drop, listing, id, picked,
-  empty})`, styles `.pt-*` in social.css) sorts the tiles a builder already
+  empty, start})`, styles `.pt-*` in social.css) sorts the tiles a builder already
   draws into one box by their id (`upload:` own, `stock:` library, a URL =
   a listing's). Used by the post builder (inc/plan_body.php), Video and
   Digital Ads. The Listing Flyer, Multi-Page Brochure / Leave-Behind, Market
@@ -4248,6 +4354,19 @@ vertical scrolling right now. I want all three available for all templates."
   the same day: inc/flyer.php, inc/brochure.php.
 - Not done: the admin's older General Social (template_general.php,
   inc/social_body.php with `$sp_general`) has no Listing Photos tab.
+- **Which tab a chooser opens on (Nikki, 2026-12-21).** Social: a Listing
+  template on Listing Photos, General / Other on Upload Your Own, the Market
+  Report on Stock Library. **Print (flyer, Multi-Page Brochure,
+  Leave-Behind): always Upload Your Own**, whatever photos are on the page
+  (the brochure's chooser then opens on the tab the person last went to in
+  that visit: `pickTab`). After that the tab is the person's: it moves only
+  when they click one, add a photo (Upload Your Own) or choose another
+  listing or kind. A saved social design, and the admin's Broker, Location,
+  Branding and Digital Ads, open on the tab of the photo in use.
+  `MHPhotoTabs` takes it as `start` (a tab or a function; none = the photo
+  in use) and never moves because tiles arrived: a builder calls
+  `show('upload')` after an upload and `follow()` to go back to the start.
+  A new template says which tab it opens on.
 
 ### The stock library in a picker: by area, every area shut (2026-11-28)
 
@@ -5937,8 +6056,10 @@ notes on the agent's portal, and the answer emailed back.
   sent. The sender's "See their page" is the portal with `?preview=`, which
   shows the draft marked as one, with the buttons off; "See the email" and
   "Email me a test" show the email before it goes.
-- **Approvals is in the portal's My Marketing menu only for a person who has
-  been sent something**; Home leads with a row per item waiting for an answer.
+- **Approvals is in every agent's My Marketing menu**, sent anything or not
+  (Nikki, 2026-12-20: a spot to go and see if anything is waiting; the page
+  says so when nothing is); Home leads with a row per item waiting for an
+  answer.
 - **The item's name is a label, not a headline** (Nikki: "it doesn't need to
   be that huge title size"): `.pt-ap-title` on its page, small on the Home
   row and the list cards, 17px in both emails.
@@ -6276,12 +6397,12 @@ inc/roster_alerts.php), which were left for a separate pass. The tones:
   with #4A5160 lines, #3B414C rules, #C2C8D1 text and #AEBBCC for the
   accent on them (nav underline, hover); the template's dark ground is
   #1F242C and its accent on a photo #D6DEE8 (the scheme's hero-accent).
-- Tokens: portal.css `:root` (--ink is the dark bar, --gold the accent,
-  --gold-deep links, --btn / --btn-hover, --on-dark, --panel, --line-2,
-  --text-2; the old names stay so social.css, flyer.css, elevation.css and
-  market.css keep working), mh-theme.css `--mh-*` (--mh-gold is now the
-  button tone, --mh-gold-dk the link tone; names kept, every rule reads
-  them), inc/admin_tool_shell.php mirrors portal.css's tokens for the admin
+- Tokens: portal.css `:root` (--ink is the dark bar, --slate the accent,
+  --slate-deep links and small headings (named --gold and --gold-deep
+  until 2026-12-21; market.css `--mr-slate` likewise), --btn /
+  --btn-hover, --on-dark, --panel, --line-2, --text-2), mh-theme.css `--mh-*` (--mh-slate is the
+  button tone, --mh-slate-dk the link tone; --mh-gold and --mh-gold-dk
+  until 2026-12-21), inc/admin_tool_shell.php mirrors portal.css's tokens for the admin
   template pages. The admin pages' inline styles were recoloured by one
   map (warm hexes, gold, #0184BB/#01679A/#1A5276, the teal #75BDB6 and
   rgba(117,189,182) of the nav); status greens, reds and ambers were left.

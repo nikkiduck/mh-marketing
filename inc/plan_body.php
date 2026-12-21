@@ -128,7 +128,7 @@ if ($pk_portal) $default_badge = $default_layout === 'center' ? 'center' : 'bott
         <?php $pv = (string)($pk_preset['variant'] ?? 'featured'); /* the slot's content kind: it sets the badge the page opens with, nothing else */ ?>
         <input type="hidden" name="variant" value="<?= $e(isset(plan_property_variants()[$pv]) ? $pv : 'featured') ?>">
         <div class="sp-set">
-          <label class="sp-check"><input type="checkbox" name="set" value="1"<?= $default_size === 'story' ? ' checked' : '' ?>> Make a set (several photos as one story or carousel)</label>
+          <label class="sp-check"><input type="checkbox" name="set" value="1"<?= $default_size === 'story' || !empty($pk_preset['set']) ? ' checked' : '' /* a carousel asked for by the link (Listing Kit, 2026-12-20) */ ?>> Make a set (several photos as one story or carousel)</label>
           <?php if (!$pk_cards && !$pk_cards_admin): /* the Closing Card section below has it */ ?>
           <label class="sp-check sp-only-set"><input type="checkbox" name="endcard" value="1"> Add a closing card (the logo, the address, who listed it)</label>
           <?php endif; ?>
@@ -879,13 +879,15 @@ if ($pk_portal) $default_badge = $default_layout === 'center' ? 'center' : 'bott
     else framerSet(sel ? sel.large : '', sel ? sel.id : '');
     syncSet(); update();
   }
-  // The chooser's tabs (assets/js/photo-tabs.js): Listing Photos, Stock Library, Upload Your Own. In a set the photos in
-  // use are the frames; the tab follows the first of them.
+  // The chooser's tabs (assets/js/photo-tabs.js): Listing Photos, Stock Library, Upload Your Own. Where it opens (Nikki,
+  // 2026-12-21): a listing's post on Listing Photos, a General one on Upload Your Own; a saved piece, and the admin's
+  // other kinds, on the tab of the photo in use (in a set the photos in use are the frames: the first of them).
   const fromSel = document.getElementById('spFrom');
   const ptabs = window.MHPhotoTabs ? MHPhotoTabs(photos, {
     drop: drop, listing: document.getElementById('spFromWrap'),
     picked: () => (setOn() && frames.length) ? frames.slice() : [...form.querySelectorAll('input[name="photo"]:checked')].map(i => i.value),
     empty: { listing: fromSel ? 'Choose a listing to use its photos.' : 'This listing has no photos in the feed yet.', upload: '' },
+    start: () => (SAVED || KIND !== 'property') ? '' : (GENERAL ? 'upload' : 'listing'),
   }) : null;
   if (fromSel) fromSel.addEventListener('change', () => {
     const now = (form.querySelector('input[name="photo"]:checked') || {}).value;
@@ -925,6 +927,7 @@ if ($pk_portal) $default_badge = $default_layout === 'center' ? 'center' : 'bott
     if (j.error) { dropMsg.textContent = j.error; return; }
     dropMsg.innerHTML = 'Added. Drop another, or <label class="sp-link" for="spFile">choose one</label>.';
     if (setOn() && frames.length < MAX_FRAMES) frames.push(j.id);
+    if (ptabs) ptabs.show('upload');   // the photo just added is on show, whatever the set's first photo is
     loadPhotos(j.id);
   }
   fileIn.addEventListener('change', e => upload(e.target.files[0]));
@@ -1080,7 +1083,8 @@ if ($pk_portal) $default_badge = $default_layout === 'center' ? 'center' : 'bott
     if (n === 'listing' || n === 'agent' || n === 'loc') {
       if (n === 'agent') { const o = e.target.selectedOptions[0]; f('market').value = o ? o.dataset.market : ''; syncLayout(); }
       if (n === 'loc') fillTeam(true);
-      fill(); loadPhotos(); return;
+      fill(); loadPhotos(); if (n === 'listing' && ptabs) ptabs.follow();   // another listing: back to its photos
+      return;
     }
     if (n === 'season') { fillTaglines(); fill(); loadPhotos(); return; }
     if (n === 'hook' || n === 'market' || n === 'tagline') fill();

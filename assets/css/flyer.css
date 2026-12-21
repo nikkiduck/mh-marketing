@@ -9,15 +9,15 @@
 
 .fl-hint { color: var(--muted); font-size: 14px; margin: 0 0 12px; }
 /* The print note, above the Photos heading, and the two photo sources as tabs (Nikki, 2026-11-17). */
-.fl-tip { margin: 0 0 18px; padding: 14px 16px; border-radius: 10px; border-left: 4px solid var(--gold-deep); background: #eceff3; color: var(--text); font-size: 15px; line-height: 1.5; }
+.fl-tip { margin: 0 0 18px; padding: 14px 16px; border-radius: 10px; border-left: 4px solid var(--slate-deep); background: #eceff3; color: var(--text); font-size: 15px; line-height: 1.5; }
 .fl-tip strong { display: block; font-size: 17px; font-weight: 500; margin-bottom: 2px; }
-.fl-tip-go { display: inline; margin: 0; padding: 0; line-height: inherit; vertical-align: baseline; border: 0; background: none; font: inherit; font-weight: 500; color: var(--gold-deep); text-decoration: underline; cursor: pointer; }
+.fl-tip-go { display: inline; margin: 0; padding: 0; line-height: inherit; vertical-align: baseline; border: 0; background: none; font: inherit; font-weight: 500; color: var(--slate-deep); text-decoration: underline; cursor: pointer; }
 .fl-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 14px; }
 .fl-tab { padding: 13px 10px; border: 2px solid var(--line); border-radius: 10px; background: #fff; font: inherit; font-size: 17px; font-weight: 500; color: var(--text-2); cursor: pointer; transition: border-color .15s, background .15s, color .15s; }
-.fl-tab:hover { border-color: var(--gold-deep); }
-.fl-tab.on { border-color: var(--gold-deep); background: var(--gold-deep); color: #fff; }
+.fl-tab:hover { border-color: var(--slate-deep); }
+.fl-tab.on { border-color: var(--slate-deep); background: var(--slate-deep); color: #fff; }
 .fl-tab em { display: block; font-style: normal; font-size: 13px; font-weight: 400; opacity: .85; min-height: 1.2em; }
-.fl-tab:focus-visible { outline: 2px solid var(--gold-deep); outline-offset: 2px; }
+.fl-tab:focus-visible { outline: 2px solid var(--slate-deep); outline-offset: 2px; }
 .fl-layouts { margin-bottom: 0; grid-template-columns: 1fr; }
 @media (min-width: 700px) { .fl-layouts { grid-template-columns: repeat(3, 1fr); } }
 .fl-layouts .fl-tab { padding: 13px 8px; }
@@ -27,14 +27,14 @@
 .fl-photos { gap: 8px; }
 .fl-photo { position: relative; padding: 0; border: 0; background: none; cursor: pointer; font: inherit; }
 .fl-photo img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; border: 3px solid transparent; transition: border-color .15s; background: #dfe3e8; }
-.fl-photo.on img { border-color: var(--gold-deep); }
+.fl-photo.on img { border-color: var(--slate-deep); }
 .fl-photo i { position: absolute; right: 9px; top: 9px; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 12px; display: none;
-              align-items: center; justify-content: center; font: 500 13px/1 var(--sans); color: #fff; background: var(--gold); font-style: normal; }
+              align-items: center; justify-content: center; font: 500 13px/1 var(--sans); color: #fff; background: var(--slate); font-style: normal; }
 .fl-photo.on i { display: inline-flex; }
-.fl-photo:focus-visible img { outline: 2px solid var(--gold-deep); outline-offset: 2px; }
+.fl-photo:focus-visible img { outline: 2px solid var(--slate-deep); outline-offset: 2px; }
 
 .fl-four, .fl-three { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 @media (min-width: 560px) { .fl-four { grid-template-columns: 1.6fr 1fr 1fr 1fr; } .fl-three { grid-template-columns: 1fr 1fr 1.4fr; } }
 .sp-field textarea { display: block; width: 100%; margin-top: 4px; font: inherit; font-size: 17px; color: var(--text); padding: 10px 12px;
                      border: 1px solid var(--line); border-radius: 10px; background: #fff; resize: vertical; }
-.sp-field textarea:focus { outline: none; border-color: var(--gold-deep); box-shadow: 0 0 0 3px rgba(85,99,122,.15); }
+.sp-field textarea:focus { outline: none; border-color: var(--slate-deep); box-shadow: 0 0 0 3px rgba(85,99,122,.15); }

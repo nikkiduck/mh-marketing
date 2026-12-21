@@ -24,8 +24,8 @@
  * elsewhere). Nothing in it is trusted: a picture is still drawn from the
  * posted form by the builder's own renderer.
  *
- * portal/design_saved.php writes; the Templates page lists (Open, Duplicate,
- * Rename, Delete); a builder opened with ?open=<id> shows one. A duplicate is
+ * portal/design_saved.php writes; the Social Templates and Print Templates
+ * pages list (design_list_for(): Open, Duplicate, Rename, Delete); a builder opened with ?open=<id> shows one. A duplicate is
  * a second file with " copy" on the name.
  *
  * A design an ADMIN makes for an agent is the agent's too (Nikki, 2026-12-17:
@@ -48,6 +48,28 @@ function design_tools(): array {
             'flyer' => ['Listing Flyer', 'flyer.php'],   // its three templates (the saved form's `layout`), 2026-12-12
             'brochure' => ['Multi-Page Brochure', 'brochure.php'],   // the print brochure keeps its pages here too (inc/brochure.php, 2026-12-12)
             'leave' => ['Listing Leave-Behind', 'leave_behind.php']];   // the two-sided landscape sheet, the same form with two fixed pages (2026-12-14)
+}
+
+/** The print templates among design_tools(): their saved designs are listed on the Print Templates page, the others on Social Templates (Nikki, 2026-12-20). */
+const DESIGN_PRINT_TOOLS = ['flyer', 'brochure', 'leave'];
+function design_is_print(string $tool): bool { return in_array($tool, DESIGN_PRINT_TOOLS, true); }
+
+/** The page that lists a tool's saved designs, at the list: portal/templates_print.php or portal/templates_social.php. */
+function design_list_url(array $ctx, string $tool): string {
+    return portal_url($ctx, '/portal/' . (design_is_print($tool) ? 'templates_print.php' : 'templates_social.php')) . '#tpSaved';
+}
+
+/**
+ * The saved designs one of those two pages lists: the print ones or the
+ * social ones. An admin viewing as an agent sees their OWN saved designs
+ * (they are kept per person): the ones made for another agent are left out
+ * (Nikki, 2026-12-16). One with no agent recorded (saved before that day)
+ * still shows.
+ */
+function design_list_for(array $ctx, bool $print): array {
+    $out = array_filter(design_list($ctx), fn($d) => design_is_print($d['tool']) === $print);
+    if (!empty($ctx['preview'])) $out = array_filter($out, fn($d) => !$d['agent'] || $d['agent'] === (int)$ctx['acct']['id']);
+    return array_values($out);
 }
 
 function design_id_ok(string $id): bool { return (bool)preg_match('/^[a-f0-9]{12}$/', $id); }
@@ -279,7 +301,7 @@ function design_button(): string {
 
 /** Where the button's answer shows ("Saved."), once in a builder. */
 function design_note(array $ctx): string {
-    return '<p class="sp-help ds-msg" id="dsMsg" data-list="' . ph($GLOBALS['DESIGN_LIST_URL'] ?? portal_url($ctx, '/portal/templates.php') . '#tpSaved') . '" hidden></p>';
+    return '<p class="sp-help ds-msg" id="dsMsg" data-list="' . ph($GLOBALS['DESIGN_LIST_URL'] ?? portal_url($ctx, '/portal/templates.php')) . '" hidden></p>';
 }
 
 /**
@@ -291,7 +313,8 @@ function design_note(array $ctx): string {
  */
 function design_script(array $ctx, string $tool, string $form_id, ?array $open, array $name_from, string $thumb_from): string {
     $cfg = ['url' => portal_url($ctx, '/portal/design_saved.php'), 'tool' => $tool, 'form' => $form_id, 'id' => $open['id'] ?? '', 'name' => $open['name'] ?? '',
-            'nameFrom' => $name_from, 'thumbFrom' => $thumb_from, 'fallback' => design_tools()[$tool][0]];
+            'nameFrom' => $name_from, 'thumbFrom' => $thumb_from, 'fallback' => design_tools()[$tool][0],
+            'list' => $GLOBALS['DESIGN_LIST_URL'] ?? design_list_url($ctx, $tool)];   // where "Saved designs" in the note goes: the tool's own page
     $json = json_encode($cfg, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS);
     return <<<JS
 <script>
@@ -328,7 +351,7 @@ window.mhDesignApply = function (form, saved, skip) {
     if (msg) { msg.hidden = false; msg.classList.toggle('err', !!j.error); }
     if (j.error) { if (msg) msg.textContent = j.error; else alert(j.error); return; }
     D.id = j.id; D.name = j.name;
-    if (msg) { msg.textContent = 'Saved as "' + j.name + '". '; const a = document.createElement('a'); a.className = 'sp-link'; a.href = msg.dataset.list; a.textContent = 'Saved designs'; msg.append(a); }
+    if (msg) { msg.textContent = 'Saved as "' + j.name + '". '; const a = document.createElement('a'); a.className = 'sp-link'; a.href = D.list || msg.dataset.list; a.textContent = 'Saved designs'; msg.append(a); }
     try { const u = new URL(location.href); u.searchParams.set('open', j.id); history.replaceState(null, '', u); } catch (e) {}
   }
   document.querySelectorAll('.ds-save').forEach(b => b.addEventListener('click', () => save(b)));

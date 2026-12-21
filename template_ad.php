@@ -77,7 +77,7 @@ admin_tool_header([
     .ad-info { width:min(720px, calc(100vw - 32px)); max-height:calc(100vh - 64px); padding:0; border:0; border-radius:14px; box-shadow:0 24px 60px rgba(20,24,30,.35); color:#1f242c; }
     .ad-info::backdrop { background:rgba(20,24,30,.55); }
     .ad-info-h { display:flex; align-items:center; justify-content:space-between; padding:18px 22px 12px; border-bottom:1px solid #dfe3e8; position:sticky; top:0; background:#fff; }
-    .ad-info-h h2 { margin:0; font-family:var(--serif); font-size:26px; font-weight:500; }
+    .ad-info-h h2 { margin:0; font-family:var(--sans); font-size:18px; font-weight:500; color:var(--slate-deep); }
     .ad-info-x { background:none; border:0; font-size:28px; line-height:1; color:#4a5569; cursor:pointer; padding:0 4px; }
     .ad-info-b { padding:6px 22px 22px; }
     .ad-info-b section { padding:14px 0; border-bottom:1px solid #eef0f3; }

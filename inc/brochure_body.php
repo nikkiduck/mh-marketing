@@ -57,7 +57,7 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
             foreach ($groups as $gname => $group): if (!$group) continue; ?>
             <optgroup label="<?= ph($gname) ?>">
               <?php foreach ($group as $l): ?>
-              <option value="<?= ph($l['id']) ?>"><?= ph(implode('  ·  ', array_filter([$l['address'] . ', ' . $l['city'], $l['price_text'], flyer_status_words((string)$l['status'])]))) ?></option>
+              <option value="<?= ph($l['id']) ?>"<?= (string)$l['id'] === (string)($_GET['listing'] ?? '') ? ' selected' : '' /* opened for this listing (Listing Kit, 2026-12-20) */ ?>><?= ph(implode('  ·  ', array_filter([$l['address'] . ', ' . $l['city'], $l['price_text'], flyer_status_words((string)$l['status'])]))) ?></option>
               <?php endforeach; ?>
             </optgroup>
             <?php endforeach; ?>
@@ -154,16 +154,17 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
         <h2 id="brPickH">Choose a photo</h2>
         <button type="button" class="br-pick-x" data-close aria-label="Close">×</button>
       </div>
-      <?php // Three tabs, as every template's chooser has since 2026-12-16 (Nikki): Listing Photos, Stock Library, Upload Your Own. ?>
+      <?php // Three tabs, as every template's chooser has since 2026-12-16 (Nikki): Listing Photos, Stock Library, Upload Your Own.
+            // A print template opens on Upload Your Own (Nikki, 2026-12-21: "always"), then on the tab the person last went to. ?>
       <div class="fl-tabs fl-tabs-3" role="tablist">
-        <button type="button" class="fl-tab on" role="tab" data-tab="mls">Listing Photos</button>
+        <button type="button" class="fl-tab" role="tab" data-tab="mls">Listing Photos</button>
         <button type="button" class="fl-tab" role="tab" data-tab="stock">Stock Library</button>
-        <button type="button" class="fl-tab" role="tab" data-tab="own">Upload Your Own</button>
+        <button type="button" class="fl-tab on" role="tab" data-tab="own">Upload Your Own</button>
       </div>
       <div class="br-pick-body">
-        <div id="brPaneMls"><div class="sp-photos fl-photos" id="brMls"><div class="sp-wait">Loading photos…</div></div></div>
+        <div id="brPaneMls" hidden><div class="sp-photos fl-photos" id="brMls"><div class="sp-wait">Loading photos…</div></div></div>
         <div id="brPaneStock" hidden><div class="sp-photos fl-photos" id="brStock"></div></div>
-        <div id="brPaneOwn" hidden>
+        <div id="brPaneOwn">
           <div class="sp-drop fl-drop" id="brDrop">
             <span id="brDropMsg">Drop a photo here, or <label class="sp-link" for="brFile">choose one</label>.</span>
             <small>JPG, PNG or WEBP, up to <?= SOCIAL_UPLOAD_MAX_MB ?> MB. Original, full-size files print best.</small>
@@ -454,6 +455,7 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
     document.getElementById('brPaneStock').hidden = name !== 'stock';
     document.getElementById('brPaneOwn').hidden = name !== 'own';
   }
+  let pickTab = 'own';   // where the chooser opens: Upload Your Own, until the person goes to another tab
   const stockBox = document.getElementById('brStock'), PICKED = () => slot ? [pages[slot[0]].photos[slot[1]]] : [];
   // The Stock Library tab (2026-12-16): the library by area, each area shut until opened, as in every other chooser.
   function stockHtml(list) {
@@ -482,7 +484,7 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
     const cur = pages[n].photos[i];
     document.getElementById('brPickH').textContent = LEAVE ? 'Photo for the ' + SIDES[n].toLowerCase() : 'Photo for page ' + (n + 1) + ', ' + DESIGNS[pages[n].type].name;
     pick.querySelectorAll('.fl-photo').forEach(el => el.classList.toggle('on', el.dataset.id === cur));
-    showTab(cur && cur.indexOf('stock:') === 0 ? 'stock' : (cur && cur.indexOf('upload:') === 0 || !mlsBox.querySelector('.fl-photo') ? 'own' : 'mls'));
+    showTab(pickTab);
     if (cur && cur.indexOf('stock:') === 0) { const t = [...stockBox.querySelectorAll('.fl-photo')].find(el => el.dataset.id === cur); const h = t && stockBox.querySelector('.sp-grp[data-grp="' + t.dataset.grp + '"]'); if (h && h.getAttribute('aria-expanded') !== 'true') h.click(); }   // its area open
     pick.hidden = false; document.body.classList.add('br-lock');
   }
@@ -496,7 +498,7 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
   pick.addEventListener('click', e => {
     if (e.target === pick || e.target.closest('[data-close]')) return closePick();
     if (e.target.closest('[data-clear]')) return setPhoto('');
-    const t = e.target.closest('[data-tab]'); if (t) return showTab(t.dataset.tab);
+    const t = e.target.closest('[data-tab]'); if (t) { pickTab = t.dataset.tab; return showTab(pickTab); }
     const p = e.target.closest('.fl-photo'); if (p) setPhoto(p.dataset.id);
   });
   document.addEventListener('keydown', e => {

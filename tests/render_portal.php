@@ -543,13 +543,13 @@ ok('plain words for a profile destination', has($b, 'Your profile page on montha
 
 [$c, , $b] = req('jackson', '/portal/');
 ok('Jackson home renders and counts his codes and the one shared with him', $c === 200 && no_fatal($b) && has($b, 'You have 3 QR codes'), $b);
-ok('home (2026-10-12): My Profile card with the Hot Sheet line, My Marketing and My Tools sections', has($b, 'My Profile') && has($b, 'See and update')
-   && has($b, 'Your public-facing info, Hot Sheet subscriptions, service areas and MLS boards.') && has($b, '>My Marketing<') && has($b, '>My Tools<') && has($b, 'Elevation Planner') && has($b, '>Templates<') && has($b, 'More coming soon') && has($b, 'Brand Tools')
+ok('home (2026-10-12): Profile card with the Hot Sheet line, Marketing, Listings and Tools sections', has($b, '>Profile<') && has($b, 'See and update')
+   && has($b, 'Your public-facing info, Hot Sheet subscriptions, service areas and MLS boards.') && has($b, '>Marketing<') && has($b, '>Listings<') && has($b, '>Tools<') && has($b, 'Elevation Planner') && has($b, '>Templates<') && has($b, 'More coming soon') && has($b, 'Brand Tools')
    && has($b, 'href="mailto:jackson.horn@monthaus.com">jackson.horn@monthaus.com<') && has($b, 'href="tel:9705550100">970.555.0100<') && !has($b, 'Your marketing at Mont Haus') && !has($b, 'See the creative'), $b);
 ok('every page ends with the Contact marketing form, posting back to the page it is on', has($b, 'action="/portal/contact.php"') && has($b, 'name="subject"') && has($b, 'name="back" value="/portal/"'), $b);
-ok('the menu: Home, My Profile, My Marketing (Spend, Advertising, Collateral), My Tools (Elevation Planner, Social Templates, QR Codes, Brand Tools)',
-   has($b, 'class="pt-group ') && substr_count($b, 'class="pt-nav-a pt-group-btn"') === 2 && has($b, '>Spend<') && has($b, '>Advertising<') && has($b, '>Collateral<')
-   && has($b, '>Elevation Planner<') && has($b, '>Templates<') && has($b, '>QR Codes<') && has($b, '>Brand Tools<') && has($b, 'pt-menu-btn') && !has($b, 'Internal Hot Sheets</a>') && !has($b, 'Social Templates'), $b);
+ok('the menu: Home, Profile, Marketing (Spend, Advertising, Collateral), Listings (My Listings), Tools (Templates, Brand Tools, QR Codes, Market Report, Elevation Planner)',
+   has($b, 'class="pt-group ') && substr_count($b, 'class="pt-nav-a pt-group-btn"') === 3 && has($b, '>My Listings</a>') && has($b, '>Spend<') && has($b, '>Advertising<') && has($b, '>Collateral<')
+   && has($b, '>Elevation Planner<') && has($b, '>Templates<') && has($b, '>QR Codes<') && has($b, '>Brand Tools<') && has($b, 'pt-menu-btn') && !has($b, 'Internal Hot Sheets</a>') && !has($b, 'Social Templates') && has($b, '>Profile</a>') && !has($b, '>My Profile</a>') && !has($b, 'My Marketing <i') && !has($b, 'My Tools <i'), $b);
 [$c, , $b] = req('jackson', '/portal/advertising.php');
 ok('a page in a group shows the group\'s sub-tabs with its own tab on', has($b, 'pt-subnav') && preg_match('#<a href="/portal/advertising.php" class="on">Advertising</a>#', $b) && has($b, '/portal/orders.php" class="">Collateral'), $b);
 // Elevation Planner (2026-10-17): the page embeds the person's working plan and their saved plans, never anyone else's;
@@ -690,7 +690,7 @@ ok('Jonathan sees NOTHING of Jackson\'s or Kim\'s', !has($b, 'jhorn') && !has($b
 [, , $b] = req('jon', '/portal/');
 ok('Jonathan\'s home greets HIM and counts both codes', has($b, 'Hello, Jonathan') && !has($b, 'Hello, Weber') && has($b, 'You have 2 QR codes'), $b);
 ok('…with the team\'s cards under My Marketing, prefixed with its initials (2026-10-14)', has($b, '>WB Advertising<') && has($b, '>WB Collateral<') && has($b, '>WB Marketing Spend<')
-   && strpos($b, '>WB Advertising<') > strpos($b, '>My Marketing<') && strpos($b, '>WB Advertising<') < strpos($b, '>My Tools<') && !has($b, 'pt-team'), $b);
+   && strpos($b, '>WB Advertising<') > strpos($b, '>Marketing<') && strpos($b, '>WB Advertising<') < strpos($b, '>Tools<') && !has($b, 'pt-team'), $b);
 [$c, , $b] = req('teamlink', '/portal/');
 ok('a login pointed at the team row is refused with the reason', $c === 403 && has($b, 'linked to the team account') && has($b, 'Weber Boxer Group'), "{$c} {$b}");
 [, , $b] = req('nikki', '/portal/?preview=8');
@@ -1004,7 +1004,7 @@ $apclear = function () use ($SB) { foreach (glob($SB . '/apmail/*') ?: [] as $f)
 ok('home leads with what is waiting for his approval, and the menu has Approvals', $c === 200 && no_fatal($b) && has($b, 'Waiting for your approval') && has($b, 'Vail Daily Half Page')
    && has($b, '/portal/approvals.php?id=91') && has($b, '>Approvals<') && !has($b, 'JH DRAFT POSTCARD') && !has($b, 'KC SECRET') && !has($b, 'WB Summer'), $b);
 [$c, , $b] = req('sierrah', '/portal/');
-ok('someone who has been sent nothing: no banner and no Approvals in the menu', $c === 200 && no_fatal($b) && !has($b, 'Waiting for your approval') && !has($b, '>Approvals<'), $b);
+ok('someone who has been sent nothing: no banner, and Approvals is in the menu all the same', $c === 200 && no_fatal($b) && !has($b, 'Waiting for your approval') && has($b, '>Approvals<'), $b);
 [$c, , $b] = req('sierrah', '/portal/approvals.php');
 ok('…and the page itself says nothing is waiting', $c === 200 && no_fatal($b) && has($b, 'Nothing is waiting for you') && !has($b, 'Vail Daily') && !has($b, 'KC SECRET'), $b);
 [$c, , $b] = req('jackson', '/portal/approvals.php');

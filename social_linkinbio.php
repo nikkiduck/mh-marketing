@@ -246,7 +246,7 @@ admin_tool_header([
     .lb-flash.warn { background:#fbf1dc; border-color:#ecd9a8; color:#7a5a1f; }
     .lb-box { background:#fff; border:1px solid #dfe3e8; border-radius:14px; padding:18px 20px; margin:0 0 20px; }
     .lb-box.offer { border-color:#4a5566; box-shadow:0 0 0 2px rgba(74,85,102,.14); }
-    .lb-box h2 { font-family:"Cormorant Garamond",Georgia,serif; font-weight:500; font-size:24px; margin:0 0 4px; color:#1f242c; }
+    .lb-box h2 { font-family:"Public Sans","Helvetica Neue",Helvetica,Arial,sans-serif; font-weight:500; font-size:18px; margin:0 0 4px; color:#4a5569; }
     .lb-box p.sub { font-size:13.5px; color:#6b7a8f; margin:0 0 14px; line-height:1.5; }
     .lb-fields { display:grid; grid-template-columns:1fr; gap:12px; }
     @media (min-width:760px) { .lb-fields.two { grid-template-columns:1fr 1fr; } }

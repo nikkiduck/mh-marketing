@@ -20,7 +20,7 @@ $ctx = plan_gate($conn);
 
 $pk = 'property';
 $pk_listings = plan_listings($conn);
-$pk_preset = ['listing' => (string)($_GET['listing'] ?? ''), 'variant' => (string)($_GET['variant'] ?? 'featured'), 'size' => (string)($_GET['size'] ?? 'post')];
+$pk_preset = ['listing' => (string)($_GET['listing'] ?? ''), 'variant' => (string)($_GET['variant'] ?? 'featured'), 'size' => (string)($_GET['size'] ?? 'post'), 'set' => !empty($_GET['set'])];
 // Opened for a week's slot (Weekly Plans, 2026-11-03): the saved piece's form presets the controls and loads into the script.
 $pk_plan = plan_item_context($_GET, $pk);
 $pk_saved = $pk_plan && $pk_plan['item'] ? $pk_plan['item'] : null;

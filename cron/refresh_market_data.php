@@ -422,7 +422,7 @@ function send_report(string $subject, array $lines, array $notes = []): void {
         $html .= '</ul>';
     }
     $html .= '<p style="margin:16px 0 0;color:#6b7280;font-size:12px">Market Report: <a href="' . (defined('SITE_URL') ? rtrim(SITE_URL, '/') : 'https://marketing.monthaus.com') . '/market_report.php">admin</a> · '
-           . '<a href="' . (defined('SITE_URL') ? rtrim(SITE_URL, '/') : 'https://marketing.monthaus.com') . '/portal/market.php">My Tools</a>. '
+           . '<a href="' . (defined('SITE_URL') ? rtrim(SITE_URL, '/') : 'https://marketing.monthaus.com') . '/portal/market.php">agent portal</a>. '
            . 'Sent by cron/refresh_market_data.php on the marketing server; log /var/log/mh-marketing/market_refresh.log.</p></div>';
     foreach ($recipients as $to) {
         if ($noMail) { out("  (email not sent: $to · $subject)"); continue; }

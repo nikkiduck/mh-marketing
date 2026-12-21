@@ -55,13 +55,13 @@
 .lfb-new { max-width: 620px; }
 .lfb-new select, .lfb-new input[type=date], .lfb-new input[type=time] { display: block; width: 100%; min-width: 0; margin-top: 6px; font: 16px var(--sans);
   padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--text); }
-.lfb-new select:focus, .lfb-new input:focus { outline: 2px solid var(--gold); border-color: var(--gold); }
+.lfb-new select:focus, .lfb-new input:focus { outline: 2px solid var(--slate); border-color: var(--slate); }
 .lfb-pills { display: flex; flex-wrap: wrap; gap: 10px; margin: 4px 0 20px; }
 .lfb-pills label { margin: 0; cursor: pointer; position: relative; }
 .lfb-pills input { position: absolute; opacity: 0; }
 .lfb-pills span { display: block; padding: 10px 20px; border: 2px solid var(--line); border-radius: 999px; background: var(--card); font-weight: 500; }
 .lfb-pills input:checked + span { border-color: var(--ink); background: var(--ink); color: #fff; }   /* dark fill, white text */
-.lfb-pills input:focus-visible + span { outline: 2px solid var(--gold); }
+.lfb-pills input:focus-visible + span { outline: 2px solid var(--slate); }
 .lfb-when { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 14px; }
 @media (max-width: 520px) { .lfb-when { grid-template-columns: 1fr 1fr; } .lfb-when label:first-child { grid-column: 1 / -1; } .lfb-top { flex-wrap: wrap; } }
 
@@ -91,7 +91,7 @@
 /* The admin frame (template_feedback.php) has no portal.css: the portal pieces this page uses, as they look there */
 .lfb-admin { --btn: #4a5566; --btn-hover: #353e4b; --ok: #2f6b45; --warn: #8a5a12; --panel: #eceff3; font-family: var(--sans); font-size: 16px; color: var(--text); }
 .lfb-admin .pt-card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; }
-.lfb-admin .pt-card-h { font-family: var(--serif); font-size: 26px; font-weight: 500; }
+.lfb-admin .pt-card-h { font-family: var(--sans); font-size: 18px; font-weight: 500; color: var(--slate-deep); }
 .lfb-admin .pt-h2 { font-family: var(--serif); font-weight: 500; font-size: 28px; margin: 0 0 12px; color: var(--text); }
 .lfb-admin .pt-section { margin-bottom: 28px; scroll-margin-top: 90px; }
 .lfb-admin .pt-none { color: var(--muted); font-size: 16px; margin: 0 0 16px; }
@@ -124,7 +124,6 @@
 .lfb .lfb-pick { width: auto; min-width: min(100%, 320px); max-width: 100%; font-size: 14px; padding: 8px 36px 8px 10px; border-radius: 8px; margin-bottom: 16px; }
 .lfb .pt-h2 { font-size: 24px; margin-bottom: 10px; }
 .lfb .lfb-form { padding: 20px; }
-.lfb .lfb-form .pt-card-h { font-size: 22px; }
 .lfb .lfb-sub { font-size: 14px; margin-top: 4px; }
 .lfb .lfb-nums { margin: 14px 0; padding: 12px 0; gap: 10px 30px; }
 .lfb .lfb-nums dt { font-size: 12px; }
@@ -137,7 +136,6 @@
 .lfb .lfb-acts { margin-top: 14px; }
 .lfb .pt-status { font-size: 11px; padding: 2px 10px; }
 .lfb-admin .lfb-row { padding: 14px 18px; margin-bottom: 10px; }
-.lfb-admin .lfb-row .pt-card-h { font-size: 20px; }
 .lfb-admin .lfb-row-n { font-size: 16px; }
 .lfb-admin .lfb-row-n small { font-size: 13px; }
 .lfb-admin .lfb-row-r .pt-btn { padding: 7px 14px; font-size: 14px; border-radius: 8px; }

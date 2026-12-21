@@ -62,14 +62,20 @@
     const a = areas.find((x) => x.home.indexOf(want) >= 0);
     return a ? a.key : '';
   };
-  const state = { market: 'overview', ptype: 'Single family' };
+  const state = { market: 'overview', ptype: 'Single family', place: '' };   // place: the card key of the town or county whose full report is open
+  const P = (B.pages && B.pages.places) || {};   // the public pages' models, by card key (inc/market_page.php market_page_boot())
   try { const want = tabFor(location.hash.slice(1)); if (want) state.market = want; } catch (e) {}
 
-  const setMarket = (m) => { state.market = m; try { history.replaceState(null, '', '#' + m); } catch (e) { location.hash = m; } draw(); window.scrollTo({ top: Math.max(0, $('#mr').getBoundingClientRect().top + window.scrollY - 16), behavior: 'smooth' }); };
+  const toTop = () => window.scrollTo({ top: Math.max(0, $('#mr').getBoundingClientRect().top + window.scrollY - 16), behavior: 'smooth' });
+  const setMarket = (m) => { state.market = m; state.place = ''; try { history.replaceState(null, '', '#' + m); } catch (e) { location.hash = m; } draw(); window.scrollTo({ top: Math.max(0, $('#mr').getBoundingClientRect().top + window.scrollY - 16), behavior: 'smooth' }); };
   const setPtype = (p) => { state.ptype = p; draw(); };
   $('#mr-ptype').addEventListener('click', (ev) => { const b = ev.target.closest('button[data-p]'); if (b) setPtype(b.dataset.p); });
   $('#mr-tabs').addEventListener('click', (ev) => { const b = ev.target.closest('button[data-m]'); if (b) setMarket(b.dataset.m); });
   $('#mr-ov-table').addEventListener('click', (ev) => { const tr = ev.target.closest('tr[data-m]'); if (tr) setMarket(tr.dataset.m); });
+  // A town's row opens its full report.
+  const openPlace = (ev) => { const tr = ev.target.closest('tr[data-place]'); if (!tr) return; state.place = tr.dataset.place; const sel = $('#mr-mk-place'); if (sel) sel.value = state.place; drawMarket(); toTop(); };
+  $('#mr-mk-towns').addEventListener('click', openPlace);
+  $('#mr-mk-feed').addEventListener('click', openPlace);
   const monthSel = $('#mr-month');
   if (monthSel) monthSel.addEventListener('change', () => { const u = new URL(location.href); u.searchParams.set('m', monthSel.value); location.href = u.pathname + u.search + location.hash; });
 
@@ -221,20 +227,21 @@
     $('#mr-mk-mls').textContent = srcs.map((x) => x.mls).filter((v, i, l) => l.indexOf(v) === i).join(' · ');
     $('#mr-mk-name').textContent = b.name;
     $('#mr-mk-areas').textContent = home.map((x) => x.areas).filter(Boolean).join(' · ');
-    const post = $('#mr-mk-post');
-    if (post && b.places.length) { const u = new URL(B.urls.post, location.origin); u.searchParams.set('market', b.places[0].key); u.searchParams.set('month', B.month); post.href = u.pathname + u.search; }
-    // The PDF flyer for a client (2026-11-08): a whole market of this area or one place in it, this property type,
-    // this month. Each choice carries the board its flyer is made from.
+    // One chooser (2026-12-20): the place whose full report is shown below, and the place the PDF flyer and the
+    // snapshot post are made for. Each choice carries the board its flyer is made from.
     const fly = $('#mr-mk-flyer'), placeSel = $('#mr-mk-place'), logoBox = $('#mr-mk-logo');
+    if (placeSel && placeSel.dataset.area !== b.key) {
+      placeSel.dataset.area = b.key;
+      placeSel.replaceChildren();
+      home.forEach((x) => { const o = h('option', null, home.length > 1 ? x.name + ', whole market' : 'Whole market'); o.value = ''; o.dataset.market = x.market; placeSel.appendChild(o); });   // no value = the option's text would be sent as the place
+      b.places.forEach((p) => { const o = h('option', null, p.title); o.value = p.key; o.dataset.market = p.market; placeSel.appendChild(o); });
+      if (state.place) placeSel.value = state.place;
+    }
+    if (placeSel) placeSel.onchange = () => { state.place = placeSel.value; drawMarket(); };
+    const post = $('#mr-mk-post');
+    if (post && b.places.length) { const u = new URL(B.urls.post, location.origin); u.searchParams.set('market', state.place || b.places[0].key); u.searchParams.set('month', B.month); post.href = u.pathname + u.search; }
     if (fly && B.urls.flyer) {
-      if (placeSel && placeSel.dataset.area !== b.key) {
-        placeSel.dataset.area = b.key;
-        placeSel.replaceChildren();
-        home.forEach((x) => { const o = h('option', null, home.length > 1 ? x.name + ', whole market' : 'Whole market'); o.value = ''; o.dataset.market = x.market; placeSel.appendChild(o); });   // no value = the option's text would be sent as the place
-        b.places.forEach((p) => { const o = h('option', null, p.title); o.value = p.key; o.dataset.market = p.market; placeSel.appendChild(o); });
-      }
-      var setFlyerHref = () => { const u = new URL(B.urls.flyer, location.origin); const po = placeSel && placeSel.selectedOptions[0]; u.searchParams.set('market', (po && po.dataset.market) || (home[0] && home[0].market) || ''); u.searchParams.set('m', B.month); u.searchParams.set('pt', state.ptype === 'Single family' ? 'SF' : 'TC'); if (placeSel && placeSel.value) u.searchParams.set('place', placeSel.value); if (logoBox && logoBox.checked) u.searchParams.set('logo', '1'); fly.href = u.pathname + u.search; };
-      if (placeSel) placeSel.onchange = setFlyerHref;
+      const setFlyerHref = () => { const u = new URL(B.urls.flyer, location.origin); const po = placeSel && placeSel.selectedOptions[0]; u.searchParams.set('market', (po && po.dataset.market) || (home[0] && home[0].market) || ''); u.searchParams.set('m', B.month); u.searchParams.set('pt', state.ptype === 'Single family' ? 'SF' : 'TC'); if (placeSel && placeSel.value) u.searchParams.set('place', placeSel.value); if (logoBox && logoBox.checked) u.searchParams.set('logo', '1'); fly.href = u.pathname + u.search; };
       if (logoBox) logoBox.onchange = setFlyerHref;   // Add my logo: the person's own logo in the flyer's footer
       setFlyerHref();
     }
@@ -253,9 +260,14 @@
     } else take.textContent = '';
 
     const ex = $('#mr-mk-extra'); ex.replaceChildren();
+    const host = $('#mr-mk-counties'); host.replaceChildren();
+    // A place is chosen: its full report takes the place of the market's cards and tables.
+    const page = state.place ? P[state.place] : null, rep = $('#mr-mk-placerep');
+    rep.hidden = !page; ex.hidden = host.hidden = !!page;
+    if (page) { $('#mr-mk-towns-card').hidden = true; $('#mr-mk-feed-card').hidden = true; drawPlace(page, placeSel); return; }
+    const placeKey = (title) => { const p = b.places.find((x) => x.title === title); return p && P[p.key] ? p.key : ''; };
     B.front.filter((f) => b.home.indexOf(f.market) >= 0).forEach((f) => ex.appendChild(metroCard(f)));
 
-    const host = $('#mr-mk-counties'); host.replaceChildren();
     for (const r of counties) {
       const c = C[r.key] || {};
       const card = h('div', 'mr-card'); card.id = 'mr-county-' + r.county.toLowerCase().replace(/[^a-z]+/g, '-');
@@ -300,20 +312,79 @@
       const order = ['Aspen', 'Snowmass Village', 'Woody Creek', 'Old Snowmass', 'Basalt', 'Missouri Heights', 'Carbondale', 'Glenwood Springs'];
       towns.sort((a, z) => order.indexOf(a.town) - order.indexOf(z.town)).forEach((t) => {
         const c = T[t.key] || {};
-        const trr = h('tr'); trr.dataset.key = t.key;
+        const trr = h('tr'); trr.dataset.key = t.key; if (placeKey(t.town)) trr.dataset.place = placeKey(t.town);
         [[t.town, 'l'], [num(t.sold)], [arrow(c.sold_chg) + signed(c.sold_chg), dirCls(c.sold_chg)], [t.sold ? money(t.median) : '–'], [arrow(c.median_chg) + signed(c.median_chg), dirCls(c.median_chg)],
          [num(t.ytd_sold)], [money(t.ytd_median)], [arrow(c.ytd_median_chg) + signed(c.ytd_median_chg), dirCls(c.ytd_median_chg)], [t.sold ? num(t.days_on_market) : '–'], [dec1(t.months_supply)], [num(t.inventory)]]
           .forEach(([s, cls]) => trr.appendChild(h('td', cls || null, s)));
         tb.appendChild(trr);
       });
     }
-    drawFeedTowns(b);
+    drawFeedTowns(b, placeKey);
     const mc = $('#mr-mk-credit'); mc.replaceChildren(); srcs.filter((x, i, l) => l.findIndex((y) => y.mls_full === x.mls_full) === i).forEach((x) => credit(x, mc, !counties.length));
+  }
+
+  // One place's full report (2026-12-20): what monthaus.com/market-reports/{month}/{place} shows, from the same
+  // models: per property type its tiles, its source and its months (charts from six months, a table before that).
+  function drawPlace(pl, placeSel) {
+    const rep = $('#mr-mk-placerep'); rep.replaceChildren();
+    const cls = state.ptype === 'Single family' ? 'SF' : 'TC';
+    const links = h('div', 'mr-pllinks');
+    const back = h('button', null, '‹ Whole market'); back.type = 'button';
+    back.onclick = () => { state.place = ''; if (placeSel) placeSel.selectedIndex = 0; drawMarket(); };
+    const site = h('a', null, 'View on monthaus.com'); site.href = B.pages.site + '/' + pl.slug; site.target = '_blank'; site.rel = 'noopener';
+    links.appendChild(back); links.appendChild(site); rep.appendChild(links);
+    const secs = pl.sections.filter((s) => s.pt === cls || s.pt === 'ALL');
+    if (!secs.length) { const c = h('div', 'mr-card'); c.appendChild(h('h3', 'mr-h3', pl.title + ' · ' + ptypeWords())); c.appendChild(h('p', 'mr-note', 'No figures for ' + pl.title + ' in ' + B.label + '.')); rep.appendChild(c); }
+    for (const sec of secs) {
+      const card = h('div', 'mr-card');
+      const head = h('div');
+      head.appendChild(h('h3', 'mr-h3', pl.title + ' · ' + sec.heading + ', ' + B.label));
+      if (sec.thin) head.appendChild(h('p', 'mr-flag', 'Fewer than ' + (B.pages.thin === 5 ? 'five' : B.pages.thin) + ' sales closed in ' + B.pages.month_name + ', so the sales figures lead with the year to date.'));
+      card.appendChild(head);
+      const tiles = h('div', 'mr-tiles');
+      for (const t of sec.tiles) {
+        const el = h('div', 'mr-tile');
+        const lab = h('div', 'lab', t.label); if (t.tag) { lab.appendChild(document.createTextNode(' ')); lab.appendChild(h('i', null, t.tag)); }
+        el.appendChild(lab); el.appendChild(h('div', 'v', t.value));
+        if (t.vs) el.appendChild(h('div', 'chg', t.vs));
+        if (t.small) el.appendChild(h('div', 'ytd', t.small));
+        tiles.appendChild(el);
+      }
+      card.appendChild(tiles);
+      card.appendChild(h('p', 'mr-note', 'Source: ' + sec.source_label));
+      const ser = (pl.series[sec.pt] || []).map((r) => ({ month: r.m, sold: r.sold, median: r.median, inventory: r.inventory }));
+      if (ser.length >= 6) {
+        const grid = h('div', 'mr-grid2');
+        for (const kind of ['sold', 'median']) {
+          const box = h('div', 'mr-chartbox');
+          box.appendChild(h('div', 'lab mr-note', (kind === 'sold' ? 'Closed sales per month, ' : 'Median price per month, ') + monthLab(parseM(ser[0].month)) + ' to ' + monthLab(parseM(ser[ser.length - 1].month))));
+          const chEl = h('div', 'mr-chart'); box.appendChild(chEl);
+          const tip = h('div', 'mr-tip'); tip.hidden = true; box.appendChild(tip);
+          grid.appendChild(box);
+          requestAnimationFrame(() => chart(chEl, ser, kind, tip));
+        }
+        card.appendChild(grid);
+      } else if (ser.length >= 2) {
+        const wrap = h('div', 'mr-tablewrap'), tbl = h('table', 'mr-table'), th = h('tr'), tb = h('tbody');
+        th.appendChild(h('th', 'l', 'Month by month')); ser.forEach((r) => th.appendChild(h('th', null, monthLab(parseM(r.month)))));
+        const row = (name, f) => { const tr = h('tr'); tr.appendChild(h('td', 'l', name)); ser.forEach((r) => tr.appendChild(h('td', null, f(r)))); tb.appendChild(tr); };
+        row('Closed sales', (r) => num(r.sold));
+        row('Median price', (r) => money(r.median));
+        if (ser.some((r) => r.inventory != null)) row('Homes for sale', (r) => num(r.inventory));
+        const thead = h('thead'); thead.appendChild(th); tbl.appendChild(thead); tbl.appendChild(tb); wrap.appendChild(tbl); card.appendChild(wrap);
+      }
+      rep.appendChild(card);
+    }
+    const mc = $('#mr-mk-credit'); mc.replaceChildren();
+    const box = h('div', 'mr-credit');
+    (pl.credits || []).forEach((c) => box.appendChild(h('p', null, c)));
+    box.appendChild(h('p', null, 'Monthly figures in small markets swing on a handful of sales; year-to-date figures are steadier. Information is deemed reliable but is not guaranteed.'));
+    mc.appendChild(box);
   }
 
   // Town by town from our own feed (inc/market_feed.php): the Communities towns of this area,
   // for the chosen class; no minimum (Nikki, 2026-10-18). Inventory shows once the site has a snapshot.
-  function drawFeedTowns(b) {
+  function drawFeedTowns(b, placeKey) {
     const card = $('#mr-mk-feed-card');
     const cls = state.ptype === 'Single family' ? 'SF' : 'TC';
     const towns = (B.feed_towns || []).filter((t) => t.area === b.name && t[cls] && ((t[cls].month && t[cls].month.sold) || (t[cls].ytd && t[cls].ytd.sold)));
@@ -325,7 +396,7 @@
       const p = t[cls], m = p.month || {}, ly = p.ly || {}, ytd = p.ytd || {}, yl = p.ytd_ly || {}, inv = p.inventory;
       const mc = ch(m.median, ly.median), sc = ch(m.sold, ly.sold), yc = ch(ytd.median, yl.median);
       if (m.dom_basis) bases[m.dom_basis] = true; else if (ytd.dom_basis) bases[ytd.dom_basis] = true;
-      const tr = h('tr'); tr.dataset.key = t.key;
+      const tr = h('tr'); tr.dataset.key = t.key; if (placeKey(t.label)) tr.dataset.place = placeKey(t.label);
       [[t.label, 'l'], [num(m.sold)], [arrow(sc) + signed(sc), dirCls(sc)], [m.sold ? money(m.median) : '–'], [arrow(mc) + signed(mc), dirCls(mc)],
        [m.price_per_sqft != null ? '$' + num(m.price_per_sqft) : '–'], [m.sold ? num(m.avg_dom) : '–'],
        [num(ytd.sold)], [money(ytd.median)], [arrow(yc) + signed(yc), dirCls(yc)], [inv && inv.active != null ? num(inv.active) : '–']]
@@ -350,6 +421,6 @@
 
   let w = window.innerWidth;
   window.addEventListener('resize', () => { if (window.innerWidth !== w) { w = window.innerWidth; if (state.market !== 'overview') drawMarket(); } });
-  window.addEventListener('hashchange', () => { const want = tabFor(location.hash.slice(1)); if (want && want !== state.market) { state.market = want; draw(); } });
+  window.addEventListener('hashchange', () => { const want = tabFor(location.hash.slice(1)); if (want && want !== state.market) { state.market = want; state.place = ''; draw(); } });
   draw();
 })();

@@ -149,16 +149,16 @@ portal_header($ctx, 'Home', 'home');
   </a>
   <?php endforeach; ?>
 
-  <?php // Home mirrors the menu (Nikki, 2026-10-12): My Profile, My Marketing, My Tools. ?>
+  <?php // Home mirrors the menu (Nikki, 2026-10-12): Profile, Marketing, Listings, Tools; no "My" since 2026-12-21, as on the menu. ?>
   <div class="pt-cards">
     <a class="pt-card" href="<?= ph(portal_url($ctx, '/portal/profile.php')) ?>">
-      <h2 class="pt-card-h">My Profile</h2>
+      <h2 class="pt-card-h">Profile</h2>
       <p class="pt-card-sub">Your public-facing info, Hot Sheet subscriptions, service areas and MLS boards.</p>
       <span class="pt-card-go">See and update ›</span>
     </a>
   </div>
 
-  <h2 class="pt-h2 pt-home-h">My Marketing</h2>
+  <h2 class="pt-h2 pt-home-h">Marketing</h2>
   <div class="pt-cards">
     <?php portal_home_cards($ctx, $ctx['scopes'][0], $own); ?>
   </div>
@@ -170,22 +170,44 @@ portal_header($ctx, 'Home', 'home');
   </div>
   <?php endforeach; ?>
 
-  <h2 class="pt-h2 pt-home-h">My Tools</h2>
+  <?php // Listings (2026-12-21): the Listings menu as cards. Listing Kit only with a listing, Listing Feedback not for a team, as on the menu.
+        [$ml_n, $pl_n] = $ctx['listings_n'] ?? [0, 0];
+        $ml_say = fn(int $n, string $what) => $n . ' ' . $what . ($n === 1 ? '' : 's'); ?>
+  <h2 class="pt-h2 pt-home-h">Listings</h2>
   <div class="pt-cards">
-    <a class="pt-card" href="<?= ph(portal_url($ctx, '/portal/elevation.php')) ?>">
-      <h2 class="pt-card-h">Elevation Planner</h2>
-      <p class="pt-card-sub">Your business plan for the year, and how the year is tracking against it.</p>
-      <span class="pt-card-go">Open the planner ›</span>
+    <a class="pt-card" href="<?= ph(portal_url($ctx, '/portal/listings.php')) ?>">
+      <h2 class="pt-card-h">My Listings</h2>
+      <p class="pt-card-sub"><?= $ml_n + $pl_n === 0 ? 'Your MLS listings and your pocket listings. You can add a pocket listing here.'
+          : 'You have ' . ph($ml_say($ml_n, 'MLS listing')) . ' and ' . ph($ml_say($pl_n, 'pocket listing')) . '. You can add a pocket listing here.' ?></p>
+      <span class="pt-card-go">See your listings ›</span>
     </a>
-    <a class="pt-card" href="<?= ph(portal_url($ctx, '/portal/market.php')) ?>">
-      <h2 class="pt-card-h">Market Report</h2>
-      <p class="pt-card-sub">The month in every market Mont Haus serves: medians, sales, days on market and supply by county, with two years of trend.</p>
-      <span class="pt-card-go">Read the report ›</span>
+    <?php if (portal_kit_in_menu($ctx)): ?>
+    <a class="pt-card" href="<?= ph(portal_url($ctx, '/portal/kit.php')) ?>">
+      <h2 class="pt-card-h">Listing Kit</h2>
+      <p class="pt-card-sub">One page for each of your listings, with every tool for marketing it and what you have already made.</p>
+      <span class="pt-card-go">Open a kit ›</span>
     </a>
+    <?php endif; ?>
+    <?php if (!$is_team): ?>
+    <a class="pt-card" href="<?= ph(portal_url($ctx, '/portal/feedback.php')) ?>">
+      <h2 class="pt-card-h">Listing Feedback</h2>
+      <p class="pt-card-sub">A feedback form for a broker open, an open house or a showing, opened by a QR code at the property.</p>
+      <span class="pt-card-go">See your forms ›</span>
+    </a>
+    <?php endif; ?>
+  </div>
+
+  <h2 class="pt-h2 pt-home-h">Tools</h2>
+  <div class="pt-cards">
     <a class="pt-card" href="<?= ph(portal_url($ctx, '/portal/templates.php')) ?>">
       <h2 class="pt-card-h">Templates</h2>
-      <p class="pt-card-sub">Social templates: Instagram posts and stories for your listings, and a market snapshot card. Print templates: a listing flyer.</p>
+      <p class="pt-card-sub">Social templates: posts, stories and reels. Print templates: flyers and brochures.</p>
       <span class="pt-card-go">See the templates ›</span>
+    </a>
+    <a class="pt-card" href="<?= ph(portal_url($ctx, '/portal/brand.php')) ?>">
+      <h2 class="pt-card-h">Brand Tools</h2>
+      <p class="pt-card-sub">MH brand guidelines, with logo files you can download, plus business card and yard sign designs.</p>
+      <span class="pt-card-go">See the brand ›</span>
     </a>
     <a class="pt-card" href="<?= ph(portal_url($ctx, '/portal/qr.php', $qr_n === 0 ? ['request' => 1] : [])) ?>">
       <h2 class="pt-card-h">QR Codes</h2>
@@ -194,10 +216,15 @@ portal_header($ctx, 'Home', 'home');
                          : "You have {$qr_n} QR codes. See where each one points, or change it.") ?></p>
       <span class="pt-card-go"><?= $qr_n === 0 ? 'Request ›' : 'Review + Edit ›' ?></span>
     </a>
-    <a class="pt-card" href="<?= ph(portal_url($ctx, '/portal/brand.php')) ?>">
-      <h2 class="pt-card-h">Brand Tools</h2>
-      <p class="pt-card-sub">MH brand guidelines, with logo files you can download, plus business card and yard sign designs.</p>
-      <span class="pt-card-go">See the brand ›</span>
+    <a class="pt-card" href="<?= ph(portal_url($ctx, '/portal/market.php')) ?>">
+      <h2 class="pt-card-h">Market Report</h2>
+      <p class="pt-card-sub">The month in every market Mont Haus serves: medians, sales, days on market and supply by county, with two years of trend.</p>
+      <span class="pt-card-go">Read the report ›</span>
+    </a>
+    <a class="pt-card" href="<?= ph(portal_url($ctx, '/portal/elevation.php')) ?>">
+      <h2 class="pt-card-h">Elevation Planner</h2>
+      <p class="pt-card-sub">Your business plan for the year, and how the year is tracking against it.</p>
+      <span class="pt-card-go">Open the planner ›</span>
     </a>
   </div>
 
