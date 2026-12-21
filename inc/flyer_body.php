@@ -181,9 +181,9 @@ $fl_gone = $fl_form && !in_array((string)($fl_form['listing'] ?? ''), array_colu
     document.getElementById('flNotesWrap').hidden = b;
     document.getElementById('flDescWrap').hidden = !b;
     document.getElementById('flOrderHint').textContent = {
-      display:  'Tap photos in the order you want them: the first is the big one, then two across, then three. Up to six, from either tab. Tap again to take one out.',
-      brochure: 'Tap photos in the order you want them: the first is the big one, the next two sit beside it. Up to three, from either tab. Tap again to take one out.',
-      twopage:  'Tap photos in the order you want them: the first is the big one on the front with the next two under it, and up to four more go on the back. Up to seven, from either tab. Tap again to take one out.',
+      display:  'Tap photos in the order you want them: the first is the big one, then two across, then three. Up to six, from any tab. Tap again to take one out.',
+      brochure: 'Tap photos in the order you want them: the first is the big one, the next two sit beside it. Up to three, from any tab. Tap again to take one out.',
+      twopage:  'Tap photos in the order you want them: the first is the big one on the front with the next two under it, and up to four more go on the back. Up to seven, from any tab. Tap again to take one out.',
     }[f('layout').value];
     if (picked.length > maxPhotos()) picked = picked.slice(0, maxPhotos());
     // A template with more room takes the next MLS photos, in their order, to fill it.
