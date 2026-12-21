@@ -91,7 +91,7 @@
 /* The admin frame (template_feedback.php) has no portal.css: the portal pieces this page uses, as they look there */
 .lfb-admin { --btn: #4a5566; --btn-hover: #353e4b; --ok: #2f6b45; --warn: #8a5a12; --panel: #eceff3; font-family: var(--sans); font-size: 16px; color: var(--text); }
 .lfb-admin .pt-card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; }
-.lfb-admin .pt-card-h { font-family: var(--serif); font-size: 26px; font-weight: 500; }
+.lfb-admin .pt-card-h { font-family: var(--sans); font-size: 18px; font-weight: 500; color: var(--slate-deep); }
 .lfb-admin .pt-h2 { font-family: var(--serif); font-weight: 500; font-size: 28px; margin: 0 0 12px; color: var(--text); }
 .lfb-admin .pt-section { margin-bottom: 28px; scroll-margin-top: 90px; }
 .lfb-admin .pt-none { color: var(--muted); font-size: 16px; margin: 0 0 16px; }
@@ -124,7 +124,6 @@
 .lfb .lfb-pick { width: auto; min-width: min(100%, 320px); max-width: 100%; font-size: 14px; padding: 8px 36px 8px 10px; border-radius: 8px; margin-bottom: 16px; }
 .lfb .pt-h2 { font-size: 24px; margin-bottom: 10px; }
 .lfb .lfb-form { padding: 20px; }
-.lfb .lfb-form .pt-card-h { font-size: 22px; }
 .lfb .lfb-sub { font-size: 14px; margin-top: 4px; }
 .lfb .lfb-nums { margin: 14px 0; padding: 12px 0; gap: 10px 30px; }
 .lfb .lfb-nums dt { font-size: 12px; }
@@ -137,7 +136,6 @@
 .lfb .lfb-acts { margin-top: 14px; }
 .lfb .pt-status { font-size: 11px; padding: 2px 10px; }
 .lfb-admin .lfb-row { padding: 14px 18px; margin-bottom: 10px; }
-.lfb-admin .lfb-row .pt-card-h { font-size: 20px; }
 .lfb-admin .lfb-row-n { font-size: 16px; }
 .lfb-admin .lfb-row-n small { font-size: 13px; }
 .lfb-admin .lfb-row-r .pt-btn { padding: 7px 14px; font-size: 14px; border-radius: 8px; }

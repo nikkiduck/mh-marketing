@@ -64,7 +64,7 @@ function admin_tool_header(array $o): void {
     @media (min-width:640px) { .tl-cards { grid-template-columns:1fr 1fr; } }
     .tl-card { display:block; background:#fff; border:1px solid #dfe3e8; border-radius:14px; padding:20px; color:inherit; text-decoration:none; transition:border-color .15s, box-shadow .15s; }
     .tl-card:hover { border-color:#4a5566; box-shadow:0 4px 18px rgba(0,0,0,.06); text-decoration:none; color:inherit; }
-    .tl-card h3 { font-family:'Cormorant Garamond', Georgia, serif; font-weight:500; font-size:24px; margin:0 0 6px; color:#1f242c; }
+    .tl-card h3 { font-family:'Public Sans', 'Helvetica Neue', Helvetica, Arial, sans-serif; font-weight:500; font-size:18px; margin:0 0 6px; color:#4a5569; }
     .tl-card p { font-size:14px; color:#6b7a8f; margin:0 0 10px; line-height:1.5; }
     .tl-card span { font-size:13px; font-weight:600; color:#4a5569; }
     .tl-card.off { opacity:.55; pointer-events:none; }

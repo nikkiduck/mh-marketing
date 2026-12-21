@@ -98,7 +98,7 @@ admin_tool_header([
     .wn-flash { border-radius:10px; padding:10px 14px; font-size:14px; margin:0 0 16px; background:#e9f3ec; border:1px solid #bfe0c9; color:#1f5a35; }
     .wn-flash.err { background:#fbeaea; border-color:#f0c9c9; color:#8f2424; }
     .wn-box { background:#fff; border:1px solid #dfe3e8; border-radius:14px; padding:18px 20px; margin:0 0 20px; }
-    .wn-box h2 { font-family:"Cormorant Garamond",Georgia,serif; font-weight:500; font-size:24px; margin:0 0 4px; color:#1f242c; }
+    .wn-box h2 { font-family:"Public Sans","Helvetica Neue",Helvetica,Arial,sans-serif; font-weight:500; font-size:18px; margin:0 0 4px; color:#4a5569; }
     .wn-box p.sub { font-size:13.5px; color:#6b7a8f; margin:0 0 14px; line-height:1.5; }
     .wn-where { display:grid; grid-template-columns:1fr; gap:10px; margin:0 0 14px; }
     @media (min-width:760px) { .wn-where { grid-template-columns:1fr 1fr 1fr; } }

@@ -2216,6 +2216,12 @@ stale one.
 
 ## Layout / CSS
 
+**Headings (Nikki, 2026-12-21), portal and admin alike:** H1 is 28px serif
+(`.pt-h1`, `.mk-page-header h1`). H2 and card titles are sans, 18px, weight
+500, in the link slate (`.pt-h2`, `.sp-step-h`, `.pt-card-h`; admin `h2` and
+`.card-title` in mh-theme.css, and the box headings in the admin pages'
+own styles). A new heading takes these, not a serif size of its own.
+
 **Text on slate or any dark fill is white (Nikki, 2026-12-13: "I keep
 repeating myself").** A button, badge, pill, number or tab whose fill is
 slate or dark (`--slate`, `--slate-deep`, `--btn`, `--ink`, or any dark hex)
@@ -6364,9 +6370,9 @@ inc/roster_alerts.php), which were left for a separate pass. The tones:
 - Tokens: portal.css `:root` (--ink is the dark bar, --slate the accent,
   --slate-deep links and small headings (named --gold and --gold-deep
   until 2026-12-21; market.css `--mr-slate` likewise), --btn /
-  --btn-hover, --on-dark, --panel, --line-2, --text-2), mh-theme.css `--mh-*` (--mh-gold is now the
-  button tone, --mh-gold-dk the link tone; names kept, every rule reads
-  them), inc/admin_tool_shell.php mirrors portal.css's tokens for the admin
+  --btn-hover, --on-dark, --panel, --line-2, --text-2), mh-theme.css `--mh-*` (--mh-slate is the
+  button tone, --mh-slate-dk the link tone; --mh-gold and --mh-gold-dk
+  until 2026-12-21), inc/admin_tool_shell.php mirrors portal.css's tokens for the admin
   template pages. The admin pages' inline styles were recoloured by one
   map (warm hexes, gold, #0184BB/#01679A/#1A5276, the teal #75BDB6 and
   rgba(117,189,182) of the nav); status greens, reds and ambers were left.
