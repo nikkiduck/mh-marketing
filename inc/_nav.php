@@ -62,7 +62,7 @@ $mh_bp = 825 + ($mh_super ? 35 + 112 : 0) + ($mh_portal ? 115 : 0) + (!empty($na
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500&family=Public+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/css/mh-theme.css?v=20261129">
+<link rel="stylesheet" href="/assets/css/mh-theme.css?v=20261221">
 
 <style>
   /* ── The gap under the header ──────────────────────────────────────────────
