@@ -70,7 +70,21 @@ portal_header($ctx, 'Listing Kit', 'kit');
 ?>
 <link rel="stylesheet" href="/assets/css/kit.css?v=<?= (int)@filemtime(__DIR__ . '/../assets/css/kit.css') ?>">
   <h1 class="pt-h1">Listing Kit</h1>
-  <p class="pt-lead"><?= $kit ? 'Everything for marketing this listing, in one spot.' : 'Choose a listing.' ?></p>
+  <p class="pt-lead"><?= $kit ? 'Everything for marketing this listing, in one spot.' : ($kit_all ? 'Choose a listing.' : 'A kit opens for each of your listings.') ?></p>
+<?php if (!$kit_all): /* No listing at all (the kit is in the menu for everyone since 2026-12-21): what My Listings says, and the way to add a pocket listing. */ ?>
+  <section class="pt-section pl-section">
+    <h2 class="pt-h2">MLS Listings</h2>
+    <div class="pt-card"><p class="pt-card-sub">We do not see any live listings under your name in the MLS right now. If that is wrong, email <a href="mailto:<?= PORTAL_MARKETING_EMAIL ?>"><?= PORTAL_MARKETING_EMAIL ?></a>.</p></div>
+  </section>
+  <section class="pt-section pl-section">
+    <div class="pl-head">
+      <h2 class="pt-h2">Pocket Listings</h2>
+      <a class="pt-btn main pl-btn" href="<?= ph($u('listings.php', ['add' => 1])) ?>#form">Add a Pocket Listing</a>
+    </div>
+    <p class="pt-card-sub">Your listings that are not on the MLS. They are never shown on the website.</p>
+    <div class="pt-card"><p class="pt-card-sub">You have no pocket listings.</p></div>
+  </section>
 <?php
-include __DIR__ . '/../inc/kit_body.php';
+else: include __DIR__ . '/../inc/kit_body.php';
+endif;
 portal_footer();
