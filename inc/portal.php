@@ -244,9 +244,28 @@ function portal_context(mysqli $conn): array {
         portal_stop('No access', 'This account is not active. Please email ' . PORTAL_MARKETING_EMAIL . '.');
     }
 
+    // A Social Media Coordinator (inc/auth.php): the role as the database has it NOW, so a login that was made a
+    // coordinator after it signed in is held to the coordinator's pages at once, not at its next sign-in.
+    $coord = ($user['role'] ?? '') === 'coordinator';
+    if ($coord) coordinator_gate(true);
+
     $preview = false;
     $iid = (int)($user['intake_id'] ?? 0);
-    if (is_elevated_admin() && isset($_GET['preview'])) {
+    // A coordinator may work for several accounts (2026-12-21), one at a time: the one picked in the bar at the top,
+    // kept in the session; the Portal account on Portal Users until they pick, and again if the pick is taken away.
+    $coord_accts = [];
+    if ($coord) {
+        $coord_accts = coordinator_accounts($conn, (int)$user['id'], $iid);
+        if (isset($_GET['work_for']) && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
+            if (isset($coord_accts[(int)$_GET['work_for']])) $_SESSION['coord_account'] = (int)$_GET['work_for'];
+            header('Location: /portal/templates.php', true, 302);
+            exit();
+        }
+        $pick = (int)($_SESSION['coord_account'] ?? 0);
+        if (isset($coord_accts[$pick])) $iid = $pick;
+        elseif ($coord_accts && !isset($coord_accts[$iid])) $iid = (int)array_key_first($coord_accts);
+    }
+    if (!$coord && is_elevated_admin() && isset($_GET['preview'])) {
         $iid = (int)$_GET['preview'];
         $preview = true;
     }
@@ -277,7 +296,9 @@ function portal_context(mysqli $conn): array {
     // on each member's own portal, so a login pointed at a team row is a setup
     // mistake, not a way in. An admin may still preview a team row (the roster's
     // eye icon), which shows the team's own section alone.
-    if (($acct['entity_type'] ?? 'agent') === 'team' && !$preview) {
+    // A coordinator is the exception: they work FOR an account, and a team's is the usual one. Their portal is
+    // then the team's own (its listings are every member's), without the team's spend or advertising pages.
+    if (($acct['entity_type'] ?? 'agent') === 'team' && !$preview && !$coord) {
         portal_stop('Almost there', 'Your sign-in is linked to the team account <strong>' . ph($acct['agent_name'])
             . '</strong> rather than to you. The marketing team will point it at your own account; the team\'s '
             . 'marketing then appears on your portal as its own section. Nothing you need to do.');
@@ -324,7 +345,7 @@ function portal_context(mysqli $conn): array {
     $r  = $conn->query("SELECT DISTINCT market FROM agent_mls_ids WHERE intake_id IN ({$in}) AND mls_agent_id <> ''");
     while ($r && ($m = $r->fetch_row())) $markets[] = (string)$m[0];
     $ctx = ['user' => $user, 'acct' => $acct, 'ids' => array_values(array_unique($ids)), 'preview' => $preview,
-            'teams' => $teams, 'scopes' => $scopes, 'markets' => $markets];
+            'teams' => $teams, 'scopes' => $scopes, 'markets' => $markets, 'coordinator' => $coord, 'coord_accounts' => $coord_accts];
     // What's New (2026-11-14): worked out here, while the connection is open; portal_header() only draws it.
     try { $ctx['whats_new'] = wn_portal_state($conn, $ctx); }
     catch (Throwable $e) { error_log('whats_new: ' . $e->getMessage()); $ctx['whats_new'] = ['items' => [], 'new' => [], 'new_more' => 0, 'latest' => 0, 'can_mark' => false]; }
@@ -344,6 +365,38 @@ function portal_context(mysqli $conn): array {
     try { $ctx['listings_n'] = [count(portal_listings($conn, $ctx)), count(portal_pocket_listings($conn, $ctx))]; }
     catch (Throwable $e) { error_log('listings_n: ' . $e->getMessage()); }
     return $ctx;
+}
+
+/**
+ * The accounts a Social Media Coordinator works for, [id => name]: the Portal account of their login (users.intake_id)
+ * first, then the ones ticked for them on Portal Users (coordinator_accounts, sql/users_role_coordinator.sql), by name.
+ * Only accounts that are active and an agent's or a team's. Without the table, the Portal account alone.
+ */
+function coordinator_accounts(mysqli $conn, int $user_id, int $main): array {
+    $ids = [$main];
+    try {
+        if (mk_table_exists($conn, 'coordinator_accounts') && ($r = $conn->query('SELECT intake_id FROM coordinator_accounts WHERE user_id = ' . $user_id))) {
+            foreach ($r->fetch_all(MYSQLI_ASSOC) as $row) $ids[] = (int)$row['intake_id'];
+        }
+    } catch (Throwable $e) { error_log('coordinator_accounts: ' . $e->getMessage()); }
+    $ids = array_values(array_unique(array_filter($ids, fn($i) => $i > 0)));
+    if (!$ids) return [];
+    $out = [];
+    $et = mk_column_exists($conn, 'marketing_intakes', 'entity_type');
+    $r = $conn->query('SELECT id, agent_name FROM marketing_intakes WHERE id IN (' . implode(',', $ids) . ") AND is_active = 1 AND status <> 'archived'"
+                    . ($et ? " AND entity_type NOT IN ('staff', 'corporate')" : '') . ' ORDER BY (id = ' . $main . ') DESC, agent_name, id');
+    while ($r && ($row = $r->fetch_assoc())) $out[(int)$row['id']] = (string)$row['agent_name'];
+    return $out;
+}
+
+/**
+ * The names, lower case, of the teams this portal works for: the person's teams, and the account itself when it is a
+ * team's (an admin's preview of a team, a coordinator's portal). What the Presented by lists match a team by.
+ */
+function portal_team_names(array $ctx): array {
+    $out = array_map(fn($t) => strtolower(trim((string)$t['name'])), (array)($ctx['teams'] ?? []));
+    if (($ctx['acct']['entity_type'] ?? 'agent') === 'team') $out[] = strtolower(trim((string)$ctx['acct']['agent_name']));
+    return array_values(array_unique(array_filter($out, 'strlen')));
 }
 
 /** The account ids whose items this portal may show (the person and their teams), as a SQL IN list. Ints from the context only. */
@@ -765,9 +818,10 @@ function portal_send_item(array $ctx): array {
 
 function portal_header(array $ctx, string $title, string $active, array $jump = []): void {
     $nav   = portal_nav();
+    $coord = !empty($ctx['coordinator']);
     if (($ctx['approvals'] ?? null) === null && $active !== 'approvals') unset($nav['marketing'][2]['approvals']);   // Approvals: in everyone's menu (Nikki, 2026-12-20: a spot to go and see if anything is waiting); left out only while the tables are missing
     if (empty($ctx['memberships']) && $active !== 'memberships') unset($nav['marketing'][2]['memberships']);   // Memberships: in the menu only for someone who has one (Nikki, 2026-12-19: it confused everyone else)
-    if ($send = portal_send_item($ctx)) {
+    if (!$coord && ($send = portal_send_item($ctx))) {
         if (empty($send['send'][2])) $nav['tools'][2] = $send + $nav['tools'][2];   // the single B2B Portal link: in Tools too
         $nav += $send;                                                              // and after My Tools: that link, or the MH Send menu
     }
@@ -778,7 +832,9 @@ function portal_header(array $ctx, string $title, string $active, array $jump = 
     if (($ctx['acct']['entity_type'] ?? 'agent') !== 'team') $nav['listings'][2]['feedback'] = ['Listing Feedback', '/portal/feedback.php'];
     // Client Hot Sheets (2026-12-10): being built, in the menu for a super admin only (Nikki). The page has the same test (chs_open(), inc/client_hotsheets.php).
     if (is_super_admin()) $nav['listings'][2]['clienths'] = ['Client Hot Sheets', '/portal/client_hotsheets.php'];
-    $group = portal_nav_group($active);
+    // A Social Media Coordinator's whole menu (2026-12-20): the three places COORDINATOR_PAGES (inc/auth.php) opens.
+    if ($coord) $nav = ['social' => ['Templates', '/portal/templates.php'], 'market' => ['Market Report', '/portal/market.php'], 'brand' => ['Brand Tools', '/portal/brand.php']];
+    $group = $coord ? $active : portal_nav_group($active);
     // What's New (2026-11-14): the bell is in the bar on every page; every notice the person has not seen is also in
     // a banner at the top of the page (several at once, one close for all), on the first page they open only: shown once, closed or not (2026-11-29). Worked out by portal_context() (wn_portal_state()).
     $wn = $ctx['whats_new'] ?? ['items' => [], 'new' => [], 'new_more' => 0, 'latest' => 0, 'can_mark' => false];
@@ -800,7 +856,18 @@ function portal_header(array $ctx, string $title, string $active, array $jump = 
 <link rel="stylesheet" href="/assets/css/portal.css?v=<?= (int)@filemtime(__DIR__ . '/../assets/css/portal.css') ?>">
 </head>
 <body>
-<?php if ($ctx['preview']): ?>
+<?php if ($coord): ?>
+  <?php if (count($ctx['coord_accounts'] ?? []) > 1): // several accounts (2026-12-21): the one they work for now, changed here ?>
+  <div class="pt-preview"><label for="pt-work-for">You are working for</label>
+    <select id="pt-work-for" class="pt-work-for" onchange="location.href='/portal/templates.php?work_for='+encodeURIComponent(this.value)">
+      <?php foreach ($ctx['coord_accounts'] as $ca_id => $ca_name): ?>
+      <option value="<?= (int)$ca_id ?>"<?= (int)$ca_id === (int)$ctx['acct']['id'] ? ' selected' : '' ?>><?= ph($ca_name) ?></option>
+      <?php endforeach; ?>
+    </select></div>
+  <?php else: ?>
+  <div class="pt-preview">You are working for <strong><?= ph($ctx['acct']['agent_name']) ?></strong>.</div>
+  <?php endif; ?>
+<?php elseif ($ctx['preview']): ?>
   <div class="pt-preview">Preview: you are seeing <strong><?= ph($ctx['acct']['agent_name']) ?></strong>'s portal as they see it.
     <a href="/agent.php?id=<?= (int)$ctx['acct']['id'] ?>">Back to their page</a></div>
 <?php elseif (is_elevated_admin()): // an admin on their OWN portal (Nikki, 2026-10-08: admins have both) ?>
