@@ -428,3 +428,29 @@ a.pt-ap-wait { display: flex; align-items: center; justify-content: space-betwee
 .pt-logos-pic.dark a { background: var(--ink); border-color: var(--ink); }
 .pt-logos-pic a:hover { border-color: var(--gold); }
 .pt-logos-pic img { max-width: 100%; max-height: 100%; display: block; }
+
+/* My Listings (portal/listings.php, 2026-12-21): MLS listings, pocket listings and the form to add a pocket listing.
+   The form is compact and sits in a card (Nikki, 2026-12-17: controls are never big). */
+.pl-section { margin-bottom: 34px; }
+.pl-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 6px; }
+.pl-head .pt-h2 { margin: 0; }
+.pl-section > .pt-card-sub { margin-bottom: 16px; }
+.pt-btn.pl-btn { padding: 8px 14px; font-size: 14px; border-radius: 8px; }
+.pl-form { margin: 0 0 20px; max-width: 720px; scroll-margin-top: 16px; }
+.pl-form-h { font-family: var(--serif); font-weight: 500; font-size: 22px; margin: 0 0 14px; }
+.pl-form > .pl-f { max-width: 260px; margin-bottom: 12px; }
+.pl-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px 14px; align-items: end; }
+.pl-f { display: block; font-size: 13px; font-weight: 500; color: var(--text-2); }
+.pl-f input[type=text], .pl-f select { display: block; width: 100%; margin-top: 4px; font: 15px var(--sans); padding: 8px 10px;
+  border: 1px solid var(--line-2); border-radius: 8px; background: #fff; color: var(--text); }
+.pl-f input[type=file] { display: block; margin-top: 4px; font: 14px var(--sans); max-width: 100%; }
+.pl-f input:focus, .pl-f select:focus { outline: 2px solid var(--gold); border-color: var(--gold); }
+.pl-tick { display: flex; align-items: center; gap: 8px; font-size: 14px; padding-bottom: 9px; }
+.pl-tick input { width: 16px; height: 16px; accent-color: var(--ink); margin: 0; }
+.pl-photo { display: flex; gap: 14px; align-items: center; margin-top: 14px; }
+.pl-photo img { width: 96px; height: 72px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); }
+.pl-photo .pl-tick { padding: 8px 0 0; }
+.pl-acts { display: flex; gap: 8px; margin-top: 16px; }
+.pl-links { display: flex; flex-wrap: wrap; gap: 0 16px; }
+@media (min-width: 640px) { .pl-grid { grid-template-columns: repeat(6, 1fr); } .pl-w2 { grid-column: span 2; } .pl-w4 { grid-column: span 4; } }
+@media (max-width: 639px) { .pl-w4 { grid-column: 1 / -1; } .pl-f input[type=text], .pl-f select { font-size: 16px; } }

@@ -25,7 +25,7 @@ e21f7ff6086fdea2b3fec475c3bf1a73  assets/css/elevation.css
 53018e7d9820b6f905912f7b852221ee  assets/css/flyer.css
 5d2990071e3316aa89e8d1641745223b  assets/css/market.css
 8a2a74ec355f843cd6a3cbd028ef31b6  assets/css/mh-theme.css
-5d73fb1740318783cec06ce831ac14d1  assets/css/portal.css
+09b4dd54537615e5a1926d5ad83fd51f  assets/css/portal.css
 0054661a0587d0aff4a78310066cb3e6  assets/css/social.css
 95da7276160a3d0c1d095d7c681311a8  assets/images/email/header-aspen-slate.jpg
 4e8a157a5d86b92707e77fb1f2022544  assets/js/market-report.js
@@ -117,7 +117,7 @@ d741fec25850f0da5208d55ba77b08c5  inc/plan_agent_render.php
 7587ec23d2d6d3e8f5e906ad5c1bc404  inc/plan_body.php
 fa30cc9902056cf22eed557601e01459  inc/plan_render.php
 d984908991d6f1b5bc1b02cf2cae940f  inc/plan_store.php
-c92584e76aebb4e129be62c11973bdcb  inc/portal.php
+d74c6ed8cf8553c173e65a2bdcffb1a5  inc/portal.php
 46c31499e8af5f928e0b9ec282966570  inc/portal_hotsheets.php
 702d09fdeda660a5177df439db5b9c96  inc/presenters.php
 e95a776269b03da9987c013db93112dc  inc/qr.php
@@ -178,7 +178,8 @@ db23d66a8116c2f179a76d4ceb1c9ed0  portal/flyer_export.php
 aff8fb917f9a92e9cd1a9db8c2d37652  portal/flyer_render.php
 268811edc646487b08bfe2cbaa45a038  portal/general.php
 1a848496d229059a6f0a0990bd565175  portal/hotsheets.php
-004a50df3505281ee3b675db37b57137  portal/index.php
+39282ab4bb792c26a7df7aa52bd30ab7  portal/listings.php
+f739465051d65d1ee6f2d1b44331d399  portal/index.php
 c0820179c2a31c921af2e5dc36f0fad7  portal/logos.php
 3c7d1eda2cc2da0e17a55dfc50dbc18d  portal/market.php
 6e25e50cfac2e6689da36e4ead4aee68  portal/market_export.php
@@ -192,7 +193,7 @@ c3c9efaa24cf4eba759aae386c8c32f8  portal/post.php
 34a54fccb8bd57c0dd4c7844e6a0efbf  portal/post_export.php
 fd056779a4be00ee5cf1884baa4a68bb  portal/post_photos.php
 b7158aa8f6c40e6372c5d9cc2f623277  portal/post_render.php
-6474e21e2b7a9fe07aa531dcdb314db6  portal/profile.php
+de26b4028c9cd53e3c99577cf11b26c2  portal/profile.php
 1ae5a8ab891ed09eedeb1a008d2650f4  portal/qr.php
 71e2c8fc6d638cd0a4b0e7e2cfaa4390  portal/receipt.php
 34443398ba053e78ed104134363659e4  portal/social.php

@@ -1152,13 +1152,19 @@ send's outbound email templates). Change those only if Nikki asks.
   `creative.php?pocket=` here and `portal/asset.php?pocket=` on the portal
   (owning account only). Handlers add_pocket / update_pocket / pocket_status /
   delete_pocket in agent.php; the card carries a green "Pocket" chip and a
-  status select; edit forms sit under the grid. **Admins only for now**
-  (Nikki, 2026-10-14; agents entering their own is a decision for Jonathan).
+  status select; edit forms sit under the grid. Admins only until
+  2026-12-21; **since then an agent adds and changes their own** on the
+  portal's My Listings (`portal/listings.php`, action `pocket_save`: the
+  same fields without the notes, which that page neither shows nor writes;
+  a new one is saved for the person or, with "For", one of their teams; a
+  row may be changed when its `intake_id` is one of the context's ids;
+  Sold or Withdrawn takes it off the portal and leaves it here).
   The portal's My Profile shows Available and Under Contract ones after the
   MLS listings (`portal_pocket_listings()`, badge "Pocket listing", "Not on
   the MLS or the website.", never the notes). Nothing public reads the
   table: not the roster feed, not Hot Sheets, and not the Templates tools
-  (Nikki: no). When the property later lists on an MLS its feed card
+  (Nikki said no in October; on 2026-12-21 she asked for pocket listings in
+  the templates, which is not built yet). When the property later lists on an MLS its feed card
   appears on its own; mark the pocket row Sold or Withdrawn by hand (no
   address auto-hide: the two can legitimately overlap for a day).
 
@@ -3203,8 +3209,15 @@ Plan and status: `docs/AGENT_PORTAL_PLAN.md`. Built so far: Phases 0, 1, 2
   the list the same day (the agent page has them).
 - **Menu and My Profile (Nikki, 2026-10-12).** The nav is main tabs with
   sub-menus (`portal_nav()` in inc/portal.php, one place): Home ·
-  Profile · Marketing (Spend, Advertising, Collateral; Memberships only for a person who has one) · Tools
-  (no "My" on the menu since 2026-12-20, Nikki: "to save room"; the home page headings and the Profile page title keep it; older notes here still say My Tools)
+  Profile · Marketing (Spend, Advertising, Collateral; Memberships only for a person who has one) · Listings · Tools
+  (no "My" on the menu since 2026-12-20, Nikki: "to save room", nor on the home page's headings since 2026-12-21; the Profile page's title keeps it; older notes here still say My Tools).
+  **Listings and Tools are two menus since 2026-12-21** (Nikki: the one list "is getting SO long").
+  Listings: My Listings (`portal/listings.php`, her name for it: the MLS listings, the pocket
+  listings and the form to add a pocket listing), Listing Kit (only with a listing), Listing
+  Feedback (not a team), Client Hot Sheets (super admin). Tools: Templates, Brand Tools, QR Codes,
+  Market Report, Elevation Planner. A new tool about a listing goes in Listings. `portal_context()`
+  counts the account's listings once (`listings_n` = [MLS, pocket]) for the home page and for
+  `portal_kit_in_menu()`, so the menu needs no database (My Profile closes it before the header).
   (Elevation Planner, Market Report since 2026-10-18, Social Templates = portal/social.php, QR Codes, Brand
   Tools). Desktop: dropdowns; phones (< 720px): a Menu button opens a
   stacked list with every group's pages under its name; a page in a group

@@ -338,6 +338,11 @@ function portal_context(mysqli $conn): array {
         $r = $conn->query("SELECT COUNT(*) FROM marketing_campaigns WHERE medium = 'membership' AND intake_id IN ({$sin})");
         $ctx['memberships'] = $r ? (int)$r->fetch_row()[0] : 0;
     } catch (Throwable $e) { error_log('memberships: ' . $e->getMessage()); }
+    // Listings (2026-12-21): how many MLS and pocket listings the account and its teams have: [MLS, pocket]. The home
+    // page says the numbers, and Listing Kit is in the menu only with one (portal_kit_in_menu()).
+    $ctx['listings_n'] = [0, 0];
+    try { $ctx['listings_n'] = [count(portal_listings($conn, $ctx)), count(portal_pocket_listings($conn, $ctx))]; }
+    catch (Throwable $e) { error_log('listings_n: ' . $e->getMessage()); }
     return $ctx;
 }
 
@@ -619,12 +624,17 @@ function portal_nav(): array {
             'memberships' => ['Memberships', '/portal/memberships.php'],   // chambers, associations, clubs Mont Haus joined for them (2026-10-14); portal_header() leaves it out for a person with none
             'approvals' => ['Approvals', '/portal/approvals.php'],   // creative sent for their approval (2026-11-29); in every agent's menu since 2026-12-20 (Nikki), sent anything or not
         ]],
+        // Listings and Tools are two menus since 2026-12-21 (Nikki: the one Tools list "is getting SO long").
+        // Listings: My Listings here; Listing Kit, Listing Feedback and Client Hot Sheets are added by portal_header(), each under its own test.
+        'listings'  => ['Listings', null, [
+            'mylistings' => ['My Listings', '/portal/listings.php'],   // the name is hers: every MLS and pocket listing, and the form to add a pocket listing
+        ]],
         'tools'     => ['Tools', null, [
-            'social'    => ['Templates', '/portal/templates.php'],   // "Templates" (Nikki, 2026-10-13): a landing with the Instagram Post and Listing Flyer tools, which switch between each other. First under My Tools since 2026-11-28 (Nikki)
-            'elevation' => ['Elevation Planner', '/portal/elevation.php'],
-            'market'    => ['Market Report', '/portal/market.php'],   // the monthly report of the markets Mont Haus serves (2026-10-18)
-            'qr'        => ['QR Codes', '/portal/qr.php'],
+            'social'    => ['Templates', '/portal/templates.php'],   // "Templates" (Nikki, 2026-10-13): Social Templates and Print Templates. First under Tools since 2026-11-28 (Nikki)
             'brand'     => ['Brand Tools', '/portal/brand.php'],
+            'qr'        => ['QR Codes', '/portal/qr.php'],
+            'market'    => ['Market Report', '/portal/market.php'],   // the monthly report of the markets Mont Haus serves (2026-10-18)
+            'elevation' => ['Elevation Planner', '/portal/elevation.php'],
         ]],
     ];
 }
@@ -639,20 +649,21 @@ function kit_open(): bool {
     return true;
 }
 
-/** Listing Kit is in the menu when it is open to the person and the account has a listing: one in the MLS feed, or a pocket listing. */
+/**
+ * Listing Kit is in the menu when it is open to the person and the account has a listing: one in the MLS feed, or a
+ * pocket listing. The counts are portal_context()'s (`listings_n`), worked out while the connection is open: a page
+ * may close it before portal_header() draws the menu (My Profile does).
+ */
 function portal_kit_in_menu(array $ctx): bool {
-    $conn = $GLOBALS['conn'] ?? null;
-    if (!kit_open() || !($conn instanceof mysqli)) return false;
-    try { return (bool)portal_listings($conn, $ctx) || (bool)portal_pocket_listings($conn, $ctx); }
-    catch (Throwable $e) { error_log('portal_kit_in_menu: ' . $e->getMessage()); return false; }
+    return kit_open() && array_sum($ctx['listings_n'] ?? [0]) > 0;
 }
 
 /** The group key a leaf belongs to ('' for a top-level page). */
 function portal_nav_group(string $active): string {
     if ($active === 'hotsheets') return 'profile';
-    if ($active === 'kit') return 'tools';        // Listing Kit (added to the menu in portal_header())
-    if ($active === 'feedback') return 'tools';   // Listing Feedback (added to the menu in portal_header())
-    if ($active === 'clienths') return 'tools';   // Client Hot Sheets: in the menu for a super admin only (portal_header())
+    if ($active === 'kit') return 'listings';        // Listing Kit (added to the menu in portal_header())
+    if ($active === 'feedback') return 'listings';   // Listing Feedback (added to the menu in portal_header())
+    if ($active === 'clienths') return 'listings';   // Client Hot Sheets: in the menu for a super admin only (portal_header())
     foreach (portal_nav() as $k => $item) {
         if ($k === $active) return $k;
         foreach ($item[2] ?? [] as $lk => $_) if ($lk === $active) return $k;
@@ -757,15 +768,16 @@ function portal_header(array $ctx, string $title, string $active, array $jump = 
     if (($ctx['approvals'] ?? null) === null && $active !== 'approvals') unset($nav['marketing'][2]['approvals']);   // Approvals: in everyone's menu (Nikki, 2026-12-20: a spot to go and see if anything is waiting); left out only while the tables are missing
     if (empty($ctx['memberships']) && $active !== 'memberships') unset($nav['marketing'][2]['memberships']);   // Memberships: in the menu only for someone who has one (Nikki, 2026-12-19: it confused everyone else)
     if ($send = portal_send_item($ctx)) {
-        if (empty($send['send'][2])) $nav['tools'][2] = $send + $nav['tools'][2];   // the single B2B Portal link: in My Tools too
+        if (empty($send['send'][2])) $nav['tools'][2] = $send + $nav['tools'][2];   // the single B2B Portal link: in Tools too
         $nav += $send;                                                              // and after My Tools: that link, or the MH Send menu
     }
-    // Client Hot Sheets (2026-12-10): being built, in My Tools for a super admin only (Nikki). The page has the same test (chs_open(), inc/client_hotsheets.php).
-    if (is_super_admin()) $nav['tools'][2]['clienths'] = ['Client Hot Sheets', '/portal/client_hotsheets.php'];
-    // Listing Feedback (2026-12-17): in My Tools for every agent since the evening it was made (Nikki). A team's own section has none: a form belongs to one agent.
-    if (($ctx['acct']['entity_type'] ?? 'agent') !== 'team') $nav['tools'][2]['feedback'] = ['Listing Feedback', '/portal/feedback.php'];
-    // Listing Kit (2026-12-20): one page per listing with every tool for it. First under My Tools, and only for a person with a listing (Nikki: "if someone has no listings, they shouldn't even see this section").
-    if ($active === 'kit' || portal_kit_in_menu($ctx)) $nav['tools'][2] = ['kit' => ['Listing Kit', '/portal/kit.php']] + $nav['tools'][2];
+    // The Listings menu, in this order: My Listings, Listing Kit, Listing Feedback, Client Hot Sheets.
+    // Listing Kit (2026-12-20): one page per listing with every tool for it; only for a person with a listing (Nikki: "if someone has no listings, they shouldn't even see this section").
+    if ($active === 'kit' || portal_kit_in_menu($ctx)) $nav['listings'][2]['kit'] = ['Listing Kit', '/portal/kit.php'];
+    // Listing Feedback (2026-12-17): for every agent since the evening it was made (Nikki). A team's own section has none: a form belongs to one agent.
+    if (($ctx['acct']['entity_type'] ?? 'agent') !== 'team') $nav['listings'][2]['feedback'] = ['Listing Feedback', '/portal/feedback.php'];
+    // Client Hot Sheets (2026-12-10): being built, in the menu for a super admin only (Nikki). The page has the same test (chs_open(), inc/client_hotsheets.php).
+    if (is_super_admin()) $nav['listings'][2]['clienths'] = ['Client Hot Sheets', '/portal/client_hotsheets.php'];
     $group = portal_nav_group($active);
     // What's New (2026-11-14): the bell is in the bar on every page; every notice the person has not seen is also in
     // a banner at the top of the page (several at once, one close for all), on the first page they open only: shown once, closed or not (2026-11-29). Worked out by portal_context() (wn_portal_state()).
