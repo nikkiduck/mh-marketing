@@ -175,7 +175,7 @@ admin_tool_header([
             <p class="wn-m"><?= $e($it['message']) ?></p>
             <p class="wn-meta"><span class="wn-tag <?= $e($it['area']) ?>"><?= $e(WN_AREAS[$it['area']][0]) ?></span><?php if (!$it['active']): ?><span class="wn-tag hidden">Hidden</span><?php endif; ?><span><?= $e(wn_date($it['created'])) ?></span></p>
             <div class="wn-tools">
-              <details><summary class="wn-btn soft">Change</summary>
+              <details><summary class="wn-btn soft">Edit</summary>
                 <form method="post" action="whats_new.php"><?= $hid ?><input type="hidden" name="wn_action" value="set"><input type="hidden" name="id" value="<?= (int)$it['id'] ?>">
                   <?= $fields($it, (string)$it['id']) ?>
                   <div class="wn-go"><button type="submit" class="wn-btn">Save changes</button></div>
