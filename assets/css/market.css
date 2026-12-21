@@ -67,8 +67,11 @@
 .mr-table th:first-child, .mr-table th.l { white-space: nowrap; }   /* the headings wrap ("Closed\nsales"); the ten columns fit the card at 13px without a scroll */
 .mr-table td { text-align: right; padding: 6px 8px; border-bottom: 1px solid var(--mr-line); white-space: nowrap; }
 .mr-table th:first-child, .mr-table td:first-child, .mr-table th.l, .mr-table td.l { text-align: left; }
-.mr-table tr[data-m] { cursor: pointer; }
-.mr-table tr[data-m]:hover td { background: var(--mr-panel); }
+.mr-table tr[data-m], .mr-table tr[data-place] { cursor: pointer; }
+.mr-table tr[data-m]:hover td, .mr-table tr[data-place]:hover td { background: var(--mr-panel); }
+.mr-pllinks { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; font-size: 13px; }   /* above a place's full report (2026-12-20) */
+.mr-pllinks a, .mr-pllinks button { font: 13px var(--mr-sans); color: var(--mr-gold-deep); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; }
+.mr-tile .lab i { font-style: normal; text-transform: none; letter-spacing: 0; color: var(--mr-muted); font-weight: 400; }
 .mr-table .muted { color: var(--mr-muted); }
 .mr-table .up { color: #2f6b45; } .mr-table .down { color: #8f2424; }
 .mr-credit { display: flex; flex-direction: column; gap: 6px; border-left: 2px solid var(--mr-gold); padding-left: 12px; }

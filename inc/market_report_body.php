@@ -12,6 +12,10 @@
  */
 $v = fn(string $f) => (int)@filemtime(__DIR__ . '/../' . $f);
 $e = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
+// A town or county's full report, as monthaus.com shows it, chosen in "Report for" (2026-12-20): the public
+// pages' own models (inc/market_page.php), so the two cannot disagree.
+require_once __DIR__ . '/market_page.php';
+$boot['pages'] = market_page_boot($data);
 ?>
 <link rel="stylesheet" href="/assets/css/market.css?v=<?= $v('assets/css/market.css') ?>">
 <div class="mr" id="mr">
@@ -85,8 +89,9 @@ $e = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
         <p class="mr-note" id="mr-mk-areas">–</p>
       </div>
       <div class="mr-mkbtns">
+      <?php // One chooser: the place whose full report is shown below, and the place the PDF flyer is made for. ?>
+      <label class="mr-place" for="mr-mk-place">Report for <select id="mr-mk-place" aria-label="Place"><option value="">Whole market</option></select></label>
       <?php if (!empty($boot['urls']['flyer'])): // the one-page PDF for a client (portal/market_flyer.php, 2026-11-08); market-report.js fills in the market and property type ?>
-      <label class="mr-place" for="mr-mk-place">Flyer for <select id="mr-mk-place" aria-label="Place on the flyer"><option value="">Whole market</option></select></label>
       <?php if (!empty($boot['own_logo'])): // the person's own logo in the flyer's footer, beside the Mont Haus logo (inc/own_logo.php) ?>
       <label class="mr-place"><input type="checkbox" id="mr-mk-logo"> Add my logo</label>
       <?php endif; ?>
@@ -97,6 +102,7 @@ $e = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
       <?php endif; ?>
       </div>
     </div>
+    <div class="mr-sec" id="mr-mk-placerep" hidden></div>
     <div class="mr-sec" id="mr-mk-extra"></div>
     <div class="mr-sec" id="mr-mk-counties"></div>
     <div class="mr-card" id="mr-mk-towns-card" hidden>

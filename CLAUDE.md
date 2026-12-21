@@ -3979,6 +3979,13 @@ a feature of the Instagram template area "dressed up a little".
   `market_snapshot.php` for admins whose login has no linked account
   (Nikki). Both sides draw the same bodies (`inc/market_report_body.php`,
   `inc/market_post_body.php`). A home card and a Templates card link them.
+- **A place's full report (2026-12-20):** the market's "Report for" box
+  (and a row of either town table) opens one county or town's full report
+  in the page: what monthaus.com/market-reports/{month}/{place} shows,
+  from the same models (`market_page_boot()` in inc/market_page.php, put
+  in the page as `pages`; `drawPlace()` in market-report.js), with a link
+  to the public page. The same box chooses the place of the PDF flyer and
+  of the snapshot post. A change to a tile is made in inc/market_page.php.
 - **The card's type since 2026-10-19 is Nikki's InDesign pass** (her
   market-snapshot-story.pdf, sizes read from the PDF): eyebrow 41, title
   105, month line 50 regular, median label 36, median 162, change 46 in

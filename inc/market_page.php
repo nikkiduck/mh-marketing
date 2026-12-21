@@ -417,3 +417,32 @@ function market_page_month(array $data, array $history): array {
             'late' => array_values((array)($data['meta']['late'] ?? [])), 'thin' => MARKET_PAGE_THIN,
             'areas' => $menu, 'places' => $out];
 }
+
+/**
+ * The same page models for the Market Report inside the portal and on the
+ * admin side (inc/market_report_body.php; Nikki, 2026-12-20: choose a town
+ * there and see what monthaus.com shows for it). Keyed by the CARD key, which
+ * is what the report's place list carries: [ 'site' => the month's address on
+ * monthaus.com, 'thin', 'month_name', 'places' => [ key => [ slug, title,
+ * sections, series, credits ] ] ]. $data is loaded with its feed attached.
+ */
+function market_page_boot(array $data): array {
+    $want = (string)$data['month'];
+    $history = [];
+    foreach (array_reverse(market_months()) as $m) {   // oldest first, up to this month
+        if ($m > $want) break;
+        if ($m === $want) { $history[] = $data; continue; }
+        if ($d = market_load($m)) { market_attach_feed($d); $history[] = $d; }
+    }
+    $doc = market_page_month($data, $history);
+    $places = [];
+    foreach (market_page_places($data) as $slug => $p) {
+        if (!isset($doc['places'][$slug])) continue;
+        $pl = $doc['places'][$slug];
+        $places[$p['key']] = ['slug' => $slug, 'title' => $pl['title'],
+            'sections' => array_map(fn($s) => array_diff_key($s, ['ytd' => 1]), $pl['sections']),
+            'series' => $pl['series'], 'credits' => $pl['credits']];
+    }
+    return ['site' => rtrim(defined('PUBLIC_SITE_URL') ? (string)PUBLIC_SITE_URL : 'https://monthaus.com', '/') . '/market-reports/' . $doc['slug'], 'thin' => (int)$doc['thin'],
+            'month_name' => (string)$doc['month_name'], 'places' => $places];
+}
