@@ -3986,6 +3986,7 @@ a feature of the Instagram template area "dressed up a little".
   in the page as `pages`; `drawPlace()` in market-report.js), with a link
   to the public page. The same box chooses the place of the PDF flyer and
   of the snapshot post. A change to a tile is made in inc/market_page.php.
+  Deployed 2026-12-20 (her OK), admin side and agent portal.
 - **The card's type since 2026-10-19 is Nikki's InDesign pass** (her
   market-snapshot-story.pdf, sizes read from the PDF): eyebrow 41, title
   105, month line 50 regular, median label 36, median 162, change 46 in
