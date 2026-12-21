@@ -51,11 +51,13 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
         <h2 class="sp-step-h"><span>1</span>Listing</h2>
         <label class="sp-field">Which listing
           <select name="listing">
-            <?php $groups = social_listing_groups($listings);   // sales, rentals, the week's closings, pocket listings (2026-12-21)
+            <?php $groups = ['Listings'    => array_filter($listings, fn($l) => !(int)$l['is_rental'] && empty($l['closed'])),
+                             'Rentals'     => array_filter($listings, fn($l) => (int)$l['is_rental'] && empty($l['closed'])),
+                             'Just Closed' => array_filter($listings, fn($l) => !empty($l['closed']))];
             foreach ($groups as $gname => $group): if (!$group) continue; ?>
             <optgroup label="<?= ph($gname) ?>">
               <?php foreach ($group as $l): ?>
-              <option value="<?= ph($l['id']) ?>"<?= (string)$l['id'] === (string)($_GET['listing'] ?? '') ? ' selected' : '' /* opened for this listing (Listing Kit, 2026-12-20) */ ?>><?= ph(implode('  ·  ', array_filter([$l['address'] . ', ' . $l['city'], $l['price_text'], social_status_label($l)]))) ?></option>
+              <option value="<?= ph($l['id']) ?>"<?= (string)$l['id'] === (string)($_GET['listing'] ?? '') ? ' selected' : '' /* opened for this listing (Listing Kit, 2026-12-20) */ ?>><?= ph(implode('  ·  ', array_filter([$l['address'] . ', ' . $l['city'], $l['price_text'], flyer_status_words((string)$l['status'])]))) ?></option>
               <?php endforeach; ?>
             </optgroup>
             <?php endforeach; ?>
@@ -198,7 +200,6 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
   const f = n => form.elements[n];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const listing = () => LISTINGS.find(l => l.id === f('listing').value);
-  const isPocket = () => !!(listing() || {}).pocket;   // a pocket listing: one photo at most, no description, nothing in the MLS
 
   let pages = [];          // [{ type, photos: [id | ''], crop: [[x, y, zoom] | null], t: { key: text } }]
   let thumbs = {}, larges = {};   // photo id => thumbnail and large address, for the listing chosen
@@ -252,7 +253,7 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
         + (id ? '<button type="button" class="br-adj" data-adjust="' + i + '">Adjust</button>' : '')
         + (id && caps[i] ? '<input class="br-cap" data-t="' + caps[i] + '" maxlength="' + d.text[caps[i]][1] + '" value="' + esc(pg.t[caps[i]] || '') + '" placeholder="Caption" aria-label="Caption on photo ' + (i + 1) + '">' : '') + '</div>').join('') + '</div>';
     }
-    if (hasLists(pg) && AI && !isPocket()) {   // a pocket listing has no MLS record to write the lists from (2026-12-21)
+    if (hasLists(pg) && AI) {
       const st = aiState.get(pg) || {};
       h += '<div class="br-ai"><button type="button" class="br-adj" data-write' + (st.busy ? ' disabled' : '') + '>Write from the listing</button>'
         + '<span class="sp-help">' + esc(st.busy ? 'Writing the lists from the listing…' : (st.msg || '')) + '</span></div>';
@@ -288,7 +289,7 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
     document.getElementById('brFull').hidden = pages.length < MAX;
     show(at);
     const pg = pages[at];   // a Details page with nothing in its lists writes them from the listing, once
-    if (pg && hasLists(pg) && AI && !isPocket() && !pg.ai && !listsFilled(pg)) writeDetails(pg, true);
+    if (pg && hasLists(pg) && AI && !pg.ai && !listsFilled(pg)) writeDetails(pg, true);
   }
 
   // ── The description's editor (Nikki, 2026-12-16: "a classic wysiwyg editor", the one the portal already has) ──
@@ -588,7 +589,7 @@ $br_gone    = $br_form && !in_array((string)($br_form['listing'] ?? ''), array_c
     stockBox.innerHTML = stockHtml(all.filter(p => p.stock));
     thumbs = {}; larges = {}; all.forEach(p => { thumbs[p.id] = p.thumb; larges[p.id] = p.large || p.thumb; });
     remarks = j.remarks || '';
-    mlsBox.innerHTML = mls.length ? mls.map(tile).join('') : '<div class="sp-wait">' + (j.pocket ? 'This pocket listing has no photo yet. Add one on My Listings, or use the Stock Library or upload your own.' : 'This listing has no photos in the feed yet. Use the Stock Library or upload your own.') + '</div>';   // a pocket listing has one photo at most (2026-12-21)
+    mlsBox.innerHTML = mls.length ? mls.map(tile).join('') : '<div class="sp-wait">This listing has no photos in the feed yet. Use the Stock Library or upload your own.</div>';
     ownBox.innerHTML = all.filter(p => p.own).map(tile).join('');
     if (fresh) { pages = starter(l, mls); at = 0; dirty = false; touched = false; }
     else pages.forEach(pg => { pg.photos = pg.photos.map(id => thumbs[id] ? id : ''); pg.crop = pg.photos.map((id, i) => id ? (pg.crop || [])[i] || null : null); });   // a saved photo that is no longer offered leaves its box empty

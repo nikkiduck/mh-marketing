@@ -149,23 +149,13 @@ function mk_creative_pdf_thumb(string $src, string $dst): ?string {
     return $thumb;
 }
 
-/**
- * Remove a creative and its thumbnail from disk. Silent if already gone.
- * A pocket listing's photo also has the copies the Templates tools made of
- * it (social/pocket/<name>.jpg and -thumb.jpg, social_pocket_copy() in
- * inc/social.php): they go with it.
- */
+/** Remove a creative and its thumbnail from disk. Silent if already gone. */
 function mk_delete_creative_files(?string $stored, ?string $thumb): void {
     foreach ([$stored, $thumb] as $f) {
         $f = trim((string)$f);
         if ($f === '') continue;
         $p = CREATIVES_DIR . basename($f);
         if (is_file($p)) @unlink($p);
-    }
-    $name = pathinfo(basename(trim((string)$stored)), PATHINFO_FILENAME);
-    if ($name !== '') foreach (['.jpg', '-thumb.jpg'] as $end) {
-        $c = CREATIVES_DIR . 'social/pocket/' . $name . $end;
-        if (is_file($c)) @unlink($c);
     }
 }
 

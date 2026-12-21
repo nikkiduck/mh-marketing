@@ -36,17 +36,14 @@ if ($agent_id) {
         $a = fn(string $page, array $q = []): string => $page . '?' . http_build_query(['agent' => $agent_id] + $q);
         [$mkey, $kit_place] = $kit['pocket'] ? ['', ''] : kit_market_place($kit);
         $social = is_super_admin();   // the Social Media area's pages are a super admin's (plan_gate())
-        // A pocket listing (2026-12-21) is in the agent's own list and not in the company-wide one the Property Post and the
-        // video read here: its post and story open the agent's Listing Post/Story (template_social.php); no video or set here.
-        $pk = $kit['pocket'];
         $kit_new = [
-            'reel'     => $pid !== '' && $social && !$pk ? 'template_video.php?' . http_build_query(['new' => 1, 'listing' => $pid]) : '',
-            'carousel' => $pid !== '' && $social && !$pk ? 'template_property.php?' . http_build_query(['listing' => $pid, 'size' => 'post', 'set' => 1]) : '',
-            'post'     => $pk ? ($pid !== '' ? $a('template_social.php', ['listing' => $pid]) : '') : ($pid !== '' && $social ? 'template_property.php?' . http_build_query(['listing' => $pid, 'size' => 'post']) : ''),
-            'story'    => $pk ? ($pid !== '' ? $a('template_social.php', ['listing' => $pid, 'size' => 'story']) : '') : ($pid !== '' && $social ? 'template_property.php?' . http_build_query(['listing' => $pid, 'size' => 'story']) : ''),
-            'leave'    => $kit['tpl'] !== '' ? $a('template_brochure.php', ['kind' => 'leave', 'listing' => $kit['tpl']]) : '',
-            'brochure' => $kit['tpl'] !== '' ? $a('template_brochure.php', ['listing' => $kit['tpl']]) : '',
-            'flyer'    => $kit['tpl'] !== '' ? $a('template_flyer.php', ['listing' => $kit['tpl']]) : '',
+            'reel'     => $pid !== '' && $social ? 'template_video.php?' . http_build_query(['new' => 1, 'listing' => $pid]) : '',
+            'carousel' => $pid !== '' && $social ? 'template_property.php?' . http_build_query(['listing' => $pid, 'size' => 'post', 'set' => 1]) : '',
+            'post'     => $pid !== '' && $social ? 'template_property.php?' . http_build_query(['listing' => $pid, 'size' => 'post']) : '',
+            'story'    => $pid !== '' && $social ? 'template_property.php?' . http_build_query(['listing' => $pid, 'size' => 'story']) : '',
+            'leave'    => $a('template_brochure.php', ['kind' => 'leave', 'listing' => $kit['id']]),
+            'brochure' => $a('template_brochure.php', ['listing' => $kit['id']]),
+            'flyer'    => $a('template_flyer.php', ['listing' => $kit['id']]),
             'feedback' => kit_can_feedback($ctx) ? $a('template_feedback.php', ['listing' => $kit['pocket'] ? $kit['id'] : 'm:' . $kit['market'] . ':' . $kit['listing_key']]) : '',
             'market_post'   => $mkey !== '' && $social ? 'market_snapshot.php?' . http_build_query(['market' => $mkey]) : '',
             'market_report' => 'market_report.php',

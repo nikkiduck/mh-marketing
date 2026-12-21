@@ -83,6 +83,7 @@ $kit_option = function (string $title, array $buttons, array $items, string $gro
     </div>
     <?php
 };
+$kit_mls = !$kit['pocket'];
 ?>
   <?php if (count($kit_all) > 1): ?><p class="kit-back"><a href="<?= $e($kit_self()) ?>">‹ All listings</a></p><?php endif; ?>
 
@@ -95,17 +96,14 @@ $kit_option = function (string $title, array $buttons, array $items, string $gro
     </div>
   </header>
 
-  <?php /* A pocket listing has these too since 2026-12-21: every builder lists it (inc/social.php). */ ?>
-  <?php if (array_filter([$kit_new['reel'], $kit_new['carousel'], $kit_new['post'], $kit_new['story']]) || $kit_saved['reel'] || $kit_saved['carousel'] || $kit_saved['post']): ?>
+  <?php if ($kit_mls): ?>
   <section class="kit-sec">
     <h2 class="kit-sec-h">Social</h2>
     <?php $kit_option('Reel or video story', ['Create' => $kit_new['reel']], $kit_saved['reel'], 'reel');
           $kit_option('Carousel', ['Create' => $kit_new['carousel']], $kit_saved['carousel'], 'carousel');
           $kit_option('Post or story', ['Post' => $kit_new['post'], 'Story' => $kit_new['story']], $kit_saved['post'], 'post'); ?>
   </section>
-  <?php endif; ?>
 
-  <?php if (array_filter([$kit_new['leave'], $kit_new['brochure'], $kit_new['flyer']]) || $kit_saved['leave'] || $kit_saved['brochure'] || $kit_saved['flyer']): ?>
   <section class="kit-sec">
     <h2 class="kit-sec-h">Print</h2>
     <?php $kit_option('Listing Leave-Behind', ['Create' => $kit_new['leave']], $kit_saved['leave'], 'leave');

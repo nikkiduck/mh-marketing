@@ -136,7 +136,7 @@ function flyer_photo_max(string $layout): int {
 function flyer_photo_choices(mysqli $conn, array $ctx, array $l): array {
     $urls = social_photos((string)$l['market'], (string)$l['listing_key']);
     if (!$urls && (string)$l['primary_photo'] !== '') $urls = [(string)$l['primary_photo']];
-    $out = array_map(fn($u) => ['id' => $u, 'thumb' => !empty($l['pocket']) ? (string)$l['thumb'] : social_img($u, 400), 'own' => false], $urls);
+    $out = array_map(fn($u) => ['id' => $u, 'thumb' => social_img($u, 400), 'own' => false], $urls);
     foreach (social_uploads($ctx) as $id) $out[] = ['id' => 'upload:' . $id, 'thumb' => social_upload_url($ctx, $id, 400), 'own' => true];
     return $out;
 }
@@ -163,8 +163,7 @@ function flyer_post_from_request(mysqli $conn, array $ctx, array $in): array|str
         } elseif (str_starts_with($ph, 'stock:') && ($f = social_stock_file(substr($ph, 6)))) {   // the Stock Library tab (2026-12-16): the library's 2048 file
             $photos[] = ['id' => $ph, 'url' => social_stock_url(substr($ph, 6), 2048), 'file' => $f];
         } elseif (in_array($ph, $allowed, true)) {
-            [$u, $f] = social_listing_photo($ctx, $ph, 2048, true);   // 2048 = the board's own file, untouched; a pocket listing's photo from disk
-            if ($u !== '') $photos[] = ['id' => $ph, 'url' => $u, 'file' => $f];
+            $photos[] = ['id' => $ph, 'url' => social_img($ph, 2048), 'file' => null];   // 2048 = the board's own file, untouched
         }
     }
 

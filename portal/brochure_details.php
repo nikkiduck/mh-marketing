@@ -23,7 +23,6 @@ if (!video_ai_enabled()) $json(['error' => 'Writing from the listing is not swit
 
 $listing = social_listing($conn, $ctx, (string)($_POST['listing'] ?? ''));
 if (!$listing) $json(['error' => 'Choose a listing first.'], 400);
-if (!empty($listing['pocket'])) $json(['error' => 'A pocket listing has no MLS details to write from. Type the lists in.'], 422);   // nothing to draw on but its address (2026-12-21)
 if (brochure_ai_used($ctx) >= BROCHURE_AI_DAILY) $json(['error' => 'You have used today\'s ' . BROCHURE_AI_DAILY . ' writing requests. They are back tomorrow; the lists can still be typed in.'], 429);
 
 // What the session holds is read before the long request, then the session is let go so the page's preview is not kept waiting.

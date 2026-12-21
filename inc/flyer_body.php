@@ -45,11 +45,13 @@ $fl_gone = $fl_form && !in_array((string)($fl_form['listing'] ?? ''), array_colu
         <label class="sp-field">Which listing
           <select name="listing">
             <?php // Same groups as the Instagram tool: sales, rentals, then the last week's closings (2026-10-24).
-            $groups = social_listing_groups($listings);   // sales, rentals, the week's closings, pocket listings (2026-12-21)
+            $groups = ['Listings'    => array_filter($listings, fn($l) => !(int)$l['is_rental'] && empty($l['closed'])),
+                       'Rentals'     => array_filter($listings, fn($l) => (int)$l['is_rental'] && empty($l['closed'])),
+                       'Just Closed' => array_filter($listings, fn($l) => !empty($l['closed']))];
             foreach ($groups as $gname => $group): if (!$group) continue; ?>
             <optgroup label="<?= ph($gname) ?>">
               <?php foreach ($group as $l): ?>
-              <option value="<?= ph($l['id']) ?>"<?= (string)$l['id'] === (string)($_GET['listing'] ?? '') ? ' selected' : '' /* opened for this listing (Listing Kit, 2026-12-20) */ ?>><?= ph(implode('  ·  ', array_filter([$l['address'] . ', ' . $l['city'], $l['price_text'], social_status_label($l)]))) ?></option>
+              <option value="<?= ph($l['id']) ?>"<?= (string)$l['id'] === (string)($_GET['listing'] ?? '') ? ' selected' : '' /* opened for this listing (Listing Kit, 2026-12-20) */ ?>><?= ph(implode('  ·  ', array_filter([$l['address'] . ', ' . $l['city'], $l['price_text'], flyer_status_words((string)$l['status'])]))) ?></option>
               <?php endforeach; ?>
             </optgroup>
             <?php endforeach; ?>
@@ -294,8 +296,6 @@ $fl_gone = $fl_form && !in_array((string)($fl_form['listing'] ?? ''), array_colu
     else return;
     syncOrder(); update();
   });
-  // What Listing Photos says with nothing in it: a pocket listing has one photo at most, kept on My Listings (2026-12-21).
-  const noPhotos = j => j.pocket ? 'This pocket listing has no photo yet. Add one on My Listings, or use the Stock Library or upload your own.' : 'This listing has no photos in the feed yet. Use the Stock Library or upload your own.';
   async function loadPhotos() {
     const l = listing(); if (!l) return;
     photos.innerHTML = '<div class="sp-wait">Loading photos…</div>';
@@ -306,10 +306,10 @@ $fl_gone = $fl_form && !in_array((string)($fl_form['listing'] ?? ''), array_colu
     setTimeout(() => { stockBox.innerHTML = stockHtml(lib); syncOrder(); }, 0);   // drawn once the picks are known, so an area in use starts open
     if (!desc.dataset.touched) desc.value = fitDesc(j.remarks);
     if (restoring && !mls.length) { const have = all.map(p => p.id); const keep = (Array.isArray(restoring.photo) ? restoring.photo : []).filter(id => have.includes(id)); restoring = null;
-      photos.innerHTML = '<div class="sp-wait">' + noPhotos(j) + '</div>'; picked = keep.slice(0, maxPhotos()); showTab('own'); syncOrder(); update(); return; }   // the brochure's description starts as the listing's own
+      photos.innerHTML = '<div class="sp-wait">This listing has no photos in the feed yet. Use the Stock Library or upload your own.</div>'; picked = keep.slice(0, maxPhotos()); showTab('own'); syncOrder(); update(); return; }   // the brochure's description starts as the listing's own
     own.innerHTML = all.filter(p => p.own).map(tile).join('');   // the agent's earlier uploads, whichever listing is chosen
     if (!mls.length) {
-      photos.innerHTML = '<div class="sp-wait">' + noPhotos(j) + '</div>';
+      photos.innerHTML = '<div class="sp-wait">This listing has no photos in the feed yet. Use the Stock Library or upload your own.</div>';
       picked = []; showTab('own'); syncOrder(); update(); return;
     }
     // A headline from the opening of the listing description, unless the agent has typed one.

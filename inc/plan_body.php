@@ -119,7 +119,7 @@ if ($pk_portal) $default_badge = $default_layout === 'center' ? 'center' : 'bott
             foreach (plan_listing_groups($pk_listings) as $gname => $group): ?>
             <optgroup label="<?= $e($gname) ?>">
               <?php foreach ($group as $l): $sel = $want !== '' ? $l['id'] === $want : $first; $first = false; ?>
-              <option value="<?= $e($l['id']) ?>" data-group="<?= $e($gname) ?>"<?php if ($pk_cards_admin) { [$p1, $p2] = video_listing_presenters($l, $pk_roster); echo ' data-by="' . $e($p1) . '" data-by2="' . $e($p2) . '"'; } ?><?= $sel ? ' selected' : '' ?>><?= $e(implode('  ·  ', array_filter([($l['address'] !== '' ? $l['address'] : 'Address withheld') . ', ' . $l['city'], $l['price_text'], social_status_label($l), $l['agent']]))) ?></option>
+              <option value="<?= $e($l['id']) ?>" data-group="<?= $e($gname) ?>"<?php if ($pk_cards_admin) { [$p1, $p2] = video_listing_presenters($l, $pk_roster); echo ' data-by="' . $e($p1) . '" data-by2="' . $e($p2) . '"'; } ?><?= $sel ? ' selected' : '' ?>><?= $e(implode('  ·  ', array_filter([($l['address'] !== '' ? $l['address'] : 'Address withheld') . ', ' . $l['city'], $l['price_text'], social_status_words((string)$l['status']), $l['agent']]))) ?></option>
               <?php endforeach; ?>
             </optgroup>
             <?php endforeach; ?>
@@ -494,7 +494,7 @@ if ($pk_portal) $default_badge = $default_layout === 'center' ? 'center' : 'bott
   const JSON_FLAGS = <?= json_encode(JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS) ?>;
   <?php if ($pk === 'property'): ?>
   const LISTINGS = <?= json_encode(array_values(array_map(fn($l) => ['id' => $l['id'], 'headline' => $l['headline'], 'town' => $l['town'], 'price_text' => $l['price_text'], 'specs_text' => $l['specs_text'],
-      'is_rental' => (int)$l['is_rental'], 'closed' => (bool)$l['closed'], 'new' => (bool)$l['new'], 'agent' => $l['agent'], 'city' => trim((string)$l['city']), 'pocket' => !empty($l['pocket'])], $pk_listings)), JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS) ?>;
+      'is_rental' => (int)$l['is_rental'], 'closed' => (bool)$l['closed'], 'new' => (bool)$l['new'], 'agent' => $l['agent'], 'city' => trim((string)$l['city'])], $pk_listings)), JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS) ?>;
   const CAPTIONS = <?php $cap_store = captions_store(); echo json_encode($pk_general ? [] : array_map(fn($l) => caption_for($conn, $l, $pk_portal, $cap_store)['caption'], $pk_listings), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS) ?>;   // by listing id (2026-11-12)
   <?php elseif ($pk === 'broker'): ?>
   const AGENTS = <?= json_encode(array_values(array_map(fn($a) => ['id' => $a['id'], 'name' => $a['name'], 'first' => $a['first'], 'title' => $a['title'], 'market' => $a['market'], 'region' => $a['region']], $pk_agents)), JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS) ?>;
@@ -885,7 +885,7 @@ if ($pk_portal) $default_badge = $default_layout === 'center' ? 'center' : 'bott
   const ptabs = window.MHPhotoTabs ? MHPhotoTabs(photos, {
     drop: drop, listing: document.getElementById('spFromWrap'),
     picked: () => (setOn() && frames.length) ? frames.slice() : [...form.querySelectorAll('input[name="photo"]:checked')].map(i => i.value),
-    empty: { listing: fromSel ? 'Choose a listing to use its photos.' : () => ((typeof LISTINGS !== 'undefined' && LISTINGS.find(l => l.id === subject())) || {}).pocket ? 'This pocket listing has no photo yet. Add one on My Listings, or use the Stock Library or Upload Your Own.' : 'This listing has no photos in the feed yet.', upload: '' },
+    empty: { listing: fromSel ? 'Choose a listing to use its photos.' : 'This listing has no photos in the feed yet.', upload: '' },
   }) : null;
   if (fromSel) fromSel.addEventListener('change', () => {
     const now = (form.querySelector('input[name="photo"]:checked') || {}).value;

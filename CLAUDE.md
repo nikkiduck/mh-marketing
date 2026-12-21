@@ -1162,45 +1162,15 @@ send's outbound email templates). Change those only if Nikki asks.
   The portal's My Profile shows Available and Under Contract ones after the
   MLS listings (`portal_pocket_listings()`, badge "Pocket listing", "Not on
   the MLS or the website.", never the notes). Nothing public reads the
-  table: not the roster feed and not Hot Sheets. When the property later lists on an MLS its feed card
+  table: not the roster feed, not Hot Sheets, and not the Templates tools
+  (Nikki said no in October; on 2026-12-21 she asked for pocket listings in
+  the templates: built and tested the same day, then HELD at her word ("I
+  need to think about it more"). It waits on branch `pocket-templates`
+  (commit 0fa03a8, taken back out of `main` so `main` matches the server;
+  to land it, revert that revert on `main`, then deploy its 23 files
+  together with her OK). When the property later lists on an MLS its feed card
   appears on its own; mark the pocket row Sold or Withdrawn by hand (no
   address auto-hide: the two can legitimately overlap for a day).
-- **In the Templates tools since 2026-12-21** (Nikki: "we need to make
-  pocket listings available in the templates for people"; no SQL).
-  `social_listings()` (inc/social.php) is the MLS rows
-  (`social_mls_listings()`) plus the account's Available and Under Contract
-  pocket listings (`social_pocket_listings()`), so every builder that lists
-  an account's listings has them: Listing Post / Story / sets and the video
-  through `plan_own_listings()`, the flyer, the Multi-Page Brochure, the
-  Leave-Behind, the older Instagram tool, and the admin pages. The rules:
-  - **Its id is `pocket|{id}`** (market `pocket`, listing_key the row's id),
-    with `pocket` => true, `owner`, and the status as `Active` or `Active
-    Under Contract`. The Listing Kit's own id stays `p:{id}`. Nothing may
-    ask the website or a board about market `pocket`: `social_photos()` and
-    `caption_remarks()` return nothing for it, portal/brochure_details.php
-    refuses it in plain text, and portal/market_post.php leaves pocket rows
-    out (its towns come from a board's listing).
-  - **The dropdowns** group them under "Pocket Listings"
-    (`social_listing_groups()`, `plan_listing_groups()`) and say "Pocket
-    listing" where an MLS row says its status (`social_status_label()`).
-  - **Its one photo has the photo id `pocket:{id}`.** The form posts that;
-    `social_listing_photo($ctx, $photo, $w, $print)` is the one place a
-    listing photo id becomes [url for the preview, file for the export]
-    (a pocket id through `social_pocket_photo()`, which looks it up among
-    the context's own rows, so nobody reaches another account's; anything
-    else through `social_img()`). A builder that takes a listing photo
-    calls it, never `social_img()` directly. The posts and the video load
-    a prepared JPEG (`social_pocket_copy()`: 2000 px and a 400 px thumb in
-    CREATIVES_DIR/social/pocket/, made on first use, EXIF turn applied,
-    removed with the creative by `mk_delete_creative_files()`), served by
-    `portal/social_asset.php?pocket={id}&w=`; print takes the original
-    JPEG from disk. A pocket listing with no photo says so on Listing
-    Photos and the Stock Library and Upload Your Own tabs do the rest.
-  - **It has no description, no MLS number and no page on the website**:
-    whatever pre-fills from the remarks starts empty, "Write from the
-    listing" is hidden for it, and Suggest Texts reads the photo as usual.
-  - Not built: several photos or a description per pocket listing (both
-    need columns, so SQL Nikki runs).
 
 ### Website order and title line breaks (2026-09-29)
 - `website_order.php` (admin only, "Website Order" button on the roster) sets
@@ -2863,11 +2833,8 @@ tool opening its ADMIN page). Both draw `inc/kit_body.php`; the work is
   A listing's id is the builders' own (`market|listing_key`); the Listing
   Post and the video use the admin list's id, which can be the other board's
   for a property on two boards, so a kit listing carries both (`ids`,
-  `plan_id`). Every kit listing also carries `tpl`, the id the print
-  builders open on. A pocket listing (`p:{id}`) opens every builder too
-  since 2026-12-21 (`tpl` and `plan_id` = `pocket|{id}`; Pocket listings >
-  In the Templates tools); on the admin side its post and story open
-  template_social.php (`&size=story`), with no reel or carousel there.
+  `plan_id`). A pocket listing (`p:{id}`) has the options that need no MLS
+  listing.
 - **Saved work is each person's own** (their designs and videos, and designs
   an admin made for their account). A co-lister does not see the other's.
 - **Every builder opens on a listing with `?listing=`**: post.php (also

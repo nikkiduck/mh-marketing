@@ -168,23 +168,15 @@ function social_live_sql(string $alias): string {
  * The account's live listings, keyed "market|listing_key", with the words the
  * form pre-fills (price_text, specs_text, town) and a thumbnail. A listing
  * closed in the last SOCIAL_CLOSED_DAYS is in the list too, `closed` => true,
- * after the live ones (social_live_sql()). Then the account's pocket listings
- * (social_pocket_listings(), `pocket` => true, keyed "pocket|{id}"), which
- * every Templates tool offers since 2026-12-21.
+ * after the live ones (social_live_sql()).
  */
 function social_listings(mysqli $conn, array $ctx): array {
     static $cache = null;
     if ($cache !== null) return $cache;
-    if (!$ctx['ids']) return [];                               // the admin's own context (social_context) has no account
-    $cache = social_mls_listings($conn, $ctx) + social_pocket_listings($conn, $ctx);   // the pocket listings after the MLS ones (2026-12-21)
-    return $cache;
-}
-
-/** The MLS half of social_listings(): the feed's rows for the account, live first, then the week's closings. */
-function social_mls_listings(mysqli $conn, array $ctx): array {
     $cache = [];
     if (!mk_table_exists($conn, 'hs_listing_state')) return $cache;
 
+    if (!$ctx['ids']) return [];                               // the admin's own context (social_context) has no account
     $ids = implode(',', array_map('intval', $ctx['ids']));   // from portal_context, never the request
     $conds = []; $types = ''; $vals = [];
     $r = $conn->query("SELECT DISTINCT market, mls_agent_id FROM agent_mls_ids WHERE intake_id IN ({$ids}) AND mls_agent_id <> ''");
@@ -247,13 +239,6 @@ function social_listing(mysqli $conn, array $ctx, string $id): ?array {
  */
 function social_photos(string $market, string $key): array {
     $sk = $market . '|' . $key;
-    if ($market === 'pocket') {   // not on the website: no photo set and no remarks; its one photo is the row's primary_photo ("pocket:{id}")
-        $rem = (array)($_SESSION['social_remarks'] ?? []);
-        unset($rem[$sk]);
-        $rem[$sk] = '';
-        $_SESSION['social_remarks'] = array_slice($rem, -12, null, true);
-        return [];
-    }
     if (!defined('LISTINGS_FEED_URL') || !defined('LISTINGS_FEED_TOKEN') || (string)LISTINGS_FEED_TOKEN === '') return [];
     $ch = curl_init(LISTINGS_FEED_URL . '?scope=photos&market=' . rawurlencode($market) . '&key=' . rawurlencode($key));
     curl_setopt_array($ch, [
@@ -315,185 +300,6 @@ function social_headline_from_remarks(string $remarks): string {
     $t = trim($t, " .,;:!?-");
     if (mb_strlen($t) < 8) return '';
     return mb_strtoupper(mb_substr($t, 0, 1)) . mb_substr($t, 1);
-}
-
-// ── Pocket listings in the templates (Nikki, 2026-12-21) ──────────────────────
-
-/**
- * "We need to make pocket listings available in the templates for people."
- * A pocket listing (pocket_listings, entered on the portal's My Listings or
- * the admin agent page) is offered wherever a template lists the account's
- * listings, in the feed rows' own shape so every builder takes it as it is:
- *
- *   id            "pocket|{id}": market `pocket`, listing_key the row's id, so
- *                 the "market|listing_key" form holds everywhere it is split
- *   status        Active / Active Under Contract (the MLS words the builders
- *                 know; social_status_label() says "Pocket listing")
- *   primary_photo "pocket:{id}" when it has a photo, else ''. That id is the
- *                 only photo it has: social_photos() gives none, and
- *                 social_listing_photo() turns the id into an address for
- *                 the preview and a file on disk for the export.
- *   url, mls_id   '': it has no page on the website and no MLS number.
- *   pocket        true, with `owner` (the account, the person or a team, it
- *                 was entered for: the name a video or post presents it by)
- *                 and `photo_large` (the photo's address at 2000 px).
- *
- * It has no description: whatever starts from the remarks starts empty.
- * Nothing public reads any of this.
- */
-
-/** The account's pocket listings by id (Available and Under Contract; the person's and their teams'), read once a request. */
-function social_pocket_rows(mysqli $conn, array $ctx): array {
-    static $rows = null;
-    if ($rows !== null) return $rows;
-    $rows = [];
-    if (empty($ctx['ids'])) return $rows;
-    try {
-        foreach (portal_pocket_listings($conn, $ctx) as $p) if (trim((string)$p['address']) !== '') $rows[(int)$p['id']] = $p;
-    } catch (Throwable $e) { error_log('social_pocket_rows: ' . $e->getMessage()); }
-    return $rows;
-}
-
-/** The account's pocket listings as the templates take a listing, keyed "pocket|{id}". */
-function social_pocket_listings(mysqli $conn, array $ctx): array {
-    $out = [];
-    $names = array_column((array)($ctx['scopes'] ?? []), 'name', 'id');
-    foreach (social_pocket_rows($conn, $ctx) as $pid => $p) {
-        $id = 'pocket|' . $pid;
-        $has = social_pocket_original($p) !== null;
-        $rental = (int)!empty($p['is_rental']);
-        $out[$id] = [
-            'market' => 'pocket', 'listing_key' => (string)$pid, 'mls_id' => '',
-            'status' => (string)$p['status'] === 'under_contract' ? 'Active Under Contract' : 'Active',
-            'is_rental' => $rental, 'property_type' => '', 'address' => trim((string)$p['address']), 'city' => trim((string)($p['city'] ?? '')),
-            'list_price' => $p['list_price'], 'close_price' => null, 'close_date' => null,
-            'beds' => $p['beds'], 'baths' => $p['baths'], 'sqft' => $p['sqft'],
-            'primary_photo' => $has ? 'pocket:' . $pid : '', 'url' => '', 'list_agent_mls_id' => '', 'colist_agent_mls_id' => '',
-            'id' => $id, 'closed' => false, 'pocket' => true,
-            'owner' => (string)($names[(int)$p['intake_id']] ?? ($ctx['acct']['agent_name'] ?? '')),
-            'headline' => social_short_address((string)$p['address']),
-            'price_text' => ($rental || empty($p['list_price']) || (float)$p['list_price'] <= 0) ? '' : social_price_text($p['list_price']),
-            'specs_text' => social_specs_text($p['beds'], $p['baths'], $p['sqft']),
-            'town' => trim((string)($p['city'] ?? '')) !== '' ? trim((string)$p['city']) . ', Colorado' : '',
-            'thumb' => $has ? social_pocket_url($ctx, $p, 400) : '',
-            'photo_large' => $has ? social_pocket_url($ctx, $p, 1600) : '',
-        ];
-    }
-    return $out;
-}
-
-/** A listing dropdown's groups, in order: Listings, Rentals, Just Closed, Pocket Listings (the page skips an empty one). */
-function social_listing_groups(array $listings): array {
-    $g = ['Listings' => [], 'Rentals' => [], 'Just Closed' => [], 'Pocket Listings' => []];
-    foreach ($listings as $l) {
-        if (!empty($l['pocket']))        $g['Pocket Listings'][] = $l;
-        elseif (!empty($l['closed']))    $g['Just Closed'][] = $l;
-        elseif ((int)$l['is_rental'])    $g['Rentals'][] = $l;
-        else                             $g['Listings'][] = $l;
-    }
-    return $g;
-}
-
-/** What a listing dropdown says after the price: the status, and for a pocket listing that it is one. */
-function social_status_label(array $l): string {
-    if (empty($l['pocket'])) return social_status_words((string)$l['status']);
-    return 'Pocket listing' . ((string)$l['status'] === 'Active Under Contract' ? ', Under Contract' : '');
-}
-
-/** A pocket listing's photo as it was uploaded (a JPG, PNG or GIF in CREATIVES_DIR), or null when it has none. */
-function social_pocket_original(array $p): ?string {
-    $stored = basename(trim((string)($p['photo_file'] ?? '')));
-    if ($stored === '' || !in_array(strtolower(pathinfo($stored, PATHINFO_EXTENSION)), ['jpg', 'jpeg', 'png', 'gif'], true)) return null;
-    $f = CREATIVES_DIR . $stored;
-    return is_file($f) ? (realpath($f) ?: $f) : null;
-}
-
-/**
- * The templates' own copy of a pocket listing's photo: a JPEG at 2000 px on
- * the long side (what the previews and the picture exports load) or the
- * 400 px thumbnail, turned as the camera held it and on white where the file
- * was transparent. Made the first time it is asked for and kept beside the
- * uploads as social/pocket/<the stored name>[-thumb].jpg;
- * mk_delete_creative_files() removes both with the photo. Null when the
- * photo is missing or cannot be read (the caller then uses the original).
- */
-function social_pocket_copy(array $p, int $w): ?string {
-    $src = social_pocket_original($p);
-    if ($src === null) return null;
-    $dir  = rtrim(CREATIVES_DIR, '/') . '/social/pocket';
-    $base = $dir . '/' . pathinfo($src, PATHINFO_FILENAME);
-    $want = $base . ($w <= 400 ? '-thumb' : '') . '.jpg';
-    if (is_file($want)) return realpath($want) ?: $want;
-
-    $wh = @getimagesize($src);
-    if (!$wh || $wh[0] < 1 || $wh[1] < 1 || $wh[0] * $wh[1] > SOCIAL_UPLOAD_MAX_PX || !function_exists('imagecreatefromstring')) return null;
-    if (!is_dir($dir)) {
-        if (!@mkdir($dir, 02775, true)) return null;
-        social_open_dirs($dir);
-    }
-    if (!is_writable($dir)) return null;
-    @ini_set('memory_limit', '1536M');   // as an upload: a large photo opens to several hundred MB
-    $srgb = function_exists('mk_photo_srgb') ? mk_photo_srgb($src) : ['file' => $src];
-    $img  = @imagecreatefromstring((string)file_get_contents($srgb['file']));
-    if ($srgb['file'] !== $src) @unlink($srgb['file']);
-    if (!$img) return null;
-    if (function_exists('exif_read_data') && ($wh[2] ?? 0) === IMAGETYPE_JPEG) {
-        $o = (int)((@exif_read_data($src))['Orientation'] ?? 0);
-        if (in_array($o, [2, 4, 5, 7], true)) imageflip($img, IMG_FLIP_HORIZONTAL);
-        $deg = [3 => 180, 4 => 180, 5 => -90, 6 => -90, 7 => 90, 8 => 90][$o] ?? 0;
-        if ($deg) { $r = imagerotate($img, $deg, 0); if ($r) { imagedestroy($img); $img = $r; } }
-    }
-    if (($wh[2] ?? 0) !== IMAGETYPE_JPEG) {   // a PNG or GIF may be see-through: on white, as it would sit on paper
-        $flat = imagecreatetruecolor(imagesx($img), imagesy($img));
-        imagefill($flat, 0, 0, imagecolorallocate($flat, 255, 255, 255));
-        imagecopy($flat, $img, 0, 0, 0, 0, imagesx($img), imagesy($img));
-        imagedestroy($img); $img = $flat;
-    }
-    $ok = true;
-    foreach ([[2000, '.jpg', 88], [400, '-thumb.jpg', 82]] as [$px, $end, $q]) {   // the larger first, the thumbnail from it
-        $to = mk_photo_scale($img, $px);
-        if ($to !== $img) { imagedestroy($img); $img = $to; }
-        $tmp = $base . $end . '.' . bin2hex(random_bytes(4)) . '.tmp';   // whole or not at all: two requests may make it at once
-        $ok = $ok && @imagejpeg($img, $tmp, $q) && @rename($tmp, $base . $end);
-        @unlink($tmp);
-        @chmod($base . $end, 0664);
-    }
-    imagedestroy($img);
-    return ($ok && is_file($want)) ? (realpath($want) ?: $want) : null;
-}
-
-/** The portal address of a pocket listing's photo (400 = the thumbnail, else the 2000 px copy); `v` changes when the photo does. */
-function social_pocket_url(array $ctx, array $p, int $w): string {
-    return social_url($ctx, '/portal/social_asset.php', ['pocket' => (int)$p['id'], 'w' => $w <= 400 ? 400 : 1600, 'v' => substr(md5((string)($p['photo_file'] ?? '')), 0, 8)]);
-}
-
-/**
- * A photo id "pocket:{id}" as [address for the preview, file on disk for the
- * export], or null when it is not the photo of one of THIS account's pocket
- * listings (the id is looked up among the context's own, whatever was
- * posted). $print: the file as it was uploaded, for paper (a flyer, a
- * brochure); otherwise the 2000 px copy.
- */
-function social_pocket_photo(array $ctx, string $photo, bool $print = false): ?array {
-    if (!preg_match('/^pocket:(\d{1,10})$/', $photo, $m) || !(($GLOBALS['conn'] ?? null) instanceof mysqli)) return null;
-    $p = social_pocket_rows($GLOBALS['conn'], $ctx)[(int)$m[1]] ?? null;
-    $orig = $p ? social_pocket_original($p) : null;
-    if ($orig === null) return null;
-    $copy = social_pocket_copy($p, 1600);
-    // Paper takes the file as uploaded when a browser draws it upright by itself (a JPEG); else the prepared copy.
-    $file = ($print && preg_match('/\.jpe?g$/i', $orig)) ? $orig : ($copy ?? $orig);
-    return [social_pocket_url($ctx, $p, 1600), $file];
-}
-
-/**
- * One of a listing's own photos as [address, file or null]: a pocket
- * listing's ("pocket:{id}", from disk) or a board photo through the site's
- * img.php at $w (no file: Chromium fetches it). The caller has already
- * checked the id against what the listing offers.
- */
-function social_listing_photo(array $ctx, string $photo, int $w, bool $print = false): array {
-    if (str_starts_with($photo, 'pocket:')) return social_pocket_photo($ctx, $photo, $print) ?? ['', null];
-    return [$photo !== '' ? social_img($photo, $w) : '', null];
 }
 
 // ── The agent's own photos ────────────────────────────────────────────────────
@@ -707,7 +513,7 @@ function social_post_from_request(mysqli $conn, array $ctx, array $in): array|st
         $allowed = (array)($_SESSION['social_photos'][$l['id']] ?? []);
         if ((string)$l['primary_photo'] !== '') $allowed[] = (string)$l['primary_photo'];
         if (!in_array($photo, $allowed, true)) $photo = (string)$l['primary_photo'];
-        [$photo_url, $photo_file] = social_listing_photo($ctx, $photo, 1600);   // a pocket listing's photo is a file here (2026-12-21)
+        $photo_url = $photo !== '' ? social_img($photo, 1600) : '';
     } else {
         // Other: the Mont Haus mountains placeholder (assets/images/social-placeholder.jpg) until a photo is picked.
         $photo = 'placeholder';

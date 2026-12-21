@@ -585,8 +585,6 @@ function plan_own_listings(mysqli $conn, array $ctx): array {
     foreach ($all as $id => $l) $by[$key($l)] ??= $id;
     $out = [];
     foreach (social_listings($conn, $ctx) as $id => $l) {
-        // A pocket listing (2026-12-21) is in no feed: it is taken as it is, presented by the account it was entered for.
-        if (!empty($l['pocket'])) { $out[$id] = $l + ['new' => false, 'agent' => (string)$l['owner'], 'list_agent_name' => (string)$l['owner'], 'colist_agent_name' => '', 'first_seen_at' => null, 'is_new' => 0]; continue; }
         $at = isset($all[$id]) ? $id : ($by[$key($l)] ?? null);
         if ($at !== null) $out[$at] = $all[$at];
     }
@@ -596,12 +594,11 @@ function plan_own_listings(mysqli $conn, array $ctx): array {
 /** The listings a Property Post + Set page offers and its endpoints accept: every Mont Haus listing for the admin, the agent's own on the agents' side. */
 function plan_listings_for(mysqli $conn, array $ctx): array { return plan_portal() ? plan_own_listings($conn, $ctx) : plan_listings($conn); }
 
-/** The dropdown's groups, in order: New Listings, Listings, Rentals, Just Sold, Pocket Listings (each only when it has rows). */
+/** The dropdown's groups, in order: New Listings, Listings, Rentals, Just Sold (each only when it has rows). */
 function plan_listing_groups(array $listings): array {
-    $g = ['New Listings' => [], 'Listings' => [], 'Rentals' => [], 'Just Sold' => [], 'Pocket Listings' => []];
+    $g = ['New Listings' => [], 'Listings' => [], 'Rentals' => [], 'Just Sold' => []];
     foreach ($listings as $l) {
-        if (!empty($l['pocket']))     $g['Pocket Listings'][] = $l;
-        elseif ($l['closed'])         $g['Just Sold'][] = $l;
+        if ($l['closed'])             $g['Just Sold'][] = $l;
         elseif ((int)$l['is_rental']) $g['Rentals'][] = $l;
         elseif ($l['new'])            $g['New Listings'][] = $l;
         else                          $g['Listings'][] = $l;
@@ -670,7 +667,6 @@ function plan_agent_tiles(array $a): array {
 function plan_listing_tiles(array $l): array {
     $urls = social_photos((string)$l['market'], (string)$l['listing_key']);
     if (!$urls && (string)$l['primary_photo'] !== '') $urls = [(string)$l['primary_photo']];
-    if (!empty($l['pocket'])) return $urls ? [plan_tile($urls[0], (string)$l['thumb'], (string)$l['photo_large'], 'Listing photos')] : [];   // its one photo, from this portal (2026-12-21)
     return array_map(fn($u) => plan_tile($u, social_img($u, 400), social_img($u, 1600), 'Listing photos'), $urls);
 }
 
@@ -688,11 +684,6 @@ function plan_photo(array $ctx, string $photo, ?array $listing = null, ?array $a
     if (str_starts_with($photo, 'stock:') && ($f = social_stock_file(substr($photo, 6)))) {
         return [social_stock_url(substr($photo, 6), 2048), $f];
     }
-    // The photo of one of this account's pocket listings (2026-12-21): the id is looked up among the context's own.
-    if (str_starts_with($photo, 'pocket:')) {
-        if ($src = social_pocket_photo($ctx, $photo)) return $src;
-        $photo = '';
-    }
     if ($agent && preg_match('/^(headshot|face|cutout):(\d+)$/', $photo, $m) && (int)$m[2] === (int)$agent['id']) {
         $u = $m[1] === 'face' ? $agent['face_url'] : ($m[1] === 'cutout' ? $agent['cutout_url'] : $agent['headshot_url']);
         $f = mk_photo_file($u);
@@ -707,8 +698,7 @@ function plan_photo(array $ctx, string $photo, ?array $listing = null, ?array $a
         $allowed = (array)($_SESSION['social_photos'][$listing['id']] ?? []);
         if ((string)$listing['primary_photo'] !== '') $allowed[] = (string)$listing['primary_photo'];
         if (!in_array($photo, $allowed, true)) $photo = (string)$listing['primary_photo'];
-        $src = social_listing_photo($ctx, $photo, 1600);   // a pocket listing's own photo is a file (2026-12-21)
-        if ($src[0] !== '') return $src;
+        if ($photo !== '') return [social_img($photo, 1600), null];
     }
     return [rtrim(SITE_URL, '/') . '/assets/images/social-placeholder.jpg', realpath(__DIR__ . '/../assets/images/social-placeholder.jpg') ?: null];
 }

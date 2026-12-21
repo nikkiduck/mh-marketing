@@ -130,10 +130,6 @@ function video_ai_photo(array $ctx, string $id, array $photo): ?array {
     [$url, $file] = $photo;
     $bytes = '';
     if (str_starts_with($id, 'upload:') && ($t = social_upload_file($ctx, substr($id, 7), true))) $bytes = (string)@file_get_contents($t);
-    elseif (str_starts_with($id, 'pocket:') && $file !== null) {   // a pocket listing's photo: its thumbnail beside the copy on disk (social_pocket_copy())
-        $t = (string)preg_replace('/\.jpg$/', '-thumb.jpg', (string)$file);
-        if ($t !== (string)$file && is_file($t)) $bytes = (string)@file_get_contents($t);
-    }
     elseif ($file === null && preg_match('#^https://#', (string)$url)) {
         $ch = curl_init(str_replace('&w=1600', '&w=' . VIDEO_AI_PHOTO_PX, (string)$url));
         curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 20, CURLOPT_FOLLOWLOCATION => false]);
