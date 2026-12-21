@@ -547,9 +547,9 @@ ok('home (2026-10-12): My Profile card with the Hot Sheet line, My Marketing and
    && has($b, 'Your public-facing info, Hot Sheet subscriptions, service areas and MLS boards.') && has($b, '>My Marketing<') && has($b, '>My Tools<') && has($b, 'Elevation Planner') && has($b, '>Templates<') && has($b, 'More coming soon') && has($b, 'Brand Tools')
    && has($b, 'href="mailto:jackson.horn@monthaus.com">jackson.horn@monthaus.com<') && has($b, 'href="tel:9705550100">970.555.0100<') && !has($b, 'Your marketing at Mont Haus') && !has($b, 'See the creative'), $b);
 ok('every page ends with the Contact marketing form, posting back to the page it is on', has($b, 'action="/portal/contact.php"') && has($b, 'name="subject"') && has($b, 'name="back" value="/portal/"'), $b);
-ok('the menu: Home, My Profile, My Marketing (Spend, Advertising, Collateral), My Tools (Elevation Planner, Social Templates, QR Codes, Brand Tools)',
+ok('the menu: Home, Profile, Marketing (Spend, Advertising, Collateral), Tools (Elevation Planner, Social Templates, QR Codes, Brand Tools)',
    has($b, 'class="pt-group ') && substr_count($b, 'class="pt-nav-a pt-group-btn"') === 2 && has($b, '>Spend<') && has($b, '>Advertising<') && has($b, '>Collateral<')
-   && has($b, '>Elevation Planner<') && has($b, '>Templates<') && has($b, '>QR Codes<') && has($b, '>Brand Tools<') && has($b, 'pt-menu-btn') && !has($b, 'Internal Hot Sheets</a>') && !has($b, 'Social Templates'), $b);
+   && has($b, '>Elevation Planner<') && has($b, '>Templates<') && has($b, '>QR Codes<') && has($b, '>Brand Tools<') && has($b, 'pt-menu-btn') && !has($b, 'Internal Hot Sheets</a>') && !has($b, 'Social Templates') && has($b, '>Profile</a>') && !has($b, '>My Profile</a>') && !has($b, 'My Marketing <i') && !has($b, 'My Tools <i'), $b);
 [$c, , $b] = req('jackson', '/portal/advertising.php');
 ok('a page in a group shows the group\'s sub-tabs with its own tab on', has($b, 'pt-subnav') && preg_match('#<a href="/portal/advertising.php" class="on">Advertising</a>#', $b) && has($b, '/portal/orders.php" class="">Collateral'), $b);
 // Elevation Planner (2026-10-17): the page embeds the person's working plan and their saved plans, never anyone else's;

@@ -47,7 +47,7 @@ efc4b5fd1029c3045894dc0c265855f0  cron/import_hot_sheets.php
 f0cb50b5d5895138a6ef1db662c6aa67  cron/merge_agents.php
 d86ae4ad5815939257c1bc445e77079b  cron/parse_pipeline_events.php
 9ef7251e9aa4996404acb700e5406866  cron/photos_add_ids.php
-84a19fc9caae929e26342264c6692ca9  cron/refresh_market_data.php
+fb3dcef4204a6934d5ceb023a16646f9  cron/refresh_market_data.php
 6a7d6b33e55070f707822b0bec71b210  cron/send_hot_sheet.php
 4e14395dff4a22eb66c4d0b771d0312a  cron/split_team.php
 186349322785bc496bc4f29ca6a96787  cron/sync_anyprop_roster.php
@@ -117,7 +117,7 @@ d741fec25850f0da5208d55ba77b08c5  inc/plan_agent_render.php
 7587ec23d2d6d3e8f5e906ad5c1bc404  inc/plan_body.php
 fa30cc9902056cf22eed557601e01459  inc/plan_render.php
 d984908991d6f1b5bc1b02cf2cae940f  inc/plan_store.php
-a2582b09e7e73da01456a863dfc920f1  inc/portal.php
+c92584e76aebb4e129be62c11973bdcb  inc/portal.php
 46c31499e8af5f928e0b9ec282966570  inc/portal_hotsheets.php
 702d09fdeda660a5177df439db5b9c96  inc/presenters.php
 e95a776269b03da9987c013db93112dc  inc/qr.php

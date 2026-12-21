@@ -608,17 +608,18 @@ function portal_greeting_name(array $ctx): string {
  * there). Shared by the header and the sub-tab row.
  */
 function portal_nav(): array {
+    // No "My" on the menu's names (Nikki, 2026-12-20: "to save room"). The home page's headings and the Profile page's title keep theirs.
     return [
         'home'      => ['Home', '/portal/'],
-        'profile'   => ['My Profile', '/portal/profile.php'],
-        'marketing' => ['My Marketing', null, [
+        'profile'   => ['Profile', '/portal/profile.php'],
+        'marketing' => ['Marketing', null, [
             'spend'  => ['Spend', '/portal/spend.php'],
             'ads'    => ['Advertising', '/portal/advertising.php'],
             'orders' => ['Collateral', '/portal/orders.php'],
             'memberships' => ['Memberships', '/portal/memberships.php'],   // chambers, associations, clubs Mont Haus joined for them (2026-10-14); portal_header() leaves it out for a person with none
             'approvals' => ['Approvals', '/portal/approvals.php'],   // creative sent for their approval (2026-11-29); in every agent's menu since 2026-12-20 (Nikki), sent anything or not
         ]],
-        'tools'     => ['My Tools', null, [
+        'tools'     => ['Tools', null, [
             'social'    => ['Templates', '/portal/templates.php'],   // "Templates" (Nikki, 2026-10-13): a landing with the Instagram Post and Listing Flyer tools, which switch between each other. First under My Tools since 2026-11-28 (Nikki)
             'elevation' => ['Elevation Planner', '/portal/elevation.php'],
             'market'    => ['Market Report', '/portal/market.php'],   // the monthly report of the markets Mont Haus serves (2026-10-18)

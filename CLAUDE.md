@@ -3201,8 +3201,9 @@ Plan and status: `docs/AGENT_PORTAL_PLAN.md`. Built so far: Phases 0, 1, 2
   admin preview; the checklist count, Profile meter and Subs marks left
   the list the same day (the agent page has them).
 - **Menu and My Profile (Nikki, 2026-10-12).** The nav is main tabs with
-  sub-menus (`portal_nav()` in inc/portal.php, one place): Home · My
-  Profile · My Marketing (Spend, Advertising, Collateral; Memberships only for a person who has one) · My Tools
+  sub-menus (`portal_nav()` in inc/portal.php, one place): Home ·
+  Profile · Marketing (Spend, Advertising, Collateral; Memberships only for a person who has one) · Tools
+  (no "My" on the menu since 2026-12-20, Nikki: "to save room"; the home page headings and the Profile page title keep it; older notes here still say My Tools)
   (Elevation Planner, Market Report since 2026-10-18, Social Templates = portal/social.php, QR Codes, Brand
   Tools). Desktop: dropdowns; phones (< 720px): a Menu button opens a
   stacked list with every group's pages under its name; a page in a group
