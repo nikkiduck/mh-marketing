@@ -2218,7 +2218,7 @@ stale one.
 
 **Text on slate or any dark fill is white (Nikki, 2026-12-13: "I keep
 repeating myself").** A button, badge, pill, number or tab whose fill is
-slate or dark (`--gold`, `--gold-deep`, `--btn`, `--ink`, or any dark hex)
+slate or dark (`--slate`, `--slate-deep`, `--btn`, `--ink`, or any dark hex)
 takes `#fff` text, or `--ink-text` on the dark bar. Never `--ink`, `--text`,
 `--text-2`, `--muted` or another slate on it: `--ink` is a dark color here.
 The same rule is in the site's and MH Send's CLAUDE.md. Check every new
@@ -6361,10 +6361,10 @@ inc/roster_alerts.php), which were left for a separate pass. The tones:
   with #4A5160 lines, #3B414C rules, #C2C8D1 text and #AEBBCC for the
   accent on them (nav underline, hover); the template's dark ground is
   #1F242C and its accent on a photo #D6DEE8 (the scheme's hero-accent).
-- Tokens: portal.css `:root` (--ink is the dark bar, --gold the accent,
-  --gold-deep links, --btn / --btn-hover, --on-dark, --panel, --line-2,
-  --text-2; the old names stay so social.css, flyer.css, elevation.css and
-  market.css keep working), mh-theme.css `--mh-*` (--mh-gold is now the
+- Tokens: portal.css `:root` (--ink is the dark bar, --slate the accent,
+  --slate-deep links and small headings (named --gold and --gold-deep
+  until 2026-12-21; market.css `--mr-slate` likewise), --btn /
+  --btn-hover, --on-dark, --panel, --line-2, --text-2), mh-theme.css `--mh-*` (--mh-gold is now the
   button tone, --mh-gold-dk the link tone; names kept, every rule reads
   them), inc/admin_tool_shell.php mirrors portal.css's tokens for the admin
   template pages. The admin pages' inline styles were recoloured by one

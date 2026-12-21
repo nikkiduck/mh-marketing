@@ -6,7 +6,7 @@
    reads larger than Jost did and the page looked crammed); the county table is 13px. */
 
 .mr {
-  --mr-ink: #2b3038; --mr-gold: #4a5566; --mr-gold-deep: #4a5569; --mr-card: #ffffff; --mr-line: #dfe3e8;
+  --mr-ink: #2b3038; --mr-slate: #4a5566; --mr-slate-deep: #4a5569; --mr-card: #ffffff; --mr-line: #dfe3e8;
   --mr-text: #1f242c; --mr-muted: #6b7a8f; --mr-panel: #f6f7f9; --mr-warn: #8a5a12; --mr-grid: #e6e9ee; --mr-bar: #c2c8d1;
   --mr-serif: 'Cormorant Garamond', Georgia, serif; --mr-sans: 'Public Sans', 'Helvetica Neue', Helvetica, Arial, sans-serif;
   font-family: var(--mr-sans); color: var(--mr-text); font-size: 14px; line-height: 1.5; font-weight: 400; letter-spacing: 0;
@@ -21,11 +21,11 @@
 .mr-topright { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
 .mr-month { font-size: 13px; color: var(--mr-muted); display: flex; align-items: center; gap: 8px; }
 .mr-month select { font: 14px var(--mr-sans); color: var(--mr-text); padding: 7px 10px; border: 1px solid var(--mr-line); border-radius: 10px; background: #fff; }
-.mr-postlink, .mr-btn { display: inline-block; font: 500 14px var(--mr-sans); color: #fff; background: var(--mr-gold);   /* white on the button tone (Nikki, 2026-11-05: ink on the slate went dark on dark) */ border-radius: 999px; padding: 9px 16px; text-decoration: none; white-space: nowrap; }
+.mr-postlink, .mr-btn { display: inline-block; font: 500 14px var(--mr-sans); color: #fff; background: var(--mr-slate);   /* white on the button tone (Nikki, 2026-11-05: ink on the slate went dark on dark) */ border-radius: 999px; padding: 9px 16px; text-decoration: none; white-space: nowrap; }
 .mr-postlink:hover, .mr-btn:hover { background: #353e4b; text-decoration: none; color: #fff; }
 .mr-mkbtns { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.mr-btn-outline { background: #fff; color: var(--mr-gold-deep); border: 1px solid var(--mr-gold); }   /* the PDF flyer (2026-11-08) */
-.mr-btn-outline:hover { background: var(--mr-gold); color: #fff; }
+.mr-btn-outline { background: #fff; color: var(--mr-slate-deep); border: 1px solid var(--mr-slate); }   /* the PDF flyer (2026-11-08) */
+.mr-btn-outline:hover { background: var(--mr-slate); color: #fff; }
 .mr-place { font-size: 13px; color: var(--mr-muted); display: inline-flex; align-items: center; gap: 6px; }
 .mr-place select { font: 14px var(--mr-sans); color: var(--mr-text); padding: 7px 10px; border: 1px solid var(--mr-line); border-radius: 10px; background: #fff; max-width: 220px; }
 .mr-take { margin: -8px 0 0; font-size: 16px; max-width: 70ch; text-wrap: pretty; color: var(--mr-text); }
@@ -35,8 +35,8 @@
 .mr-tabs { display: flex; flex-wrap: wrap; gap: 2px; }
 .mr-tab, .mr-seg button { font: 14px var(--mr-sans); background: none; border: 0; color: var(--mr-muted); padding: 6px 10px; border-radius: 8px; cursor: pointer; }
 .mr-tab:hover, .mr-seg button:hover { color: var(--mr-text); background: #e9edf2; }   /* cool tint, not the old cream (Nikki, 2026-11-05) */
-.mr-tab[aria-selected="true"] { color: var(--mr-text); background: #e9edf2; box-shadow: inset 0 -2px 0 var(--mr-gold); font-weight: 500; }
-.mr-tab:focus-visible, .mr-seg button:focus-visible { outline: 2px solid var(--mr-gold); outline-offset: 1px; }
+.mr-tab[aria-selected="true"] { color: var(--mr-text); background: #e9edf2; box-shadow: inset 0 -2px 0 var(--mr-slate); font-weight: 500; }
+.mr-tab:focus-visible, .mr-seg button:focus-visible { outline: 2px solid var(--mr-slate); outline-offset: 1px; }
 .mr-seg { display: inline-flex; border: 1px solid var(--mr-line); border-radius: 10px; padding: 2px; gap: 2px; background: #fff; }
 .mr-seg button[aria-pressed="true"] { background: var(--mr-ink); color: #fff; }
 
@@ -70,14 +70,14 @@
 .mr-table tr[data-m], .mr-table tr[data-place] { cursor: pointer; }
 .mr-table tr[data-m]:hover td, .mr-table tr[data-place]:hover td { background: var(--mr-panel); }
 .mr-pllinks { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; font-size: 13px; }   /* above a place's full report (2026-12-20) */
-.mr-pllinks a, .mr-pllinks button { font: 13px var(--mr-sans); color: var(--mr-gold-deep); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; }
+.mr-pllinks a, .mr-pllinks button { font: 13px var(--mr-sans); color: var(--mr-slate-deep); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; }
 .mr-tile .lab i { font-style: normal; text-transform: none; letter-spacing: 0; color: var(--mr-muted); font-weight: 400; }
 .mr-table .muted { color: var(--mr-muted); }
 .mr-table .up { color: #2f6b45; } .mr-table .down { color: #8f2424; }
-.mr-credit { display: flex; flex-direction: column; gap: 6px; border-left: 2px solid var(--mr-gold); padding-left: 12px; }
+.mr-credit { display: flex; flex-direction: column; gap: 6px; border-left: 2px solid var(--mr-slate); padding-left: 12px; }
 .mr-credit p { margin: 0; font-size: 12.5px; color: var(--mr-muted); max-width: 90ch; }
 .mr-credit .who { color: var(--mr-text); font-size: 14px; font-weight: 500; }
-.mr-credit a { color: var(--mr-gold-deep); overflow-wrap: anywhere; }
+.mr-credit a { color: var(--mr-slate-deep); overflow-wrap: anywhere; }
 .mr-credits { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: 20px; }
 .mr-fail { display: flex; align-items: center; gap: 8px; color: var(--mr-muted); font-size: 13px; min-height: 60px; }
 .mr-fail::before { content: ""; width: .375rem; height: .375rem; border-radius: 50%; background: #8f2424; }

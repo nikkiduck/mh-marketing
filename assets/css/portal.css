@@ -3,12 +3,12 @@
    light page. Phone first: big type, big tap targets, one column that widens. */
 
 :root {
-  /* Slate, deeper buttons: the website's scheme (2026-10-28; was warm paper and gold). ink = the dark bar, gold = the accent, gold-deep = links, btn = buttons and badges. */
+  /* Slate, deeper buttons: the website's scheme (2026-10-28; was warm paper and gold). ink = the dark bar, slate = the accent, slate-deep = links and small headings (named gold and gold-deep until 2026-12-21), btn = buttons and badges. */
   --ink: #2b3038;
   --ink-line: #4a5160;
   --ink-text: #eef1f5;   /* nav items on the dark bar: near white (Nikki, 2026-10-28: lighter) */
-  --gold: #55637a;
-  --gold-deep: #4a5569;
+  --slate: #55637a;
+  --slate-deep: #4a5569;
   --btn: #4a5566;
   --btn-hover: #353e4b;
   --on-dark: #aebbcc;
@@ -31,7 +31,7 @@ body { margin: 0; background: var(--paper); color: var(--text); font-family: var
        font-size: 17px; line-height: 1.5; }
 /* Links: colour alone, underlined only on hover (Nikki, 2026-10-14). Buttons, the menus,
    cards and list rows set their own look and stay plain on hover too. */
-a { color: var(--gold-deep); text-decoration: none; }
+a { color: var(--slate-deep); text-decoration: none; }
 a:hover { text-decoration: underline; }
 .pt-btn:hover, .pt-nav-a:hover, .pt-sub a:hover, .pt-subnav a:hover, .pt-signout:hover,
 a.pt-card:hover, .pt-list-row:hover, .pt-back a:hover, .pt-fig > a:hover { text-decoration: none; }
@@ -74,7 +74,7 @@ img { max-width: 100%; }
              border-radius: 999px; padding: 1px 8px; background: #e7edf5; color: #3c4f6b; margin-left: 4px; white-space: nowrap; }
 .pt-wn-go { font-weight: 500; white-space: nowrap; }
 .pt-new { display: grid; grid-template-columns: 1fr 32px; gap: 12px; align-items: start; background: #fff; border: 1px solid var(--line);
-          border-left: 4px solid var(--gold); border-radius: 12px; padding: 14px 14px 14px 16px; margin: 0 0 22px; }
+          border-left: 4px solid var(--slate); border-radius: 12px; padding: 14px 14px 14px 16px; margin: 0 0 22px; }
 /* Every unseen notice is a row in the one box (2026-11-15); a line between rows. */
 .pt-new-it { display: grid; grid-template-columns: 34px 1fr; gap: 12px; align-items: start; }
 .pt-new-it + .pt-new-it { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 12px; }
@@ -100,12 +100,12 @@ img { max-width: 100%; }
 .pt-group.open > .pt-sub, .pt-group:hover > .pt-sub, .pt-group:focus-within > .pt-sub { display: block; }
 .pt-sub a { display: block; color: var(--ink-text); text-decoration: none; padding: 11px 18px; font-size: 15px; white-space: nowrap; }
 .pt-sub a:hover, .pt-sub a.on { color: #fff; background: #3b414c; }
-.pt-sub a.on { box-shadow: inset 3px 0 0 var(--gold); }
+.pt-sub a.on { box-shadow: inset 3px 0 0 var(--slate); }
 /* The group's pages as a row under the header, on every page in the group. */
 .pt-subnav-wrap { background: #fff; border-bottom: 1px solid var(--line); }
 .pt-subnav { max-width: 960px; margin: 0 auto; padding: 0 8px; display: flex; gap: 2px; overflow-x: auto; }
 .pt-subnav a { color: var(--muted); text-decoration: none; padding: 11px 12px; font-size: 15px; white-space: nowrap; border-bottom: 2px solid transparent; }
-.pt-subnav a.on { color: var(--text); border-bottom-color: var(--gold); }
+.pt-subnav a.on { color: var(--text); border-bottom-color: var(--slate); }
 .pt-subnav a:hover { color: var(--text); }
 @media (max-width: 719px) {
   /* The three bars stack (2026-10-15: as a flex row they sat side by side, three dashes). */
@@ -120,7 +120,7 @@ img { max-width: 100%; }
   .pt-nav { display: none; flex-direction: column; gap: 0; padding: 0 0 8px; border-top: 1px solid #4a5160; }
   body.pt-nav-open .pt-nav { display: flex; }
   .pt-nav-a { padding: 14px 20px; font-size: 17px; border-bottom: 0; border-left: 3px solid transparent; width: 100%; text-align: left; }
-  .pt-nav-a.on, .pt-group.on > .pt-nav-a { border-bottom-color: transparent; border-left-color: var(--gold); }
+  .pt-nav-a.on, .pt-group.on > .pt-nav-a { border-bottom-color: transparent; border-left-color: var(--slate); }
   .pt-group-btn { pointer-events: none; }          /* on a phone the group is a heading: its pages are always listed */
   .pt-caret { display: none; }
   .pt-sub, .pt-group:hover > .pt-sub, .pt-group:focus-within > .pt-sub { display: block; position: static; min-width: 0; background: transparent;
@@ -131,7 +131,7 @@ img { max-width: 100%; }
 
 /* ── Page ───────────────────────────────────────────────────────────────── */
 .pt-main { max-width: 960px; margin: 0 auto; padding: 26px 16px 48px; }
-.pt-h1 { font-family: var(--serif); font-weight: 500; font-size: 34px; line-height: 1.15; margin: 0 0 6px; }
+.pt-h1 { font-family: var(--serif); font-weight: 500; font-size: 28px; line-height: 1.15; margin: 0 0 6px; }
 .pt-lead { color: var(--muted); margin: 0 0 24px; max-width: 60ch; }
 .pt-foot { background: #fff; border-top: 1px solid var(--line); padding: 32px 16px 48px; margin-top: 24px; }
 .pt-foot-in { max-width: 640px; margin: 0 auto; }
@@ -148,10 +148,10 @@ img { max-width: 100%; }
 @media (min-width: 640px) { .pt-cards { grid-template-columns: 1fr 1fr; } }
 .pt-card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
 a.pt-card { display: block; color: inherit; text-decoration: none; transition: border-color .15s, box-shadow .15s; }
-a.pt-card:hover { border-color: var(--gold); box-shadow: 0 2px 10px rgba(0,0,0,.05); }
+a.pt-card:hover { border-color: var(--slate); box-shadow: 0 2px 10px rgba(0,0,0,.05); }
 .pt-card-h { font-family: var(--serif); font-size: 26px; font-weight: 500; margin: 0 0 4px; }
 .pt-card-sub { color: var(--muted); font-size: 15px; margin: 0; }
-.pt-card-go { display: inline-block; margin-top: 14px; color: var(--gold-deep); font-weight: 500; }
+.pt-card-go { display: inline-block; margin-top: 14px; color: var(--slate-deep); font-weight: 500; }
 
 /* The greeting's email and phone: links in the text colour, never underlined; two lines on a phone (2026-10-17). */
 .pt-hello { display: flex; align-items: center; gap: 16px; margin-bottom: 24px; }
@@ -179,7 +179,7 @@ a.pt-card:hover { border-color: var(--gold); box-shadow: 0 2px 10px rgba(0,0,0,.
 .pt-qr-opt input[type=radio] { width: 18px; height: 18px; margin: 0; accent-color: var(--ink); flex: none; }
 .pt-qr-form select, .pt-qr-form input[type=url] { display: block; width: 100%; min-width: 0; font: 16px var(--sans); padding: 11px 12px;
   border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--text); }
-.pt-qr-form select:focus, .pt-qr-form input[type=url]:focus { outline: 2px solid var(--gold); border-color: var(--gold); }
+.pt-qr-form select:focus, .pt-qr-form input[type=url]:focus { outline: 2px solid var(--slate); border-color: var(--slate); }
 .pt-qr-form select[hidden], .pt-qr-form input[hidden] { display: none; }   /* the rule above sets display, which would beat the hidden attribute */
 .pt-qr-form .pt-btn { justify-self: start; padding: 11px 20px; margin-top: 4px; }
 /* "Your pages": what each choice opens, above the cards. */
@@ -204,7 +204,7 @@ a.pt-card:hover { border-color: var(--gold); box-shadow: 0 2px 10px rgba(0,0,0,.
 .pt-choice small { display: block; color: var(--muted); font-size: 14px; margin-top: 2px; overflow-wrap: anywhere; }
 .pt-choice input[type=url] { width: 100%; margin-top: 12px; font: 16px var(--sans); padding: 12px 14px;
                              border: 1px solid var(--line); border-radius: 10px; background: #fff; }
-.pt-choice input[type=url]:focus { outline: 2px solid var(--gold); border-color: var(--gold); }
+.pt-choice input[type=url]:focus { outline: 2px solid var(--slate); border-color: var(--slate); }
 .pt-help { color: var(--muted); font-size: 15px; }
 
 /* ── Hot Sheets (2026-10-07): big tick boxes, one per area ──────────────── */
@@ -221,7 +221,7 @@ a.pt-card:hover { border-color: var(--gold); box-shadow: 0 2px 10px rgba(0,0,0,.
 .pt-status.off { background: #eceff3; color: var(--warn); }
 
 /* ── Spend ──────────────────────────────────────────────────────────────── */
-.pt-h2 { font-family: var(--serif); font-weight: 500; font-size: 28px; margin: 0 0 12px; }
+.pt-h2 { font-family: var(--sans); font-weight: 500; font-size: 18px; color: var(--slate-deep); margin: 0 0 12px; }
 /* A team's section on a member's portal (2026-10-08): set off from their own items. */
 .pt-team { margin-top: 40px; padding-top: 28px; border-top: 1px solid rgba(0,0,0,.1); }
 .pt-back { margin: 0 0 8px; font-size: 15px; }
@@ -244,7 +244,7 @@ a.pt-card:hover { border-color: var(--gold); box-shadow: 0 2px 10px rgba(0,0,0,.
 .pt-form label { display: block; font-weight: 500; margin-bottom: 16px; }
 .pt-form input[type=text], .pt-form input[type=url], .pt-form textarea { display: block; width: 100%; margin-top: 6px; font: 16px var(--sans);
   padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--text); }
-.pt-form input:focus, .pt-form textarea:focus { outline: 2px solid var(--gold); border-color: var(--gold); }
+.pt-form input:focus, .pt-form textarea:focus { outline: 2px solid var(--slate); border-color: var(--slate); }
 
 
 /* ── Advertising and print orders: cards with a picture (2026-10-06) ────── */
@@ -255,7 +255,7 @@ a.pt-card:hover { border-color: var(--gold); box-shadow: 0 2px 10px rgba(0,0,0,.
 .pt-pic { flex: none; width: 104px; height: 104px; border-radius: 10px; overflow: hidden; background: #f6f7f9;
           border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; }
 .pt-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.pt-pic.tile span { font-family: var(--serif); font-size: 18px; color: var(--gold-deep); text-align: center; padding: 0 8px; line-height: 1.2; }
+.pt-pic.tile span { font-family: var(--serif); font-size: 18px; color: var(--slate-deep); text-align: center; padding: 0 8px; line-height: 1.2; }
 .pt-pic.tile.empty span { color: var(--muted); font-size: 14px; font-family: var(--sans); }
 /* An ad's card (portal/advertising.php, 2026-11-30): the whole ad in its own shape above the text, never a
    cropped square; a click on it opens the file large (portal_lightbox()). */
@@ -264,10 +264,10 @@ a.pt-card:hover { border-color: var(--gold); box-shadow: 0 2px 10px rgba(0,0,0,.
 .pt-adpic { align-self: flex-start; display: block; max-width: 100%; line-height: 0; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; background: #f6f7f9; }
 .pt-adpic img { display: block; max-width: 100%; max-height: 200px; width: auto; height: auto; }
 .pt-adpic img[data-lb] { cursor: zoom-in; }
-.pt-adpic:hover { border-color: var(--gold); }
+.pt-adpic:hover { border-color: var(--slate); }
 /* Nothing uploaded yet (2026-10-09): no placeholder picture, a line of words instead. */
 .pt-nopic { color: var(--muted); font-size: 14px; }
-.pt-nopic a, .pt-nopic b { color: var(--gold-deep); font-weight: 500; }
+.pt-nopic a, .pt-nopic b { color: var(--slate-deep); font-weight: 500; }
 .pt-pic.large { width: 100%; height: auto; min-height: 180px; aspect-ratio: 4 / 3; }
 .pt-pic.large.tile span { font-size: 26px; }
 @media (min-width: 640px) { .pt-pic { width: 120px; height: 120px; } }
@@ -278,11 +278,11 @@ a.pt-card:hover { border-color: var(--gold); box-shadow: 0 2px 10px rgba(0,0,0,.
 .pt-proof-pic { flex: none; display: block; border-radius: 10px; }
 .pt-proof .pt-pic { width: 96px; height: 96px; }   /* smaller than a list card's picture: this row only has to say there is a proof */
 @media (max-width: 400px) { .pt-proof .pt-pic { width: 84px; height: 84px; } }
-.pt-proof-pic:hover .pt-pic { border-color: var(--gold); }
+.pt-proof-pic:hover .pt-pic { border-color: var(--slate); }
 .pt-proof b { display: block; font-size: 18px; font-weight: 500; }
 .pt-proof .pt-row { margin-top: 8px; }
 .pt-proof .pt-btn { padding: 10px 14px; font-size: 15px; }
-.pt-state { display: inline-block; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--gold-deep); font-weight: 500; margin-right: 10px; }
+.pt-state { display: inline-block; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--slate-deep); font-weight: 500; margin-right: 10px; }
 .pt-lead .pt-state { color: var(--ok); }
 .pt-state.pt-on { color: var(--ok); }   /* an ad that is Active (Nikki, 2026-12-03) */
 .pt-sep { display: inline-block; width: 18px; }
@@ -321,7 +321,7 @@ a.pt-card:hover { border-color: var(--gold); box-shadow: 0 2px 10px rgba(0,0,0,.
 .pt-list { display: flex; flex-direction: column; gap: 10px; }
 .pt-list-row { display: flex; gap: 14px; align-items: center; background: var(--paper); border: 1px solid var(--line); border-radius: 12px;
                padding: 10px 12px; color: inherit; text-decoration: none; }
-a.pt-list-row[href]:hover { border-color: var(--gold); }
+a.pt-list-row[href]:hover { border-color: var(--slate); }
 .pt-list-row img, .pt-list-nopic { width: 64px; height: 64px; border-radius: 8px; object-fit: cover; flex: none; background: #eceff3; display: block; }
 .pt-list-text { min-width: 0; }
 .pt-list-text b { display: block; font-weight: 500; overflow-wrap: anywhere; }
@@ -342,7 +342,7 @@ a.pt-list-row[href]:hover { border-color: var(--gold); }
 .pt-at.none input { padding-left: 14px; }
 .pt-form .pt-at input[type=text] { margin: 0; border: 0; border-radius: 0; padding-left: 4px; background: transparent; }
 .pt-form .pt-at input[type=text]:focus { outline: none; }
-.pt-at:focus-within { outline: 2px solid var(--gold); border-color: var(--gold); }
+.pt-at:focus-within { outline: 2px solid var(--slate); border-color: var(--slate); }
 .pt-lgrid { display: grid; grid-template-columns: 1fr; gap: 14px; }
 @media (min-width: 520px) { .pt-lgrid { grid-template-columns: 1fr 1fr; } }
 @media (min-width: 860px) { .pt-lgrid { grid-template-columns: repeat(3, 1fr); } }
@@ -355,7 +355,7 @@ a.pt-list-row[href]:hover { border-color: var(--gold); }
 .pt-laddr { font-size: 17px; font-weight: 600; color: var(--text); margin-bottom: 2px; overflow-wrap: anywhere; }
 .pt-lcity { font-size: 14px; color: var(--muted); margin-bottom: 8px; }
 .pt-lprice { font-size: 20px; font-weight: 600; color: var(--text); }
-.pt-llink { display: inline-block; margin-top: 10px; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--gold-deep); text-decoration: none; }
+.pt-llink { display: inline-block; margin-top: 10px; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--slate-deep); text-decoration: none; }
 .pt-llink:hover { text-decoration: underline; }
 /* Pocket listings (2026-10-14): off-MLS, entered by marketing */
 .pt-lpocket-badge { display: inline-block; background: #ecfdf5; color: #047857; border-radius: 8px; padding: 1px 7px; margin-left: 4px; font-size: 11px; letter-spacing: .02em; text-transform: none; }
@@ -378,7 +378,7 @@ a.pt-list-row[href]:hover { border-color: var(--gold); }
 .pt-lb-x { position: absolute; top: 14px; right: 18px; background: transparent; border: 0; color: #fff; font-size: 40px; line-height: 1; cursor: pointer; }
 .pt-jump { display: flex; flex-wrap: wrap; gap: 8px 10px; margin: 0 0 22px; }
 .pt-jump a { display: inline-block; padding: 7px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--text); text-decoration: none; font-size: 15px; }
-.pt-jump a:hover { border-color: var(--gold); color: var(--gold-deep); }
+.pt-jump a:hover { border-color: var(--slate); color: var(--slate-deep); }
 
 /* ── Approvals (portal/approvals.php, 2026-11-29) ───────────────────────── */
 /* The item's name is a label, not a headline (Nikki, 2026-11-29: "it doesn't need to be that huge title size"): on its page, on Home and on the list cards. */
@@ -426,7 +426,7 @@ a.pt-ap-wait { display: flex; align-items: center; justify-content: space-betwee
 .pt-logos-pic { width: 150px; }
 .pt-logos-pic a { display: flex; align-items: center; justify-content: center; width: 122px; height: 84px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
 .pt-logos-pic.dark a { background: var(--ink); border-color: var(--ink); }
-.pt-logos-pic a:hover { border-color: var(--gold); }
+.pt-logos-pic a:hover { border-color: var(--slate); }
 .pt-logos-pic img { max-width: 100%; max-height: 100%; display: block; }
 
 /* My Listings (portal/listings.php, 2026-12-21): MLS listings, pocket listings and the form to add a pocket listing.
@@ -444,7 +444,7 @@ a.pt-ap-wait { display: flex; align-items: center; justify-content: space-betwee
 .pl-f input[type=text], .pl-f select { display: block; width: 100%; margin-top: 4px; font: 15px var(--sans); padding: 8px 10px;
   border: 1px solid var(--line-2); border-radius: 8px; background: #fff; color: var(--text); }
 .pl-f input[type=file] { display: block; margin-top: 4px; font: 14px var(--sans); max-width: 100%; }
-.pl-f input:focus, .pl-f select:focus { outline: 2px solid var(--gold); border-color: var(--gold); }
+.pl-f input:focus, .pl-f select:focus { outline: 2px solid var(--slate); border-color: var(--slate); }
 .pl-tick { display: flex; align-items: center; gap: 8px; font-size: 14px; padding-bottom: 9px; }
 .pl-tick input { width: 16px; height: 16px; accent-color: var(--ink); margin: 0; }
 .pl-photo { display: flex; gap: 14px; align-items: center; margin-top: 14px; }

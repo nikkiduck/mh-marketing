@@ -71,8 +71,8 @@ foreach ($defs as $k => $d) if (!empty($d['photo']) && isset($stock[$d['photo']]
   .mp-photo input { position: absolute; opacity: 0; width: 0; height: 0; }
   .mp-photo img, .mp-none { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; border: 3px solid transparent; background: #dfe3e8; transition: border-color .15s; }
   .mp-none { background: linear-gradient(135deg, #1f242c 50%, #f6f7f9 50%); }
-  .mp-photo input:checked + img, .mp-photo input:checked + .mp-none { border-color: var(--gold-deep, #4a5569); }
-  .mp-photo input:focus-visible + img, .mp-photo input:focus-visible + .mp-none { outline: 2px solid var(--gold-deep, #4a5569); outline-offset: 2px; }
+  .mp-photo input:checked + img, .mp-photo input:checked + .mp-none { border-color: var(--slate-deep, #4a5569); }
+  .mp-photo input:focus-visible + img, .mp-photo input:focus-visible + .mp-none { outline: 2px solid var(--slate-deep, #4a5569); outline-offset: 2px; }
   .mp-group { grid-column: 1 / -1; font-size: 13px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: var(--muted, #6b7a8f); margin: 8px 0 -2px; }
   .mp-grp { display: flex; align-items: center; gap: 9px; width: 100%; background: none; border: 0; border-bottom: 1px solid var(--line, #dfe3e8); padding: 10px 0; margin: 0; cursor: pointer; text-align: left; font-family: inherit; }
   .mp-grp::before { content: ""; flex: 0 0 auto; width: 7px; height: 7px; margin-left: 3px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform .15s; }
@@ -81,9 +81,9 @@ foreach ($defs as $k => $d) if (!empty($d['photo']) && isset($stock[$d['photo']]
   .mp-photos [hidden] { display: none !important; }
   .mp-photo:hover .sp-del, .mp-photo .sp-del:focus-visible { opacity: 1; }   /* the x on an own photo, as on the Instagram grid */
   .mp-photo small { display: block; margin-top: 5px; font-size: 12.5px; line-height: 1.25; color: var(--muted, #6b7a8f); }
-  .mp-photo input:checked ~ small { color: var(--gold-deep, #4a5569); font-weight: 500; }
+  .mp-photo input:checked ~ small { color: var(--slate-deep, #4a5569); font-weight: 500; }
   .mp-note { color: var(--muted, #6b7a8f); font-size: 14px; margin: 12px 0 0; }
-  .mp-note a { color: var(--gold-deep, #4a5569); }
+  .mp-note a { color: var(--slate-deep, #4a5569); }
   .sp-stage.story { max-width: 300px; }
   .sp-pane .mp-photos { margin-top: 0; }
   .sp-pane .sp-drop + .mp-photos { margin-top: 14px; }

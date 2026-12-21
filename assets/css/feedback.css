@@ -55,13 +55,13 @@
 .lfb-new { max-width: 620px; }
 .lfb-new select, .lfb-new input[type=date], .lfb-new input[type=time] { display: block; width: 100%; min-width: 0; margin-top: 6px; font: 16px var(--sans);
   padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--text); }
-.lfb-new select:focus, .lfb-new input:focus { outline: 2px solid var(--gold); border-color: var(--gold); }
+.lfb-new select:focus, .lfb-new input:focus { outline: 2px solid var(--slate); border-color: var(--slate); }
 .lfb-pills { display: flex; flex-wrap: wrap; gap: 10px; margin: 4px 0 20px; }
 .lfb-pills label { margin: 0; cursor: pointer; position: relative; }
 .lfb-pills input { position: absolute; opacity: 0; }
 .lfb-pills span { display: block; padding: 10px 20px; border: 2px solid var(--line); border-radius: 999px; background: var(--card); font-weight: 500; }
 .lfb-pills input:checked + span { border-color: var(--ink); background: var(--ink); color: #fff; }   /* dark fill, white text */
-.lfb-pills input:focus-visible + span { outline: 2px solid var(--gold); }
+.lfb-pills input:focus-visible + span { outline: 2px solid var(--slate); }
 .lfb-when { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 14px; }
 @media (max-width: 520px) { .lfb-when { grid-template-columns: 1fr 1fr; } .lfb-when label:first-child { grid-column: 1 / -1; } .lfb-top { flex-wrap: wrap; } }
 

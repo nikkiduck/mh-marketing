@@ -69,7 +69,7 @@ function admin_tool_header(array $o): void {
     .tl-card span { font-size:13px; font-weight:600; color:#4a5569; }
     .tl-card.off { opacity:.55; pointer-events:none; }
     /* The bodies reuse the portal's social.css, which expects portal.css's tokens. */
-    .wrap { --ink:#2b3038; --gold:#4a5566; --gold-deep:#4a5569; --paper:#f6f7f9; --card:#ffffff; --line:#dfe3e8; --text:#1f242c; --muted:#6b7a8f;
+    .wrap { --ink:#2b3038; --slate:#4a5566; --slate-deep:#4a5569; --paper:#f6f7f9; --card:#ffffff; --line:#dfe3e8; --text:#1f242c; --muted:#6b7a8f;
             --serif:'Cormorant Garamond', Georgia, serif; --sans:'Public Sans', 'Helvetica Neue', Helvetica, Arial, sans-serif; }
     .wrap .pt-flash { border-radius:10px; padding:14px 16px; margin:0 0 20px; font-size:15px; }
     .wrap .pt-flash.err { background:#fbeaea; color:#8f2424; }

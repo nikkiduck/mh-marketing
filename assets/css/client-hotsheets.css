@@ -26,11 +26,11 @@
 .chs-pills input { position: absolute; opacity: 0; }
 .chs-pills span { display: block; padding: 10px 20px; border: 2px solid var(--line); border-radius: 999px; background: var(--card); font-weight: 500; }
 .chs-pills input:checked + span { border-color: var(--ink); background: var(--ink); color: #fff; }
-.chs-pills input:focus-visible + span { outline: 2px solid var(--gold); }
+.chs-pills input:focus-visible + span { outline: 2px solid var(--slate); }
 
 .chs-group { background: var(--card); border: 1px solid var(--line); border-radius: 12px; margin: 0 0 8px; }
 .chs-group summary { cursor: pointer; padding: 14px 16px; font-weight: 500; }
-.chs-group .chs-n { color: var(--gold-deep); font-weight: 400; font-size: 14px; margin-left: 8px; }
+.chs-group .chs-n { color: var(--slate-deep); font-weight: 400; font-size: 14px; margin-left: 8px; }
 .chs-ticks { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px 16px; padding: 4px 16px 16px; }
 .chs-ticks.chs-open { padding: 0; }
 .chs-form .chs-ticks label, .chs-form .chs-major { display: flex; align-items: center; gap: 10px; margin: 0; font-weight: 400; padding: 5px 0; cursor: pointer; }
@@ -45,7 +45,7 @@
 .chs-town { padding: 4px 0; border-top: 1px solid var(--line); }
 .chs-sub { margin: 0 0 4px 30px; }
 .chs-sub summary { cursor: pointer; padding: 2px 0 6px; font-size: 14px; font-weight: 400; color: var(--muted); }
-.chs-sub .chs-n { color: var(--gold-deep); margin-left: 6px; }
+.chs-sub .chs-n { color: var(--slate-deep); margin-left: 6px; }
 .chs-sub .chs-minors { padding: 0 0 8px; }
 .chs-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .chs-pair label { margin-bottom: 8px; }
