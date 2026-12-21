@@ -3250,11 +3250,11 @@ Plan and status: `docs/AGENT_PORTAL_PLAN.md`. Built so far: Phases 0, 1, 2
   (no "My" on the menu since 2026-12-20, Nikki: "to save room", nor on the home page's headings since 2026-12-21; the Profile page's title keeps it; older notes here still say My Tools).
   **Listings and Tools are two menus since 2026-12-21** (Nikki: the one list "is getting SO long").
   Listings: My Listings (`portal/listings.php`, her name for it: the MLS listings, the pocket
-  listings and the form to add a pocket listing), Listing Kit (only with a listing), Listing
+  listings and the form to add a pocket listing), Listing Kit (for everyone, with a listing or without, since 2026-12-21), Listing
   Feedback (not a team), Client Hot Sheets (super admin). Tools: Templates, Brand Tools, QR Codes,
   Market Report, Elevation Planner. A new tool about a listing goes in Listings. `portal_context()`
-  counts the account's listings once (`listings_n` = [MLS, pocket]) for the home page and for
-  `portal_kit_in_menu()`, so the menu needs no database (My Profile closes it before the header).
+  counts the account's listings once (`listings_n` = [MLS, pocket]) for the home page; the menu
+  reads no database (My Profile closes it before the header).
   (Elevation Planner, Market Report since 2026-10-18, Social Templates = portal/social.php, QR Codes, Brand
   Tools). Desktop: dropdowns; phones (< 720px): a Menu button opens a
   stacked list with every group's pages under its name; a page in a group

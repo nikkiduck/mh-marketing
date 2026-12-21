@@ -339,7 +339,7 @@ function portal_context(mysqli $conn): array {
         $ctx['memberships'] = $r ? (int)$r->fetch_row()[0] : 0;
     } catch (Throwable $e) { error_log('memberships: ' . $e->getMessage()); }
     // Listings (2026-12-21): how many MLS and pocket listings the account and its teams have: [MLS, pocket]. The home
-    // page says the numbers, and Listing Kit is in the menu only with one (portal_kit_in_menu()).
+    // page says the numbers.
     $ctx['listings_n'] = [0, 0];
     try { $ctx['listings_n'] = [count(portal_listings($conn, $ctx)), count(portal_pocket_listings($conn, $ctx))]; }
     catch (Throwable $e) { error_log('listings_n: ' . $e->getMessage()); }
@@ -650,12 +650,12 @@ function kit_open(): bool {
 }
 
 /**
- * Listing Kit is in the menu when it is open to the person and the account has a listing: one in the MLS feed, or a
- * pocket listing. The counts are portal_context()'s (`listings_n`), worked out while the connection is open: a page
- * may close it before portal_header() draws the menu (My Profile does).
+ * Listing Kit is in the menu and on the home page for everyone it is open to, with a listing or without (Nikki,
+ * 2026-12-21: "regardless of whether or not they have listings"; until then only with one). With none the kit page
+ * says so.
  */
 function portal_kit_in_menu(array $ctx): bool {
-    return kit_open() && array_sum($ctx['listings_n'] ?? [0]) > 0;
+    return kit_open();
 }
 
 /** The group key a leaf belongs to ('' for a top-level page). */
