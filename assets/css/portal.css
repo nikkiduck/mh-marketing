@@ -302,6 +302,8 @@ a.pt-card:hover { border-color: var(--slate); box-shadow: 0 2px 10px rgba(0,0,0,
 
 /* ── My Profile (2026-10-12) and the Home sections ───────────────────────── */
 .pt-home-h { margin-top: 32px; font-size: 24px; }
+/* A section or H2 straight under the page title gets room above it (Nikki, 2026-12-21: My Listings). */
+.pt-h1 + .pt-section, .pt-h1 + .pt-h2 { margin-top: 18px; }
 .pt-section { margin-bottom: 18px; scroll-margin-top: 16px; }
 .pt-section > .pt-card-sub { margin-bottom: 14px; }
 .pt-h3 { font-family: var(--serif); font-weight: 500; font-size: 22px; margin: 18px 0 10px; }
