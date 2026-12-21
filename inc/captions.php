@@ -36,13 +36,15 @@
  * (a team id credits every member, so a Weber Boxer Group sale tags Jonathan
  * and Scott and never the outside co-list agent); an agent with no Instagram
  * on the profile is named instead. A RENTAL of the Weber Boxer Group tags
- * Sara Perkowski alone (Nikki, 2026-11-12): CAPTION_TEAM_RENTAL below.
+ * Jonathan Boxer and not Scott (Nikki, 2026-12-20: Sara Perkowski, who was
+ * tagged alone since 2026-11-12, has left and "all her rentals will be just
+ * Jonathan Boxer now"): CAPTION_TEAM_RENTAL below.
  */
 
 const CAPTION_MAX = 2200;   // Instagram's caption limit
-/** Rentals: these agents (the Weber Boxer Group's sales side) are not tagged; when that leaves nobody, CAPTION_TEAM_RENTAL_AGENT is. */
+/** Rentals: of these agents (the Weber Boxer Group) only CAPTION_TEAM_RENTAL_AGENT is tagged, first; an agent outside the team on the listing keeps their tag. */
 const CAPTION_TEAM_SALES_AGENTS = ['jonathan boxer', 'scott weber', 'weber boxer group'];
-const CAPTION_TEAM_RENTAL_AGENT = 'sara perkowski';
+const CAPTION_TEAM_RENTAL_AGENT = 'jonathan boxer';
 
 function captions_path(): string {
     $dir = rtrim(CREATIVES_DIR, '/') . '/social';
@@ -114,7 +116,7 @@ function caption_roster(mysqli $conn): array {
     $map = [];
     $r = $conn->query("SELECT a.market, a.mls_agent_id, mi.agent_name, mi.social_instagram
                          FROM agent_mls_ids a JOIN marketing_intakes mi ON mi.id = a.intake_id
-                        WHERE a.mls_agent_id <> '' AND mi.agent_name <> '' ORDER BY mi.agent_name");
+                        WHERE a.mls_agent_id <> '' AND mi.agent_name <> '' AND mi.is_active = 1 AND mi.status <> 'archived' ORDER BY mi.agent_name");   // an agent who has left is not tagged, though the board may still name them (2026-12-20)
     foreach ($r ? $r->fetch_all(MYSQLI_ASSOC) : [] as $x) {
         $map[$x['market'] . '|' . $x['mls_agent_id']][] = ['name' => trim((string)$x['agent_name']), 'handle' => caption_handle((string)$x['social_instagram'])];
     }
@@ -131,10 +133,9 @@ function caption_people(mysqli $conn, array $l): array {
     if ((int)($l['is_rental'] ?? 0)) {
         $rest = array_diff_key($people, array_flip(CAPTION_TEAM_SALES_AGENTS));
         if (count($rest) < count($people)) {
-            $people = $rest;
-            if (!$people) {
-                foreach ($roster as $list) foreach ($list as $p) if (strtolower($p['name']) === CAPTION_TEAM_RENTAL_AGENT) $people[CAPTION_TEAM_RENTAL_AGENT] = $p;
-            }
+            $lead = [];
+            foreach ($roster as $list) foreach ($list as $p) if (strtolower($p['name']) === CAPTION_TEAM_RENTAL_AGENT) $lead[CAPTION_TEAM_RENTAL_AGENT] = $p;
+            $people = $lead + $rest;
         }
     }
     $out = [];
