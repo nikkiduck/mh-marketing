@@ -4300,7 +4300,7 @@ vertical scrolling right now. I want all three available for all templates."
 - Every chooser has those three tabs, in that order, with those names, and
   its photos scroll inside their own box. A new template's chooser gets them.
 - `assets/js/photo-tabs.js` (`MHPhotoTabs(box, {drop, listing, id, picked,
-  empty})`, styles `.pt-*` in social.css) sorts the tiles a builder already
+  empty, start})`, styles `.pt-*` in social.css) sorts the tiles a builder already
   draws into one box by their id (`upload:` own, `stock:` library, a URL =
   a listing's). Used by the post builder (inc/plan_body.php), Video and
   Digital Ads. The Listing Flyer, Multi-Page Brochure / Leave-Behind, Market
@@ -4318,6 +4318,19 @@ vertical scrolling right now. I want all three available for all templates."
   the same day: inc/flyer.php, inc/brochure.php.
 - Not done: the admin's older General Social (template_general.php,
   inc/social_body.php with `$sp_general`) has no Listing Photos tab.
+- **Which tab a chooser opens on (Nikki, 2026-12-21).** Social: a Listing
+  template on Listing Photos, General / Other on Upload Your Own, the Market
+  Report on Stock Library. **Print (flyer, Multi-Page Brochure,
+  Leave-Behind): always Upload Your Own**, whatever photos are on the page
+  (the brochure's chooser then opens on the tab the person last went to in
+  that visit: `pickTab`). After that the tab is the person's: it moves only
+  when they click one, add a photo (Upload Your Own) or choose another
+  listing or kind. A saved social design, and the admin's Broker, Location,
+  Branding and Digital Ads, open on the tab of the photo in use.
+  `MHPhotoTabs` takes it as `start` (a tab or a function; none = the photo
+  in use) and never moves because tiles arrived: a builder calls
+  `show('upload')` after an upload and `follow()` to go back to the start.
+  A new template says which tab it opens on.
 
 ### The stock library in a picker: by area, every area shut (2026-11-28)
 

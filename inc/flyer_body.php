@@ -67,20 +67,21 @@ $fl_gone = $fl_form && !in_array((string)($fl_form['listing'] ?? ''), array_colu
           <button type="button" class="fl-tip-go" data-tab="own">Upload your own ›</button>
         </div>
         <h2 class="sp-step-h"><span>2</span>Photos</h2>
-        <?php // Three tabs, as every template's chooser has since 2026-12-16 (Nikki): Listing Photos, Stock Library, Upload Your Own. ?>
+        <?php // Three tabs, as every template's chooser has since 2026-12-16 (Nikki): Listing Photos, Stock Library, Upload Your Own.
+              // A print template opens on Upload Your Own (Nikki, 2026-12-21: "always"); the listing's first photos are still on the flyer. ?>
         <div class="fl-tabs fl-tabs-3" role="tablist">
-          <button type="button" class="fl-tab on" role="tab" data-tab="mls" aria-selected="true">Listing Photos<em></em></button>
+          <button type="button" class="fl-tab" role="tab" data-tab="mls" aria-selected="false">Listing Photos<em></em></button>
           <button type="button" class="fl-tab" role="tab" data-tab="stock" aria-selected="false">Stock Library<em></em></button>
-          <button type="button" class="fl-tab" role="tab" data-tab="own" aria-selected="false">Upload Your Own<em></em></button>
+          <button type="button" class="fl-tab on" role="tab" data-tab="own" aria-selected="true">Upload Your Own<em></em></button>
         </div>
         <p class="fl-hint" id="flOrderHint"></p>
-        <div class="fl-pane" id="flPaneMls" role="tabpanel">
+        <div class="fl-pane" id="flPaneMls" role="tabpanel" hidden>
           <div class="sp-photos fl-photos" id="flPhotos"><div class="sp-wait">Loading photos…</div></div>
         </div>
         <div class="fl-pane" id="flPaneStock" role="tabpanel" hidden>
           <div class="sp-photos fl-photos" id="flStock"></div>
         </div>
-        <div class="fl-pane" id="flPaneOwn" role="tabpanel" hidden>
+        <div class="fl-pane" id="flPaneOwn" role="tabpanel">
           <div class="sp-drop fl-drop" id="flDrop">
             <span id="flDropMsg">Drop your photos here, or <label class="sp-link" for="flFile">choose them</label>.</span>
             <small>JPG, PNG or WEBP, up to <?= SOCIAL_UPLOAD_MAX_MB ?> MB each. Original, full-size files print best.</small>

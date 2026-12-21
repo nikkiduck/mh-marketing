@@ -566,8 +566,12 @@ $vd_kind0 = in_array($vd_kind ?? '', ['mine', 'clip'], true) ? $vd_kind : ($vd_l
   // My Photos: the person's own photos, one or several at a time; each joins the end of the play order.
   const drop = document.getElementById('vdDrop'), dropMsg = document.getElementById('vdDropMsg'), photoFile = document.getElementById('vdPhotoFile');
   // The chooser's tabs (assets/js/photo-tabs.js, 2026-12-16): Listing Photos, Stock Library, Upload Your Own.
+  // Where it opens (Nikki, 2026-12-21): a listing's video on Listing Photos, My Photos on Upload Your Own; a saved
+  // video on the tab of its first photo.
+  const PT_SAVED = <?= json_encode(!empty($vd_open)) ?>;
   const ptabs = window.MHPhotoTabs ? MHPhotoTabs(photosEl, { drop: drop, id: t => t.dataset.id || '', picked: () => order.slice(),
-    empty: { listing: 'Choose a listing above to use its photos.' } }) : null;
+    empty: { listing: 'Choose a listing above to use its photos.' },
+    start: () => PT_SAVED ? '' : (isMine() ? 'upload' : 'listing') }) : null;
   const dropAsk = 'Drop more here, or <label class="sp-link" for="vdPhotoFile">choose them</label>.';
   async function uploadPhotos(list) {
     const files = Array.from(list || []); if (!files.length) return;
@@ -583,7 +587,7 @@ $vd_kind0 = in_array($vd_kind ?? '', ['mine', 'clip'], true) ? $vd_kind : ($vd_l
     }
     drop.classList.remove('busy'); photoFile.value = '';
     dropMsg.innerHTML = (err ? esc(err) + ' ' : '') + (added ? (added > 1 ? added + ' photos added. ' : 'Added. ') : '') + dropAsk;
-    if (added) loadPhotos(true);
+    if (added) { if (ptabs) ptabs.show('upload'); loadPhotos(true); }
   }
   photoFile.addEventListener('change', e => uploadPhotos(e.target.files));
   ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
@@ -732,8 +736,8 @@ $vd_kind0 = in_array($vd_kind ?? '', ['mine', 'clip'], true) ? $vd_kind : ($vd_l
     if (n === 'caption') return;   // not in the video
     // Another source, or another listing's photos, is another video: it no longer saves over the one that was opened.
     if (n === 'kind' || (n === 'listing' && isListing())) savedId = '';
-    if (n === 'kind') { syncKind(); return; }
-    if (n === 'listing') { fromListing(); if (isListing()) { loadPhotos(); return; } if (isMine()) { loadPhotos(true).then(() => { if (ptabs && listing.value) ptabs.show('listing'); }); return; } }
+    if (n === 'kind') { if (ptabs) ptabs.follow(); syncKind(); return; }   // another source: its own tab
+    if (n === 'listing') { fromListing(); if (isListing()) { if (ptabs) ptabs.follow(); loadPhotos(); return; } if (isMine()) { loadPhotos(true).then(() => { if (ptabs && listing.value) ptabs.show('listing'); }); return; } }
     if (n === 'agent') { agentTouched = true; byTouched = false; fromAgent(1); syncBy(); }
     if (n === 'agent2') { agentTouched = true; by2Touched = false; fromAgent(2); syncBy(); }
     if (n === 'end') { endTouched = true; document.getElementById('vdEndFields').hidden = !f('end').checked; }
