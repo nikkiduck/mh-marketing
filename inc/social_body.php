@@ -91,13 +91,11 @@ if (!$sp_general && $listings) {
           <select name="listing">
             <?php // Sales first, then rentals, under headers (Nikki, 2026-10-12: a team's list is long);
             // closings of the last week last (Nikki, 2026-10-24), so the Just Sold post can still be made.
-            $groups = ['Listings'    => array_filter($listings, fn($l) => !(int)$l['is_rental'] && empty($l['closed'])),
-                       'Rentals'     => array_filter($listings, fn($l) => (int)$l['is_rental'] && empty($l['closed'])),
-                       'Just Closed' => array_filter($listings, fn($l) => !empty($l['closed']))];
+            $groups = social_listing_groups($listings);   // sales, rentals, the week's closings, pocket listings (2026-12-21)
             foreach ($groups as $gname => $group): if (!$group) continue; ?>
             <optgroup label="<?= ph($gname) ?>">
               <?php foreach ($group as $l): ?>
-              <option value="<?= ph($l['id']) ?>"><?= ph(implode('  ·  ', array_filter([$l['address'] . ', ' . $l['city'], $l['price_text'], social_status_words((string)$l['status'])]))) ?></option>
+              <option value="<?= ph($l['id']) ?>"<?= (string)$l['id'] === (string)($_GET['listing'] ?? '') ? ' selected' : '' /* opened for this listing (the Listing Kit) */ ?>><?= ph(implode('  ·  ', array_filter([$l['address'] . ', ' . $l['city'], $l['price_text'], social_status_label($l)]))) ?></option>
               <?php endforeach; ?>
             </optgroup>
             <?php endforeach; ?>
@@ -341,7 +339,7 @@ if (!$sp_general && $listings) {
     const first = (selectId && all.concat([PLACEHOLDER]).find(p => p.id === selectId)) ? selectId
                 : (isOther() ? PLACEHOLDER.id : (mls[0] || mine[0] || {}).id);
     if (pane('mls')) pane('mls').innerHTML = mls.length ? mls.map(p => photoTile(p, p.id === first)).join('')
-        : '<div class="sp-wait">This listing has no photos in the feed yet. Use Upload Your Own.</div>';
+        : '<div class="sp-wait">' + (j.pocket ? 'This pocket listing has no photo yet. Add one on My Listings, or use Upload Your Own.' : 'This listing has no photos in the feed yet. Use Upload Your Own.') + '</div>';
     pane('own').innerHTML = mine.length ? '<div class="sp-group">Your photos</div>' + mine.map(p => photoTile(p, p.id === first)).join('') : '';
     // The stock library folds into its regions, in the order the server sends them (2026-10-19); every region
     // starts closed (Nikki, 2026-11-24: too much to scroll through) but the one holding a photo the person chose.

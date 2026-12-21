@@ -144,6 +144,7 @@ function caption_people(mysqli $conn, array $l): array {
 
 /** The listing's public description from the site (the photos scope carries it), '' when the site does not answer. */
 function caption_remarks(string $market, string $key): string {
+    if ($market === 'pocket') return '';   // a pocket listing is not on the website: no description to ask for (2026-12-21)
     if (!defined('LISTINGS_FEED_URL') || !defined('LISTINGS_FEED_TOKEN') || (string)LISTINGS_FEED_TOKEN === '') return '';
     $ch = curl_init(LISTINGS_FEED_URL . '?scope=photos&market=' . rawurlencode($market) . '&key=' . rawurlencode($key));
     curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 6,

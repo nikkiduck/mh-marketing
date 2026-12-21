@@ -73,7 +73,7 @@ $vd_kind0 = in_array($vd_kind ?? '', ['mine', 'clip'], true) ? $vd_kind : ($vd_l
             <optgroup label="<?= $e($gname) ?>">
               <?php foreach ($group as $l): ?>
               <option value="<?= $e($l['id']) ?>" <?php [$p1, $p2] = video_listing_presenters($l, $vd_agents); ?>data-agent="<?= $e($p1) ?>" data-agent2="<?= $e($p2) ?>" data-label="<?= $e($vd_label($l)) ?>" data-headline="<?= $e($l['headline']) ?>" data-end="<?= $e(trim((string)$l['address']) !== '' ? social_short_address((string)$l['address']) . ($l['town'] !== '' ? "\n" . $l['town'] : '') : '') ?>"
-                      data-line1="<?= $e($l['town']) ?>" data-line2="<?= $e($l['closed'] && $l['close_price'] !== null ? social_price_text($l['close_price']) : $l['price_text']) ?>" data-line3="<?= $e($l['specs_text']) ?>"<?= $first ? ' selected' : '' ?>><?= $e(implode('  ·  ', array_filter([($l['address'] !== '' ? $l['address'] : 'Address withheld') . ', ' . $l['city'], $l['price_text'], social_status_words((string)$l['status']), $l['agent']]))) ?></option>
+                      data-line1="<?= $e($l['town']) ?>" data-line2="<?= $e($l['closed'] && $l['close_price'] !== null ? social_price_text($l['close_price']) : $l['price_text']) ?>" data-line3="<?= $e($l['specs_text']) ?>"<?= $first ? ' selected' : '' ?>><?= $e(implode('  ·  ', array_filter([($l['address'] !== '' ? $l['address'] : 'Address withheld') . ', ' . $l['city'], $l['price_text'], social_status_label($l), $l['agent']]))) ?></option>
               <?php $first = false; endforeach; ?>
             </optgroup>
             <?php endforeach; ?>
@@ -567,7 +567,7 @@ $vd_kind0 = in_array($vd_kind ?? '', ['mine', 'clip'], true) ? $vd_kind : ($vd_l
   const drop = document.getElementById('vdDrop'), dropMsg = document.getElementById('vdDropMsg'), photoFile = document.getElementById('vdPhotoFile');
   // The chooser's tabs (assets/js/photo-tabs.js, 2026-12-16): Listing Photos, Stock Library, Upload Your Own.
   const ptabs = window.MHPhotoTabs ? MHPhotoTabs(photosEl, { drop: drop, id: t => t.dataset.id || '', picked: () => order.slice(),
-    empty: { listing: 'Choose a listing above to use its photos.' } }) : null;
+    empty: { listing: () => (listing.value || '').startsWith('pocket|') ? 'This pocket listing has no photo yet. Add one on My Listings, or use the Stock Library or Upload Your Own.' : 'Choose a listing above to use its photos.' } }) : null;
   const dropAsk = 'Drop more here, or <label class="sp-link" for="vdPhotoFile">choose them</label>.';
   async function uploadPhotos(list) {
     const files = Array.from(list || []); if (!files.length) return;

@@ -513,7 +513,7 @@ function video_from_request(mysqli $conn, array $ctx, array $in): array|string {
             if ($id === '' || count($v['photos']) >= VIDEO_MAX_PHOTOS) continue;
             // My Photos takes an upload of this person's or a stock photo and nothing else; a listing may be chosen there only to fill the text in.
             // Since 2026-12-16 also a photo of the listing chosen there (the chooser's Listing Photos tab): one the site listed for it.
-            if ($mine && !(str_starts_with($id, 'upload:') ? social_upload_file($ctx, substr($id, 7)) : (str_starts_with($id, 'stock:') ? social_stock_file(substr($id, 6)) : ($listing && in_array($id, (array)($_SESSION['social_photos'][$listing['id']] ?? []), true))))) continue;
+            if ($mine && !(str_starts_with($id, 'upload:') ? social_upload_file($ctx, substr($id, 7)) : (str_starts_with($id, 'stock:') ? social_stock_file(substr($id, 6)) : (str_starts_with($id, 'pocket:') ? social_pocket_photo($ctx, $id) : $listing && in_array($id, (array)($_SESSION['social_photos'][$listing['id']] ?? []), true))))) continue;
             [$url, $file] = plan_photo($ctx, $id, $listing);
             // A board photo has no file here: the preview takes the site's 1600 copy, the export its 2048 (the board's own file).
             $v['photos'][] = [$url, $file, $file ? '' : str_replace('&w=1600', '&w=2048', $url)];

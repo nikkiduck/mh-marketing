@@ -14,6 +14,7 @@
  *     id:      tile => its photo id, default the tile's input value or data-id
  *     picked:  () => the ids in use, default the tiles whose input is checked
  *     empty:   { listing, stock, upload }: what a tab with nothing in it says
+ *              (text, or a function giving it: a pocket listing reads differently)
  *   })  →  { show(tab), tab(), refresh() }
  *
  * A photo's tab is read from its id: 'upload:…' is the person's own, 'stock:…'
@@ -54,7 +55,7 @@
       list(opt.drop).forEach(el => el.classList.toggle('pt-off', cur !== 'upload'));
       list(opt.listing).forEach(el => el.classList.toggle('pt-off', cur !== 'listing'));
       const waiting = !!box.querySelector('.sp-wait');
-      const text = (!waiting && cur && !counts[cur]) ? (says[cur] || '') : '';
+      const say = says[cur], text = (!waiting && cur && !counts[cur]) ? ((typeof say === 'function' ? say() : say) || '') : '';
       note.textContent = text; note.hidden = text === '';
       box.classList.toggle('pt-none', !waiting && !!cur && !counts[cur]);
     }

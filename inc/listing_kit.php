@@ -14,8 +14,11 @@
  * and the kit reads those. A listing's id is the builders' own,
  * "market|listing_key"; the Listing Post and the video read the admin's list
  * (plan_listings()), whose id for a property on two boards may be the other
- * board's, so a kit listing carries both (`ids`). A pocket listing ("p:{id}")
- * is in no builder's list: its kit has the options that need no MLS listing.
+ * board's, so a kit listing carries both (`ids`). A pocket listing ("p:{id}"
+ * here) is in every builder's list as "pocket|{id}" since 2026-12-21
+ * (social_pocket_listings() in inc/social.php): that is its `tpl`, `plan_id`
+ * and the one id in `ids`. What it has no part in is what needs the website:
+ * a listing page, a QR code pointed at it, the ads found by its link.
  *
  * The one thing written here is the request about digital ad space, a
  * marketing_requests row of kind `ad_space` emailed to the marketing team,
@@ -57,9 +60,10 @@ function kit_case(string $a): string {
  * The account's listings a kit can be opened for, the MLS ones first (as the
  * templates list them: live, and closed within the week), then the pocket
  * ones. [kit id => ['id', 'ids' => every id a builder may have saved it
- * under, 'pocket', 'address', 'city', 'price', 'status', 'rental', 'closed',
- * 'thumb', 'url' (its page on monthaus.com, '' when it has none), 'market',
- * 'listing_key']].
+ * under, 'tpl' => its id in the print builders' list (social_listings()),
+ * 'plan_id' => its id in the post's and the video's, 'pocket', 'address',
+ * 'city', 'price', 'status', 'rental', 'closed', 'thumb', 'url' (its page on
+ * monthaus.com, '' when it has none), 'market', 'listing_key']].
  */
 function kit_listings(mysqli $conn, array $ctx): array {
     $out = [];
@@ -67,11 +71,13 @@ function kit_listings(mysqli $conn, array $ctx): array {
     $all = plan_listings($conn);
     $by = [];
     foreach ($all as $pid => $l) $by[$key($l)] ??= (string)$pid;
-    foreach (social_listings($conn, $ctx) as $id => $l) {
+    $tpl = social_listings($conn, $ctx);
+    foreach ($tpl as $id => $l) {
+        if (!empty($l['pocket'])) continue;   // after the MLS ones, below
         $id = (string)$id;
         $pid = isset($all[$id]) ? $id : ($by[$key($l)] ?? '');
         $out[$id] = [
-            'id' => $id, 'ids' => array_values(array_unique(array_filter([$id, $pid]))), 'plan_id' => $pid, 'pocket' => false,
+            'id' => $id, 'ids' => array_values(array_unique(array_filter([$id, $pid]))), 'tpl' => $id, 'plan_id' => $pid, 'pocket' => false,
             'address' => kit_case((string)$l['address']), 'city' => kit_case((string)$l['city']),
             'price' => (string)$l['price_text'], 'status' => social_status_words((string)$l['status']),
             'rental' => (bool)(int)$l['is_rental'], 'closed' => !empty($l['closed']),
@@ -82,12 +88,14 @@ function kit_listings(mysqli $conn, array $ctx): array {
     foreach (portal_pocket_listings($conn, $ctx) as $p) {
         if (trim((string)$p['address']) === '') continue;
         $id = 'p:' . (int)$p['id'];
+        $tid = 'pocket|' . (int)$p['id'];   // the builders' id for it
+        if (!isset($tpl[$tid])) $tid = '';
         $out[$id] = [
-            'id' => $id, 'ids' => [], 'plan_id' => '', 'pocket' => true,
+            'id' => $id, 'ids' => array_filter([$tid]), 'tpl' => $tid, 'plan_id' => $tid, 'pocket' => true,
             'address' => kit_case((string)$p['address']), 'city' => kit_case((string)($p['city'] ?? '')),
             'price' => !empty($p['list_price']) && empty($p['is_rental']) ? social_price_text($p['list_price']) : '',
             'status' => portal_pocket_state($p)[0] . ' · Pocket listing',
-            'rental' => !empty($p['is_rental']), 'closed' => false, 'thumb' => '', 'url' => '', 'market' => '', 'listing_key' => '',
+            'rental' => !empty($p['is_rental']), 'closed' => false, 'thumb' => $tid !== '' ? (string)$tpl[$tid]['thumb'] : '', 'url' => '', 'market' => '', 'listing_key' => '',
         ];
     }
     return $out;

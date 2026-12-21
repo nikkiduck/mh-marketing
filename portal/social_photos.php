@@ -36,7 +36,9 @@ if (!$l) { http_response_code(404); echo json_encode(['error' => 'not one of you
 
 $urls = social_photos((string)$l['market'], (string)$l['listing_key']);
 if (!$urls && (string)$l['primary_photo'] !== '') $urls = [(string)$l['primary_photo']];
-$out = array_map(fn($u) => ['id' => $u, 'thumb' => social_img($u, 400), 'large' => social_img($u, 1600), 'own' => false], $urls);
+$out = !empty($l['pocket'])   // a pocket listing's one photo, from this portal (2026-12-21)
+    ? array_map(fn($u) => ['id' => $u, 'thumb' => (string)$l['thumb'], 'large' => (string)$l['photo_large'], 'own' => false], $urls)
+    : array_map(fn($u) => ['id' => $u, 'thumb' => social_img($u, 400), 'large' => social_img($u, 1600), 'own' => false], $urls);
 foreach (social_uploads($ctx) as $id) {
     $out[] = ['id' => 'upload:' . $id, 'thumb' => social_upload_url($ctx, $id, 400), 'large' => social_upload_url($ctx, $id, 1600), 'own' => true];
 }
@@ -44,4 +46,5 @@ if (!empty($_GET['stock'])) $out = array_merge($out, $stock_tiles());
 $remarks  = (string)($_SESSION['social_remarks'][$l['id']] ?? '');
 $headline = social_headline_from_remarks($remarks);   // the flyer's suggestion
 // `remarks`: the listing's description, for the brochure flyer to start from (2026-11-17).
-echo json_encode(['listing' => $l['id'], 'count' => count($out), 'headline' => $headline, 'remarks' => $remarks, 'photos' => $out], JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+// `pocket`: a pocket listing (2026-12-21), which has one photo at most and no description, so a form can say so.
+echo json_encode(['listing' => $l['id'], 'count' => count($out), 'headline' => $headline, 'remarks' => $remarks, 'pocket' => !empty($l['pocket']), 'photos' => $out], JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);

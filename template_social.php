@@ -25,6 +25,7 @@ if ($agent_id) {
     $ctx = portal_context($conn);
     social_gate();
     $listings   = array_values(social_listings($conn, $ctx));
+    $sp_size    = ($_GET['size'] ?? '') === 'story' ? 'story' : 'post';   // ?listing= and ?size= open it on a listing (the Listing Kit's pocket listings, 2026-12-21)
     $templates  = social_templates_offered();
     $themes     = social_themes();
     $labels     = social_labels();
