@@ -46,6 +46,7 @@
  */
 require_once __DIR__ . '/portal.php';
 require_once __DIR__ . '/photos.php';          // mk_photo_scale(), mk_photo_srgb()
+require_once __DIR__ . '/library.php';         // the Content Library: where a person's uploads are kept, by account (2026-12-22)
 require_once __DIR__ . '/social_render.php';
 
 if (!defined('SOCIAL_CHROMIUM')) define('SOCIAL_CHROMIUM', '/usr/bin/chromium');
@@ -64,14 +65,14 @@ function tpl_flow(array $ctx): bool { return PLAN_PORTAL_OPEN || !empty($ctx['pr
 
 const SOCIAL_UPLOAD_MAX_MB = 30;   // one uploaded photo (Nikki, 2026-12-16: 30 MB, was 20). PHP's own limits are lifted for portal/social_upload.php alone, in .htaccess
 const SOCIAL_UPLOAD_MAX = SOCIAL_UPLOAD_MAX_MB * 1024 * 1024;
-const SOCIAL_UPLOAD_MAX_PX = 100000000;   // width x height; past this a photo does not fit in memory to be prepared
+const SOCIAL_UPLOAD_MAX_PX = LIB_PHOTO_MAX_PX;   // width x height; past this a photo does not fit in memory to be prepared
 /**
  * The long side of an upload's print copy (Nikki, 2026-11-17: keep an agent's
  * own photo as if it were printed alone on a Letter page at 300 dpi; 11 in x
  * 300). The MLS photos printed soft on the listing flyer; the photographer's
  * files are the cure, so they are no longer cut to 2000 px for paper.
  */
-const SOCIAL_UPLOAD_PRINT_PX = 3300;
+const SOCIAL_UPLOAD_PRINT_PX = LIB_PHOTO_PRINT_PX;   // 3300
 
 /**
  * The context the social endpoints act in (2026-10-28). Normally portal_context():
@@ -303,24 +304,28 @@ function social_headline_from_remarks(string $remarks): string {
 }
 
 // ── The agent's own photos ────────────────────────────────────────────────────
+// Kept in the CONTENT LIBRARY since 2026-12-22 (inc/library.php): one library
+// an ACCOUNT, read by everyone who works as it and by a team's members. Until
+// then each person had their own folder (social/users/{user id}/uploads).
 
 /**
- * Where the signed-in PERSON's uploads live (outside the web root): keyed by
- * users.id, not the portal account, since 2026-10-18. Keyed by account, an
- * admin previewing an agent uploaded INTO that agent's folder (Nikki's test
- * photos showed on Jonathan's portal as "Yours"). The uploads under
- * social/<intake>/uploads from before were moved to social/users/<user>/.
+ * Where an upload made now is kept (outside the web root): the photos of the
+ * library of the account this person is working as; an admin's own library
+ * on the admin side and in a preview (keyed by account, an admin previewing
+ * an agent once uploaded INTO that agent's folder: Nikki's test photos
+ * showed on Jonathan's portal as "Yours", 2026-10-18).
  */
-function social_upload_dir(array $ctx): string {
-    return rtrim(CREATIVES_DIR, '/') . '/social/users/' . (int)$ctx['user']['id'] . '/uploads';
+function social_upload_dir(array $ctx, bool $make = false): string {
+    return lib_dir(lib_owner($ctx), 'photos', $make);
 }
 
-/** The file for an upload id (hex), full size or the thumbnail; null when it is not this person's. */
+/** The file for an upload id (hex), full size or the thumbnail, from any library this person reads; null when it is in none of them. */
 function social_upload_file(array $ctx, string $id, bool $thumb = false): ?string {
-    if (!preg_match('/^[a-f0-9]{16}$/', $id)) return null;
-    $f = social_upload_dir($ctx) . '/' . $id . ($thumb ? '-thumb' : '') . '.jpg';
+    $name = ($thumb ? '-thumb' : '') . '.jpg';
+    if (!($at = lib_find($ctx, 'photos', $id, $name))) return null;
+    $f = "{$at[1]}/{$id}{$name}";
     // realpath: CREATIVES_DIR is written with a "..", and the export hands this path to Chromium as a file:// URL.
-    return is_file($f) ? (realpath($f) ?: $f) : null;
+    return realpath($f) ?: $f;
 }
 
 /**
@@ -329,14 +334,15 @@ function social_upload_file(array $ctx, string $id, bool $thumb = false): ?strin
  * An upload from before 2026-11-17 has none and gives its screen copy.
  */
 function social_upload_print_file(array $ctx, string $id): ?string {
-    if (!preg_match('/^[a-f0-9]{16}$/', $id)) return null;
-    $f = social_upload_dir($ctx) . '/' . $id . '-print.jpg';
-    return is_file($f) ? (realpath($f) ?: $f) : social_upload_file($ctx, $id);
+    if ($at = lib_find($ctx, 'photos', $id, '-print.jpg')) { $f = "{$at[1]}/{$id}-print.jpg"; return realpath($f) ?: $f; }
+    return social_upload_file($ctx, $id);
 }
 
-/** The portal URL that serves an upload (400 = thumbnail, else full size). Carries ?preview= like every portal link. */
+/** The portal URL that serves an upload (400 = thumbnail, else full size). Carries ?preview= like every portal link, and ?lib= for an admin in an account's library. */
 function social_upload_url(array $ctx, string $id, int $w): string {
-    return social_url($ctx, '/portal/social_asset.php', ['id' => $id, 'w' => $w]);   // social_url: the admin's own context too
+    $q = ['id' => $id, 'w' => $w];
+    if (($ask = lib_asked($ctx)) !== '') $q['lib'] = $ask;
+    return social_url($ctx, '/portal/social_asset.php', $q);   // social_url: the admin's own context too
 }
 
 /**
@@ -353,25 +359,22 @@ function social_open_dirs(string $dir): void {
     }
 }
 
-/** Remove one of this person's uploads (the file and its thumbnail). False when it is not theirs. */
+/** Remove an upload from the library it is in (the file, its thumbnail, its print copy). False when it is in none of this person's. */
 function social_delete_upload(array $ctx, string $id): bool {
-    $f = social_upload_file($ctx, $id);
-    if (!$f) return false;
-    $t = social_upload_file($ctx, $id, true);
-    $ok = @unlink($f);
-    if ($t) @unlink($t);
-    @unlink(social_upload_dir($ctx) . '/' . $id . '-print.jpg');
-    return $ok;
+    return lib_remove($ctx, 'photos', $id);
 }
 
-/** This person's upload ids, newest first (at most 60). */
+/** The upload ids of every library this person reads, newest first (at most LIB_PHOTOS_MAX). */
 function social_uploads(array $ctx): array {
-    $dir = social_upload_dir($ctx);
-    if (!is_dir($dir)) return [];
-    $files = glob($dir . '/*.jpg') ?: [];
-    $files = array_filter($files, fn($f) => !str_ends_with($f, '-thumb.jpg') && !str_ends_with($f, '-print.jpg'));
-    usort($files, fn($a, $b) => filemtime($b) <=> filemtime($a));
-    return array_slice(array_map(fn($f) => basename($f, '.jpg'), $files), 0, 60);
+    $at = [];
+    foreach (lib_dirs($ctx, 'photos') as $dir) {
+        foreach (glob($dir . '/*.jpg') ?: [] as $f) {
+            if (str_ends_with($f, '-thumb.jpg') || str_ends_with($f, '-print.jpg')) continue;
+            $at[basename($f, '.jpg')] = filemtime($f);
+        }
+    }
+    arsort($at);
+    return array_slice(array_map('strval', array_keys($at)), 0, LIB_PHOTOS_MAX);
 }
 
 /**
@@ -394,44 +397,9 @@ function social_store_upload(array $ctx, string $field): array {
     $tmp = $_FILES[$field]['tmp_name'] ?? '';
     if ($tmp === '' || !is_uploaded_file($tmp)) return ['error' => 'The upload did not arrive. Please try again.'];
     if (($_FILES[$field]['size'] ?? 0) > SOCIAL_UPLOAD_MAX) return ['error' => 'That photo is over ' . SOCIAL_UPLOAD_MAX_MB . ' MB. Please use a smaller one.'];
-    $wh = @getimagesize($tmp);
-    if ($wh && $wh[0] * $wh[1] > SOCIAL_UPLOAD_MAX_PX) return ['error' => 'That photo is too large to prepare (' . number_format($wh[0]) . ' x ' . number_format($wh[1]) . ' pixels). Export it at 10,000 pixels on the long side or smaller.'];
-    @ini_set('memory_limit', '1536M');   // a 30 MB photographer's file opens to several hundred MB, and a turned one is held twice
-    $mime = (string)@mime_content_type($tmp);
-    if (!in_array($mime, ['image/jpeg', 'image/png', 'image/webp'], true)) {
-        return ['error' => 'Please use a JPG, PNG or WEBP photo' . (in_array($mime, ['image/heic', 'image/heif'], true) ? ' (this one is HEIC; your phone can export it as JPG)' : '') . '.'];
-    }
-    $srgb = function_exists('mk_photo_srgb') ? mk_photo_srgb($tmp) : ['file' => $tmp];
-    $img  = @imagecreatefromstring((string)file_get_contents($srgb['file']));
-    if ($srgb['file'] !== $tmp) @unlink($srgb['file']);
-    if (!$img) return ['error' => 'That file could not be read as a photo. Please use a JPG, PNG or WEBP.'];
-    if (function_exists('exif_read_data') && $mime === 'image/jpeg') {
-        $e = @exif_read_data($tmp);
-        $o = (int)($e['Orientation'] ?? 0);
-        if (in_array($o, [2, 4, 5, 7], true)) imageflip($img, IMG_FLIP_HORIZONTAL);
-        $deg = [3 => 180, 4 => 180, 5 => -90, 6 => -90, 7 => 90, 8 => 90][$o] ?? 0;
-        if ($deg) { $r = imagerotate($img, $deg, 0); if ($r) { imagedestroy($img); $img = $r; } }
-    }
-    $dir = social_upload_dir($ctx);
-    if (!is_dir($dir)) {
-        if (!@mkdir($dir, 02775, true)) { imagedestroy($img); return ['error' => 'The photo folder could not be created on the server. Please email ' . PORTAL_MARKETING_EMAIL . '.']; }
-        social_open_dirs($dir);
-    }
-    if (!is_writable($dir)) { imagedestroy($img); return ['error' => 'The photo folder on the server is not writable. Please email ' . PORTAL_MARKETING_EMAIL . '.']; }
-    $id = bin2hex(random_bytes(8));
-    // Largest first, each made from the one before and the bigger one freed: a photographer's file is large in memory.
-    $step = function (GdImage $from, int $px): GdImage { $to = mk_photo_scale($from, $px); if ($to !== $from) imagedestroy($from); return $to; };
-    $img = $step($img, SOCIAL_UPLOAD_PRINT_PX);
-    $ok  = @imagejpeg($img, "{$dir}/{$id}-print.jpg", 95);
-    $img = $step($img, 2000);
-    $ok  = $ok && @imagejpeg($img, "{$dir}/{$id}.jpg", 88);
-    $img = $step($img, 400);
-    $ok  = $ok && @imagejpeg($img, "{$dir}/{$id}-thumb.jpg", 82);
-    imagedestroy($img);
-    @chmod("{$dir}/{$id}-print.jpg", 0664);
-    if (!$ok) { @unlink("{$dir}/{$id}.jpg"); @unlink("{$dir}/{$id}-thumb.jpg"); @unlink("{$dir}/{$id}-print.jpg"); return ['error' => 'The photo could not be saved on the server. Please email ' . PORTAL_MARKETING_EMAIL . '.']; }
-    @chmod("{$dir}/{$id}.jpg", 0664); @chmod("{$dir}/{$id}-thumb.jpg", 0664);
-    return ['id' => $id];
+    $dir = social_upload_dir($ctx, true);
+    // What the Content Library shows beside it: the file's own name, who added it and when.
+    return lib_photo_store($dir, $tmp, ['name' => lib_name((string)($_FILES[$field]['name'] ?? '')), 'by' => (int)($ctx['user']['id'] ?? 0)]);
 }
 
 // ── The stock mountain photos (2026-10-15) ────────────────────────────────────

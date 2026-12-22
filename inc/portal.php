@@ -721,6 +721,7 @@ function portal_nav(): array {
         ]],
         'tools'     => ['Tools', null, [
             'social'    => ['Templates', '/portal/templates.php'],   // "Templates" (Nikki, 2026-10-13): Social Templates and Print Templates. First under Tools since 2026-11-28 (Nikki)
+            'library'   => ['Content Library', '/portal/library.php'],   // the account's photos, logos and video for every template (2026-12-22; inc/library.php)
             'brand'     => ['Brand Tools', '/portal/brand.php'],
             'qr'        => ['QR Codes', '/portal/qr.php'],
             'market'    => ['Market Report', '/portal/market.php'],   // the monthly report of the markets Mont Haus serves (2026-10-18)

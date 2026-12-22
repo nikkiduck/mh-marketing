@@ -192,7 +192,7 @@ $vd_kind0 = in_array($vd_kind ?? '', ['mine', 'clip'], true) ? $vd_kind : ($vd_l
           <input type="file" id="vdFile" accept="video/*,.mp4,.mov,.m4v" hidden>
           <button type="button" class="vd-mini" id="vdUpload">Upload a clip</button>
           <button type="button" class="vd-mini" id="vdClipDel">Remove this clip</button>
-          <p class="sp-help" id="vdUpMsg">MP4 or MOV from a phone or camera, up to <?= (int)(VIDEO_CLIP_MAX_BYTES / 1048576) ?> MB. Uploads are kept <?= VIDEO_CLIP_DAYS ?> days.</p>
+          <p class="sp-help" id="vdUpMsg">MP4 or MOV from a phone or camera, up to <?= (int)(VIDEO_CLIP_MAX_BYTES / 1048576) ?> MB. Kept in your Content Library.</p>
         </div>
         <div class="sp-two" style="margin-top:14px">
           <label class="sp-field">Start at (seconds into the clip)

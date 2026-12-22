@@ -228,7 +228,6 @@ function video_caption(array $l, string $remarks): string {
 const VIDEO_CLIP_MAX_BYTES = 600 * 1024 * 1024;   // one uploaded clip
 const VIDEO_CHUNK_BYTES    = 4 * 1024 * 1024;     // a piece of an upload (PHP's post_max_size here is 8M)
 const VIDEO_JOB_DAYS  = 7;
-const VIDEO_CLIP_DAYS = 30;
 
 /** This person's video folder (made when missing), or '' when CREATIVES_DIR is not set up: admin-{user id} on the admin side, user-{user id} on the agents' (the person signed in, as the uploads are kept; an admin previewing a portal works in their own). */
 function video_root(array $ctx, string $sub = ''): string {
@@ -341,36 +340,40 @@ function video_job_bind(array $ctx, string $job, string $saved): void {
 }
 
 // ── Uploaded clips ───────────────────────────────────────────────────────────
+// Kept in the account's CONTENT LIBRARY since 2026-12-22 (inc/library.php:
+// library/{owner}/video/{id}.clip + {id}.json), read by everyone who works as
+// the account and by a team's members, and no longer removed after 30 days:
+// a clip stays until someone removes it. One account keeps up to
+// LIB_VIDEO_QUOTA of video.
 
 /** A clip's id is 16 hex characters, nothing else. */
 function video_clip_id_ok(string $id): bool { return (bool)preg_match('/^[a-f0-9]{16}$/', $id); }
 
-/** One uploaded clip: ['id', 'file', 'name', 'duration', 'w', 'h', 'audio', 'hdr', 'bytes'], or null. */
+/** One uploaded clip, from any library this person reads: ['id', 'file', 'name', 'duration', 'w', 'h', 'audio', 'hdr', 'bytes', 'at'], or null. */
 function video_clip(array $ctx, string $id): ?array {
-    if (!video_clip_id_ok($id) || ($dir = video_root($ctx, 'clips')) === '') return null;
-    $file = "{$dir}/{$id}.clip";
-    $meta = is_file("{$dir}/{$id}.json") ? json_decode((string)file_get_contents("{$dir}/{$id}.json"), true) : null;
-    if (!is_file($file) || !is_array($meta)) return null;
-    return ['id' => $id, 'file' => $file, 'bytes' => (int)filesize($file)] + $meta;
+    if (!video_clip_id_ok($id) || !($at = lib_find($ctx, 'video', $id, '.clip'))) return null;
+    $file = "{$at[1]}/{$id}.clip";
+    $meta = lib_meta($at[1], $id);
+    if (!$meta) return null;
+    return ['id' => $id, 'file' => $file, 'bytes' => (int)filesize($file), 'at' => (int)($meta['at'] ?? filemtime($file))] + $meta;
 }
 
-/** Every clip this person has uploaded, newest first; ones past VIDEO_CLIP_DAYS and abandoned uploads are removed on the way. */
+/** Every clip in the libraries this person reads, newest first; uploads abandoned part way are removed on the way. */
 function video_clips(array $ctx): array {
-    if (($dir = video_root($ctx, 'clips')) === '') return [];
     $out = [];
-    foreach (glob($dir . '/*.json') ?: [] as $j) {
-        $id = basename($j, '.json');
-        if (filemtime($j) < time() - VIDEO_CLIP_DAYS * 86400) { video_clip_delete($ctx, $id); continue; }
-        if ($c = video_clip($ctx, $id)) $out[$id] = $c + ['at' => filemtime($j)];
+    foreach (lib_dirs($ctx, 'video') as $dir) {
+        foreach (glob($dir . '/*.clip') ?: [] as $f) {
+            $id = basename($f, '.clip');
+            if ($c = video_clip($ctx, $id)) $out[$id] = $c;
+        }
+        foreach (glob($dir . '/*.part') ?: [] as $p) if (filemtime($p) < time() - 86400) @unlink($p);
     }
-    foreach (glob($dir . '/*.part') ?: [] as $p) if (filemtime($p) < time() - 86400) @unlink($p);
     uasort($out, fn($a, $b) => $b['at'] <=> $a['at']);
     return $out;
 }
 
 function video_clip_delete(array $ctx, string $id): void {
-    if (!video_clip_id_ok($id) || ($dir = video_root($ctx, 'clips')) === '') return;
-    foreach (['clip', 'json', 'part'] as $ext) @unlink("{$dir}/{$id}.{$ext}");
+    if (video_clip_id_ok($id)) lib_remove($ctx, 'video', $id);
 }
 
 /**
@@ -381,19 +384,20 @@ function video_clip_delete(array $ctx, string $id): void {
  * ['error' => sentence].
  */
 function video_clip_chunk(array $ctx, string $id, int $offset, bool $last, string $name, string $bytes): array {
-    if (!video_clip_id_ok($id) || ($dir = video_root($ctx, 'clips')) === '') return ['error' => 'The upload could not start. Reload the page and try again.'];
+    $owner = lib_owner($ctx);
+    if (!video_clip_id_ok($id) || ($dir = lib_dir($owner, 'video', true)) === '') return ['error' => 'The upload could not start. Reload the page and try again.'];
     $part = "{$dir}/{$id}.part";
     $have = is_file($part) ? (int)filesize($part) : 0;
     if ($offset !== $have) return ['error' => 'The upload lost its place. Please choose the file again.'];
     if ($have + strlen($bytes) > VIDEO_CLIP_MAX_BYTES) { @unlink($part); return ['error' => 'That file is over ' . (int)(VIDEO_CLIP_MAX_BYTES / 1048576) . ' MB. Trim it on your phone or computer first.']; }
+    if ($have === 0 && lib_video_bytes($owner) + strlen($bytes) > LIB_VIDEO_QUOTA) return ['error' => 'Your Content Library is holding ' . (int)(LIB_VIDEO_QUOTA / 1073741824) . ' GB of video, which is all it keeps. Remove a clip you no longer need, then upload this one.'];
     if (strlen($bytes) > VIDEO_CHUNK_BYTES + 1024 || file_put_contents($part, $bytes, FILE_APPEND | LOCK_EX) === false) return ['error' => 'A piece of the upload could not be saved. Please try again.'];
     if (!$last) return ['ok' => true, 'done' => false];
     $p = video_probe($part);
     if (!$p) { @unlink($part); return ['error' => 'That file is not a video this tool can read. MP4 and MOV from a phone or camera work.']; }
     if ($p['duration'] < VIDEO_CLIP_MIN_SECONDS) { @unlink($part); return ['error' => 'That clip is under ' . VIDEO_CLIP_MIN_SECONDS . ' seconds: too short to make a video from.']; }
     rename($part, "{$dir}/{$id}.clip"); @chmod("{$dir}/{$id}.clip", 0664);
-    $name = mb_substr(trim(preg_replace('/[^\p{L}\p{N} ._()-]+/u', ' ', $name)), 0, 80) ?: 'Clip';
-    file_put_contents("{$dir}/{$id}.json", json_encode($p + ['name' => $name])); @chmod("{$dir}/{$id}.json", 0664);
+    lib_meta_save($dir, $id, $p + ['name' => lib_name($name, 'Clip'), 'by' => (int)($ctx['user']['id'] ?? 0), 'at' => time()]);
     return ['ok' => true, 'done' => true, 'clip' => video_clip_public(video_clip($ctx, $id))];
 }
 

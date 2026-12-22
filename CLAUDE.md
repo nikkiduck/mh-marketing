@@ -3668,7 +3668,9 @@ mechanics: `docs/HANDOFF-social-posts.md`. The rules that must hold:
   and `price_text` is blank (the list price is no longer the figure; the
   sold price is the agent's to type or not, as with rentals). My Profile's
   and the agent page's Current Listings are unchanged: live only.
-- Uploads: CREATIVES_DIR/social/users/<users.id>/uploads/<hex>.jpg (2000 px)
+- Uploads (**since 2026-12-22 they are the Content Library's photos, kept
+  per ACCOUNT under CREATIVES_DIR/library/: see Content Library; the rest of
+  this note is how it was**): CREATIVES_DIR/social/users/<users.id>/uploads/<hex>.jpg (2000 px)
   + -thumb.jpg (400), EXIF rotation applied, JPG/PNG/WEBP up to 20 MB
   (`social_store_upload()`). **Keyed by the signed-in PERSON since
   2026-10-18**, not the portal account: keyed by account, an admin
@@ -4893,8 +4895,9 @@ always), for a story or a reel. Two kinds:
 - **Listing photos:** up to 10 photos, clicked in play order, each on screen
   2.5 to 5 seconds, cross-fading (0.6 s). Movement: Mix (a wide photo pans,
   the rest zoom slowly), Zoom or Pan; the direction alternates.
-- **A video clip:** one uploaded clip (MP4 or MOV, up to 600 MB, kept 30
-  days), a start and a length (3 to 60 seconds), filling the frame (sides
+- **A video clip:** one uploaded clip (MP4 or MOV, up to 600 MB; kept in the
+  Content Library since 2026-12-22, no longer removed after 30 days), a
+  start and a length (3 to 60 seconds), filling the frame (sides
   cropped) or whole on a blurred copy of itself, its own sound or none. An
   iPhone's HDR is brought to ordinary color (zscale + tonemap).
 
@@ -5011,11 +5014,13 @@ licensed track cannot be baked in; it is added in Instagram.
 - **A person's own logo on every template** (Nikki, 2026-12-07: "upload
   their own logo or mark and have similar controls as to placement, size
   etc as the MH logo. It shouldn't replace the mh logo, but be another
-  addition for the opening and closing cards"). `inc/own_logo.php`: one
-  logo per signed-in person at CREATIVES_DIR/social/users/{user id}/logo/
+  addition for the opening and closing cards"). `inc/own_logo.php`: the
+  logos of the Content Library (since 2026-12-22 as many as they add, the
+  one to use picked under the tick as field `own_logo_id`; before that one
+  logo per person in social/users/{user id}/logo/)
   (PNG, JPG, WebP, SVG, 2 MB), uploaded and served by
-  `portal/own_logo.php`; `ownlogo_controls()` draws Upload / Replace /
-  Remove, the Add my logo tick, Position (six places), Size, Nudge and
+  `portal/own_logo.php`; `ownlogo_controls()` draws the logos to pick from,
+  Add another / Remove, the Add my logo tick, Position (six places), Size, Nudge and
   Show in white; fields `own_logo`, `own_logo_place`, `own_logo_size`,
   `own_logo_white`, `own_logo_dx`, `own_logo_dy`
   (`ownlogo_from_request()`). It is ADDED, never in place of the Mont Haus
@@ -6020,6 +6025,64 @@ sizes, InDesign for one-offs. The prototype, a card on social_media.php
   parallax units (left in InDesign), and the mountain texture from the
   InDesign files (not in the repo; a stock photo stands in). Nikki has
   design decisions pending now that she can see every size.
+
+
+## Content Library (2026-12-22)
+
+Nikki, 2026-12-22: "a content library for myself and for the agents ... any
+photos they upload on any template ... logos ... they can also upload more
+things to this library from the content library page"; then "Share by
+account. But also, this content library should include Video and yes should
+be available on MH Send for emails and blogs (not necessary for B2Bs)."
+
+- **One store, `inc/library.php`**: CREATIVES_DIR/library/{owner}/{photos |
+  logos | video}/. **The owner is an ACCOUNT**, `a{marketing_intakes.id}`
+  (an agent or a team), shared by everyone who works as it (the agent, a
+  coordinator) and, for a team, by its members; or `u{users.id}`, an
+  admin's own (an admin has no account; also an admin in a preview and on
+  the admin side, so an admin previewing an agent never files into that
+  agent's library, the 2026-10-18 rule). `lib_owners($ctx)` is what a
+  person reads (their own first, then each team's); `lib_owner($ctx)` is
+  where an upload goes (their own, or `lib_to=` one of theirs);
+  `lib_find()` looks a thing up by its id across them. An admin opens an
+  account's library with `?lib=a{id}` (`lib_asked()`, admins only).
+- Ids are 16 hex characters and unchanged, so `upload:{id}` in a saved
+  design still finds its photo. Each thing has `{id}.json`: name, by, at.
+- **Every upload in every template is a library upload, and Upload Your Own
+  IS the library** (no fourth tab): `social_store_upload()`,
+  `social_uploads()`, `social_upload_file()` (inc/social.php) all read and
+  write it, so every template that had the tab shows the whole library (up
+  to `LIB_PHOTOS_MAX` tiles). A new template with an upload uses those
+  functions and nothing of its own.
+- **Logos**: `ownlogos($ctx)` (inc/own_logo.php). Wherever a template has
+  Add my logo, every logo in the library is a choice (radios `{prefix}_id`,
+  kept in a saved design); Add another adds to the library.
+- **Video**: the Video tool's clips (inc/video.php `video_clip*()`), kept
+  until removed (they were deleted after 30 days before), `LIB_VIDEO_QUOTA`
+  (5 GB) per library.
+- **The page**: `portal/library.php` (Tools > Content Library; coordinators
+  too) and, for admins, `library.php` (Admin Home > Content Library: her
+  own, or an agent's or team's from the Library picker). One body,
+  `inc/library_body.php`: Photos / Logos / Video tabs, Add, a name (click
+  it), Move to (between a person's own and a team's), Remove. Remove first
+  asks `portal/library_do.php` how many saved designs and videos use the
+  thing (`lib_used()`) and says so before removing. Video goes up and plays
+  through `portal/library_video.php`.
+- **MH Send** (Client Emails and Blog, one editor; not B2Bs):
+  `api/library.php` (Bearer SEND_ROSTER_TOKEN; `?key=` the person's web
+  address, and for a Send admin `&admin=` their email, read first): the
+  list, a photo at 400 / 2000 / print, a logo, and `add=photo`. MH Send's
+  inc/library.php lists the photos on the editor's Upload tab, copies the
+  one chosen into its own image store and sends each photo uploaded there
+  to the library. MH Send keeps no library of its own. **A change to this
+  feed is made in both projects.**
+- `cron/library_migrate.php` (run once at the deploy; dry run unless
+  `--apply`; safe to run again) hard-links what people had (uploads, the
+  one logo, clips) into the library. The old folders are left as they were
+  and are read by nothing.
+- Not done: the stopgap team logos of Presented by (video/team-logos/) are
+  still their own store; a blog cannot show a library video (its Video
+  block takes YouTube and Vimeo links); no download buttons on the page.
 
 
 ## Approvals (2026-11-29)

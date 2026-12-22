@@ -6,17 +6,22 @@
  * shouldn't replace the mh logo, but be another addition for the opening and
  * closing cards").
  *
- * One logo a person, uploaded once from any builder and offered on all of
- * them: CREATIVES_DIR/social/users/{user id}/logo/logo.{ext}. Keyed by the
- * person signed in, as their photo uploads are (social_upload_dir()), so an
- * admin previewing an agent's portal sees her own.
+ * The logos are the account's CONTENT LIBRARY's (inc/library.php, since
+ * 2026-12-22: "If they upload logos, all the various logos should be options
+ * for when client logos are used in templates"): as many as they like, added
+ * from any builder or from the Content Library page and offered on every
+ * template, each with a name. A builder posts which one in `own_logo_id`; a
+ * design saved before then names none and draws the first one added, which
+ * is the one logo a person had until that day. An admin previewing an
+ * agent's portal sees her own.
  *
  * It is ALWAYS an addition: the Mont Haus logo's own controls are untouched
  * and no template lets this one stand in for it. On a set it is drawn on the
  * opening and the closing card only; on a video, on the closing card.
  *
- * The builders post four fields (ownlogo_controls() draws them):
+ * The builders post these fields (ownlogo_controls() draws them):
  *   own_logo        ticked = draw it
+ *   own_logo_id     which of the library's logos (none = the first one added)
  *   own_logo_place  one of ownlogo_places()
  *   own_logo_size   OWNLOGO_SIZE_MIN .. OWNLOGO_SIZE_MAX, percent
  *   own_logo_dx/dy  a nudge across and down, px of the card (-300 .. 300); not on print
@@ -32,6 +37,7 @@
 
 const OWNLOGO_TYPES = ['png' => 'image/png', 'jpg' => 'image/jpeg', 'webp' => 'image/webp', 'svg' => 'image/svg+xml'];
 const OWNLOGO_MAX_BYTES = 2 * 1048576;
+const OWNLOGO_MAX = 40;                 // logos one person is offered
 const OWNLOGO_SIZE_MIN = 50;
 const OWNLOGO_SIZE_MAX = 250;
 
@@ -45,33 +51,48 @@ function ownlogo_print_places(): array {
     return ['left' => 'Beside the Mont Haus logo', 'right' => 'Right of the contact info'];
 }
 
-function ownlogo_dir(array $ctx, bool $make = false): string {
-    if (!defined('CREATIVES_DIR') || (int)($ctx['user']['id'] ?? 0) <= 0) return '';
-    $dir = rtrim(CREATIVES_DIR, '/') . '/social/users/' . (int)$ctx['user']['id'] . '/logo';
-    if (!is_dir($dir)) {
-        if (!$make || !@mkdir($dir, 02775, true)) return '';
-        social_open_dirs($dir);
+/**
+ * The logos of every library this person reads, the first one added first
+ * (it is the one drawn when a form names none):
+ * [id => ['id', 'file', 'ext', 'v' (changes when the file does), 'name', 'owner']].
+ */
+function ownlogos(array $ctx): array {
+    if (!function_exists('lib_dirs')) return [];
+    $out = [];
+    foreach (lib_dirs($ctx, 'logos') as $owner => $dir) {
+        foreach (array_keys(OWNLOGO_TYPES) as $ext) foreach (glob("{$dir}/*.{$ext}") ?: [] as $f) {
+            $id = basename($f, '.' . $ext);
+            if (!lib_id_ok($id)) continue;
+            $m = lib_meta($dir, $id);
+            // realpath: the export hands it to Chromium as file://
+            $out[$id] = ['id' => $id, 'file' => realpath($f) ?: $f, 'ext' => $ext, 'v' => (int)filemtime($f), 'name' => (string)($m['name'] ?? 'Logo'), 'owner' => $owner, 'at' => (int)($m['at'] ?? filemtime($f))];
+        }
     }
-    return $dir;
+    uasort($out, fn($a, $b) => [$a['at'], $a['id']] <=> [$b['at'], $b['id']]);
+    return $out;
 }
 
-/** This person's logo: ['file', 'ext', 'v' (changes when the file does)], or null. */
-function ownlogo(array $ctx): ?array {
-    if (($dir = ownlogo_dir($ctx)) === '') return null;
-    foreach (array_keys(OWNLOGO_TYPES) as $ext) {
-        $f = "{$dir}/logo.{$ext}";
-        if (is_file($f)) return ['file' => realpath($f) ?: $f, 'ext' => $ext, 'v' => (int)filemtime($f)];   // realpath: the export hands it to Chromium as file://
-    }
-    return null;
+/** One of this person's logos: the one named, else the first one added; null when they have none. */
+function ownlogo(array $ctx, string $id = ''): ?array {
+    $all = ownlogos($ctx);
+    if (!$all) return null;
+    return $all[$id] ?? reset($all);
 }
 
-/** The portal address that serves it. */
+/** The portal address that serves one (the first one added when none is given). */
 function ownlogo_url(array $ctx, ?array $lg = null): string {
     $lg ??= ownlogo($ctx);
-    return social_url($ctx, '/portal/own_logo.php', ['v' => $lg['v'] ?? 0]);
+    $q = ['id' => $lg['id'] ?? '', 'v' => $lg['v'] ?? 0];
+    if (function_exists('lib_asked') && ($ask = lib_asked($ctx)) !== '') $q['lib'] = $ask;
+    return social_url($ctx, '/portal/own_logo.php', $q);
 }
 
-/** Keep an uploaded logo ($_FILES entry). ['ok' => true] or ['error' => sentence]. */
+/** What a page is told about the logos: [['id', 'src', 'name']], in ownlogos()'s order. */
+function ownlogos_public(array $ctx): array {
+    return array_values(array_map(fn($lg) => ['id' => $lg['id'], 'src' => ownlogo_url($ctx, $lg), 'name' => $lg['name']], ownlogos($ctx)));
+}
+
+/** Add an uploaded logo ($_FILES entry) to the library. ['ok' => true, 'id' => its id] or ['error' => sentence]. */
 function ownlogo_store(array $ctx, array $up): array {
     $big = 'That file is too large: a logo can be up to 2 MB.';
     if (($up['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || !is_uploaded_file((string)($up['tmp_name'] ?? ''))) {
@@ -79,24 +100,31 @@ function ownlogo_store(array $ctx, array $up): array {
     }
     if ((int)$up['size'] > OWNLOGO_MAX_BYTES) return ['error' => $big];
     $tmp = (string)$up['tmp_name'];
-    $info = @getimagesize($tmp);
+    if (($ext = ownlogo_type($tmp)) === '') return ['error' => 'That file is not a logo this tool can use. PNG, JPG and SVG work; a PNG or SVG with a clear background looks best.'];
+    if (count(ownlogos($ctx)) >= OWNLOGO_MAX) return ['error' => 'The library holds ' . OWNLOGO_MAX . ' logos. Remove one to add another.'];
+    if (($dir = lib_dir(lib_owner($ctx), 'logos', true)) === '') return ['error' => 'The logo could not be saved. Please try again.'];
+    $id = bin2hex(random_bytes(8));
+    if (!move_uploaded_file($tmp, "{$dir}/{$id}.{$ext}")) return ['error' => 'The logo could not be saved. Please try again.'];
+    @chmod("{$dir}/{$id}.{$ext}", 0664);
+    lib_meta_save($dir, $id, ['name' => lib_name((string)($up['name'] ?? ''), 'Logo'), 'by' => (int)($ctx['user']['id'] ?? 0), 'at' => time()]);
+    return ['ok' => true, 'id' => $id];
+}
+
+/** What kind of logo a file is ('png', 'jpg', 'webp', 'svg'), or '' when it is none this tool takes. */
+function ownlogo_type(string $file): string {
+    $info = @getimagesize($file);
     $ext = $info ? ([IMAGETYPE_PNG => 'png', IMAGETYPE_JPEG => 'jpg', IMAGETYPE_WEBP => 'webp'][$info[2]] ?? '') : '';
     if ($ext === '') {
         // An SVG: text that opens as an svg and carries nothing that runs (as the Video tool's team logos are checked).
-        $text = (string)file_get_contents($tmp);
+        $text = (string)file_get_contents($file);
         if (preg_match('/<svg[\s>]/i', substr($text, 0, 4000)) && !preg_match('/<script|\bon[a-z]+\s*=|javascript:|<foreignObject|<iframe/i', $text)) $ext = 'svg';
     }
-    if ($ext === '') return ['error' => 'That file is not a logo this tool can use. PNG, JPG and SVG work; a PNG or SVG with a clear background looks best.'];
-    if (($dir = ownlogo_dir($ctx, true)) === '') return ['error' => 'The logo could not be saved. Please try again.'];
-    ownlogo_remove($ctx);
-    if (!move_uploaded_file($tmp, "{$dir}/logo.{$ext}")) return ['error' => 'The logo could not be saved. Please try again.'];
-    @chmod("{$dir}/logo.{$ext}", 0664);
-    return ['ok' => true];
+    return $ext;
 }
 
-function ownlogo_remove(array $ctx): void {
-    if (($dir = ownlogo_dir($ctx)) === '') return;
-    foreach (array_keys(OWNLOGO_TYPES) as $ext) @unlink("{$dir}/logo.{$ext}");
+/** Remove one logo from the library it is in. */
+function ownlogo_remove(array $ctx, string $id): bool {
+    return function_exists('lib_remove') && lib_remove($ctx, 'logos', $id);
 }
 
 /**
@@ -105,7 +133,7 @@ function ownlogo_remove(array $ctx): void {
  * ['url', 'file', 'place', 'size' (percent), 'white'].
  */
 function ownlogo_from_request(array $ctx, array $in, string $default_place = 'tl', bool $print = false, string $p = 'own_logo'): ?array {
-    if (empty($in[$p]) || !($lg = ownlogo($ctx))) return null;
+    if (empty($in[$p]) || !($lg = ownlogo($ctx, (string)($in["{$p}_id"] ?? '')))) return null;   // a logo since removed: the first one added
     $place = (string)($in["{$p}_place"] ?? '');
     $places = $print ? ownlogo_print_places() : ownlogo_places();
     return [
@@ -230,21 +258,23 @@ function ownlogo_inject(string $html, ?array $ol, bool $export, float $unit = 13
  */
 function ownlogo_controls(array $ctx, string $form_id, string $note = '', string $default_place = 'tl', bool $print = false, string $prefix = 'own_logo'): string {
     $e = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
-    $lg = ownlogo($ctx);
-    $post = social_url($ctx, '/portal/own_logo.php');
+    $logos = ownlogos_public($ctx);
+    $q = (function_exists('lib_asked') && ($ask = lib_asked($ctx)) !== '') ? ['lib' => $ask] : [];
+    $post = social_url($ctx, '/portal/own_logo.php', $q);
     $p = preg_replace('/[^a-z_]/', '', $prefix);
-    $cfg = json_encode(['url' => $post, 'form' => $form_id, 'csrf' => (string)($_SESSION['csrf_token'] ?? ''), 'p' => $p],
+    $cfg = json_encode(['url' => $post, 'form' => $form_id, 'csrf' => (string)($_SESSION['csrf_token'] ?? ''), 'p' => $p, 'logos' => $logos],
                        JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS);
     $f = ' form="' . $e($form_id) . '"';
     $h  = '<div class="ol-box" id="olBox_' . $p . '">';
     $h .= '<div class="sp-look"><label class="sp-check"><input type="checkbox" name="' . $p . '" value="1"' . $f . '> Add my logo' . ($note !== '' ? ' <span class="ol-note">' . $e($note) . '</span>' : '') . '</label></div>';
     $h .= '<div class="ol-in" hidden>';
+    // The library's logos, one picked (a radio a logo, drawn by the script below so an upload here shows in the page's other "Add my logo" too).
     $h .= '<div class="sp-look"><span class="sp-look-l">Your logo</span>'
-        . '<img class="ol-thumb" alt="Your logo"' . ($lg ? ' src="' . $e(ownlogo_url($ctx, $lg)) . '"' : ' hidden') . '>'
-        . '<label class="ol-btn ol-up"><input type="file" class="ol-file" accept="image/png,image/jpeg,image/webp,image/svg+xml,.svg" hidden><span class="ol-uptext">' . ($lg ? 'Replace' : 'Upload your logo') . '</span></label>'
-        . '<button type="button" class="ol-btn ol-remove"' . ($lg ? '' : ' hidden') . '>Remove</button>'
+        . '<span class="ol-picks" data-form="' . $e($form_id) . '"></span>'
+        . '<label class="ol-btn ol-up"><input type="file" class="ol-file" accept="image/png,image/jpeg,image/webp,image/svg+xml,.svg" hidden><span class="ol-uptext">' . ($logos ? 'Add another' : 'Upload your logo') . '</span></label>'
+        . '<button type="button" class="ol-btn ol-remove"' . ($logos ? '' : ' hidden') . '>Remove</button>'
         . '<span class="ds-msg ol-msg" role="status"></span></div>';
-    $h .= '<div class="ol-has"' . ($lg ? '' : ' hidden') . '>';
+    $h .= '<div class="ol-has"' . ($logos ? '' : ' hidden') . '>';
     $h .= '<div class="sp-look"><span class="sp-look-l">Position</span>';
     foreach (($print ? ownlogo_print_places() : ownlogo_places()) as $k => $t) {
         $h .= '<label class="sp-pillopt"><input type="radio" name="' . $p . '_place" value="' . $e($k) . '"' . $f . ($k === $default_place ? ' checked' : '') . '><span>' . $e($t) . '</span></label>';
@@ -262,23 +292,36 @@ function ownlogo_controls(array $ctx, string $form_id, string $note = '', string
 (function () {
   const C = {$cfg}, form = document.getElementById(C.form), box = document.getElementById('olBox_' + C.p);
   if (!form || !box) return;
-  const q = s => box.querySelector(s), msg = q('.ol-msg'), thumb = q('.ol-thumb'), tick = q('input[name="' + C.p + '"]');
+  const q = s => box.querySelector(s), msg = q('.ol-msg'), picks = q('.ol-picks'), tick = q('input[name="' + C.p + '"]');
   const redraw = () => form.dispatchEvent(new Event('input', { bubbles: true }));
   const say = (t, bad) => { msg.textContent = t || ''; msg.classList.toggle('err', !!bad); };
+  const picked = () => { const r = picks.querySelector('input:checked'); return r ? r.value : ''; };
   function sync() {
     q('.ol-in').hidden = !tick.checked;
+    if (!picks.querySelector('input:checked') && picks.querySelector('input')) picks.querySelector('input').checked = true;   // a saved design naming a logo since removed: the first one added
     box.querySelectorAll('.sp-range input').forEach(r => { r.parentElement.querySelector('output').textContent = r.value + (/_size$/.test(r.name) ? '%' : ''); });
   }
   const prev = window.mhOwnLogoSync;   // a saved design put back into the form calls it: every "Add my logo" on the page follows
   window.mhOwnLogoSync = () => { if (prev) prev(); sync(); };
-  function has(src) {
-    thumb.hidden = !src; if (src) thumb.src = src;
-    q('.ol-uptext').textContent = src ? 'Replace' : 'Upload your logo';
-    q('.ol-remove').hidden = !src; q('.ol-has').hidden = !src;
+  // The logos as picks. `pick`: the one to stand on; else the one picked before, else the first (the first one added).
+  function draw(list, pick) {
+    const was = pick || picked();
+    picks.textContent = '';
+    list.forEach((lg, i) => {
+      const l = document.createElement('label'); l.className = 'ol-pick'; l.title = lg.name;
+      const r = document.createElement('input'); r.type = 'radio'; r.name = C.p + '_id'; r.value = lg.id; r.setAttribute('form', C.form);
+      r.checked = was ? lg.id === was : i === 0;
+      const im = document.createElement('img'); im.className = 'ol-thumb'; im.alt = lg.name; im.src = lg.src;
+      l.append(r, im); picks.append(l);
+    });
+    if (list.length && !picks.querySelector('input:checked')) picks.querySelector('input').checked = true;
+    q('.ol-uptext').textContent = list.length ? 'Add another' : 'Upload your logo';
+    q('.ol-remove').hidden = !list.length; q('.ol-has').hidden = !list.length;
     sync();
   }
-  document.addEventListener('mh-ownlogo', e => has(e.detail || ''));   // an upload or a removal, here or in the page's other "Add my logo"
-  const tell = src => document.dispatchEvent(new CustomEvent('mh-ownlogo', { detail: src }));
+  // An upload or a removal, here or in the page's other "Add my logo": both show the same logos; only the one it was made in moves to the new one.
+  document.addEventListener('mh-ownlogo', e => draw(e.detail.logos, e.detail.from === C.p ? e.detail.pick : ''));
+  const tell = (logos, pick) => document.dispatchEvent(new CustomEvent('mh-ownlogo', { detail: { logos: logos, pick: pick || '', from: C.p } }));
   async function send(fd) {
     fd.append('csrf_token', C.csrf);
     const r = await fetch(C.url, { method: 'POST', body: fd, credentials: 'same-origin' });
@@ -289,17 +332,18 @@ function ownlogo_controls(array $ctx, string $form_id, string $note = '', string
   q('.ol-file').addEventListener('change', async e => {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return;
     e.stopPropagation(); say('Uploading…');
-    try { const fd = new FormData(); fd.append('logo', f); const j = await send(fd); tell(j.src); say(''); redraw(); }
+    try { const fd = new FormData(); fd.append('logo', f); const j = await send(fd); tell(j.logos, j.id); say(''); redraw(); }
     catch (err) { say(err.message, true); }
   });
   q('.ol-file').addEventListener('input', e => e.stopPropagation());
   q('.ol-remove').addEventListener('click', async () => {
-    if (!confirm('Remove your logo? It comes off every template until you upload one again.')) return;
-    try { const fd = new FormData(); fd.append('remove', '1'); await send(fd); tell(''); say(''); redraw(); }
+    const id = picked(); if (!id) return;
+    if (!confirm('Remove this logo? It leaves your Content Library and every template.')) return;
+    try { const fd = new FormData(); fd.append('remove', id); const j = await send(fd); tell(j.logos, ''); say(''); redraw(); }
     catch (err) { say(err.message, true); }
   });
   box.addEventListener('input', sync); box.addEventListener('change', sync);
-  sync();
+  draw(C.logos, '');
 })();
 </script>
 JS;

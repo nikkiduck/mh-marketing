@@ -154,35 +154,43 @@ function design_file(array $ctx, string $id): ?array {
 }
 
 /**
- * The uploads a shared design shows, linked into this person's own uploads
- * (the screen copy, the thumbnail, the print copy), from the folder of the
- * other person who works on it: the admin who made it, or, for that admin,
- * the people signed in as the agent it was made for. A hard link: no second
- * copy on disk, and removing one side's photo leaves the other's.
+ * The uploads a shared design shows, linked into this person's library (the
+ * screen copy, the thumbnail, the print copy) from the library of the other
+ * side: the admin who made it, or, for that admin, the account it was made
+ * for (and a team's members). A hard link: no second copy on disk, and
+ * removing one side's photo leaves the other's. An agent and a coordinator
+ * share the account's library (inc/library.php), so only an admin's design
+ * for an account ever needs this.
  */
 function design_bring_uploads(array $ctx, array $s, int $owner): void {
     $ids = preg_match_all('~upload:([a-f0-9]{16})~', (string)json_encode($s['form'] ?? []), $m) ? $m[1] : [];
     if (preg_match('~social_asset\.php\?[^"\s]*?\bid=([a-f0-9]{16})~', (string)($s['thumb'] ?? ''), $t)) $ids[] = $t[1];   // the card's picture is an upload too
     if (!$ids) return;
-    $me = (int)$ctx['user']['id'];
-    $mine = social_upload_dir($ctx);
-    $missing = array_values(array_filter(array_unique($ids), fn($id) => !is_file("{$mine}/{$id}.jpg")));
+    $missing = array_values(array_filter(array_unique($ids), fn($id) => !lib_find($ctx, 'photos', $id, '.jpg')));
     if (!$missing) return;
-    $from = [];
-    if ($owner !== $me) $from[] = $owner;
-    elseif (($agent = (int)($s['agent'] ?? 0)) > 0 && $agent !== (int)($ctx['acct']['id'] ?? 0)) {
-        $conn = $GLOBALS['conn'] ?? null;
+    $me = (int)$ctx['user']['id'];
+    $from = [];   // the libraries to look in
+    if ($owner !== $me) {
+        $from[] = 'u' . $owner;                                    // an admin's own
+        $conn = $GLOBALS['conn'] ?? null;                         // a coordinator's: the accounts they work for
         try {
-            if ($conn instanceof mysqli && ($r = $conn->query('SELECT id FROM users WHERE intake_id = ' . $agent . ' OR intake_id IN (SELECT member_id FROM team_members WHERE team_id = ' . $agent . ')'))) foreach ($r->fetch_all(MYSQLI_ASSOC) as $u) if ((int)$u['id'] !== $me) $from[] = (int)$u['id'];
+            if ($conn instanceof mysqli && ($r = $conn->query('SELECT intake_id FROM users WHERE id = ' . $owner)) && ($u = $r->fetch_row()) && (int)$u[0] > 0) $from[] = 'a' . (int)$u[0];
         } catch (Throwable $e) {}
     }
-    if (!$from) return;
-    if (!is_dir($mine)) { if (!@mkdir($mine, 02775, true)) return; social_open_dirs($mine); }
-    foreach ($missing as $id) foreach ($from as $uid) {
-        $src = rtrim(CREATIVES_DIR, '/') . '/social/users/' . $uid . '/uploads';
-        if (!is_file("{$src}/{$id}.jpg")) continue;
-        foreach (['', '-thumb', '-print'] as $kind) {
-            $a = "{$src}/{$id}{$kind}.jpg"; $b = "{$mine}/{$id}{$kind}.jpg";
+    if (($agent = (int)($s['agent'] ?? 0)) > 0) {
+        $from[] = 'a' . $agent;
+        $conn = $GLOBALS['conn'] ?? null;
+        try {
+            if ($conn instanceof mysqli && ($r = $conn->query('SELECT member_id FROM team_members WHERE team_id = ' . $agent))) foreach ($r->fetch_all(MYSQLI_ASSOC) as $u) $from[] = 'a' . (int)$u['member_id'];
+        } catch (Throwable $e) {}
+    }
+    $from = array_values(array_diff(array_unique($from), array_keys(lib_owners($ctx))));
+    if (!$from || ($mine = social_upload_dir($ctx, true)) === '') return;
+    foreach ($missing as $id) foreach ($from as $o) {
+        $src = lib_dir($o, 'photos');
+        if ($src === '' || !is_file("{$src}/{$id}.jpg")) continue;
+        foreach (['.jpg', '-thumb.jpg', '-print.jpg', '.json'] as $kind) {
+            $a = "{$src}/{$id}{$kind}"; $b = "{$mine}/{$id}{$kind}";
             if (is_file($a) && !is_file($b) && !@link($a, $b)) @copy($a, $b);
         }
         break;
