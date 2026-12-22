@@ -328,6 +328,22 @@ foreach ($agents as $a) {
     $balances[$iid] = $out;
 }
 
+// Staff with the portal who are not agents (Nikki, 2026-12-22: "I should be able to see everyone in the Roster, not
+// just agents, and view as that person"): the Social Media Coordinators, who are logins (Portal Users), not roster
+// rows. Each with who they work for, and the eye that opens the portal as they get it (/portal/?as=, inc/portal.php).
+$staff_logins = [];
+try {
+    if (mk_table_exists($conn, 'coordinator_accounts')) {
+        $sa_col = mk_column_exists($conn, 'users', 'send_access') ? 'u.send_access' : '0';
+        $r = $conn->query("SELECT u.id, u.first_name, u.last_name, u.email, u.intake_id, {$sa_col} AS send_access, m.agent_name AS acct,
+                                  (SELECT GROUP_CONCAT(m2.agent_name ORDER BY m2.agent_name SEPARATOR ', ') FROM coordinator_accounts ca
+                                     JOIN marketing_intakes m2 ON m2.id = ca.intake_id WHERE ca.user_id = u.id AND ca.intake_id <> u.intake_id) AS also
+                             FROM users u LEFT JOIN marketing_intakes m ON m.id = u.intake_id
+                            WHERE u.role = 'coordinator' AND u.is_active = 1 ORDER BY u.first_name, u.last_name");
+        if ($r) $staff_logins = $r->fetch_all(MYSQLI_ASSOC);
+    }
+} catch (Throwable $e) { error_log('roster staff logins: ' . $e->getMessage()); }
+
 $conn->close();
 // ── Nothing below this line may touch the database. ─────────────────────────
 
@@ -499,6 +515,8 @@ function e($v): string { return htmlspecialchars((string)$v, ENT_QUOTES); }
     .btn-sm { padding:4px 10px; font-size:11px; }
     .btn-ghost { background:transparent; border:none; color:#9ca3af; padding:4px 6px; cursor:pointer; font-size:14px; line-height:1; border-radius:3px; }
     .btn-ghost:hover { color:#374151; background:#f3f4f6; }
+    .staff-h { font-size:15px; font-weight:600; color:#111; margin:0 0 8px; }
+    .staff-sub { font-size:12px; color:#6b7280; font-weight:400; }
 
     /* ── Flash from Onboard / Offboard: says exactly what was done ── */
     .flash { background:#ecfdf5; border:1px solid #a7f3d0; color:#065f46; border-radius:6px; padding:12px 16px; margin-bottom:16px; font-size:13px; }
@@ -933,6 +951,29 @@ function e($v): string { return htmlspecialchars((string)$v, ENT_QUOTES); }
 
     <div class="empty-state" id="noResults"><i class="ti ti-search"></i> No agents match.</div>
   </div>
+
+  <?php if ($staff_logins): // staff with the portal who are not agents (2026-12-22) ?>
+  <div class="roster-wrap" style="margin-top:22px">
+    <h2 class="staff-h">Staff</h2>
+    <table class="roster-table staff-table">
+      <thead><tr><th>Name</th><th>Role</th><th>Works for</th><th class="c-hide-sm">MH Send</th><th></th></tr></thead>
+      <tbody>
+      <?php foreach ($staff_logins as $sl): $sl_name = trim($sl['first_name'] . ' ' . $sl['last_name']) ?: $sl['email']; ?>
+        <tr>
+          <td><strong><?= e($sl_name) ?></strong><br><span class="staff-sub"><?= e($sl['email']) ?></span></td>
+          <td>Social Media Coordinator</td>
+          <td><?= e((string)($sl['acct'] ?? '')) ?: '<span class="staff-sub">No account yet</span>' ?><?= ($sl['also'] ?? '') !== '' && $sl['also'] !== null ? ', ' . e($sl['also']) : '' ?></td>
+          <td class="c-hide-sm"><?= !empty($sl['send_access']) ? 'Yes' : 'No' ?></td>
+          <td style="text-align:right;white-space:nowrap">
+            <?php if ((int)$sl['intake_id'] > 0): ?><a class="btn-ghost" href="/portal/?as=<?= (int)$sl['id'] ?>" target="_blank" rel="noopener" title="View the portal as <?= e($sl_name) ?>"><i class="ti ti-eye"></i></a><?php endif; ?>
+            <?php if (is_super_admin()): ?><a class="btn-ghost" href="/users.php#u-<?= (int)$sl['id'] ?>" title="Their login on Portal Users"><i class="ti ti-pencil"></i></a><?php endif; ?>
+          </td>
+        </tr>
+      <?php endforeach; ?>
+      </tbody>
+    </table>
+  </div>
+  <?php endif; ?>
 </div>
 
 <dialog class="confirm" id="offboardDialog">

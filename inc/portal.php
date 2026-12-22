@@ -249,7 +249,22 @@ function portal_context(mysqli $conn): array {
     // coordinator after it signed in is held to the coordinator's pages at once, not at its next sign-in.
     $coord = ($user['role'] ?? '') === 'coordinator';
     if ($coord) coordinator_gate(true);
-    $GLOBALS['PORTAL_NO_SPEND'] = $coord;   // portal_no_spend(): a coordinator is shown no amount on any page (2026-12-22)
+    // VIEW AS a coordinator (Nikki, 2026-12-22: "see what he sees"): an admin's ?as=<user id>, opened from Portal Users
+    // or the roster's Staff list, shows the portal exactly as that coordinator gets it: their accounts and dropdown,
+    // their menu, no Spend, no amounts, MH Send only if ticked. It is a preview like an agent's (?preview=<account>,
+    // which says which of their accounts): look only. Nothing is kept in the session; portal_url() carries both.
+    $view_as = null;
+    if (!$coord && is_elevated_admin() && isset($_GET['as'])) {
+        $st = $conn->prepare("SELECT id, first_name, last_name, email, role, is_active, intake_id{$send_col} FROM users WHERE id = ? AND role = 'coordinator' AND is_active = 1 LIMIT 1");
+        $as_id = (int)$_GET['as'];
+        $st->bind_param('i', $as_id);
+        $st->execute();
+        $view_as = $st->get_result()->fetch_assoc() ?: null;
+        $st->close();
+        if (!$view_as) portal_stop('Nobody to view as', 'That login is not an active Social Media Coordinator. <a href="/users.php">Back to Portal Users</a>');
+        coordinator_gate(true);   // a page that is closed to them is closed in the preview too
+    }
+    $GLOBALS['PORTAL_NO_SPEND'] = $coord || (bool)$view_as;   // portal_no_spend(): a coordinator is shown no amount on any page (2026-12-22)
 
     $preview = false;
     $iid = (int)($user['intake_id'] ?? 0);
@@ -267,7 +282,15 @@ function portal_context(mysqli $conn): array {
         if (isset($coord_accts[$pick])) $iid = $pick;
         elseif ($coord_accts && !isset($coord_accts[$iid])) $iid = (int)array_key_first($coord_accts);
     }
-    if (!$coord && is_elevated_admin() && isset($_GET['preview'])) {
+    if ($view_as) {
+        // The coordinator's accounts; ?preview= picks one of them, else their Portal account.
+        $preview = true;
+        $coord_accts = coordinator_accounts($conn, (int)$view_as['id'], (int)($view_as['intake_id'] ?? 0));
+        $iid = (int)($_GET['preview'] ?? 0);
+        if (!isset($coord_accts[$iid])) $iid = isset($coord_accts[(int)$view_as['intake_id']]) ? (int)$view_as['intake_id'] : (int)(array_key_first($coord_accts) ?? 0);
+        if ($iid <= 0) portal_stop('Nothing to show', 'This coordinator has no active account to work for yet. <a href="/users.php">Back to Portal Users</a>');
+        $coord = true;   // from here on the portal is built as theirs
+    } elseif (!$coord && is_elevated_admin() && isset($_GET['preview'])) {
         $iid = (int)$_GET['preview'];
         $preview = true;
     }
@@ -300,7 +323,7 @@ function portal_context(mysqli $conn): array {
     // eye icon), which shows the team's own section alone.
     // A coordinator is the exception: they work FOR an account, and a team's is the usual one. Their portal is
     // then the team's own (its listings are every member's), without Spend (COORDINATOR_CLOSED in inc/auth.php).
-    if (($acct['entity_type'] ?? 'agent') === 'team' && !$preview && !$coord) {
+    if (($acct['entity_type'] ?? 'agent') === 'team' && !$preview && !$coord) {   // ($coord covers a View as of one too)
         portal_stop('Almost there', 'Your sign-in is linked to the team account <strong>' . ph($acct['agent_name'])
             . '</strong> rather than to you. The marketing team will point it at your own account; the team\'s '
             . 'marketing then appears on your portal as its own section. Nothing you need to do.');
@@ -347,7 +370,7 @@ function portal_context(mysqli $conn): array {
     $r  = $conn->query("SELECT DISTINCT market FROM agent_mls_ids WHERE intake_id IN ({$in}) AND mls_agent_id <> ''");
     while ($r && ($m = $r->fetch_row())) $markets[] = (string)$m[0];
     $ctx = ['user' => $user, 'acct' => $acct, 'ids' => array_values(array_unique($ids)), 'preview' => $preview,
-            'teams' => $teams, 'scopes' => $scopes, 'markets' => $markets, 'coordinator' => $coord, 'coord_accounts' => $coord_accts];
+            'teams' => $teams, 'scopes' => $scopes, 'markets' => $markets, 'coordinator' => $coord, 'coord_accounts' => $coord_accts, 'view_as' => $view_as];
     // What's New (2026-11-14): worked out here, while the connection is open; portal_header() only draws it.
     try { $ctx['whats_new'] = wn_portal_state($conn, $ctx); }
     catch (Throwable $e) { error_log('whats_new: ' . $e->getMessage()); $ctx['whats_new'] = ['items' => [], 'new' => [], 'new_more' => 0, 'latest' => 0, 'can_mark' => false]; }
@@ -427,7 +450,7 @@ function portal_scope_you(array $scope): string {
 
 /** Link inside the portal, keeping an admin's ?preview= on it. */
 function portal_url(array $ctx, string $path, array $q = []): string {
-    if ($ctx['preview']) $q = ['preview' => (int)$ctx['acct']['id']] + $q;
+    if ($ctx['preview']) $q = ['preview' => (int)$ctx['acct']['id']] + (!empty($ctx['view_as']) ? ['as' => (int)$ctx['view_as']['id']] : []) + $q;   // 'as': an admin's View as a coordinator
     return $path . ($q ? '?' . http_build_query($q) : '');
 }
 
@@ -763,7 +786,7 @@ function portal_send_access(array $ctx): array {
     // Nikki 2026-12-22: "it shouldn't be included by default"). What they have there is MH Send's to say: the B2Bs,
     // emails and blogs of the people they work for (its inc/coordinator.php). Here they get one link, to its home.
     if (!empty($ctx['coordinator'])) {
-        $ok = $on && !empty($ctx['user']['send_access']);
+        $ok = $on && !empty(($ctx['view_as'] ?? null ?: $ctx['user'])['send_access']);   // in a View as, the coordinator's own tick
         return ['b2b' => false, 'emails' => false, 'blog' => false, 'coordinator' => $ok,
                 'b2b_url' => $base . '/', 'emails_url' => $base . '/', 'home_url' => $base . '/', 'blog_url' => $base . '/'];
     }
@@ -878,7 +901,17 @@ function portal_header(array $ctx, string $title, string $active, array $jump = 
 <link rel="stylesheet" href="/assets/css/portal.css?v=<?= (int)@filemtime(__DIR__ . '/../assets/css/portal.css') ?>">
 </head>
 <body>
-<?php if ($coord): ?>
+<?php if ($coord && !empty($ctx['view_as'])): $va = $ctx['view_as']; // an admin's View as a coordinator: their bar, said to be a preview ?>
+  <div class="pt-preview">Preview: the portal as <strong><?= ph(trim($va['first_name'] . ' ' . $va['last_name'])) ?></strong> sees it, working for
+    <?php if (count($ctx['coord_accounts'] ?? []) > 1): ?>
+    <select class="pt-work-for" aria-label="Working for" onchange="location.href='/portal/?as=<?= (int)$va['id'] ?>&preview='+encodeURIComponent(this.value)">
+      <?php foreach ($ctx['coord_accounts'] as $ca_id => $ca_name): ?>
+      <option value="<?= (int)$ca_id ?>"<?= (int)$ca_id === (int)$ctx['acct']['id'] ? ' selected' : '' ?>><?= ph($ca_name) ?></option>
+      <?php endforeach; ?>
+    </select>
+    <?php else: ?><strong><?= ph($ctx['acct']['agent_name']) ?></strong>.<?php endif; ?>
+    <a href="/users.php#u-<?= (int)$va['id'] ?>">Back to Portal Users</a></div>
+<?php elseif ($coord): ?>
   <?php if (count($ctx['coord_accounts'] ?? []) > 1): // several accounts (2026-12-21): the one they work for now, changed here ?>
   <div class="pt-preview"><label for="pt-work-for">You are working for</label>
     <select id="pt-work-for" class="pt-work-for" onchange="location.href='/portal/?work_for='+encodeURIComponent(this.value)">

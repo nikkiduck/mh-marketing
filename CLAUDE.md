@@ -286,6 +286,16 @@ Users does not offer the role.
   2026-12-21, and a coordinator sees only the current account's
   (`video_saved_mine()` in inc/video.php); the account's agents do not see
   them.
+- **View as** (Nikki, 2026-12-22: "see what he sees"): an admin's
+  `/portal/?as=<user id>` is the portal as that coordinator gets it (their
+  accounts and dropdown, their menu, no Spend, no amounts, MH Send only if
+  ticked); `?preview=` beside it says which of their accounts. It is a
+  preview (`ctx['preview']` and `ctx['view_as']`; `portal_url()` carries
+  both), nothing is kept in the session, and the closed pages are closed in
+  it too. Opened from "View as" on Portal Users (every login with a Portal
+  account has the button: an agent's is the account preview) and from the
+  eye in the **Staff** block under the Agent Roster (agents.php), which
+  lists the active coordinators with who they work for.
 
 ### The role is never taken from the post
 

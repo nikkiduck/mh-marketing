@@ -769,6 +769,11 @@ function ago(?string $dt): string {
           <?php endif; ?>
           <td>
             <div class="us-actions">
+              <?php // View as (Nikki, 2026-12-22): the portal as this person gets it. A coordinator's is ?as= (their accounts, no Spend); anyone else's is their account's preview.
+                    $va_acct = (int)($u['intake_id'] ?? 0);
+                    if ($has_portal && $va_acct > 0 && (int)$u['is_active'] === 1 && isset($accounts[$va_acct])): ?>
+              <a class="btn-mh ghost us-mini" href="/portal/?<?= $role === 'coordinator' ? 'as=' . $uid : 'preview=' . $va_acct ?>" target="_blank" rel="noopener" title="The portal as they see it"><i class="ti ti-eye"></i> View as</a>
+              <?php endif; ?>
               <button type="button" class="btn-mh ghost us-mini" data-toggle="e-<?= $uid ?>">
                 <i class="ti ti-pencil"></i> Edit
               </button>
