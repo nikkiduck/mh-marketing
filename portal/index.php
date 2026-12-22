@@ -61,7 +61,7 @@ function portal_home_cards(array $ctx, array $scope, array $n): void {
     $empty = [];
     if ($ads['n'] === 0) $empty[] = 'advertising';
     if ($ord['n'] === 0) $empty[] = 'collateral';
-    if (!$fin['months']) $empty[] = 'marketing spend';
+    if (!$fin['months'] && !portal_no_spend()) $empty[] = 'marketing spend';   // a coordinator's portal has no Spend
     $none = $empty ? 'No ' . (count($empty) > 1 ? implode(', ', array_slice($empty, 0, -1)) . ' or ' . end($empty) : $empty[0]) . ' yet.' : '';
     ?>
     <?php if ($ads['n'] > 0): ?>
@@ -101,7 +101,7 @@ function portal_home_cards(array $ctx, array $scope, array $n): void {
       <span class="pt-card-go">See memberships ›</span>
     </a>
     <?php endif; ?>
-    <?php if ($fin['months']): ?>
+    <?php if ($fin['months'] && !portal_no_spend()): ?>
     <a class="pt-card" href="<?= ph(portal_url($ctx, '/portal/spend.php', $q)) ?>">
       <h2 class="pt-card-h"><?= $pre !== '' ? ph($pre) . 'Marketing Spend' : 'Spend' ?></h2>
       <p class="pt-card-sub"><?= $fin['months']

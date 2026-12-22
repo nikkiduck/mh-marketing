@@ -170,6 +170,41 @@ if ($r) foreach ($r->fetch_all(MYSQLI_ASSOC) as $i) {
         'member_status' => $i['member_status'],
     ];
 }
+// ── Social Media Coordinators with MH Send (2026-12-22) ──────────────────────
+// For MH Send alone: each active coordinator ticked "MH Send" on Portal Users (users.send_access), with the web
+// addresses of the brokers they work for: their Portal account and every account ticked under "Also works for"
+// (coordinator_accounts); a team counts as its members. MH Send lets them work as one of those brokers at a time
+// (its inc/coordinator.php). Present, even empty, so Send replaces its list; absent before sql/users_send_access.sql.
+$coordinators_out = null;
+if ($for_send) {
+    try {
+        if (mk_column_exists($conn, 'users', 'send_access')) {
+            $coordinators_out = [];
+            $has_ca = mk_table_exists($conn, 'coordinator_accounts');
+            $has_tm = mk_table_exists($conn, 'team_members');
+            $cr = $conn->query("SELECT id, first_name, last_name, email, intake_id FROM users WHERE role = 'coordinator' AND is_active = 1 AND send_access = 1 ORDER BY id");
+            foreach ($cr ? $cr->fetch_all(MYSQLI_ASSOC) : [] as $c) {
+                $accts = [(int)$c['intake_id']];
+                if ($has_ca && ($ar = $conn->query('SELECT intake_id FROM coordinator_accounts WHERE user_id = ' . (int)$c['id']))) {
+                    while ($x = $ar->fetch_row()) $accts[] = (int)$x[0];
+                }
+                $accts = array_values(array_unique(array_filter($accts)));
+                // In order: the Portal account first, then the ticked ones; a team is its members, by name.
+                $keys = [];
+                foreach ($accts as $aid) {
+                    $sql = "SELECT slug FROM marketing_intakes WHERE id = {$aid} AND is_active = 1 AND status <> 'archived' AND COALESCE(slug, '') <> ''";
+                    if ($has_tm) $sql = "({$sql}) UNION (SELECT m.slug FROM team_members tm JOIN marketing_intakes m ON m.id = tm.member_id
+                                          WHERE tm.team_id = {$aid} AND m.is_active = 1 AND m.status <> 'archived' AND COALESCE(m.slug, '') <> '') ORDER BY 1";
+                    if ($kr = $conn->query($sql)) while ($x = $kr->fetch_row()) $keys[(string)$x[0]] = true;
+                }
+                $em = strtolower(trim((string)$c['email']));
+                if ($em === '') continue;
+                $coordinators_out[] = ['email' => $em, 'first_name' => (string)$c['first_name'], 'last_name' => (string)$c['last_name'], 'agents' => array_keys($keys)];
+            }
+        }
+    } catch (Throwable $e) { error_log('roster feed: coordinators left out: ' . $e->getMessage()); $coordinators_out = null; }
+}
+
 $conn->close();
 
 /**
@@ -242,6 +277,7 @@ if ($listing_photos_out !== null) $out['listing_photos'] = $listing_photos_out; 
 // image }. Key present = the site replaces its list (an empty list empties the page); absent = older marketing, the site keeps its own.
 $out['linkinbio'] = bio_feed();
 if ($teams_out !== null) $out['teams'] = $teams_out;
+if ($coordinators_out !== null) $out['coordinators'] = $coordinators_out;   // MH Send only (above)
 if ($leaders !== null) {
     $out['leadership'] = [];
     foreach ($leaders as $l) {

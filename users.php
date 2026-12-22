@@ -40,7 +40,7 @@ $me_id    = (int)($me['id'] ?? 0);
 $ROLES    = ['agent', 'coordinator', 'admin', 'super_admin'];
 $ROLE_LBL = [
     'agent'       => 'Agent',
-    'coordinator' => 'Social Media Coordinator',   // Templates, Market Report and Brand Tools for ONE account, a team's included (2026-12-20; inc/auth.php)
+    'coordinator' => 'Social Media Coordinator',   // the agent portal of the accounts they work for, a team's included, without Spend (2026-12-22; inc/auth.php)
     'admin'       => 'Admin',
     'super_admin' => 'Super admin',
 ];
@@ -131,6 +131,10 @@ $coord_also = [];   // user id => [account id, …]
 if ($has_coord_accts && ($res = $conn->query('SELECT user_id, intake_id FROM coordinator_accounts'))) {
     while ($row = $res->fetch_assoc()) $coord_also[(int)$row['user_id']][] = (int)$row['intake_id'];
 }
+// MH Send for a coordinator (Nikki, 2026-12-22: "the ability for me to grant access to MH Send so they can help with
+// B2Bs, Blogs, and emails, but it shouldn't be included by default"): one tick on their Edit form, kept in
+// users.send_access (sql/users_send_access.sql). The roster feed tells MH Send who is ticked and for whom (api/roster.php).
+$has_send_access = in_array('coordinator', $ROLES, true) && mk_column_exists($conn, 'users', 'send_access');
 /** Saves a coordinator's ticks: the posted `also` accounts that are real, without their Portal account. Anyone else has none. */
 function mk_save_coord_also(mysqli $conn, int $user_id, string $role, int $iid, array $accounts): void {
     $conn->query('DELETE FROM coordinator_accounts WHERE user_id = ' . $user_id);
@@ -315,6 +319,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $s->close();
         if ($has_portal) mk_save_account($conn, $id, $iid);
         if ($has_portal && $has_coord_accts && (isset($_POST['also_shown']) || $role !== 'coordinator')) mk_save_coord_also($conn, $id, $role, $iid, $accounts);
+        // The MH Send tick: a coordinator's only, saved when their ticks were on the form; anyone else has none.
+        if ($has_send_access && (isset($_POST['also_shown']) || $role !== 'coordinator')) {
+            $sa = $role === 'coordinator' && !empty($_POST['send_access']) ? 1 : 0;
+            $conn->query('UPDATE users SET send_access = ' . $sa . ' WHERE id = ' . (int)$id);
+        }
 
         $note = '';
         if (strtolower((string)$cur['email']) !== $email && $has_entra) {
@@ -368,7 +377,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 //
 // entra_object_id is guarded: this page's whole content is the user list, and a
 // failed query would render it as "no users" with nothing on screen saying why.
-$sso_cols = ($has_entra ? ', entra_object_id, sso_linked_at' : '') . ($has_portal ? ', intake_id' : '');
+$sso_cols = ($has_entra ? ', entra_object_id, sso_linked_at' : '') . ($has_portal ? ', intake_id' : '') . ($has_send_access ? ', send_access' : '');
 $sql = "SELECT id, first_name, last_name, email, role, is_active, last_login, created_at,
                (password IS NOT NULL AND password <> '') AS has_password
                $sso_cols
@@ -552,6 +561,8 @@ function ago(?string $dt): string {
     .us-also-list { columns:3 190px; column-gap:18px; max-height:220px; overflow:auto; border:1px solid #e5e7eb; border-radius:6px; padding:8px 10px; background:#fff; }
     .us-also-list label { display:block; font-size:13px; color:#111; font-weight:400; padding:2px 0; break-inside:avoid; cursor:pointer; }
     .us-also-list input { width:auto; margin-right:5px; }
+    .us-send { display:block; font-size:13px; color:#111; font-weight:400; margin:0 0 10px; cursor:pointer; }
+    .us-send input { width:auto; margin-right:5px; }
     .chip.you              { background:#e8f6ee; color:#1e6b3f; margin-left:6px; }
     .chip.off              { background:#f1f3f5; color:#6b7280; }
     .chip.linked           { background:#e8f6ee; color:#1e6b3f; }
@@ -729,6 +740,7 @@ function ago(?string $dt): string {
                 <div class="us-meta" style="margin-top:4px" title="What they see in the agent portal">
                   Portal: <?= h(preg_replace('/ \(team: for a coordinator\)$/', ' (team)', $accounts[$ua] ?? ('account #' . $ua . ', not active'))) ?><?= ($acct_use[$ua] ?? 0) > 1 ? ' · shared' : '' ?>
                   <?php foreach ($role === 'coordinator' ? ($coord_also[(int)$u['id']] ?? []) : [] as $ca): if (isset($accounts[$ca]) && $ca !== $ua): ?><br>Also: <?= h(preg_replace('/ \(team: for a coordinator\)$/', ' (team)', $accounts[$ca])) ?><?php endif; endforeach; ?>
+                  <?php if ($role === 'coordinator' && !empty($u['send_access'])): ?><br>MH Send<?php endif; ?>
                 </div>
               <?php elseif ($role === 'agent'): ?>
                 <br><span class="chip pending" style="margin-top:4px" title="Signs in, but sees an 'almost there' page until linked">No portal account</span>
@@ -833,6 +845,9 @@ function ago(?string $dt): string {
                 $mine = $coord_also[$uid] ?? []; ?>
               <div class="us-also">
                 <input type="hidden" name="also_shown" value="1">
+                <?php if ($has_send_access): ?>
+                <label class="us-send"><input type="checkbox" name="send_access" value="1"<?= !empty($u['send_access']) ? ' checked' : '' ?>> MH Send</label>
+                <?php endif; ?>
                 <div class="us-also-h">Also works for</div>
                 <div class="us-also-list">
                   <?php foreach ($accounts as $aid => $alabel): if ($aid === $ua) continue; ?>

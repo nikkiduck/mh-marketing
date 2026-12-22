@@ -15,7 +15,7 @@ cb8922862f6e9f15fa755bffd4807a61  anyprop_debug.php
 94b5609c7ce17d8b602b6ae9f8c6d2fd  api/linkinbio_cover.php
 8db68990509a90ff2039183370a3f36c  api/market_reports.php
 ff7f6a7531ce72989e7644e90d1e0e87  api/pipeline_webhook.php
-2e92852ca6043eecbf62106c758e750a  api/roster.php
+0eda467ca52161e7408d5640755b597d  api/roster.php
 e7696b4c0f1fc78d519667c874f05858  api/whats_new.php
 aecf51ef4648648b5ab6d624b4fc662d  approvals.php
 1ffabb3b4b733bfb93b88cb4d30dcde8  assets/css/client-hotsheets.css
@@ -72,7 +72,7 @@ fde5fe0d4274ac860c73ae356e49e3e0  inc/ads_render.php
 60913a0fd477b3ccb650a0fde6f9af96  inc/agent_lifecycle.php
 fdaab004fe14d7d24b9e83dc4e26defd  inc/agent_roster.php
 a02be204b2121f182e854f574914e8f7  inc/approvals.php
-6b2ceda5d701990b945ab68af58268b0  inc/auth.php
+d9f72aa9f47112411135021176c372cc  inc/auth.php
 4eec10b9e1668269ccc43e61324597b4  inc/boards.php
 5d342fa9a131350b281e46f52aa5480c  inc/brand_embed.php
 1146dc1070d51e9918bfa7581a8611c5  inc/campaign_share.php
@@ -117,7 +117,7 @@ d741fec25850f0da5208d55ba77b08c5  inc/plan_agent_render.php
 90b3fbed3fbe790df0a22f85186d8736  inc/plan_body.php
 fa30cc9902056cf22eed557601e01459  inc/plan_render.php
 d984908991d6f1b5bc1b02cf2cae940f  inc/plan_store.php
-fb6340fea109eb74521a4a7c40a6fe45  inc/portal.php
+f120b2e6e203491c1256dc8296ba9dfb  inc/portal.php
 46c31499e8af5f928e0b9ec282966570  inc/portal_hotsheets.php
 bf07e09716bc9d380884d43083c3b678  inc/presenters.php
 e95a776269b03da9987c013db93112dc  inc/qr.php
@@ -138,7 +138,7 @@ c49834591e100a83289c777201f61858  inc/video_ai.php
 224cc9e0bca193b83e1218cb406b25a1  inc/video_export.php
 3a836b72e1358ead4007d6e456b0acc7  inc/video_list.php
 e1cc20baddef0e38be93131c375bbc8d  inc/video_render.php
-4c2300bf0843df32938386ebadfa0867  inc/whats_new.php
+c81558acc29622eeb50291f4e84ea7cc  inc/whats_new.php
 37fd1e166ebc8ed659d31c31fe7b76a4  index.php
 7252208e5e47725327561af1db631a51  intake.php
 8f6be1c42e88a04ef79e36ec5c400837  leadership.php
@@ -180,15 +180,15 @@ aff8fb917f9a92e9cd1a9db8c2d37652  portal/flyer_render.php
 1a848496d229059a6f0a0990bd565175  portal/hotsheets.php
 7c5fab0f34c56acb201d1a5173a6db8c  portal/kit.php
 39282ab4bb792c26a7df7aa52bd30ab7  portal/listings.php
-f739465051d65d1ee6f2d1b44331d399  portal/index.php
+60ccb74ff24d89be2c69f7369a78b84d  portal/index.php
 c0820179c2a31c921af2e5dc36f0fad7  portal/logos.php
 3c7d1eda2cc2da0e17a55dfc50dbc18d  portal/market.php
 6e25e50cfac2e6689da36e4ead4aee68  portal/market_export.php
 d793923df7f74a6b61f92945af542260  portal/market_flyer.php
 87163164db5851172d2ce62483583bd3  portal/market_post.php
 9a09ec5ad2d6fe7e47f548392f60550c  portal/market_render.php
-2ee307bea2efde7ed72a4635fa73ea01  portal/memberships.php
-1a664e1ad6e8e948bdaff2982c18f0b5  portal/orders.php
+46f095caae37ee5db0c6fa9019aa6fc1  portal/memberships.php
+3b2e15a136ab960f9c1ac9ceb6cc3068  portal/orders.php
 7eb4548a479a88e1f6f7ece6c2a50661  portal/own_logo.php
 c3c9efaa24cf4eba759aae386c8c32f8  portal/post.php
 34a54fccb8bd57c0dd4c7844e6a0efbf  portal/post_export.php
@@ -242,7 +242,7 @@ d53b25e5747f89cbffd06b5f062574c8  template_flyer.php
 28199b704a652c523306d2ee0986a526  template_video.php
 8c3d986fdd98faeb7023e6e4591e7fe5  templates.php
 735a2cfb9d2c5a4e0a5948f9016203d3  unsubscribe.php
-fd5fa2a20f2dad37de8f21ce742407dd  users.php
+5334ab0f7437f794d1cc040b8759c6b1  users.php
 bc08db06075fc5c5c03567f7f408f30f  video_caption.php
 ab2a380c4a10f461bceed81bbf41dfe8  video_clip.php
 9eaead97df1757d6d225b736e8384e78  video_export.php

@@ -116,6 +116,7 @@ if ($want > 0 && !$one):
         <span class="pt-row"><a class="pt-btn main" href="<?= ph($track) ?>" target="_blank" rel="noopener">Track the shipment</a></span>
       <?php endif; ?>
     </div>
+    <?php if (!portal_no_spend()): // a coordinator is shown no amounts ?>
     <div class="pt-card">
       <h2 class="pt-card-h">What it cost</h2>
       <?php if ($sp['lines'] === 0): ?>
@@ -128,6 +129,7 @@ if ($want > 0 && !$one):
         <p class="pt-card-sub" style="margin-top:8px">This is a <?= ph($scope['name']) ?> order. The amounts are the team's shared spend.</p>
       <?php endif; ?>
     </div>
+    <?php endif; ?>
   </div>
   <p class="pt-help" style="margin-top:20px">Need more, or something changed? Email <a href="mailto:<?= PORTAL_MARKETING_EMAIL ?>?subject=<?= rawurlencode('Print order: ' . portal_order_title($o)) ?>"><?= PORTAL_MARKETING_EMAIL ?></a>.</p>
 
@@ -163,7 +165,7 @@ if ($want > 0 && !$one):
           <h2 class="pt-card-h"><?= ph(portal_order_title($o)) ?></h2>
           <p class="pt-card-sub"><?= $qty !== '' ? 'Quantity ' . ph($qty) : '' ?><?= $qty !== '' && $when !== '' ? ' · ' : '' ?><?= ph($when) ?></p>
           <?php if ($pic === ''): ?><p class="pt-card-sub" style="margin-top:6px"><?= portal_no_creative_html(false) ?></p><?php endif; ?>
-          <?php if ($sp['lines'] > 0): ?><p class="pt-card-sub pt-line-f" style="margin-top:6px"><?= portal_item_spend_html($sp, portal_scope_you($scope)) ?></p><?php endif; ?>
+          <?php if ($sp['lines'] > 0 && !portal_no_spend()): ?><p class="pt-card-sub pt-line-f" style="margin-top:6px"><?= portal_item_spend_html($sp, portal_scope_you($scope)) ?></p><?php endif; ?>
           <span class="pt-card-go">See it ›</span>
         </span>
       </a>

@@ -235,7 +235,8 @@ function portal_context(mysqli $conn): array {
     }
 
     $uid = (int)($_SESSION['user_id'] ?? 0);
-    $st = $conn->prepare("SELECT id, first_name, last_name, email, role, is_active, intake_id FROM users WHERE id = ? LIMIT 1");
+    $send_col = mk_column_exists($conn, 'users', 'send_access') ? ', send_access' : '';   // sql/users_send_access.sql (2026-12-22)
+    $st = $conn->prepare("SELECT id, first_name, last_name, email, role, is_active, intake_id{$send_col} FROM users WHERE id = ? LIMIT 1");
     $st->bind_param('i', $uid);
     $st->execute();
     $user = $st->get_result()->fetch_assoc();
@@ -248,6 +249,7 @@ function portal_context(mysqli $conn): array {
     // coordinator after it signed in is held to the coordinator's pages at once, not at its next sign-in.
     $coord = ($user['role'] ?? '') === 'coordinator';
     if ($coord) coordinator_gate(true);
+    $GLOBALS['PORTAL_NO_SPEND'] = $coord;   // portal_no_spend(): a coordinator is shown no amount on any page (2026-12-22)
 
     $preview = false;
     $iid = (int)($user['intake_id'] ?? 0);
@@ -258,7 +260,7 @@ function portal_context(mysqli $conn): array {
         $coord_accts = coordinator_accounts($conn, (int)$user['id'], $iid);
         if (isset($_GET['work_for']) && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
             if (isset($coord_accts[(int)$_GET['work_for']])) $_SESSION['coord_account'] = (int)$_GET['work_for'];
-            header('Location: /portal/templates.php', true, 302);
+            header('Location: /portal/', true, 302);
             exit();
         }
         $pick = (int)($_SESSION['coord_account'] ?? 0);
@@ -297,7 +299,7 @@ function portal_context(mysqli $conn): array {
     // mistake, not a way in. An admin may still preview a team row (the roster's
     // eye icon), which shows the team's own section alone.
     // A coordinator is the exception: they work FOR an account, and a team's is the usual one. Their portal is
-    // then the team's own (its listings are every member's), without the team's spend or advertising pages.
+    // then the team's own (its listings are every member's), without Spend (COORDINATOR_CLOSED in inc/auth.php).
     if (($acct['entity_type'] ?? 'agent') === 'team' && !$preview && !$coord) {
         portal_stop('Almost there', 'Your sign-in is linked to the team account <strong>' . ph($acct['agent_name'])
             . '</strong> rather than to you. The marketing team will point it at your own account; the team\'s '
@@ -501,6 +503,7 @@ function portal_spend_total_words(array $sp): string {
  * with no amount recorded shows nothing. $sp is portal_item_spend()'s.
  */
 function portal_campaign_cost_words(array $c, array $sp): string {
+    if (portal_no_spend()) return '';
     if (($sp['billed_with'] ?? '') !== '') return 'Included in ' . $sp['billed_with'];
     $mode   = (string)($c['billing_mode'] ?? 'one_time');
     $budget = (float)($c['budget'] ?? 0);
@@ -601,8 +604,19 @@ function portal_item_spend(array $fin, string $kind, int $ref_id): array {
     return $r;
 }
 
+/**
+ * True when this portal shows no amounts: a Social Media Coordinator's (Nikki, 2026-12-22: "everything except
+ * Spend"). Set by portal_context() from the role in the database. The Spend page and receipts are closed to them
+ * (COORDINATOR_CLOSED in inc/auth.php); this keeps what an ad, an order or a membership cost off the other pages.
+ * A page that prints an amount asks here first.
+ */
+function portal_no_spend(): bool {
+    return !empty($GLOBALS['PORTAL_NO_SPEND']);
+}
+
 /** The three spend figures for one item, as a short line; nothing when there is no spend yet. */
 function portal_item_spend_html(array $sp, string $you = 'You'): string {
+    if (portal_no_spend()) return '';
     if ($sp['billed_with'] !== '') return '<span class="muted">Included in ' . ph($sp['billed_with']) . '</span>';
     $out = [];
     if ($sp['broker'] > 0)     $out[] = ph($you) . ' paid <b>' . ph(portal_money($sp['broker'])) . '</b>';
@@ -745,6 +759,14 @@ function portal_send_access(array $ctx): array {
     $boards = defined('MH_SEND_BOARDS') ? MH_SEND_BOARDS : ['aspen', 'vail'];
     $emails = $on && defined('MH_SEND_CLIENT_EMAILS') && MH_SEND_CLIENT_EMAILS;
     $base   = defined('MH_SEND_HOME_URL') ? rtrim((string)MH_SEND_HOME_URL, '/') : 'https://send.monthaus.com';
+    // A Social Media Coordinator has MH Send only when it is ticked for them on Portal Users (users.send_access,
+    // Nikki 2026-12-22: "it shouldn't be included by default"). What they have there is MH Send's to say: the B2Bs,
+    // emails and blogs of the people they work for (its inc/coordinator.php). Here they get one link, to its home.
+    if (!empty($ctx['coordinator'])) {
+        $ok = $on && !empty($ctx['user']['send_access']);
+        return ['b2b' => false, 'emails' => false, 'blog' => false, 'coordinator' => $ok,
+                'b2b_url' => $base . '/', 'emails_url' => $base . '/', 'home_url' => $base . '/', 'blog_url' => $base . '/'];
+    }
     return [
         'b2b'        => $on && (bool)array_intersect($boards, $ctx['markets'] ?? []),
         'emails'     => $emails,
@@ -799,6 +821,7 @@ function portal_send_item(array $ctx): array {
     // cutover). To switch on: define('MH_SEND_LINK', true) in inc/config.php on the server.
     if (!defined('MH_SEND_LINK') || !MH_SEND_LINK) return [];
     $a = portal_send_access($ctx);
+    if (!empty($a['coordinator'])) return ['send' => ['MH Send', $a['home_url']]];   // a coordinator ticked for MH Send: its home shows what is theirs
     $b2b = $a['b2b']; $b2b_url = $a['b2b_url'];
     // Once Client Emails is open to agents (MH_SEND_CLIENT_EMAILS in inc/config.php, switched on with
     // NEWSLETTER_AGENTS_OPEN on send.monthaus.com), EVERY agent has one menu, "MH Send" (Nikki, 2026-11-14):
@@ -821,8 +844,9 @@ function portal_header(array $ctx, string $title, string $active, array $jump = 
     $coord = !empty($ctx['coordinator']);
     if (($ctx['approvals'] ?? null) === null && $active !== 'approvals') unset($nav['marketing'][2]['approvals']);   // Approvals: in everyone's menu (Nikki, 2026-12-20: a spot to go and see if anything is waiting); left out only while the tables are missing
     if (empty($ctx['memberships']) && $active !== 'memberships') unset($nav['marketing'][2]['memberships']);   // Memberships: in the menu only for someone who has one (Nikki, 2026-12-19: it confused everyone else)
-    if (!$coord && ($send = portal_send_item($ctx))) {
-        if (empty($send['send'][2])) $nav['tools'][2] = $send + $nav['tools'][2];   // the single B2B Portal link: in Tools too
+    if ($coord) unset($nav['marketing'][2]['spend']);   // a Social Media Coordinator has every page but Spend (COORDINATOR_CLOSED in inc/auth.php)
+    if ($send = portal_send_item($ctx)) {
+        if (empty($send['send'][2]) && !$coord) $nav['tools'][2] = $send + $nav['tools'][2];   // the single B2B Portal link: in Tools too
         $nav += $send;                                                              // and after My Tools: that link, or the MH Send menu
     }
     // The Listings menu, in this order: My Listings, Listing Kit, Listing Feedback, Client Hot Sheets.
@@ -832,9 +856,7 @@ function portal_header(array $ctx, string $title, string $active, array $jump = 
     if (($ctx['acct']['entity_type'] ?? 'agent') !== 'team') $nav['listings'][2]['feedback'] = ['Listing Feedback', '/portal/feedback.php'];
     // Client Hot Sheets (2026-12-10): being built, in the menu for a super admin only (Nikki). The page has the same test (chs_open(), inc/client_hotsheets.php).
     if (is_super_admin()) $nav['listings'][2]['clienths'] = ['Client Hot Sheets', '/portal/client_hotsheets.php'];
-    // A Social Media Coordinator's whole menu (2026-12-20): the three places COORDINATOR_PAGES (inc/auth.php) opens.
-    if ($coord) $nav = ['social' => ['Templates', '/portal/templates.php'], 'market' => ['Market Report', '/portal/market.php'], 'brand' => ['Brand Tools', '/portal/brand.php']];
-    $group = $coord ? $active : portal_nav_group($active);
+    $group = portal_nav_group($active);
     // What's New (2026-11-14): the bell is in the bar on every page; every notice the person has not seen is also in
     // a banner at the top of the page (several at once, one close for all), on the first page they open only: shown once, closed or not (2026-11-29). Worked out by portal_context() (wn_portal_state()).
     $wn = $ctx['whats_new'] ?? ['items' => [], 'new' => [], 'new_more' => 0, 'latest' => 0, 'can_mark' => false];
@@ -859,7 +881,7 @@ function portal_header(array $ctx, string $title, string $active, array $jump = 
 <?php if ($coord): ?>
   <?php if (count($ctx['coord_accounts'] ?? []) > 1): // several accounts (2026-12-21): the one they work for now, changed here ?>
   <div class="pt-preview"><label for="pt-work-for">You are working for</label>
-    <select id="pt-work-for" class="pt-work-for" onchange="location.href='/portal/templates.php?work_for='+encodeURIComponent(this.value)">
+    <select id="pt-work-for" class="pt-work-for" onchange="location.href='/portal/?work_for='+encodeURIComponent(this.value)">
       <?php foreach ($ctx['coord_accounts'] as $ca_id => $ca_name): ?>
       <option value="<?= (int)$ca_id ?>"<?= (int)$ca_id === (int)$ctx['acct']['id'] ? ' selected' : '' ?>><?= ph($ca_name) ?></option>
       <?php endforeach; ?>

@@ -213,7 +213,7 @@ function wn_feed(): array {
 function wn_portal_areas(array $ctx): array {
     $a = function_exists('portal_send_access') ? portal_send_access($ctx) : ['b2b' => false, 'emails' => false];
     $areas = ['portal'];
-    if (!empty($ctx['coordinator'])) return $areas;   // a Social Media Coordinator has no MH Send (2026-12-20)
+    if (!empty($ctx['coordinator'])) return !empty($a['coordinator']) ? ['portal', 'b2b', 'emails'] : $areas;   // a Social Media Coordinator has MH Send only when it is ticked for them (2026-12-22)
     if ($a['b2b']) $areas[] = 'b2b';
     if ($a['emails']) $areas[] = 'emails';
     return $areas;

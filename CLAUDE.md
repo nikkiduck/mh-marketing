@@ -232,7 +232,7 @@ value in `alter_users_role_v1.sql` and `password` became nullable in
 
 ### Social Media Coordinator (role `coordinator`, 2026-12-20)
 
-Staff who make social posts and print pieces for the accounts they are given
+Staff who work for the accounts they are given, with those accounts' portal
 (Nikki: "a purely Social Media Coordinator or Marketing Coordinator tier";
 first Matt James for Weber Boxer Group). Needs `sql/users_role_coordinator.sql`
 (the enum value and the `coordinator_accounts` table); until it has run Portal
@@ -251,20 +251,32 @@ Users does not offer the role.
   a time**: with more than one, the bar at the top of their portal is a
   dropdown (`?work_for=<id>` on any portal page sets
   `$_SESSION['coord_account']` when the account is theirs and goes to
-  Templates); `portal_context()` then builds that account's context, so the
+  the portal's home); `portal_context()` then builds that account's context, so the
   listings, Presented by and saved work are that account's. The gate does not
   change with the account.
-- **`COORDINATOR_PAGES` in inc/auth.php is the whole of what they may open**:
-  Templates (posts, stories, sets, video, flyer, brochures, leave-behind, saved
-  designs), Market Report, Brand Tools, the Contact marketing form. Every other
-  page, portal or admin, is a 403 from `coordinator_gate()`, which
-  `require_login()` calls (session role) and `portal_context()` calls again
-  with the role as the database has it. **A new portal page is closed to them
-  until it is added to that list.** No spend, advertising, collateral,
-  approvals, profile, Hot Sheets, QR codes, Listing Feedback.
-- Their menu is those three places (`portal_header()`); the bell shows portal
-  notices only. They have no MH Send: its accounts come from the roster of
-  agents and a coordinator is not on it.
+- **They have the whole agent portal of that account except Spend**
+  (Nikki, 2026-12-22: "able to access everything except Spend"; until then
+  only Templates, Market Report and Brand Tools). `COORDINATOR_CLOSED` in
+  inc/auth.php (spend.php, receipt.php) is what answers 403 inside
+  /portal/; every page outside /portal/ is a 403 too (`coordinator_gate()`,
+  called by `require_login()` on the session role and again by
+  `portal_context()` with the role as the database has it). **A new portal
+  page is open to them unless it is added to that list: a page about money
+  is added there when it is made.** They are shown no amount anywhere:
+  `portal_no_spend()` (inc/portal.php) empties `portal_item_spend_html()`
+  and `portal_campaign_cost_words()`, and the home's Spend card and an
+  order's "What it cost" card ask it. A page that prints an amount asks it
+  first. Their menu is the agent's without Spend.
+- **MH Send is a separate tick** (Nikki, 2026-12-22: "it shouldn't be
+  included by default"): "MH Send" on their Edit form on Portal Users,
+  kept in `users.send_access` (`sql/users_send_access.sql`; until it has run
+  there is no tick). `portal_send_access()` then gives them one menu link,
+  to MH Send's home, and the bell shows B2B and Client Emails notices.
+  api/roster.php sends MH Send (its token only) `coordinators`: each active,
+  ticked coordinator with `agents`, the web addresses of the brokers they
+  work for, Portal account first, a team as its members. MH Send lets them
+  work as one of those brokers at a time (its inc/coordinator.php). A
+  change to that list's shape is made in both projects.
 - **What they save is the account's too**: a design is kept in their own
   folder with `agent` = the account, and every member of that team sees, opens
   and saves it (`design_accounts()` in inc/designs.php; a team's design stays

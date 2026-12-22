@@ -82,7 +82,7 @@ foreach ($ctx['scopes'] as $scope):
           <?php elseif ($has_share && !empty($c['split_group'])): ?>
             <p class="pt-card-sub" style="margin-top:6px">Shared with other agents. The amount is your share.</p>
           <?php endif; ?>
-          <?php if ($sp['lines'] > 0): ?><p class="pt-card-sub pt-line-f" style="margin-top:6px"><?= portal_item_spend_html($sp, portal_scope_you($scope)) ?></p><?php endif; ?>
+          <?php if ($sp['lines'] > 0 && !portal_no_spend()): ?><p class="pt-card-sub pt-line-f" style="margin-top:6px"><?= portal_item_spend_html($sp, portal_scope_you($scope)) ?></p><?php endif; ?>
           <?php if ($site !== ''): ?>
             <span class="pt-row" style="margin-top:12px"><a class="pt-btn quiet" href="<?= ph($site) ?>" target="_blank" rel="noopener">Visit <?= ph(preg_replace('#^www\.#', '', (string)parse_url($site, PHP_URL_HOST))) ?></a></span>
           <?php endif; ?>

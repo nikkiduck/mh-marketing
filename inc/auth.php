@@ -71,38 +71,22 @@ function require_login(): void {
 /**
  * The Social Media Coordinator (users.role 'coordinator', Nikki 2026-12-20: "a
  * purely Social Media Coordinator or Marketing Coordinator tier"): staff who
- * make social posts and print pieces for the agent or team their login is
- * linked to on Portal Users (Weber Boxer Group to start), and for any other
- * account ticked for them there ("Also works for", coordinator_accounts; they
- * work for one at a time: coordinator_accounts() in inc/portal.php). They have
- * the portal's Templates (saved designs and videos included), Market Report
- * and Brand Tools, and nothing else: no spend, billing, advertising,
- * collateral, approvals, profile, Hot Sheets, QR codes, and no admin page.
+ * work for the agent or team their login is linked to on Portal Users (Weber
+ * Boxer Group to start), and for any other account ticked for them there
+ * ("Also works for", coordinator_accounts; one at a time:
+ * coordinator_accounts() in inc/portal.php).
  *
- * The list below is the whole of what they may open. A page that is not on it
- * answers 403 whatever link led there, so a new portal page is closed to them
- * until it is added here. MH Send (B2Bs, Client Emails) needs no rule: its
- * accounts come from the roster of agents, and a coordinator is not on it.
+ * Since 2026-12-22 they have the whole agent portal of that account except
+ * Spend (Nikki: "able to access everything except Spend"): the pages below
+ * answer 403, and no page shows them an amount (portal_no_spend() in
+ * inc/portal.php). No admin page is theirs: outside /portal/ everything is a
+ * 403. A new portal page is open to them unless it is added here, so a page
+ * about money is added here when it is made.
+ *
+ * MH Send (B2Bs, Client Emails, Blog) is a separate tick on Portal Users
+ * (users.send_access, off by default): portal_send_access() in inc/portal.php.
  */
-const COORDINATOR_PAGES = [
-    // Templates: the chooser, saved designs, the person's own logo and uploads
-    'templates.php', 'templates_social.php', 'templates_print.php', 'design_saved.php', 'design_page.php', 'own_logo.php', 'social.php', 'social_asset.php', 'social_delete.php', 'social_export.php',
-    'social_photos.php', 'social_render.php', 'social_upload.php',
-    // listing and general posts, stories and sets
-    'post.php', 'post_export.php', 'post_photos.php', 'post_render.php', 'general.php',
-    // video stories and reels
-    'video.php', 'video_caption.php', 'video_clip.php', 'video_export.php', 'video_photos.php', 'video_render.php', 'video_saved.php',
-    'video_suggest.php', 'video_team_logo.php',
-    // print: flyer, brochures, leave-behind
-    'flyer.php', 'flyer_export.php', 'flyer_render.php', 'brochure.php', 'brochure_details.php', 'brochure_export.php',
-    'brochure_render.php', 'brochure_shorten.php', 'leave_behind.php',
-    // Market Report and its cards
-    'market.php', 'market_export.php', 'market_flyer.php', 'market_post.php', 'market_render.php',
-    // Brand Tools and its galleries
-    'brand.php', 'brand_guidelines.php', 'logos.php', 'business_cards.php', 'yard_signs.php',
-    // the footer's Contact marketing form, and the bell
-    'contact.php', 'whats_new_seen.php',
-];
+const COORDINATOR_CLOSED = ['spend.php', 'receipt.php'];
 
 /** True for a Social Media Coordinator's session. */
 function is_coordinator(): bool {
@@ -110,17 +94,17 @@ function is_coordinator(): bool {
 }
 
 /**
- * Stops a coordinator on any page outside COORDINATOR_PAGES. The home pages
- * send them to Templates; anything else is a 403 (never a redirect: see
+ * Stops a coordinator on a COORDINATOR_CLOSED page and on every page outside
+ * /portal/. The admin home pages send them to the portal; anything else is a 403 (never a redirect: see
  * require_role()). $force: the caller read the role from the database (the
  * session's copy is from sign-in), portal_context() does.
  */
 function coordinator_gate(bool $force = false): void {
     if (!$force && !is_coordinator()) return;
     $script = str_replace('\\', '/', (string)($_SERVER['SCRIPT_NAME'] ?? ''));
-    if (preg_match('~^/portal/([a-z0-9_]+\.php)$~', $script, $m) && in_array($m[1], COORDINATOR_PAGES, true)) return;
-    if (in_array($script, ['/index.php', '/agents.php', '/portal/index.php'], true) && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
-        header('Location: /portal/templates.php', true, 302);
+    if (preg_match('~^/portal/([a-z0-9_]+\.php)$~', $script, $m) && !in_array($m[1], COORDINATOR_CLOSED, true)) return;
+    if (in_array($script, ['/index.php', '/agents.php'], true) && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
+        header('Location: /portal/', true, 302);
         exit();
     }
     http_response_code(403);
@@ -133,8 +117,8 @@ function coordinator_gate(bool $force = false): void {
        . 'code{background:#f2f2f2;padding:.1rem .35rem;border-radius:3px;font-size:.9em}'
        . 'a{color:#4a5569}</style></head><body>'
        . '<h1>This page is not part of your access</h1>'
-       . '<p>Signed in as <code>' . $email . '</code>. Your sign-in opens Templates, Market Report and Brand Tools.</p>'
-       . '<p><a href="/portal/templates.php">Go to Templates</a> or <a href="/logout.php">sign out</a>. '
+       . '<p>Signed in as <code>' . $email . '</code>. Your sign-in opens the portal of the people you work for, without Spend.</p>'
+       . '<p><a href="/portal/">Go to the portal</a> or <a href="/logout.php">sign out</a>. '
        . 'If you need this page, ask the marketing team.</p>'
        . '</body></html>';
     exit();
