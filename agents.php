@@ -515,6 +515,7 @@ function e($v): string { return htmlspecialchars((string)$v, ENT_QUOTES); }
     .btn-sm { padding:4px 10px; font-size:11px; }
     .btn-ghost { background:transparent; border:none; color:#9ca3af; padding:4px 6px; cursor:pointer; font-size:14px; line-height:1; border-radius:3px; }
     .btn-ghost:hover { color:#374151; background:#f3f4f6; }
+    .staff-block { margin-top:28px; }
     .staff-h { font-size:15px; font-weight:600; color:#111; margin:0 0 8px; }
     .staff-sub { font-size:12px; color:#6b7280; font-weight:400; }
 
@@ -950,10 +951,9 @@ function e($v): string { return htmlspecialchars((string)$v, ENT_QUOTES); }
     </div>
 
     <div class="empty-state" id="noResults"><i class="ti ti-search"></i> No agents match.</div>
-  </div>
 
   <?php if ($staff_logins): // staff with the portal who are not agents (2026-12-22) ?>
-  <div class="roster-wrap" style="margin-top:22px">
+  <div class="staff-block">
     <h2 class="staff-h">Staff</h2>
     <table class="roster-table staff-table">
       <thead><tr><th>Name</th><th>Role</th><th>Works for</th><th class="c-hide-sm">MH Send</th><th></th></tr></thead>
@@ -974,6 +974,7 @@ function e($v): string { return htmlspecialchars((string)$v, ENT_QUOTES); }
     </table>
   </div>
   <?php endif; ?>
+  </div>
 </div>
 
 <dialog class="confirm" id="offboardDialog">
