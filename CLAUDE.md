@@ -6088,7 +6088,7 @@ be available on MH Send for emails and blogs (not necessary for B2Bs)."
   `api/library.php` (Bearer SEND_ROSTER_TOKEN; `?key=` the person's web
   address, and for a Send admin `&admin=` their email, read first): the
   list, a photo at 400 / 2000 / print, a logo, and `add=photo`. MH Send's
-  inc/library.php lists the photos on the editor's Upload tab, copies the
+  inc/library.php lists the photos on the editor's Content Library tab, copies the
   one chosen into its own image store and sends each photo uploaded there
   to the library. MH Send keeps no library of its own. **A change to this
   feed is made in both projects.**
