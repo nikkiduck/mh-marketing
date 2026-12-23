@@ -432,6 +432,22 @@ function social_render(array $p, ?string $base = null, bool $export = false): st
     if ($opt['color'] !== 'auto') { $c['logo'] = $base . '/assets/images/MH_vert-stack_' . $opt['color'] . '.svg'; $c['mark'] = $base . '/assets/images/M-mark_' . $opt['color'] . '.svg'; }
     if ($opt['text_shadow'] !== null) $c['shadow'] = social_shadow_css($opt['text_shadow']);
 
+    // The open house date and time (2026-12-23, Nikki: larger under an upper right badge, "just too small" above the
+    // headline, and with the badge upper left it "doesn't follow the badge"): ONE look wherever it sits (bold capitals in
+    // the text color, when_size px, 34 unless given), with its own shadow (when_shadow 0 to 100; without one, the text's).
+    // when_place says where: 'badge' = under the badge in the badge's own corner (upper left or upper right; with the
+    // badge above the headline it is above the headline too), 'body' = above the headline. Without when_place (a post
+    // from before, the agents' older tool) a story keeps it under a corner badge and a post above the headline.
+    $whenPlace  = (string)($p['when_place'] ?? '');
+    $whenCorner = $full && ($badge === 'left' || $badge === 'right')
+               && ($whenPlace === 'badge' || ($whenPlace !== 'body' && $format === 'story'));
+    $whenSize   = max(20, min(64, (int)($p['when_size'] ?? 34) ?: 34));
+    $whenShadow = (isset($p['when_shadow']) && $p['when_shadow'] !== '' && $p['when_shadow'] !== null)
+                ? social_shadow_css(max(0, min(100, (int)$p['when_shadow']))) : ($full ? $c['shadow'] : 'none');
+    // Where the badge starts in its corner (under the Mont Haus logo when both are upper right), and the date under it.
+    $pillTopPx  = 64 + ($full ? $top : 0) + (($full && $badge === 'right' && $logo === 'top') ? (int)round(($logoKind === 'mark' ? 118 : 152) * $opt['scale']) + 28 : 0);
+    $whenTopPx  = $pillTopPx + (trim((string)($p['label'] ?? '')) !== '' ? 67 + 25 : 0);   // the badge is 67 tall; no badge: the date takes its place
+
     // Open House text under a date block runs a size smaller (the split layout only).
     $k  = ($oh && !$full) ? 0.86 : 1.0;
     $sz = fn(int $px) => round($px * $k);
@@ -451,8 +467,7 @@ function social_render(array $p, ?string $base = null, bool $export = false): st
         . ".slogo{display:block;height:160px;margin:0 0 32px}"
         // The badge upper right (2026-10-28): flush right; under the logo when the logo is upper right too.
         . ($badge === 'right' ? ".pill{left:auto;right:64px" . ($logo === 'top' ? ";top:" . (64 + $top + (int)round(($logoKind === 'mark' ? 118 : 152) * $opt['scale']) + 28) . "px" : '') . "}" : '')   // the logo at the size it is drawn (2026-12-14: at 130% the badge sat on it)
-        . ($format === 'story' ? ".whentop{position:absolute;" . ($logo === 'top' ? 'left:64px;text-align:left' : 'right:64px;text-align:right') . ";top:" . (64 + $top + 92) . "px;z-index:2;max-width:760px;margin:0;font-size:34px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:{$c['text']};line-height:1.35}"
-            : '')
+        . ".whentop{position:absolute;" . ($badge === 'right' ? 'right:64px;text-align:right' : 'left:64px;text-align:left') . ";top:{$whenTopPx}px;z-index:2;max-width:820px;margin:0;text-wrap:balance}"
         // Centred (General Social, 2026-10-28): the words sit in the middle of the photo, centred, every line
         // of the headline in the headline serif; a soft veil over the whole photo carries them instead of the
         // bottom fade, and the logo may sit above the rule.
@@ -492,7 +507,8 @@ body{position:relative;width:{$W}px;height:{$H}px;overflow:hidden;background:{$c
 .rule{width:72px;height:3px;background:{$c['accent']};margin:0 0 26px}
 .when{font-family:'Cormorant Garamond',Georgia,serif;font-weight:500;line-height:1.16;margin:0 0 8px;white-space:nowrap;overflow:hidden}
 .time{font-size:30px;font-weight:400;letter-spacing:.14em;text-transform:uppercase;color:{$c['accent']};margin:0 0 28px;white-space:nowrap;overflow:hidden}
-.whenline{font-size:28px;font-weight:500;letter-spacing:.14em;text-transform:uppercase;color:{$c['accent']};margin:0 0 18px;white-space:nowrap;overflow:hidden;line-height:1.35}
+.whentop,.whenline{font-size:{$whenSize}px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:{$c['text']};line-height:1.3;text-shadow:{$whenShadow}}
+.whenline{margin:0 0 18px;text-wrap:balance}
 .addr{font-family:'Cormorant Garamond',Georgia,serif;font-weight:500;line-height:1.12;margin:0 0 20px;padding-right:260px;overflow-wrap:anywhere;text-wrap:balance}
 .lines{padding-right:220px}
 .ln{margin:0 0 10px;white-space:nowrap;overflow:hidden;line-height:1.25}
@@ -532,10 +548,10 @@ CSS;
             $when = trim((string)($p['when_text'] ?? ''));
             $whenLines = $when !== ''
                 ? array_values(array_filter(array_map('trim', preg_split('/\r?\n/', $when)), fn($x) => $x !== ''))
-                : ($format === 'story' ? array_values(array_filter([$date, $time], fn($s) => $s !== '')) : array_filter([implode('  ·  ', array_filter([$date, $time], fn($s) => $s !== ''))], fn($s) => $s !== ''));
+                : (($format === 'story' || $whenCorner) ? array_values(array_filter([$date, $time], fn($s) => $s !== '')) : array_filter([implode('  ·  ', array_filter([$date, $time], fn($s) => $s !== ''))], fn($s) => $s !== ''));
             $whenHtml = implode('<br>', array_map($e, $whenLines));
-            if ($whenHtml !== '' && $format === 'story' && $badge !== 'body' && $badge !== 'bottom') $whenTop = '<p class="whentop">' . $whenHtml . '</p>';   // under the badge in its corner; with the badge above the headline (the plan tools), the time sits there too
-            elseif ($whenHtml !== '') $body .= '<p class="whenline">' . $whenHtml . '</p>';
+            if ($whenHtml !== '' && $whenCorner) $whenTop = '<p class="whentop">' . $whenHtml . '</p>';   // under the badge, in the badge's corner ($whenCorner, above)
+            elseif ($whenHtml !== '') $body .= '<p class="whenline">' . $whenHtml . '</p>';                // above the headline
         } else {
             if ($date !== '') $body .= '<h1 class="when" style="font-size:' . social_fit_size($date, 66, [24 => 56, 30 => 48]) . 'px">' . $e($date) . '</h1>';
             if ($time !== '') $body .= '<p class="time">' . $e($time) . '</p>';
@@ -600,7 +616,7 @@ CSS;
         $pillTop = ($full && $badge === 'right' && $logo === 'top') ? $cornerTop + (int)round($lh * $opt['scale']) + 28 : $cornerTop;
         $low[$pk_c] = max($low[$pk_c], $pillTop + 67);   // the badge: 27px text, 21 + 19 padding
     }
-    if ($whenTop !== '') { $wc = $logo === 'top' ? 'tl' : 'tr'; $low[$wc] = max($low[$wc], 64 + $top + 92 + 46 * (1 + substr_count($whenTop, '<br'))); }
+    if ($whenTop !== '') { $wc = $badge === 'right' ? 'tr' : 'tl'; $low[$wc] = max($low[$wc], $whenTopPx + (int)ceil($whenSize * 1.3) * (1 + substr_count($whenTop, '<br'))); }   // the badge's own corner and the size drawn (2026-12-23)
     // The lower left corner (2026-12-16, Nikki: "If I choose headshot and have the text lower left they overlap"): with
     // the text there (flow=1) the picture goes above the text, in the text's own block; on the centered layout bl says how
     // far up the corner is taken by a Lower left Mont Haus logo and a Lower left badge.

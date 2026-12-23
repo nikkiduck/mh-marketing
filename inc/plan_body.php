@@ -132,7 +132,7 @@ if ($pk_portal) $default_badge = $default_layout === 'center' ? 'center' : 'bott
           <?php if (!$pk_cards && !$pk_cards_admin): /* the Closing Card section below has it */ ?>
           <label class="sp-check sp-only-set"><input type="checkbox" name="endcard" value="1"> Add a closing card (the logo, the address, who listed it)</label>
           <?php endif; ?>
-          <label class="sp-check"><input type="checkbox" name="openhouse" value="1"> Open house (the date and time above the headline)</label>
+          <label class="sp-check"><input type="checkbox" name="openhouse" value="1"> Open house (adds the date and time)</label>
         </div>
         <div class="sp-when sp-only-oh" hidden>
           <label class="sp-field">Date <input type="date" name="oh_date" value="<?= $e((new DateTimeImmutable('next saturday'))->format('Y-m-d')) ?>"></label>
@@ -140,6 +140,16 @@ if ($pk_portal) $default_badge = $default_layout === 'center' ? 'center' : 'bott
           <label class="sp-field">To <input type="time" name="oh_end" value="14:00" step="900"></label>
         </div>
         <label class="sp-field sp-only-oh" hidden>Date and time, as it will read (Enter for a new line) <textarea name="oh_when" maxlength="90" rows="2" placeholder="Today 11am-2pm"></textarea></label>
+        <?php // Where the date and time sits, its size and its shadow (Nikki, 2026-12-23: "make this all consistent and give me more control"). ?>
+        <div class="sp-look sp-only-oh" hidden>
+          <span class="sp-look-l">Date and time position</span>
+          <label class="sp-pillopt"><input type="radio" name="oh_place" value="badge" checked><span>Under the badge</span></label>
+          <label class="sp-pillopt"><input type="radio" name="oh_place" value="body"><span>Above the headline</span></label>
+        </div>
+        <div class="sp-ranges sp-only-oh" hidden>
+          <label class="sp-range">Date and time size <input type="range" name="oh_size" min="22" max="60" step="1" value="34"><output>34px</output></label>
+          <label class="sp-range">Date and time shadow <input type="range" name="oh_shadow" min="0" max="100" step="5" value="35"><output>35</output></label>
+        </div>
       </section>
       <?php elseif ($pk === 'broker'): ?>
       <section class="sp-step">
@@ -725,7 +735,7 @@ if ($pk_portal) $default_badge = $default_layout === 'center' ? 'center' : 'bott
     if (/^\d{4}-\d{2}-\d{2}$/.test(d)) { const dt = new Date(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)); parts.push(DAYS[dt.getDay()] + ', ' + MONTHS[dt.getMonth()] + ' ' + dt.getDate()); }
     const s = tText(f('oh_start').value), t = tText(f('oh_end').value);
     if (s && t) parts.push(s + ' to ' + t); else if (s) parts.push('From ' + s);
-    return parts.join(fmt() === 'story' ? '\n' : '  ·  ');   // a story: the time under the date
+    return parts.join((fmt() === 'story' || f('oh_place').value === 'badge') ? '\n' : '  ·  ');   // a story, or under the badge: the time under the date
   }
   function syncOH() {
     if (!f('openhouse')) return;
@@ -797,7 +807,7 @@ if ($pk_portal) $default_badge = $default_layout === 'center' ? 'center' : 'bott
   });
 
   // ── The logo sliders: show each value; the text shadow follows the look (35 on dark, 0 on light) until it is moved. ──
-  function showRange(r) { const o = r.parentElement.querySelector('output'); if (o) o.textContent = r.name === 'logo_scale' ? r.value + '%' : (/^(hook_size|call_size|badge_size)$/.test(r.name) ? r.value + 'px' : r.value); }
+  function showRange(r) { const o = r.parentElement.querySelector('output'); if (o) o.textContent = r.name === 'logo_scale' ? r.value + '%' : (/^(hook_size|call_size|badge_size|oh_size)$/.test(r.name) ? r.value + 'px' : r.value); }
   function syncShadowDefault() { const r = f('text_shadow'); if (!r.dataset.touched) { r.value = 35; showRange(r); } }
   // The Broker Feature's text sizes (hook, call line, badge) start from the size's defaults and keep them until moved.
   function syncTextSizes() {
@@ -1091,7 +1101,7 @@ if ($pk_portal) $default_badge = $default_layout === 'center' ? 'center' : 'bott
     if (n === 'angle') { if (e.target.value === 'team') f('layout').value = 'split'; fillTeam(true); fill(); syncLayout(); }
     if (n === 'size') { syncLayout(); scale(); syncSet(); syncTextSizes(); capShow(); syncOH(); }
     if (n === 'oh_when') e.target.dataset.touched = '1';
-    if (n === 'oh_date' || n === 'oh_start' || n === 'oh_end') syncOH();
+    if (n === 'oh_date' || n === 'oh_start' || n === 'oh_end' || n === 'oh_place') syncOH();
     if (n === 'badge') badgeMoved = false;   // picked by hand: it stays
     if (n === 'openhouse') { syncOH(); if (ohOn()) setLabel('Open House'); else if (labelSel.value === 'Open House') setLabel(variantLabel()); syncLayout(); }
     if (n === 'hook_size') { const c = f('call_size'); if (!c.dataset.touched) { c.value = Math.round(+e.target.value * 0.9); showRange(c); } }
@@ -1099,7 +1109,7 @@ if ($pk_portal) $default_badge = $default_layout === 'center' ? 'center' : 'bott
     if (n === 'set' || n === 'endcard' || n === 'logo' || n === 'logo_kind') syncSet();
     if (n === 'label') syncLayout();
     if (n === 'photo') { if (setOn()) { frames = [e.target.value].concat(frames.filter(id => id !== e.target.value)).slice(0, MAX_FRAMES); syncSet(); } if (KIND !== 'broker') framerSet(e.target.dataset.large, e.target.value); else bdSet(e.target.value === 'none' ? '' : e.target.dataset.large); }
-    if (['logo_scale', 'logo_dx', 'logo_dy', 'text_shadow', 'logo_shadow', 'backdrop_veil', 'hook_size', 'call_size', 'badge_size'].includes(n)) { showRange(e.target); e.target.dataset.touched = '1'; }
+    if (['logo_scale', 'logo_dx', 'logo_dy', 'text_shadow', 'logo_shadow', 'backdrop_veil', 'hook_size', 'call_size', 'badge_size', 'oh_size', 'oh_shadow'].includes(n)) { showRange(e.target); e.target.dataset.touched = '1'; }
     if (n === 'zoom') { framerApply(); framingStore(); }
     if (n === 'bd_zoom') bdApply();
     update();
@@ -1135,6 +1145,7 @@ if ($pk_portal) $default_badge = $default_layout === 'center' ? 'center' : 'bott
       if (f('end_logo_white')) f('end_logo_white').checked = !!SAVED.own_logo_white;
     }
     if (f('oh_when') && SAVED.oh_when) f('oh_when').dataset.touched = '1';
+    if (f('oh_place') && SAVED.openhouse && !('oh_place' in SAVED)) setField('oh_place', SAVED.size === 'story' ? 'badge' : 'body');   // saved before 2026-12-23: where it was drawn then
     (SAVED.line_text || []).forEach((t, i) => { if (lineText(i)) lineText(i).value = t; });
     (SAVED.line_style || []).forEach((t, i) => { if (lineStyle(i)) lineStyle(i).value = t; });
     form.querySelectorAll('.sp-range input').forEach(r => { r.dataset.touched = '1'; showRange(r); });

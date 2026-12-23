@@ -3623,9 +3623,9 @@ mountains placeholder (assets/images/social-placeholder.jpg, chosen until
 an upload is), headline "Alpine Roots. Global Vision." and Text 1 "Mont
 Haus International Realty" to start, no label by default. Open House: the date and time line is free text
 (`oh_when`, "Today 11am-2pm"), built from the pickers until the agent
-types in it; on a story it sits under the badge, upper right, 34 px bold in the text
-colour (`.whentop`; no text shadow and no shade behind it, Nikki: a hard
-photo means another photo or the words elsewhere). The page is "Instagram Templates" and the Templates landing
+types in it; on a story it sits under the badge, 34 px bold in the text
+colour (`.whentop`; since 2026-12-23 in the badge's own corner, with a shadow, and
+the same look above the headline: see "An open house's date and time is one look"). The page is "Instagram Templates" and the Templates landing
 card "Instagram Post/Story"; git tag `templates-v1-20261015` is the
 version before this change, kept at Nikki's request; the export window follows
 the template. Live preview, Download PNG (no Share button: tried and
@@ -5098,6 +5098,23 @@ licensed track cannot be baked in; it is added in Instagram.
   `own_logo_team`), shown in white when it was uploaded as dark. A
   listing's own brokers or team are picked to start with (`data-by` /
   `data-by2` on the listing's option, `pickPresenters()`).
+- **An open house's date and time is one look wherever it sits**
+  (2026-12-23, Nikki: larger under an upper right badge, "just too small"
+  above the headline, with the badge upper left it "doesn't follow the
+  badge", and no control over its shadow): bold capitals in the text color,
+  34 px, in `social_render()` (`.whentop` in a corner, `.whenline` above
+  the headline, one rule for both). Under a corner badge it is in the
+  BADGE'S corner, never the logo's, and starts under the badge where the
+  badge is drawn. The Open house rows of the builder (inc/plan_body.php,
+  admin and agents) carry Date and time position (`oh_place`: Under the
+  badge, the default, or Above the headline; with the badge above the
+  headline both are there), Date and time size (`oh_size`, 22 to 60) and
+  Date and time shadow (`oh_shadow`, its own, 0 to 100): `when_place`,
+  `when_size`, `when_shadow` to the renderer. A piece with no `oh_place`
+  (saved before, the agents' older tool) keeps the old place: a story under
+  a corner badge, a post above the headline; with no `oh_shadow` the shadow
+  is the Text shadow's. Under the badge the pickers' text is the date over
+  the time at every size.
 - **A logo or headshot never sits on the badge** (Nikki, 2026-12-14: "we
   need them to stack rather than overlay each other"). `social_render()`
   ends with a comment, `<!--mh-corner tl=N tr=N-->`: how far down each

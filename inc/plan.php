@@ -834,6 +834,11 @@ function plan_post_from_request(mysqli $conn, array $ctx, array $in): array|stri
         $oh = ['openhouse' => true, 'date_text' => social_date_text((string)($in['oh_date'] ?? '')),
                'time_text' => social_time_range_text((string)($in['oh_start'] ?? ''), (string)($in['oh_end'] ?? '')),
                'when_text' => mb_substr(trim(str_replace("\r", '', (string)($in['oh_when'] ?? ''))), 0, 90)];
+        // Its position, size and shadow (2026-12-23; social_render() has the rules). A piece saved before has none of the
+        // three: its position is then the old rule (a story under a corner badge, a post above the headline).
+        if (in_array((string)($in['oh_place'] ?? ''), ['badge', 'body'], true)) $oh['when_place'] = (string)$in['oh_place'];
+        if (($in['oh_size'] ?? '') !== '')   $oh['when_size']   = max(20, min(64, (int)$in['oh_size']));
+        if (($in['oh_shadow'] ?? '') !== '') $oh['when_shadow'] = max(0, min(100, (int)$in['oh_shadow']));
     }
     $slug = fn(string $s) => mb_substr(strtolower(trim(preg_replace('/[^a-z0-9]+/i', '-', $s), '-')), 0, 60) ?: 'post';
 
