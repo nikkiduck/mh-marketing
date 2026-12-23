@@ -93,7 +93,7 @@ $boot['pages'] = market_page_boot($data);
       <label class="mr-place" for="mr-mk-place">Report for <select id="mr-mk-place" aria-label="Place"><option value="">Whole market</option></select></label>
       <?php if (!empty($boot['urls']['flyer'])): // the one-page PDF for a client (portal/market_flyer.php, 2026-11-08); market-report.js fills in the market and property type ?>
       <?php if (!empty($boot['own_logo'])): // the person's own logo in the flyer's footer, beside the Mont Haus logo (inc/own_logo.php) ?>
-      <label class="mr-place"><input type="checkbox" id="mr-mk-logo"> Add my logo</label>
+      <label class="mr-place"><input type="checkbox" id="mr-mk-logo"> Add a logo</label>
       <?php endif; ?>
       <a class="mr-btn mr-btn-outline" id="mr-mk-flyer" href="<?= $e($boot['urls']['flyer']) ?>">Download PDF flyer</a>
       <?php endif; ?>

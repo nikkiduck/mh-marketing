@@ -326,3 +326,19 @@ a.lb-pic { cursor: zoom-in; }
 .lb-box-x { position: absolute; top: 12px; right: 16px; font-size: 38px; }
 .lb-box-nav { font-size: 52px; padding: 18px 10px; }
 .lb-box-nav[hidden] { display: none; }
+/* Add a logo (Nikki, 2026-12-22): its controls look like the builders' other controls on every page, the sliders in the
+   same soft panel with small labels (these two rules were the post builder's alone, so elsewhere the sliders were bare). */
+.ol-box > .sp-look .sp-check { margin: 0; }
+.ol-ranges { display: grid; grid-template-columns: 1fr; gap: 6px 18px; margin-top: 10px; padding: 10px 12px 9px; background: #f6f7f9; border-radius: 10px; }
+@media (min-width: 640px) { .ol-ranges { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.ol-ranges .sp-range { display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: #6b7a8f; margin: 0; white-space: nowrap; }
+.ol-ranges .sp-range input[type=range] { flex: 1; min-width: 0; accent-color: #4a5569; }
+.ol-ranges .sp-range output { min-width: 40px; text-align: right; color: #1f242c; font-variant-numeric: tabular-nums; }
+.ol-white { margin: 0; font-size: 13px; align-items: center; }
+.ol-white input { margin-top: 0; }
+.ol-in > .sp-look:first-child { margin-top: 8px; }
+/* On the Market Report post it is one more row of Look: no rule above it. */
+.ol-plain .ol-box > .sp-look:first-of-type { margin-top: 10px; }
+/* A logo's thumbnail sits on a mid grey, so a white logo and a dark one both show. */
+.ol-box .ol-thumb { background: #9aa3b0; }
+.ol-box .sp-check input { margin-left: 0; }

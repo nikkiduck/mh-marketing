@@ -162,7 +162,7 @@ foreach ($defs as $k => $d) if (!empty($d['photo']) && isset($stock[$d['photo']]
         </div>
         <?php // The person's own logo, beside the Mont Haus logo (inc/own_logo.php, 2026-12-07).
         if (!empty($mp_flow) && function_exists('ownlogo_controls')): ?>
-        <div class="ol-wrap ol-wrap-mid"><?= ownlogo_controls($ctx, 'mpForm', '', 'tr') ?></div>
+        <div class="ol-plain"><?= ownlogo_controls($ctx, 'mpForm', '', 'tr') ?></div>
         <?php endif; ?>
         <?php // None is a pill beside the step's name; the photos are two tabs, as on the Instagram tool (2026-12-01).
         // Three tabs since 2026-12-16 (Nikki: every template's chooser has Listing Photos, Stock Library, Upload Your Own).

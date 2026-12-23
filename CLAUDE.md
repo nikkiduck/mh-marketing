@@ -4368,6 +4368,16 @@ no caption text, only a Copy caption button per piece). A Story has no
 caption: the section is hidden and its box disabled (so nothing is saved
 with a story piece) whenever the size is Story.
 
+### Add a logo: its controls (2026-12-22)
+
+Nikki: the tick says "Add a logo" (never "my"), its controls match the
+builders' other controls, and on the Market Report post it is one more row of
+Look with no rule above it (`.ol-plain`). `ownlogo_controls()` draws them for
+every template: Logo (the Content Library's logos as picks on a mid grey, so
+a white one shows; Upload another; Remove), Position, the sliders in one soft
+panel (`.ol-ranges`, styled in social.css so they are the same on every page,
+not only the post builder's), Show in white.
+
 ### The photo chooser: three tabs on every template (2026-12-16)
 
 Nikki: "tabs for Listing Photos, Stock Library, Upload Your Own. Too much
@@ -5020,7 +5030,7 @@ licensed track cannot be baked in; it is added in Instagram.
   logo per person in social/users/{user id}/logo/)
   (PNG, JPG, WebP, SVG, 2 MB), uploaded and served by
   `portal/own_logo.php`; `ownlogo_controls()` draws the logos to pick from,
-  Add another / Remove, the Add my logo tick, Position (six places), Size, Nudge and
+  Add another / Remove, the Add a logo tick, Position (six places), Size, Nudge and
   Show in white; fields `own_logo`, `own_logo_place`, `own_logo_size`,
   `own_logo_white`, `own_logo_dx`, `own_logo_dy`
   (`ownlogo_from_request()`). It is ADDED, never in place of the Mont Haus
@@ -5029,7 +5039,7 @@ licensed track cannot be baked in; it is added in Instagram.
   Report post (inc/market.php), a reel's closing card
   (inc/video_render.php), the Listing Flyer's footer (print places: beside
   the Mont Haus logo, or right of the contact info; inc/flyer_render.php)
-  and the Market Report flyer's footer (the Add my logo tick on the Market
+  and the Market Report flyer's footer (the Add a logo tick on the Market
   Report page, shown once a logo is uploaded; `logo=1` on
   portal/market_flyer.php). The file has no top-level require because the
   video worker loads inc/video_render.php by itself, which requires it:
@@ -5119,7 +5129,7 @@ licensed track cannot be baked in; it is added in Instagram.
   only): the Add a closing card tick, moved here from beside Make a set,
   then its own Add a headshot tick (`by_on`: Presented by and an optional
   second, always with the headshot or team logo; the Show the headshot or
-  team logo tick `by_pic` is gone) and its own Add my logo tick with its
+  team logo tick `by_pic` is gone) and its own Add a logo tick with its
   own place, size and nudge (fields `end_logo…`, read by
   `ownlogo_from_request(…, 'end_logo')`). `own_logo…` is the opening card
   alone now. `ownlogo_controls()` leads with the tick, shows the logo with
@@ -6055,7 +6065,7 @@ be available on MH Send for emails and blogs (not necessary for B2Bs)."
   to `LIB_PHOTOS_MAX` tiles). A new template with an upload uses those
   functions and nothing of its own.
 - **Logos**: `ownlogos($ctx)` (inc/own_logo.php). Wherever a template has
-  Add my logo, every logo in the library is a choice (radios `{prefix}_id`,
+  Add a logo, every logo in the library is a choice (radios `{prefix}_id`,
   kept in a saved design); Add another adds to the library.
 - **Video**: the Video tool's clips (inc/video.php `video_clip*()`), kept
   until removed (they were deleted after 30 days before), `LIB_VIDEO_QUOTA`

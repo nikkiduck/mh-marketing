@@ -266,12 +266,12 @@ function ownlogo_controls(array $ctx, string $form_id, string $note = '', string
                        JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS);
     $f = ' form="' . $e($form_id) . '"';
     $h  = '<div class="ol-box" id="olBox_' . $p . '">';
-    $h .= '<div class="sp-look"><label class="sp-check"><input type="checkbox" name="' . $p . '" value="1"' . $f . '> Add my logo' . ($note !== '' ? ' <span class="ol-note">' . $e($note) . '</span>' : '') . '</label></div>';
+    $h .= '<div class="sp-look"><label class="sp-check"><input type="checkbox" name="' . $p . '" value="1"' . $f . '> Add a logo' . ($note !== '' ? ' <span class="ol-note">' . $e($note) . '</span>' : '') . '</label></div>';
     $h .= '<div class="ol-in" hidden>';
     // The library's logos, one picked (a radio a logo, drawn by the script below so an upload here shows in the page's other "Add my logo" too).
-    $h .= '<div class="sp-look"><span class="sp-look-l">Your logo</span>'
+    $h .= '<div class="sp-look"><span class="sp-look-l">Logo</span>'
         . '<span class="ol-picks" data-form="' . $e($form_id) . '"></span>'
-        . '<label class="ol-btn ol-up"><input type="file" class="ol-file" accept="image/png,image/jpeg,image/webp,image/svg+xml,.svg" hidden><span class="ol-uptext">' . ($logos ? 'Add another' : 'Upload your logo') . '</span></label>'
+        . '<label class="ol-btn ol-up"><input type="file" class="ol-file" accept="image/png,image/jpeg,image/webp,image/svg+xml,.svg" hidden><span class="ol-uptext">' . ($logos ? 'Upload another' : 'Upload a logo') . '</span></label>'
         . '<button type="button" class="ol-btn ol-remove"' . ($logos ? '' : ' hidden') . '>Remove</button>'
         . '<span class="ds-msg ol-msg" role="status"></span></div>';
     $h .= '<div class="ol-has"' . ($logos ? '' : ' hidden') . '>';
@@ -280,12 +280,14 @@ function ownlogo_controls(array $ctx, string $form_id, string $note = '', string
         $h .= '<label class="sp-pillopt"><input type="radio" name="' . $p . '_place" value="' . $e($k) . '"' . $f . ($k === $default_place ? ' checked' : '') . '><span>' . $e($t) . '</span></label>';
     }
     $h .= '</div>';
-    $h .= '<div class="sp-look"><label class="sp-range">Size <input type="range" name="' . $p . '_size" min="' . OWNLOGO_SIZE_MIN . '" max="' . OWNLOGO_SIZE_MAX . '" step="5" value="100"' . $f . '><output>100%</output></label>'
-        . ($print ? '' : '<label class="sp-check"><input type="checkbox" name="' . $p . '_white" value="1"' . $f . '> Show in white</label>') . '</div>';   // paper is white: the logo prints as it is
+    // The sliders in one soft panel, as the builders' other sliders are (Nikki, 2026-12-22: the same look as the rest of the controls).
+    $h .= '<div class="sp-ranges ol-ranges"><label class="sp-range">Size <input type="range" name="' . $p . '_size" min="' . OWNLOGO_SIZE_MIN . '" max="' . OWNLOGO_SIZE_MAX . '" step="5" value="100"' . $f . '><output>100%</output></label>';
     if (!$print) {
-        $h .= '<div class="sp-look"><label class="sp-range">Nudge across <input type="range" name="' . $p . '_dx" min="-300" max="300" step="5" value="0"' . $f . '><output>0</output></label>'
-            . '<label class="sp-range">Nudge down <input type="range" name="' . $p . '_dy" min="-300" max="300" step="5" value="0"' . $f . '><output>0</output></label></div>';
+        $h .= '<label class="sp-range">Nudge across <input type="range" name="' . $p . '_dx" min="-300" max="300" step="5" value="0"' . $f . '><output>0</output></label>'
+            . '<label class="sp-range">Nudge down <input type="range" name="' . $p . '_dy" min="-300" max="300" step="5" value="0"' . $f . '><output>0</output></label>';
     }
+    $h .= '</div>';
+    if (!$print) $h .= '<div class="sp-look"><label class="sp-check ol-white"><input type="checkbox" name="' . $p . '_white" value="1"' . $f . '> Show in white</label></div>';   // paper is white: the logo prints as it is
     $h .= '</div></div></div>';
     $h .= <<<JS
 <script>
@@ -315,7 +317,7 @@ function ownlogo_controls(array $ctx, string $form_id, string $note = '', string
       l.append(r, im); picks.append(l);
     });
     if (list.length && !picks.querySelector('input:checked')) picks.querySelector('input').checked = true;
-    q('.ol-uptext').textContent = list.length ? 'Add another' : 'Upload your logo';
+    q('.ol-uptext').textContent = list.length ? 'Upload another' : 'Upload a logo';
     q('.ol-remove').hidden = !list.length; q('.ol-has').hidden = !list.length;
     sync();
   }
