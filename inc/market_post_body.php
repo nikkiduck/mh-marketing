@@ -167,9 +167,14 @@ foreach ($defs as $k => $d) if (!empty($d['photo']) && isset($stock[$d['photo']]
         <?php // None is a pill beside the step's name; the photos are two tabs, as on the Instagram tool (2026-12-01).
         // Three tabs since 2026-12-16 (Nikki: every template's chooser has Listing Photos, Stock Library, Upload Your Own).
         $mp_listings = $mp_listings ?? [];
-        $mp_tabs = ($mp_listings ? ['mls' => 'Listing Photos'] : []) + ['stock' => 'Stock Library'] + ($upload_url !== '' ? ['own' => 'Upload Your Own'] : []); ?>
+        $mp_tabs = ($mp_listings ? ['mls' => 'Listing Photos'] : []) + ['stock' => 'Stock Library'] + ($upload_url !== '' ? ['own' => 'Upload Your Own'] : []);
+        // Its own card since 2026-12-23 (Nikki: easier to read than as the last rows of Look).
+        ?>
+      </section>
+
+      <section class="sp-step">
+        <h2 class="sp-step-h"><span>4</span>Background photo</h2>
         <div class="sp-look">
-          <span class="sp-look-l">Background photo</span>
           <label class="sp-pillopt"><input type="radio" name="backdrop" value=""<?= ($suggest[$market] ?? '') === '' ? ' checked' : '' ?>><span>None</span></label>
         </div>
         <?php if (count($mp_tabs) > 1): ?>

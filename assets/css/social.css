@@ -342,3 +342,9 @@ a.lb-pic { cursor: zoom-in; }
 /* A logo's thumbnail sits on a mid grey, so a white logo and a dark one both show. */
 .ol-box .ol-thumb { background: #9aa3b0; }
 .ol-box .sp-check input { margin-left: 0; }
+/* Room between the logo's rows (Nikki, 2026-12-23): each row 14px under the one before, and 8px between a row's own lines when its pills wrap. */
+.ol-box .sp-look { row-gap: 8px; }
+.ol-in > .sp-look, .ol-has > .sp-look, .ol-in > .sp-look:first-child, .ol-plain .ol-box > .sp-look:first-of-type { margin-top: 14px; }
+.ol-has > .ol-ranges { margin-top: 14px; }
+/* The Market Report post: Background photo is its own card (2026-12-23); room between None and the tabs. */
+.sp-look + #mpTabs { margin-top: 12px; }

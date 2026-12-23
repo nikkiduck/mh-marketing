@@ -4378,6 +4378,9 @@ a white one shows; Upload another; Remove), Position, the sliders in one soft
 panel (`.ol-ranges`, styled in social.css so they are the same on every page,
 not only the post builder's), Show in white.
 
+Since 2026-12-23 its rows sit 14px apart (social.css, `.ol-in > .sp-look`), and on the Market Report post
+Background photo is its own card, step 4, not the last rows of Look (Nikki: easier to read).
+
 ### The photo chooser: three tabs on every template (2026-12-16)
 
 Nikki: "tabs for Listing Photos, Stock Library, Upload Your Own. Too much
