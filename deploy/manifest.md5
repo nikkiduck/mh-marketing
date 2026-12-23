@@ -26,7 +26,7 @@ e21f7ff6086fdea2b3fec475c3bf1a73  assets/css/elevation.css
 5d2990071e3316aa89e8d1641745223b  assets/css/market.css
 8a2a74ec355f843cd6a3cbd028ef31b6  assets/css/mh-theme.css
 b3f4de6909742275beb987ef187408ff  assets/css/portal.css
-90a062bd2100b6d11e18448f275f2ce3  assets/css/social.css
+17ad9d70a6d2d5b90c69ba0721bd3e7e  assets/css/social.css
 95da7276160a3d0c1d095d7c681311a8  assets/images/email/header-aspen-slate.jpg
 4e8a157a5d86b92707e77fb1f2022544  assets/js/market-report.js
 a6f26b13856ee0b10270c907e0bc81bd  assets/js/mh-qr.js
@@ -259,7 +259,7 @@ ebc77690f9fcc40743e6ca3318f28b44  inc/brochure_body.php
 9c07a6fdc2f36709e6d3bb8ed7c612db  api/library.php
 a8a4f2d7ace821a3bfab3830c02b8190  cron/library_migrate.php
 9629056e4d8758a60a7c45c429f53ae7  inc/library.php
-aec52b767ad4e461510e3e0b23ffbce2  inc/library_body.php
+3093be1538ce11c282309740d39798a4  inc/library_body.php
 817666ae8914e30c2da73774f24451d5  library.php
 b02f7f30be12d819b3891324e6f6728f  portal/library.php
 0f019a414b9da93eba2773b866e71c69  portal/library_do.php

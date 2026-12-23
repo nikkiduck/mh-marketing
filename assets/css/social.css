@@ -313,3 +313,16 @@ a.tp-opt::after { content: " ›"; color: var(--slate-deep); }
 .lb-acts { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 3px; }
 .lb-x { font: inherit; font-size: 12.5px; color: #a12b2b; background: none; border: 0; padding: 0; cursor: pointer; }
 .lb-x:hover { text-decoration: underline; }
+/* A library photo or logo opened large over the page (2026-12-22). Text and controls on the dark ground are white. */
+a.lb-pic { cursor: zoom-in; }
+.lb-box { position: fixed; inset: 0; z-index: 2000; background: rgba(31,36,44,.94); display: flex; align-items: center; justify-content: center; gap: 8px; padding: 24px 12px; }
+.lb-box[hidden] { display: none; }
+.lb-box figure { margin: 0; flex: 1 1 auto; min-width: 0; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
+.lb-box img { max-width: 100%; max-height: calc(100% - 34px); min-height: 0; border-radius: 8px; object-fit: contain; }
+.lb-box-logo img { background: repeating-conic-gradient(#b3bdca 0% 25%, #d5dbe3 0% 50%) 50% / 16px 16px; padding: 28px; min-width: min(60vw, 420px); max-height: min(70vh, 520px); }
+.lb-box figcaption { color: #fff; font-size: 14px; text-align: center; }
+.lb-box-x, .lb-box-nav { flex: 0 0 auto; background: transparent; border: 0; color: #fff; cursor: pointer; line-height: 1; opacity: .85; }
+.lb-box-x:hover, .lb-box-nav:hover, .lb-box-x:focus-visible, .lb-box-nav:focus-visible { opacity: 1; }
+.lb-box-x { position: absolute; top: 12px; right: 16px; font-size: 38px; }
+.lb-box-nav { font-size: 52px; padding: 18px 10px; }
+.lb-box-nav[hidden] { display: none; }

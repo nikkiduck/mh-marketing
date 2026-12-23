@@ -70,7 +70,7 @@ $lb_foot = function (string $kind, string $owner, array $it, string $extra = '')
       <div class="lb-grid">
         <?php foreach ($lib['photos'] as $it): ?>
         <figure class="lb-item" data-kind="photos" data-id="<?= $lb_e($it['id']) ?>" data-name="<?= $lb_e($it['name']) ?>">
-          <a class="lb-pic" href="<?= $lb_e(social_upload_url($ctx, $it['id'], 1600)) ?>" target="_blank" rel="noopener"><img src="<?= $lb_e(social_upload_url($ctx, $it['id'], 400)) ?>" alt="<?= $lb_e($it['name']) ?>" loading="lazy"></a>
+          <a class="lb-pic" data-full href="<?= $lb_e(social_upload_url($ctx, $it['id'], 1600)) ?>"><img src="<?= $lb_e(social_upload_url($ctx, $it['id'], 400)) ?>" alt="<?= $lb_e($it['name']) ?>" loading="lazy"></a>
           <?= $lb_foot('photos', $o, $it) ?>
         </figure>
         <?php endforeach; ?>
@@ -93,7 +93,7 @@ $lb_foot = function (string $kind, string $owner, array $it, string $extra = '')
       <div class="lb-grid lb-grid-logos">
         <?php foreach ($lib['logos'] as $it): ?>
         <figure class="lb-item" data-kind="logos" data-id="<?= $lb_e($it['id']) ?>" data-name="<?= $lb_e($it['name']) ?>">
-          <span class="lb-pic lb-pic-logo"><img src="<?= $lb_e($lb_u('own_logo.php', ['id' => $it['id'], 'v' => $it['v']])) ?>" alt="<?= $lb_e($it['name']) ?>" loading="lazy"></span>
+          <a class="lb-pic lb-pic-logo" data-full href="<?= $lb_e($lb_u('own_logo.php', ['id' => $it['id'], 'v' => $it['v']])) ?>"><img src="<?= $lb_e($lb_u('own_logo.php', ['id' => $it['id'], 'v' => $it['v']])) ?>" alt="<?= $lb_e($it['name']) ?>" loading="lazy"></a>
           <?= $lb_foot('logos', $o, $it) ?>
         </figure>
         <?php endforeach; ?>
@@ -124,6 +124,13 @@ $lb_foot = function (string $kind, string $owner, array $it, string $extra = '')
       <?php endif; ?>
     <?php endforeach; ?>
   </section>
+</div>
+<?php /* A photo or logo clicked opens large over the page (Nikki, 2026-12-22: "open in a lightbox for larger viewing ... rather than a new tab"). */ ?>
+<div class="lb-box" id="lbBox" role="dialog" aria-modal="true" aria-label="Larger view" hidden>
+  <button type="button" class="lb-box-x" data-box="close" aria-label="Close">&times;</button>
+  <button type="button" class="lb-box-nav lb-box-prev" data-box="prev" aria-label="Previous">&lsaquo;</button>
+  <figure><img src="" alt=""><figcaption></figcaption></figure>
+  <button type="button" class="lb-box-nav lb-box-next" data-box="next" aria-label="Next">&rsaquo;</button>
 </div>
 <script>
 (function () {
@@ -211,6 +218,39 @@ $lb_foot = function (string $kind, string $owner, array $it, string $extra = '')
       }
       busy = false; again('video');
     } catch (err) { busy = false; say('video', err.message, true); }
+  });
+
+  // A photo or logo, large over the page: arrows (and the arrow keys) step through the ones on the tab; Esc, the x or a click outside closes.
+  const big = document.getElementById('lbBox'), bigImg = big.querySelector('img'), bigCap = big.querySelector('figcaption');
+  let bigSet = [], bigAt = 0, bigFrom = null;
+  function bigShow(i) {
+    bigAt = (i + bigSet.length) % bigSet.length;
+    const a = bigSet[bigAt], it = a.closest('.lb-item');
+    big.classList.toggle('lb-box-logo', a.classList.contains('lb-pic-logo'));
+    bigImg.src = a.href; bigImg.alt = it.dataset.name || '';
+    bigCap.textContent = it.dataset.name || ''; bigCap.hidden = !it.dataset.name;
+    big.querySelectorAll('.lb-box-nav').forEach(b => { b.hidden = bigSet.length < 2; });
+  }
+  function bigClose() { big.hidden = true; bigImg.src = ''; document.body.style.overflow = ''; if (bigFrom) bigFrom.focus(); bigFrom = null; }
+  box.addEventListener('click', e => {
+    const a = e.target.closest('a.lb-pic[data-full]');
+    if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;   // a new tab still works when it is asked for
+    e.preventDefault();
+    bigSet = [...a.closest('[data-pane]').querySelectorAll('a.lb-pic[data-full]')]; bigFrom = a;
+    bigShow(bigSet.indexOf(a)); big.hidden = false; document.body.style.overflow = 'hidden';
+    big.querySelector('.lb-box-x').focus();
+  });
+  big.addEventListener('click', e => {
+    const b = e.target.closest('[data-box]');
+    if (b && b.dataset.box === 'prev') bigShow(bigAt - 1);
+    else if (b && b.dataset.box === 'next') bigShow(bigAt + 1);
+    else if (b || e.target === big || e.target.tagName === 'FIGURE') bigClose();
+  });
+  document.addEventListener('keydown', e => {
+    if (big.hidden) return;
+    if (e.key === 'Escape') bigClose();
+    else if (e.key === 'ArrowLeft' && bigSet.length > 1) bigShow(bigAt - 1);
+    else if (e.key === 'ArrowRight' && bigSet.length > 1) bigShow(bigAt + 1);
   });
 
   // One thing: rename, move, remove.

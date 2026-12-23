@@ -6068,6 +6068,9 @@ be available on MH Send for emails and blogs (not necessary for B2Bs)."
   asks `portal/library_do.php` how many saved designs and videos use the
   thing (`lib_used()`) and says so before removing. Video goes up and plays
   through `portal/library_video.php`.
+  A photo or logo clicked opens large over the page (`#lbBox` in the body,
+  `.lb-box` in social.css; Nikki, 2026-12-22: "a lightbox ... rather than a
+  new tab"), with arrows and the arrow keys through the ones on the tab.
 - **MH Send** (Client Emails and Blog, one editor; not B2Bs):
   `api/library.php` (Bearer SEND_ROSTER_TOKEN; `?key=` the person's web
   address, and for a Send admin `&admin=` their email, read first): the
