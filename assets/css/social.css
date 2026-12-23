@@ -245,29 +245,32 @@ a.tp-opt::after { content: " ›"; color: var(--slate-deep); }
 .ol-btn:hover { border-color: #4a5566; }
 .ol-note { color: var(--muted); font-size: 12.5px; margin-left: 4px; }
 
-/* ── The photo chooser's tabs (assets/js/photo-tabs.js, 2026-12-16): Listing Photos, Stock Library, Upload Your Own on
-   every template, one shown at a time, the photos scrolling inside their own box. The tab in use is the dark fill with
-   white text. ── */
+/* ── The photo chooser's tabs (assets/js/photo-tabs.js): Upload, Listing Photos, Stock Photos, Content Library on every
+   template (four since 2026-12-23), one shown at a time, the photos scrolling inside their own box. The tab in use is
+   the dark fill with white text. ── */
 .pt-tabs { display: inline-flex; max-width: 100%; margin: 0 0 12px; border: 1px solid var(--line, #d9dde3); border-radius: 10px; overflow: hidden; background: #fff; }
-.pt-tabs button { border: 0; background: none; margin: 0; padding: 9px 16px; font: 500 14px/1.2 var(--sans, inherit); letter-spacing: .01em; color: #1f242c; cursor: pointer; white-space: nowrap; }
+.pt-tabs button { border: 0; background: none; margin: 0; padding: 8px 13px; font: 500 13.5px/1.2 var(--sans, inherit); letter-spacing: .01em; color: #1f242c; cursor: pointer; white-space: nowrap; }
 .pt-tabs button + button { border-left: 1px solid var(--line, #d9dde3); }
 .pt-tabs button:hover { background: #f1f3f6; }
 .pt-tabs button.on, .pt-tabs button.on:hover { background: #1f242c; color: #fff; }
 .pt-tabs button:focus-visible { outline: 2px solid #4a5566; outline-offset: -2px; }
-@media (max-width: 480px) { .pt-tabs button { padding: 9px 10px; font-size: 13px; } }
 .pt-box { max-height: min(60vh, 470px); overflow-y: auto; overscroll-behavior: contain; padding-right: 2px; align-content: start; }
-.pt-box[data-tab="listing"] > [data-pt="stock"], .pt-box[data-tab="listing"] > [data-pt="upload"],
-.pt-box[data-tab="stock"] > [data-pt="listing"], .pt-box[data-tab="stock"] > [data-pt="upload"],
-.pt-box[data-tab="upload"] > [data-pt="listing"], .pt-box[data-tab="upload"] > [data-pt="stock"],
+.pt-box[data-tab="listing"] > [data-pt="stock"], .pt-box[data-tab="listing"] > [data-pt="library"],
+.pt-box[data-tab="stock"] > [data-pt="listing"], .pt-box[data-tab="stock"] > [data-pt="library"],
+.pt-box[data-tab="library"] > [data-pt="listing"], .pt-box[data-tab="library"] > [data-pt="stock"],
 .pt-box > [data-pt-skip], .pt-box.pt-none, .pt-off { display: none !important; }
 .pt-box > .sp-grp:first-child, .pt-box > [data-pt-skip] + .sp-grp { margin-top: 0; }
 .pt-note { color: var(--muted, #6b7280); font-size: 15px; padding: 2px 0 8px; }
 .pt-tabs ~ .sp-drop { margin: 0 0 12px; }
 .pt-from { display: block; margin: 0 0 12px; }
 .pt-from select { width: 100%; }
-/* The print templates' chooser (Flyer, Multi-Page Brochure, Leave-Behind): the same three tabs, their own older tab style. */
+/* The print templates' chooser (Flyer, Multi-Page Brochure, Leave-Behind): the same four tabs, their own older tab style. */
 .fl-tabs.fl-tabs-3 { grid-template-columns: repeat(3, 1fr); }
 .fl-tabs-3 .fl-tab { font-size: 15px; padding: 11px 6px; }
+.fl-tabs.fl-tabs-4 { grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.fl-tabs-4 .fl-tab { font-size: 14px; padding: 9px 4px; line-height: 1.25; }
+.fl-tabs-4 .fl-tab em { font-size: 12px; }
+@media (max-width: 480px) { .fl-tabs-4 .fl-tab { font-size: 13px; padding: 8px 2px; } }
 .fl-photos > .sp-grp { display: flex; align-items: center; gap: 9px; width: 100%; background: none; border: 0; border-bottom: 1px solid var(--line, #d9dde3); padding: 10px 0; margin: 0; cursor: pointer; text-align: left; font-family: inherit; }
 .fl-photos > .sp-grp::before { content: ""; flex: 0 0 auto; width: 7px; height: 7px; margin-left: 3px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform .15s; }
 .fl-photos > .sp-grp[aria-expanded="true"]::before { transform: rotate(45deg); }
@@ -275,8 +278,10 @@ a.tp-opt::after { content: " ›"; color: var(--slate-deep); }
 .sp-two + .pt-tabs { margin-top: 14px; }
 /* The choosers that keep their own panes (Market Report, the Instagram tool, the Listing Flyer): each pane scrolls inside itself too. */
 #mpPhotos .mp-photos, #spPhotos .sp-pane > .sp-photos, .fl-pane > .fl-photos { max-height: min(60vh, 470px); overflow-y: auto; overscroll-behavior: contain; padding: 3px; }
-/* In a narrow column (Digital Ads) the three names share the width and a long one takes two rows, never cut off. */
+/* In a narrow column (Digital Ads) the four names share the width and a long one takes two rows, never cut off. */
 .pt-tabs button { flex: 1 1 auto; min-width: 0; white-space: normal; }
+/* Four tabs on a phone: the bar is as wide as its card and no tab is narrower than its longest word (Upload was cut at its divider). */
+@media (max-width: 480px) { .pt-tabs { display: flex; } .pt-tabs button { padding: 9px 6px; font-size: 12.5px; min-width: min-content; } }
 
 /* ── The Content Library page (inc/library_body.php, 2026-12-22): three tabs, each a card of tiles. ── */
 .lb { margin-top: 6px; }

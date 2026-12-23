@@ -565,8 +565,8 @@ $vd_kind0 = in_array($vd_kind ?? '', ['mine', 'clip'], true) ? $vd_kind : ($vd_l
   });
   // My Photos: the person's own photos, one or several at a time; each joins the end of the play order.
   const drop = document.getElementById('vdDrop'), dropMsg = document.getElementById('vdDropMsg'), photoFile = document.getElementById('vdPhotoFile');
-  // The chooser's tabs (assets/js/photo-tabs.js, 2026-12-16): Listing Photos, Stock Library, Upload Your Own.
-  // Where it opens (Nikki, 2026-12-21): a listing's video on Listing Photos, My Photos on Upload Your Own; a saved
+  // The chooser's tabs (assets/js/photo-tabs.js): Upload, Listing Photos, Stock Photos, Content Library.
+  // Where it opens (Nikki, 2026-12-21): a listing's video on Listing Photos, My Photos on Upload; a saved
   // video on the tab of its first photo.
   const PT_SAVED = <?= json_encode(!empty($vd_open)) ?>;
   const ptabs = window.MHPhotoTabs ? MHPhotoTabs(photosEl, { drop: drop, id: t => t.dataset.id || '', picked: () => order.slice(),
@@ -596,7 +596,7 @@ $vd_kind0 = in_array($vd_kind ?? '', ['mine', 'clip'], true) ? $vd_kind : ($vd_l
   photosEl.addEventListener('click', async e => {
     const b = e.target.closest('.sp-del'); if (!b) return;
     e.preventDefault();
-    if (!confirm('Remove this photo from your uploads? Videos you already downloaded are not affected.')) return;
+    if (!confirm('Remove this photo from your Content Library? Videos you already downloaded are not affected.')) return;
     const fd = new FormData(); fd.append('csrf_token', CSRF); fd.append('id', b.dataset.id);
     let j = {};
     try { j = await (await fetch(DELETE_URL, { method: 'POST', body: fd, credentials: 'same-origin' })).json(); } catch (err) { j = { error: 'That did not work. Please try again.' }; }

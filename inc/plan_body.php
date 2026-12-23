@@ -392,7 +392,7 @@ if ($pk_portal) $default_badge = $default_layout === 'center' ? 'center' : 'bott
 
       <section class="sp-step">
         <h2 class="sp-step-h"><?= $pk === 'broker' ? 'Backdrop' : 'Photo' ?></h2>
-        <?php // The chooser's three tabs (assets/js/photo-tabs.js, 2026-12-16). A post with no listing of its own takes a
+        <?php // The chooser's four tabs (assets/js/photo-tabs.js: Upload, Listing Photos, Stock Photos, Content Library). A post with no listing of its own takes a
               // listing's photos from the Choose a listing box on the Listing Photos tab (photo_from, read by plan_photos.php).
         if ($pk !== 'property' || $pk_general): $pk_from = plan_listings_for($conn, $ctx); ?>
         <label class="sp-field pt-from" id="spFromWrap"<?= $pk_from ? '' : ' hidden' ?>>
@@ -848,7 +848,7 @@ if ($pk_portal) $default_badge = $default_layout === 'center' ? 'center' : 'bott
     try { j = await (await fetch(u, { credentials: 'same-origin' })).json(); } catch (e) {}
     allTiles = j.photos || [];
     if (!allTiles.length) {
-      photos.innerHTML = '<div class="sp-wait">No photos yet. Add your own below.</div>';
+      photos.innerHTML = '<div class="sp-wait">No photos yet. Add one on Upload.</div>';
       frames = []; framerSet(''); syncSet(); update(); return;
     }
     const first = (selectId && allTiles.find(p => p.id === selectId)) ? selectId : (j.suggest && allTiles.find(p => p.id === j.suggest) ? j.suggest : allTiles[0].id);
@@ -879,14 +879,14 @@ if ($pk_portal) $default_badge = $default_layout === 'center' ? 'center' : 'bott
     else framerSet(sel ? sel.large : '', sel ? sel.id : '');
     syncSet(); update();
   }
-  // The chooser's tabs (assets/js/photo-tabs.js): Listing Photos, Stock Library, Upload Your Own. Where it opens (Nikki,
-  // 2026-12-21): a listing's post on Listing Photos, a General one on Upload Your Own; a saved piece, and the admin's
+  // The chooser's tabs (assets/js/photo-tabs.js): Upload, Listing Photos, Stock Photos, Content Library. Where it opens (Nikki,
+  // 2026-12-21): a listing's post on Listing Photos, a General one on Upload; a saved piece, and the admin's
   // other kinds, on the tab of the photo in use (in a set the photos in use are the frames: the first of them).
   const fromSel = document.getElementById('spFrom');
   const ptabs = window.MHPhotoTabs ? MHPhotoTabs(photos, {
     drop: drop, listing: document.getElementById('spFromWrap'),
     picked: () => (setOn() && frames.length) ? frames.slice() : [...form.querySelectorAll('input[name="photo"]:checked')].map(i => i.value),
-    empty: { listing: fromSel ? 'Choose a listing to use its photos.' : 'This listing has no photos in the feed yet.', upload: '' },
+    empty: { listing: fromSel ? 'Choose a listing to use its photos.' : 'This listing has no photos in the feed yet.' },
     start: () => (SAVED || KIND !== 'property') ? '' : (GENERAL ? 'upload' : 'listing'),
   }) : null;
   if (fromSel) fromSel.addEventListener('change', () => {
@@ -927,7 +927,7 @@ if ($pk_portal) $default_badge = $default_layout === 'center' ? 'center' : 'bott
     if (j.error) { dropMsg.textContent = j.error; return; }
     dropMsg.innerHTML = 'Added. Drop another, or <label class="sp-link" for="spFile">choose one</label>.';
     if (setOn() && frames.length < MAX_FRAMES) frames.push(j.id);
-    if (ptabs) ptabs.show('upload');   // the photo just added is on show, whatever the set's first photo is
+    if (ptabs) ptabs.show('upload');   // the person stays on Upload; the photo just added is in the post, and its tile is on Content Library
     loadPhotos(j.id);
   }
   fileIn.addEventListener('change', e => upload(e.target.files[0]));
@@ -937,7 +937,7 @@ if ($pk_portal) $default_badge = $default_layout === 'center' ? 'center' : 'bott
   photos.addEventListener('click', async e => {
     const b = e.target.closest('.sp-del'); if (!b) return;
     e.preventDefault(); e.stopPropagation();
-    if (!confirm('Remove this photo from your uploads? Posts you already downloaded are not affected.')) return;
+    if (!confirm('Remove this photo from your Content Library? Posts you already downloaded are not affected.')) return;
     const fd = new FormData(); fd.append('csrf_token', f('csrf_token').value); fd.append('id', b.dataset.id);
     let j = {};
     try { j = await (await fetch(DELETE_URL, { method: 'POST', body: fd, credentials: 'same-origin' })).json(); } catch (err) { j = { error: 'That did not work. Please try again.' }; }

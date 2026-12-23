@@ -109,18 +109,27 @@ if (!$sp_general && $listings) {
         <h2 class="sp-step-h"><span><?= $sp_general ? 2 : 3 ?></span>Photo</h2>
         <?php // Tabs (Nikki, 2026-11-24): the listing tool opens on the MLS photos, General Social on the upload, because
         // that is what people come for; the stock library is a tab of its own, folded into its regions.
-        // The names, order and look every template's chooser has since 2026-12-16 (Nikki): Listing Photos, Stock Library, Upload Your Own.
-        $sp_tabs = $sp_general ? ['stock' => 'Stock Library', 'own' => 'Upload Your Own']
-                               : ['mls' => 'Listing Photos', 'stock' => 'Stock Library', 'own' => 'Upload Your Own']; ?>
+        // The names and order every chooser has since 2026-12-23 (Nikki): Upload, Listing Photos, Stock Photos, Content Library.
+        // General Social has no listing of its own: its Listing Photos tab has a Choose a listing box ($sp_from, set by the page).
+        $sp_tabs = ['own' => 'Upload', 'mls' => 'Listing Photos', 'stock' => 'Stock Photos', 'lib' => 'Content Library'];
+        $sp_from = $sp_general ? ($sp_from ?? []) : []; ?>
         <div class="sp-tabs pt-tabs" id="spTabs" role="tablist">
           <?php foreach ($sp_tabs as $k => $t): ?>
           <button type="button" class="sp-tab<?= $k === ($sp_general ? 'own' : 'mls') ? ' on' : '' ?>" role="tab" data-tab="<?= ph($k) ?>" aria-selected="<?= $k === ($sp_general ? 'own' : 'mls') ? 'true' : 'false' ?>"><?= ph($t) ?></button>
           <?php endforeach; ?>
         </div>
         <div id="spPhotos">
-          <?php if (!$sp_general): ?>
-          <div class="sp-pane" data-pane="mls"><div class="sp-photos" id="spPaneMls"><div class="sp-wait">Loading photos…</div></div></div>
-          <?php endif; ?>
+          <div class="sp-pane" data-pane="mls"<?= $sp_general ? ' hidden' : '' ?>>
+            <?php if ($sp_general): ?>
+            <label class="sp-field pt-from"<?= $sp_from ? '' : ' hidden' ?>>
+              <select name="photo_from" id="spFrom" aria-label="Choose a listing">
+                <option value="">Choose a listing…</option>
+                <?php foreach ($sp_from as $l): ?><option value="<?= ph($l['id']) ?>"><?= ph($l['label']) ?></option><?php endforeach; ?>
+              </select>
+            </label>
+            <?php endif; ?>
+            <div class="sp-photos" id="spPaneMls"><div class="sp-wait"><?= $sp_general ? ($sp_from ? 'Choose a listing to use its photos.' : 'No listings to choose from.') : 'Loading photos…' ?></div></div>
+          </div>
           <div class="sp-pane" data-pane="own"<?= $sp_general ? '' : ' hidden' ?>>
             <div class="sp-drop" id="spDrop">
               <label class="sp-btn sp-btn-sm sp-upbtn" for="spFile">Choose a Photo</label>
@@ -128,8 +137,8 @@ if (!$sp_general && $listings) {
               <small>JPG, PNG or WEBP, up to <?= SOCIAL_UPLOAD_MAX_MB ?> MB.</small>
               <input type="file" id="spFile" accept="image/jpeg,image/png,image/webp,image/*" hidden>
             </div>
-            <div class="sp-photos" id="spPaneOwn"></div>
           </div>
+          <div class="sp-pane" data-pane="lib" hidden><div class="sp-photos" id="spPaneLib"></div></div>
           <div class="sp-pane" data-pane="stock" hidden><div class="sp-photos" id="spPaneStock"><div class="sp-wait">Loading photos…</div></div></div>
         </div>
         <div class="sp-framing">
@@ -212,7 +221,7 @@ if (!$sp_general && $listings) {
 <script>
 (function () {
   const L = <?= json_encode($listings, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS) ?>;
-  const RENDER = <?= json_encode($render_url) ?>, PHOTOS = <?= json_encode($photos_url) ?>, UPLOAD = <?= json_encode($upload_url) ?>, DELETE_URL = <?= json_encode(social_url($ctx, '/portal/social_delete.php')) ?>;
+  const RENDER = <?= json_encode($render_url) ?>, PHOTOS = <?= json_encode($photos_url) ?>, UPLOAD = <?= json_encode($upload_url) ?>, DELETE_URL = <?= json_encode(social_url($ctx, '/portal/social_delete.php')) ?>, FROM_URL = <?= json_encode($sp_from_url ?? '') ?>;
   const PHOTO_H = <?= json_encode(array_map('social_photo_height', array_combine(array_keys($templates), array_keys($templates)))) ?>;
   const SIZES = { post: 1440, square: 1080, story: 1920 };
   const fmt = () => f('size').value, fmtH = () => SIZES[fmt()] || 1440;
@@ -320,8 +329,8 @@ if (!$sp_general && $listings) {
     return '<label class="sp-photo' + (p.own ? ' own' : '') + '"' + (p.caption ? ' title="' + esc(p.caption) + '"' : '') + '><input type="radio" name="photo" value="' + esc(p.id) + '" data-large="' + esc(p.large) + '"' +
            (checked ? ' checked' : '') + '><img src="' + esc(p.thumb) + '" alt="' + esc(p.caption || '') + '" loading="lazy">' + (p.own ? '<i>Yours</i><button type="button" class="sp-del" data-id="' + esc(p.id) + '" title="Remove this photo" aria-label="Remove this photo">×</button>' : '') + '</label>';
   }
-  // The Photo step's tabs (2026-11-24): MLS Photos (the listing tool, shown first), Upload Your Own (first on
-  // General Social), Stock Library. Every pane's tiles are one radio group, so the choice holds across tabs.
+  // The Photo step's tabs: Upload (where General Social opens), Listing Photos (where the listing tool opens), Stock
+  // Photos, Content Library. Every pane's tiles are one radio group, so the choice holds across tabs.
   const pane = k => photos.querySelector('#spPane' + k[0].toUpperCase() + k.slice(1));
   const TAB_DEFAULT = tabs.querySelector('.sp-tab.on').dataset.tab;   // the listing tool opens on Listing Photos, General Social on the upload
   function showTab(k) {
@@ -329,7 +338,11 @@ if (!$sp_general && $listings) {
     photos.querySelectorAll('.sp-pane').forEach(p => p.hidden = p.dataset.pane !== k);
   }
   tabs.addEventListener('click', e => { const b = e.target.closest('.sp-tab'); if (b) showTab(b.dataset.tab); });
-  async function loadPhotos(selectId) {
+  // General Social's Listing Photos tab (2026-12-23): the photos of the listing chosen in its box join the same radio group.
+  let fromTiles = [];
+  const fromSel = document.getElementById('spFrom');
+  // tab: the tab to stay on (a photo just added: Upload; one just removed: Content Library).
+  async function loadPhotos(selectId, tab) {
     const l = listing(); if (!l && !isOther()) return;
     const u = new URL(PHOTOS, location.origin); u.searchParams.set('listing', isOther() ? '__none' : l.id); u.searchParams.set('stock', '1');
     let j = { photos: [] };
@@ -338,11 +351,13 @@ if (!$sp_general && $listings) {
     const mine = all.filter(p => p.own), stock = all.filter(p => p.stock), mls = all.filter(p => !p.own && !p.stock);
     // What is chosen: the photo just added or kept; else the listing's first photo; else the Mont Haus
     // mountains (General Social) until the person picks or uploads one.
-    const first = (selectId && all.concat([PLACEHOLDER]).find(p => p.id === selectId)) ? selectId
+    const first = (selectId && all.concat([PLACEHOLDER], fromTiles).find(p => p.id === selectId)) ? selectId
                 : (isOther() ? PLACEHOLDER.id : (mls[0] || mine[0] || {}).id);
-    if (pane('mls')) pane('mls').innerHTML = mls.length ? mls.map(p => photoTile(p, p.id === first)).join('')
-        : '<div class="sp-wait">This listing has no photos in the feed yet. Use Upload Your Own.</div>';
-    pane('own').innerHTML = mine.length ? '<div class="sp-group">Your photos</div>' + mine.map(p => photoTile(p, p.id === first)).join('') : '';
+    // General Social's Listing Photos are a borrowed listing's (fromSel, below): that pane is drawn when a listing is chosen there.
+    if (!fromSel) pane('mls').innerHTML = mls.length ? mls.map(p => photoTile(p, p.id === first)).join('')
+        : '<div class="sp-wait">This listing has no photos in the feed yet. Use Upload.</div>';
+    pane('lib').innerHTML = mine.length ? mine.map(p => photoTile(p, p.id === first)).join('')
+        : '<div class="sp-wait">Your Content Library has no photos yet. A photo you upload is kept in it.</div>';
     // The stock library folds into its regions, in the order the server sends them (2026-10-19); every region
     // starts closed (Nikki, 2026-11-24: too much to scroll through) but the one holding a photo the person chose.
     const byRegion = [];
@@ -357,10 +372,21 @@ if (!$sp_general && $listings) {
     }).join('');
     // A new listing or template starts on the first tab; a photo just added or removed keeps the tab in view.
     if (!selectId) showTab(TAB_DEFAULT);
-    else if (mine.some(p => p.id === first)) showTab('own');
-    const sel = all.concat([PLACEHOLDER]).find(p => p.id === first);
+    else if (tab) showTab(tab);
+    const sel = all.concat([PLACEHOLDER], fromTiles).find(p => p.id === first);
     framerSet(sel ? sel.large : ''); update();
   }
+  if (fromSel) fromSel.addEventListener('change', async () => {
+    const box = pane('mls'), was = (form.querySelector('input[name="photo"]:checked') || {}).value;
+    fromTiles = [];
+    if (!fromSel.value) { box.innerHTML = '<div class="sp-wait">Choose a listing to use its photos.</div>'; return; }
+    box.innerHTML = '<div class="sp-wait">Loading photos…</div>';
+    const u = new URL(FROM_URL, location.origin); u.searchParams.set('listing', fromSel.value);
+    let j = { photos: [] };
+    try { j = await (await fetch(u, { credentials: 'same-origin' })).json(); } catch (e) {}
+    fromTiles = (j.photos || []).filter(p => !p.own && !p.stock);
+    box.innerHTML = fromTiles.length ? fromTiles.map(p => photoTile(p, p.id === was)).join('') : '<div class="sp-wait">This listing has no photos in the feed yet.</div>';
+  });
   // A region's header folds or unfolds its photos.
   photos.addEventListener('click', e => {
     const h = e.target.closest('.sp-grp'); if (!h) return;
@@ -379,7 +405,7 @@ if (!$sp_general && $listings) {
     fileIn.value = '';
     if (j.error) { dropMsg.textContent = j.error; return; }
     dropMsg.textContent = 'Added, and chosen for your post. ' + dropMsg.dataset.idle;
-    loadPhotos(j.id);   // redraw the groups with the new upload selected
+    loadPhotos(j.id, 'own');   // the new upload is chosen and is in the Content Library; the person stays on Upload
   }
   fileIn.addEventListener('change', e => upload(e.target.files[0]));
   ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
@@ -433,13 +459,13 @@ if (!$sp_general && $listings) {
   photos.addEventListener('click', async e => {
     const b = e.target.closest('.sp-del'); if (!b) return;
     e.preventDefault(); e.stopPropagation();
-    if (!confirm('Remove this photo from your uploads? Posts you already downloaded are not affected.')) return;
+    if (!confirm('Remove this photo from your Content Library? Posts you already downloaded are not affected.')) return;
     const fd = new FormData(); fd.append('csrf_token', f('csrf_token').value); fd.append('id', b.dataset.id);
     let j = {};
     try { j = await (await fetch(DELETE_URL, { method: 'POST', body: fd, credentials: 'same-origin' })).json(); } catch (err) { j = { error: 'That did not work. Please try again.' }; }
     if (j.error) { alert(j.error); return; }
     const wasSelected = (form.querySelector('input[name="photo"]:checked') || {}).value === b.dataset.id;
-    loadPhotos(wasSelected ? undefined : (form.querySelector('input[name="photo"]:checked') || {}).value);
+    loadPhotos(wasSelected ? undefined : (form.querySelector('input[name="photo"]:checked') || {}).value, 'lib').then(() => showTab('lib'));
   });
   // ── The Suggested Caption (2026-11-12): the listing's, until the agent types in it; a story has none; never drawn or sent ──
   const capBox = document.getElementById('spCaption'), capStep = document.getElementById('spCapStep');

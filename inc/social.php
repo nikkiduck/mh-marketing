@@ -445,6 +445,23 @@ function social_stock_url(string $name, int $w): string {
 // ── The post ─────────────────────────────────────────────────────────────────
 
 /**
+ * True when $photo is a board photo the site listed for a listing this
+ * person was offered: one shown to them this session
+ * ($_SESSION['social_photos']), or one of the listing the form names
+ * ($from, "market|listing_key": one of the account's; any Mont Haus one for
+ * an admin, whose context has no board ids). For a post with no listing of
+ * its own; the Market Report post has the same test
+ * (market_card_options_from_request()).
+ */
+function social_photo_lent(mysqli $conn, array $ctx, string $photo, string $from): bool {
+    foreach ((array)($_SESSION['social_photos'] ?? []) as $list) if (in_array($photo, (array)$list, true)) return true;
+    if ($from === '') return false;
+    $fl = social_listing($conn, $ctx, $from);
+    $mk = $fl ? [(string)$fl['market'], (string)$fl['listing_key']] : (empty($ctx['ids']) && substr_count($from, '|') === 1 ? explode('|', $from) : null);
+    return $mk ? in_array($photo, social_photos($mk[0], $mk[1]), true) : false;
+}
+
+/**
  * The posted form as a normalised post for social_render(), or a message
  * (string) when there is nothing to render yet. Everything is checked here:
  * the template, the look, the listing (one of the account's), the photo (one
@@ -477,6 +494,9 @@ function social_post_from_request(mysqli $conn, array $ctx, array $in): array|st
         // One of the stock photos (2026-10-15; on a listing post too since 2026-11-24, its Stock Library tab).
         $photo_url  = social_stock_url(substr($photo, 6), 2048);
         $photo_file = $f;
+    } elseif (!$l && str_starts_with($photo, 'https://') && social_photo_lent($conn, $ctx, $photo, (string)($in['photo_from'] ?? ''))) {
+        // General Social with a listing's photo (its chooser's Listing Photos tab, 2026-12-23): one the site listed, never a free URL.
+        $photo_url = social_img($photo, 1600);
     } elseif ($l) {
         $allowed = (array)($_SESSION['social_photos'][$l['id']] ?? []);
         if ((string)$l['primary_photo'] !== '') $allowed[] = (string)$l['primary_photo'];

@@ -26,6 +26,9 @@
  * with None as a pill beside the step's name: the drop box used to sit
  * under the folded library, where nobody found it, and the admin page had
  * none (Nikki: "Only getting Stock Library right now. Agent and Admin").
+ * Since 2026-12-23 the four tabs every chooser has (Nikki: "the Market
+ * Snapshot template doesn't offer the content library"): Upload, Listing
+ * Photos, Stock Photos, Content Library; it still opens on the stock photos.
  * No logo on the card (Nikki, 2026-10-18).
  *
  * Like the Instagram tool: the form on the left, a live preview on the right
@@ -165,9 +168,9 @@ foreach ($defs as $k => $d) if (!empty($d['photo']) && isset($stock[$d['photo']]
         <div class="ol-plain"><?= ownlogo_controls($ctx, 'mpForm', '', 'tr') ?></div>
         <?php endif; ?>
         <?php // None is a pill beside the step's name; the photos are two tabs, as on the Instagram tool (2026-12-01).
-        // Three tabs since 2026-12-16 (Nikki: every template's chooser has Listing Photos, Stock Library, Upload Your Own).
+        // Four tabs since 2026-12-23 (Nikki: every chooser has Upload, Listing Photos, Stock Photos, Content Library).
         $mp_listings = $mp_listings ?? [];
-        $mp_tabs = ($mp_listings ? ['mls' => 'Listing Photos'] : []) + ['stock' => 'Stock Library'] + ($upload_url !== '' ? ['own' => 'Upload Your Own'] : []);
+        $mp_tabs = ($upload_url !== '' ? ['own' => 'Upload'] : []) + ['mls' => 'Listing Photos', 'stock' => 'Stock Photos'] + ($upload_url !== '' ? ['lib' => 'Content Library'] : []);
         // Its own card since 2026-12-23 (Nikki: easier to read than as the last rows of Look).
         ?>
       </section>
@@ -185,8 +188,8 @@ foreach ($defs as $k => $d) if (!empty($d['photo']) && isset($stock[$d['photo']]
         </div>
         <?php endif; ?>
         <div id="mpPhotos">
-          <?php if ($mp_listings): ?>
           <div class="sp-pane" data-pane="mls" hidden>
+            <?php if (!$mp_listings): ?><div class="pt-note">No listings to choose from.</div><?php else: ?>
             <label class="sp-field pt-from">
               <select name="photo_from" id="mpFrom" aria-label="Choose a listing">
                 <option value="">Choose a listing…</option>
@@ -194,8 +197,8 @@ foreach ($defs as $k => $d) if (!empty($d['photo']) && isset($stock[$d['photo']]
               </select>
             </label>
             <div class="mp-photos" id="mpMls"></div>
+            <?php endif; ?>
           </div>
-          <?php endif; ?>
           <?php if ($upload_url !== ''): ?>
           <div class="sp-pane" data-pane="own" hidden>
             <div class="sp-drop" id="mpDrop">
@@ -204,8 +207,10 @@ foreach ($defs as $k => $d) if (!empty($d['photo']) && isset($stock[$d['photo']]
               <small>JPG, PNG or WEBP, up to <?= SOCIAL_UPLOAD_MAX_MB ?> MB.</small>
               <input type="file" id="mpFile" accept="image/jpeg,image/png,image/webp,image/*" hidden>
             </div>
+          </div>
+          <div class="sp-pane" data-pane="lib" hidden>
+            <div class="pt-note mp-own-none"<?= $uploads ? ' hidden' : '' ?>>Your Content Library has no photos yet. A photo you upload is kept in it.</div>
             <div class="mp-photos" id="mpOwn">
-              <div class="mp-group mp-own-h"<?= $uploads ? '' : ' hidden' ?>>Your photos</div>
               <?php foreach ($uploads as $id): ?>
               <label class="mp-photo own"><input type="radio" name="backdrop" value="upload:<?= $e($id) ?>"><img src="<?= $e($upload_thumb($id)) ?>" alt="" loading="lazy"><button type="button" class="sp-del" data-id="upload:<?= $e($id) ?>" title="Remove this photo" aria-label="Remove this photo">×</button><small>Your photo</small></label>
               <?php endforeach; ?>
@@ -307,13 +312,13 @@ foreach ($defs as $k => $d) if (!empty($d['photo']) && isset($stock[$d['photo']]
     photos.querySelectorAll('.mp-photo[data-grp="' + g + '"]').forEach(t => t.hidden = !open);
   }
   photos.addEventListener('click', e => { const h = e.target.closest('.mp-grp'); if (h) fold(h.dataset.grp, h.getAttribute('aria-expanded') !== 'true'); });
-  // The tabs (2026-12-01): Upload Your Own, Stock Library. Both panes' tiles and the None pill are one radio group, so the choice holds across them.
+  // The tabs: Upload, Listing Photos, Stock Photos, Content Library. Every pane's tiles and the None pill are one radio group, so the choice holds across them.
   function showTab(k) {
     tabs.querySelectorAll('.sp-tab').forEach(b => { const on = b.dataset.tab === k; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
     photos.querySelectorAll('.sp-pane').forEach(p => p.hidden = p.dataset.pane !== k);
   }
   if (tabs) tabs.addEventListener('click', e => { const b = e.target.closest('.sp-tab'); if (b) showTab(b.dataset.tab); });
-  // Listing Photos (2026-12-16): a listing is chosen, its photos join the same radio group as the other two tabs' tiles.
+  // Listing Photos (2026-12-16): a listing is chosen, its photos join the same radio group as the other tabs' tiles.
   const fromSel = document.getElementById('mpFrom'), mlsBox = document.getElementById('mpMls'), LISTING_URL = <?= json_encode($mp_listing_url ?? '') ?>;
   async function loadListing(want) {
     if (!fromSel) return;
@@ -333,8 +338,8 @@ foreach ($defs as $k => $d) if (!empty($d['photo']) && isset($stock[$d['photo']]
     await loadListing('');
     if (cur) { form.querySelector('input[name="backdrop"][value=""]').checked = true; update(); }   // the photo in use was the other listing's
   });
-  // ── Your own photos (2026-10-19): the Instagram tool's uploads, shared. A new one lands under Your photos and is chosen;
-  //    the x removes it (a confirm first) and falls back to None when it was the one in use. ──
+  // ── Your own photos: the Content Library's (inc/library.php). A new one is added on Upload, is chosen, and its tile lands
+  //    on Content Library; the x there removes it (a confirm first) and falls back to None when it was the one in use. ──
   const UPLOAD = <?= json_encode($upload_url) ?>, DELETE_URL = <?= json_encode($delete_url) ?>;
   const drop = document.getElementById('mpDrop'), dropMsg = document.getElementById('mpDropMsg'), fileIn = document.getElementById('mpFile');
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -354,8 +359,8 @@ foreach ($defs as $k => $d) if (!empty($d['photo']) && isset($stock[$d['photo']]
     drop.classList.remove('busy'); fileIn.value = '';
     if (j.error) { dropMsg.textContent = j.error; return; }
     dropMsg.textContent = 'Added, and chosen for your post. ' + dropMsg.dataset.idle;
-    const h = photos.querySelector('.mp-own-h'); h.hidden = false;
-    const tile = ownTile(j.id, j.thumb); h.after(tile);   // newest first, as the Instagram grid orders them
+    photos.querySelector('.mp-own-none').hidden = true;
+    const tile = ownTile(j.id, j.thumb); document.getElementById('mpOwn').prepend(tile);   // newest first, as the library orders them
     tile.querySelector('input').checked = true; backdropTouched = true; update();
   }
   if (drop) {
@@ -366,14 +371,14 @@ foreach ($defs as $k => $d) if (!empty($d['photo']) && isset($stock[$d['photo']]
     photos.addEventListener('click', async e => {
       const b = e.target.closest('.sp-del'); if (!b) return;
       e.preventDefault(); e.stopPropagation();
-      if (!confirm('Remove this photo from your uploads? Posts you already downloaded are not affected.')) return;
+      if (!confirm('Remove this photo from your Content Library? Posts you already downloaded are not affected.')) return;
       const fd = new FormData(); fd.append('csrf_token', f('csrf_token').value); fd.append('id', b.dataset.id);
       let j = {};
       try { j = await (await fetch(DELETE_URL, { method: 'POST', body: fd, credentials: 'same-origin' })).json(); } catch (err) { j = { error: 'That did not work. Please try again.' }; }
       if (j.error) { alert(j.error); return; }
       const tile = b.closest('.mp-photo'), was = tile.querySelector('input').checked;
       tile.remove();
-      if (!photos.querySelector('.mp-photo.own')) photos.querySelector('.mp-own-h').hidden = true;
+      if (!photos.querySelector('.mp-photo.own')) photos.querySelector('.mp-own-none').hidden = false;
       if (was) { form.querySelector('input[name="backdrop"][value=""]').checked = true; update(); }
     });
   }

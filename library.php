@@ -2,7 +2,7 @@
 /**
  * library.php — the Content Library on the admin side (Nikki, 2026-12-22: "a
  * content library for myself and for the agents"; inc/library.php). The
- * admin's own library, the one every admin template's Upload Your Own tab
+ * admin's own library, the one every admin template's Content Library tab
  * reads; or, chosen in the box at the top, an account's (?lib=a{account id}),
  * to see what an agent or a team has and to add a photo, a logo or a video
  * for them. Every admin. The page itself is inc/library_body.php, which the

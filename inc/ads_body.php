@@ -596,7 +596,7 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
     const del = e.target.closest('.sp-del');
     if (del) {   // remove one of her own
       e.preventDefault(); e.stopPropagation();
-      if (!confirm('Remove this photo from your uploads? Ads you already downloaded are not affected.')) return;
+      if (!confirm('Remove this photo from your Content Library? Ads you already downloaded are not affected.')) return;
       const fd = new FormData(); fd.append('csrf_token', f('csrf_token').value); fd.append('id', del.dataset.id);
       let j = {};
       try { j = await (await fetch(DELETE_URL, { method: 'POST', body: fd, credentials: 'same-origin' })).json(); } catch (err) { j = { error: 'That did not work. Please try again.' }; }
@@ -609,10 +609,10 @@ foreach (ads_styles() as $k => $t) $style_list[$k] = ['name' => $t, 'sizes' => a
   });
   // Her own photos: the Instagram tools' uploads. A new one lands under Your photos and goes on the slide in hand.
   const drop = document.getElementById('adDrop'), dropMsg = document.getElementById('adDropMsg'), fileIn = document.getElementById('adFile');
-  // The chooser's tabs: Listing Photos, Stock Library, Upload Your Own. The tab follows the photo of the slide in hand.
+  // The chooser's tabs: Upload, Listing Photos, Stock Photos, Content Library. The tab follows the photo of the slide in hand.
   if (window.MHPhotoTabs) MHPhotoTabs(photos, { drop: drop, id: t => t.dataset.id || '',
     picked: () => { const i = f('photo' + side() + '[' + act + ']'); return i && i.value ? [i.value] : []; },
-    empty: { listing: 'This listing has no photos in the feed. Use the Stock Library or upload your own.' } });
+    empty: { listing: 'This listing has no photos in the feed. Use Stock Photos or upload your own.' } });
   async function upload(file) {
     if (!file) return;
     drop.classList.add('busy'); dropMsg.textContent = 'Uploading ' + file.name + '…';

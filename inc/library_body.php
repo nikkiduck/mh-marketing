@@ -63,7 +63,7 @@ $lb_foot = function (string $kind, string $owner, array $it, string $extra = '')
       <?= $lb_to('photos') ?>
       <span class="lb-msg" data-msg="photos" role="status"></span>
     </div>
-    <p class="lb-help">JPG, PNG or WEBP, up to <?= SOCIAL_UPLOAD_MAX_MB ?> MB each. Every photo here is on the Upload Your Own tab of every template, and a photo uploaded in a template shows here.</p>
+    <p class="lb-help">JPG, PNG or WEBP, up to <?= SOCIAL_UPLOAD_MAX_MB ?> MB each. Every photo here is on the Content Library tab of every template, and a photo uploaded in a template shows here.</p>
     <?php foreach ($lb_all as $o => $lib): ?>
       <?php if ($lb_many): ?><h2 class="lb-h"><?= $lb_e($lib['name']) ?></h2><?php endif; ?>
       <?php if (!$lib['photos']): ?><p class="lb-none">No photos yet.</p><?php else: ?>
