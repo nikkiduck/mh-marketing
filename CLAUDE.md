@@ -4381,20 +4381,34 @@ not only the post builder's), Show in white.
 Since 2026-12-23 its rows sit 14px apart (social.css, `.ol-in > .sp-look`), and on the Market Report post
 Background photo is its own card, step 4, not the last rows of Look (Nikki: easier to read).
 
-### The photo chooser: three tabs on every template (2026-12-16)
+### The photo chooser: four tabs on every template (three 2026-12-16, four 2026-12-23)
 
-Nikki: "tabs for Listing Photos, Stock Library, Upload Your Own. Too much
-vertical scrolling right now. I want all three available for all templates."
+Nikki, 2026-12-23: "Anywhere there is a photo chooser whether it is for a
+featured photo, a background image, ANYTHING should show: Upload / Listing
+Photos / Stock Photos / Content Library", on marketing and MH Send alike.
+(2026-12-16 it was three: Listing Photos, Stock Library, Upload Your Own,
+"Too much vertical scrolling right now".)
 
-- Every chooser has those three tabs, in that order, with those names, and
+- Every chooser has those four tabs, in that order, with those names, and
   its photos scroll inside their own box. A new template's chooser gets them.
+  **Upload** is the upload control alone (her word: "upload control only");
+  **Content Library** is the account's library photos (`upload:` ids), which
+  is where a photo just uploaded shows. "Stock Photos" is the tab's name
+  only, shorter "for spacing and clarity": the Stock Library screens and
+  menus keep theirs.
 - `assets/js/photo-tabs.js` (`MHPhotoTabs(box, {drop, listing, id, picked,
   empty, start})`, styles `.pt-*` in social.css) sorts the tiles a builder already
-  draws into one box by their id (`upload:` own, `stock:` library, a URL =
-  a listing's). Used by the post builder (inc/plan_body.php), Video and
-  Digital Ads. The Listing Flyer, Multi-Page Brochure / Leave-Behind, Market
-  Report post and the older Instagram tool keep their own panes with the same
-  three names.
+  draws into one box by their id (`upload:` = Content Library, `stock:` =
+  Stock Photos, a URL = a listing's); on Upload the box is empty and only
+  the drop zone shows. Used by the post builder (inc/plan_body.php), Video and
+  Digital Ads. The Listing Flyer, Multi-Page Brochure / Leave-Behind
+  (`.fl-tabs-4`), Market Report post and the older Instagram tool
+  (inc/social_body.php) keep their own panes with the same four names (their
+  panes are still keyed own / mls / stock / lib).
+- **Left as they are, by her word the same day** ("Leave these all as they
+  are"): Listing Feedback's Feature photo (the listing's photos only), the
+  Link in Bio cover (a file field), and on MH Send a Listings card's own
+  photo and everything in the B2B builder.
 - A post with no listing of its own (General, Broker, Location, Branding,
   Market Report) has a "Choose a listing" box on Listing Photos (`photo_from`):
   plan_photos.php `?from=`, the Market Report through portal/social_photos.php
@@ -4405,17 +4419,22 @@ vertical scrolling right now. I want all three available for all templates."
   takes the photos of the listing chosen there for its text.
 - The print templates take `stock:` photos (the library's 2048 file) since
   the same day: inc/flyer.php, inc/brochure.php.
-- Not done: the admin's older General Social (template_general.php,
-  inc/social_body.php with `$sp_general`) has no Listing Photos tab.
+- The admin's older General Social (template_general.php,
+  inc/social_body.php with `$sp_general`) has Listing Photos since
+  2026-12-23: a "Choose a listing" box (`photo_from`; the page answers
+  `?listing=` with that listing's tiles), and `social_photo_lent()`
+  (inc/social.php) accepts a posted listing photo only for a listing this
+  person was offered.
 - **Which tab a chooser opens on (Nikki, 2026-12-21).** Social: a Listing
-  template on Listing Photos, General / Other on Upload Your Own, the Market
-  Report on Stock Library. **Print (flyer, Multi-Page Brochure,
-  Leave-Behind): always Upload Your Own**, whatever photos are on the page
+  template on Listing Photos, General / Other on Upload, the Market
+  Report on Stock Photos. **Print (flyer, Multi-Page Brochure,
+  Leave-Behind): always Upload**, whatever photos are on the page
   (the brochure's chooser then opens on the tab the person last went to in
   that visit: `pickTab`). After that the tab is the person's: it moves only
-  when they click one, add a photo (Upload Your Own) or choose another
-  listing or kind. A saved social design, and the admin's Broker, Location,
-  Branding and Digital Ads, open on the tab of the photo in use.
+  when they click one, add a photo (it stays on Upload, which says "Added")
+  or choose another listing or kind. A saved social design, and the admin's
+  Broker, Location, Branding and Digital Ads, open on the tab of the photo
+  in use (an uploaded one: Content Library).
   `MHPhotoTabs` takes it as `start` (a tab or a function; none = the photo
   in use) and never moves because tiles arrived: a builder calls
   `show('upload')` after an upload and `follow()` to go back to the start.
@@ -6078,11 +6097,12 @@ be available on MH Send for emails and blogs (not necessary for B2Bs)."
   account's library with `?lib=a{id}` (`lib_asked()`, admins only).
 - Ids are 16 hex characters and unchanged, so `upload:{id}` in a saved
   design still finds its photo. Each thing has `{id}.json`: name, by, at.
-- **Every upload in every template is a library upload, and Upload Your Own
-  IS the library** (no fourth tab): `social_store_upload()`,
-  `social_uploads()`, `social_upload_file()` (inc/social.php) all read and
-  write it, so every template that had the tab shows the whole library (up
-  to `LIB_PHOTOS_MAX` tiles). A new template with an upload uses those
+- **Every upload in every template is a library upload**, and since
+  2026-12-23 the library has its own tab in every chooser, Content Library,
+  the fourth (until then the Upload Your Own tab was the library):
+  `social_store_upload()`, `social_uploads()`, `social_upload_file()`
+  (inc/social.php) all read and write it, so every template shows the whole
+  library (up to `LIB_PHOTOS_MAX` tiles). A new template with an upload uses those
   functions and nothing of its own.
 - **Logos**: `ownlogos($ctx)` (inc/own_logo.php). Wherever a template has
   Add a logo, every logo in the library is a choice (radios `{prefix}_id`,
