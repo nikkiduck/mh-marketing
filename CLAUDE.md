@@ -3611,6 +3611,7 @@ pickers group the library by region, 2026-10-19: `social_stock_region()`
 in social_render.php reads the place from the start of the file name
 (aspen-, vail-, steamboat-, ...) into nine groups in
 `social_stock_region_order()`, mountain markets first, then Front Range,
+Grand Valley (2026-12-25, the site's tenth area: `grand-valley-`, `grand-junction-`, `palisade-`, `fruita-`, `clifton-`; 117 photos that day),
 Southeast Colorado (2026-12-04, the site's ninth area, named Southern Colorado until 2026-12-13: `pueblo-`, `trinidad-`
 and its other towns), Colorado, Beyond Colorado; `social_stock_grouped()` returns the library
 in that order; a new place prefix goes in the map or lands under Beyond
