@@ -2742,6 +2742,14 @@ no table.
   and Property type from the site's facets, price, beds, baths, square
   feet, status). `portal/client_hotsheets_preview.php` answers the form's
   live count and six listings. `assets/css/client-hotsheets.css`.
+- **The admin side: `template_hotsheets.php`** (2026-12-25; a card on
+  Admin Home, super admins): the same page in the admin frame for the
+  agent chosen in the picker (`?agent=<account id>`). Both pages are
+  `inc/client_hotsheets_ctl.php` (the POSTs and the data) and
+  `inc/client_hotsheets_body.php` (the sheets and the form); each sets
+  `$chs_self` and `$chs_edit` first, the admin page also `$chs_admin`. A
+  change to the page is made in those two files. A sheet belongs to the
+  agent, so nothing is saved under the admin's own name.
 - `inc/client_hotsheets.php`: `chs_call()` talks to the site's
   api/hot_sheets.php (AGENT_SYNC_TOKEN; address derived from
   SITE_AGENT_SYNC_URL, override SITE_HOT_SHEETS_URL); `chs_read_form()`
