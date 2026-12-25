@@ -87,3 +87,7 @@
   .chs-people tr { padding: 10px 0; border-top: 1px solid var(--line); }
   .chs-people td { border: 0; padding: 2px 0; }
 }
+
+/* On the admin page (template_hotsheets.php) portal.css is not loaded: its rows of buttons */
+.chs-admin .pt-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 14px; }
+.chs-admin .pt-row form { margin: 0; }

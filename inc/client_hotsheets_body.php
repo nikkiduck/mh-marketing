@@ -56,7 +56,7 @@
         <?php if ($my_email !== '' && ($me_on || count($active) < $max_rcpt)): ?>
         <form method="post" action="<?= ph($self) ?>" class="chs-me">
           <?= $csrf ?><input type="hidden" name="action" value="recipient_me">
-          <label><input type="checkbox" name="on" value="1" <?= $me_on ? 'checked' : '' ?> onchange="this.form.submit()"> Me <small><?= ph($my_email) ?></small></label>
+          <label><input type="checkbox" name="on" value="1" <?= $me_on ? 'checked' : '' ?> onchange="this.form.submit()"> <?= !empty($chs_admin) ? 'The agent' : 'Me' ?> <small><?= ph($my_email) ?></small></label>
         </form>
         <?php endif; ?>
         <?php if ($people): ?>
