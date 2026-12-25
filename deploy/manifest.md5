@@ -78,6 +78,8 @@ d9f72aa9f47112411135021176c372cc  inc/auth.php
 1146dc1070d51e9918bfa7581a8611c5  inc/campaign_share.php
 830ec16ff1d928f81f7f730a16c98324  inc/captions.php
 1ce7589135faa6ef57c7b09bfb0c9a9f  inc/client_hotsheets.php
+213857276d3f0f56c0fe8322f17628c9  inc/client_hotsheets_body.php
+13b2a419cdee80029b3b66dfecbddf03  inc/client_hotsheets_ctl.php
 09c83368682fc7801133aeca74807acd  inc/feedback.php
 a353cffd8c36336710b16e82024e1389  inc/feedback_body.php
 df682477a31e23702b38baa88431a5ad  inc/feedback_ctl.php
@@ -139,7 +141,7 @@ c49834591e100a83289c777201f61858  inc/video_ai.php
 3a836b72e1358ead4007d6e456b0acc7  inc/video_list.php
 e1cc20baddef0e38be93131c375bbc8d  inc/video_render.php
 c81558acc29622eeb50291f4e84ea7cc  inc/whats_new.php
-30cb03d34ff60dad7b2cc29ccf914774  index.php
+ab55ae9b2a430ac6ddc3032048d98f4a  index.php
 7252208e5e47725327561af1db631a51  intake.php
 8f6be1c42e88a04ef79e36ec5c400837  leadership.php
 1d44947a95310027842c984a8020ac42  login.php
@@ -162,7 +164,7 @@ ae1350ef545c96eedcfc0a2ec35a671c  portal/advertising.php
 8fbef06398bb16a997dd3d857fbd9c90  portal/brand.php
 4f007763f7bdd1892cd3bd1449607097  portal/brand_guidelines.php
 c30ccf40a1411cf123044bdef01339b0  portal/business_cards.php
-280621d4ce55de67aeb80ceb2daf6d5d  portal/client_hotsheets.php
+92f99f6ad2b00a1352d5b89a336cd726  portal/client_hotsheets.php
 e0974d3eb7f56a6492365b490257d78f  portal/client_hotsheets_email.php
 ce50c3110383e4d7138d78d8602a33d2  portal/client_hotsheets_preview.php
 c0d887f193fad25e8fa442fd74d9de2c  portal/feedback.php
@@ -236,6 +238,7 @@ d83d0d57581a3d5b1966db1c5b727fe6  template_ad.php
 c80b0c4f3c5cbdd35a02e29a8a9a2b4d  template_feedback.php
 d53b25e5747f89cbffd06b5f062574c8  template_flyer.php
 8acc2061c2025da875b38009f4f8ff4d  template_general.php
+0d3e3c86886f837d61c0aed1a50d25dd  template_hotsheets.php
 9fc0cd6c73e262d9684f788ace9b7c41  template_location.php
 6ae9c4b40e468d1674ff3cf1f6d0ef43  template_property.php
 7e35297cc14061334541330c3a8808cf  template_social.php
