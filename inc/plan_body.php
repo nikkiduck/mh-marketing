@@ -297,6 +297,11 @@ if ($pk_portal) $default_badge = $default_layout === 'center' ? 'center' : 'bott
         <?php endif; ?>
         <div class="sp-ranges">
           <label class="sp-range">Text shadow <input type="range" name="text_shadow" min="0" max="100" step="5" value="35"><output>35</output></label>
+          <?php if ($pk !== 'broker'): // the shade over the photo and the sizes of the headline and the texts, as percentages (2026-12-25, Nikki; social_render()); not on the split layout, which has no photo behind its text ?>
+          <label class="sp-range sp-not-split">Photo overlay <input type="range" name="overlay" min="0" max="200" step="5" value="100"><output>100%</output></label>
+          <label class="sp-range sp-not-split">Headline size <input type="range" name="head_size" min="50" max="200" step="5" value="100"><output>100%</output></label>
+          <label class="sp-range sp-not-split">Text size <input type="range" name="text_size" min="50" max="200" step="5" value="100"><output>100%</output></label>
+          <?php endif; ?>
         </div>
       </section>
 
@@ -715,6 +720,7 @@ if ($pk_portal) $default_badge = $default_layout === 'center' ? 'center' : 'bott
     if (L !== 'center' && logo.value === 'center') logo.value = 'top';
     document.getElementById('spLogoPlace').hidden = f('logo_kind').value === 'none';   // no logo: no position to pick
     form.querySelectorAll('.sp-only-long').forEach(el => el.hidden = agent ? true : (L !== 'split' && !GENERAL));
+    form.querySelectorAll('.sp-not-split').forEach(el => el.hidden = L === 'split');
     form.querySelectorAll('.sp-only-3').forEach(el => el.hidden = !agent && !GENERAL);
     if (agent) { const w = (AGENT_WINDOWS[f('style').value] || {})[fmt()] || [1080, 1440]; framer.style.aspectRatio = w[0] + ' / ' + w[1]; }
     if (agent) document.getElementById('spBadgePlace').hidden = f('arrange').value !== 'left';   // the stack places the badge itself
@@ -807,7 +813,7 @@ if ($pk_portal) $default_badge = $default_layout === 'center' ? 'center' : 'bott
   });
 
   // ── The logo sliders: show each value; the text shadow follows the look (35 on dark, 0 on light) until it is moved. ──
-  function showRange(r) { const o = r.parentElement.querySelector('output'); if (o) o.textContent = r.name === 'logo_scale' ? r.value + '%' : (/^(hook_size|call_size|badge_size|oh_size)$/.test(r.name) ? r.value + 'px' : r.value); }
+  function showRange(r) { const o = r.parentElement.querySelector('output'); if (o) o.textContent = /^(logo_scale|overlay|head_size|text_size)$/.test(r.name) ? r.value + '%' : (/^(hook_size|call_size|badge_size|oh_size)$/.test(r.name) ? r.value + 'px' : r.value); }
   function syncShadowDefault() { const r = f('text_shadow'); if (!r.dataset.touched) { r.value = 35; showRange(r); } }
   // The Broker Feature's text sizes (hook, call line, badge) start from the size's defaults and keep them until moved.
   function syncTextSizes() {
@@ -1109,7 +1115,7 @@ if ($pk_portal) $default_badge = $default_layout === 'center' ? 'center' : 'bott
     if (n === 'set' || n === 'endcard' || n === 'logo' || n === 'logo_kind') syncSet();
     if (n === 'label') syncLayout();
     if (n === 'photo') { if (setOn()) { frames = [e.target.value].concat(frames.filter(id => id !== e.target.value)).slice(0, MAX_FRAMES); syncSet(); } if (KIND !== 'broker') framerSet(e.target.dataset.large, e.target.value); else bdSet(e.target.value === 'none' ? '' : e.target.dataset.large); }
-    if (['logo_scale', 'logo_dx', 'logo_dy', 'text_shadow', 'logo_shadow', 'backdrop_veil', 'hook_size', 'call_size', 'badge_size', 'oh_size', 'oh_shadow'].includes(n)) { showRange(e.target); e.target.dataset.touched = '1'; }
+    if (['logo_scale', 'logo_dx', 'logo_dy', 'text_shadow', 'logo_shadow', 'backdrop_veil', 'hook_size', 'call_size', 'badge_size', 'oh_size', 'oh_shadow', 'overlay', 'head_size', 'text_size'].includes(n)) { showRange(e.target); e.target.dataset.touched = '1'; }
     if (n === 'zoom') { framerApply(); framingStore(); }
     if (n === 'bd_zoom') bdApply();
     update();

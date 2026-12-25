@@ -771,6 +771,11 @@ function plan_post_from_request(mysqli $conn, array $ctx, array $in): array|stri
     $logoOpts = ['logo_color' => (string)($in['logo_color'] ?? 'auto'), 'logo_scale' => round((int)($in['logo_scale'] ?? 130) / 100, 2),   // 130 since 2026-11-05 (Nikki: the starting size was too small)
                  'logo_dx' => (int)($in['logo_dx'] ?? 0), 'logo_dy' => (int)($in['logo_dy'] ?? 0),
                  'text_shadow' => ($in['text_shadow'] ?? '') === '' ? null : (int)$in['text_shadow'], 'logo_shadow' => (int)($in['logo_shadow'] ?? 0)];
+    // The photo's overlay and the sizes of the headline and the texts (2026-12-25; social_render() has the rules), as
+    // percentages: the post, a set's cover and its closing card. A piece saved before posts none and is drawn as it was.
+    if (($in['overlay'] ?? '') !== '')   $logoOpts['overlay']    = max(0, min(200, (int)$in['overlay']));
+    if (($in['head_size'] ?? '') !== '') $logoOpts['head_scale'] = max(50, min(200, (int)$in['head_size']));
+    if (($in['text_size'] ?? '') !== '') $logoOpts['text_scale'] = max(50, min(200, (int)$in['text_size']));
 
     // The subject.
     $listing = null; $loc = null; $team = [];

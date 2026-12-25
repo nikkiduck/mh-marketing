@@ -373,6 +373,15 @@ function social_shadow_css(int $pct): string {
 }
 
 /**
+ * A shade made lighter or heavier: every rgba() alpha in $css times $k, never past 1. "rgba(20,24,30,.42)" at 1.5 is
+ * "rgba(20,24,30,0.63)"; at 0 the shade is gone. For the Photo overlay slider (social_render()).
+ */
+function social_shade_scale(string $css, float $k): string {
+    return preg_replace_callback('/rgba\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*([0-9.]+)\s*\)/',
+        fn($m) => 'rgba(' . $m[1] . ',' . $m[2] . ',' . $m[3] . ',' . round(max(0, min(1, (float)$m[4] * $k)), 3) . ')', $css);
+}
+
+/**
  * The complete HTML document for one post.
  * $export = true swaps an uploaded photo's URL for its file on disk, which
  * is how Chromium reads it (it has no portal session).
@@ -431,6 +440,15 @@ function social_render(array $p, ?string $base = null, bool $export = false): st
     if (isset(social_badge_colors()[(string)($p['badge_color'] ?? '')])) [, $c['pill'], $c['pilltext']] = social_badge_colors()[(string)$p['badge_color']];
     if ($opt['color'] !== 'auto') { $c['logo'] = $base . '/assets/images/MH_vert-stack_' . $opt['color'] . '.svg'; $c['mark'] = $base . '/assets/images/M-mark_' . $opt['color'] . '.svg'; }
     if ($opt['text_shadow'] !== null) $c['shadow'] = social_shadow_css($opt['text_shadow']);
+    // The photo's overlay and the text's size (2026-12-25, Nikki, on the General template: "control the strength of the
+    // background photo overlay and the size of all the text"). overlay 0 to 200: a percentage of the look's own shade
+    // over the photo (the veil behind centred text, the fade behind lower left text, the fade behind the logo and badge
+    // up top). head_scale and text_scale 50 to 200: a percentage of the size the headline and the texts under it would
+    // have had. 100, or none given (every post from before), leaves the picture as it was.
+    $pct = fn(string $key, int $lo, int $hi) => (isset($p[$key]) && $p[$key] !== '' && $p[$key] !== null) ? max($lo, min($hi, (int)$p[$key])) : 100;
+    $overlay = $pct('overlay', 0, 200);
+    if ($overlay !== 100) foreach (['fullfade', 'veil', 'topfade'] as $shade) $c[$shade] = social_shade_scale($c[$shade], $overlay / 100);
+    $headK = $pct('head_scale', 50, 200) / 100; $textK = $pct('text_scale', 50, 200) / 100;
 
     // The open house date and time (2026-12-23, Nikki: larger under an upper right badge, "just too small" above the
     // headline, and with the badge upper left it "doesn't follow the badge"): ONE look wherever it sits (bold capitals in
@@ -450,7 +468,7 @@ function social_render(array $p, ?string $base = null, bool $export = false): st
 
     // Open House text under a date block runs a size smaller (the split layout only).
     $k  = ($oh && !$full) ? 0.86 : 1.0;
-    $sz = fn(int $px) => round($px * $k);
+    $sz = fn(int $px) => round($px * $k * $textK);
 
     // The text block: under the photo (split family) or over its bottom (full family).
     $bodyCss = $full
@@ -488,7 +506,8 @@ function social_render(array $p, ?string $base = null, bool $export = false): st
     $bodyCss .= ($opt['scale'] !== 1.0 ? ".logo{height:{$z($logoKind === 'mark' ? 118 : 152)}px}.slogo{height:{$z($logoKind === 'mark' ? 126 : 160)}px}.clogo{height:{$z($logoKind === 'mark' ? 166 : 200)}px}" : '')
              . (($opt['dx'] || $opt['dy']) ? ".logo,.slogo,.clogo{transform:translate({$opt['dx']}px,{$opt['dy']}px)}" : '')
              . ($opt['logo_shadow'] > 0 ? ".logo,.slogo,.clogo{filter:drop-shadow(" . social_shadow_css($opt['logo_shadow']) . ")}" : '')
-             . ".pill.inbody{position:static;display:inline-block;margin:0 0 24px;box-shadow:none}" . ($layout === 'center' ? ".pill.inbody{margin:0 auto 28px}" : '');
+             . ".pill.inbody{position:static;display:inline-block;margin:0 0 24px;box-shadow:none}" . ($layout === 'center' ? ".pill.inbody{margin:0 auto 28px}" : '')
+             . ($textK > 1 ? ".ln{white-space:normal;overflow:visible;text-wrap:balance}" : '');   // a text made larger wraps; it is never cut at the edge
 
     $css = <<<CSS
 {$fontCss}
@@ -569,6 +588,7 @@ CSS;
         $longest = array_reduce($hlines, fn($m, $x) => mb_strlen($x) > mb_strlen($m) ? $x : $m, '');
         $size = ($oh && !$full) ? social_fit_size($headline, 46, [34 => 40, 42 => 34, 52 => 28])
                                 : social_fit_size($longest, $layout === 'center' ? 84 : 76, $layout === 'center' ? [16 => 76, 22 => 66, 28 => 56, 36 => 48] : [20 => 68, 27 => 60, 36 => 52]);
+        $size = (int)round($size * $headK);
         $tag  = ($oh && !$full) ? 'h2' : 'h1';
         $text = str_replace(' #', '&nbsp;#', implode('<br>', array_map($e, $hlines)));
         $body .= "<{$tag} class=\"addr\" style=\"font-size:{$size}px\">" . $text . "</{$tag}>";

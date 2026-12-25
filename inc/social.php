@@ -554,6 +554,10 @@ function social_post_from_request(mysqli $conn, array $ctx, array $in): array|st
         'time_text'  => '',
         'when_text'  => '',
     ];
+    // The photo's overlay and the sizes of the headline and the texts (2026-12-25; social_render() has the rules), as percentages.
+    if (($in['overlay'] ?? '') !== '')   $p['overlay']    = max(0, min(200, (int)$in['overlay']));
+    if (($in['head_size'] ?? '') !== '') $p['head_scale'] = max(50, min(200, (int)$in['head_size']));
+    if (($in['text_size'] ?? '') !== '') $p['text_scale'] = max(50, min(200, (int)$in['text_size']));
     if ($kind === 'openhouse') {
         // The date and time line is the agent's own words when they typed any ("Today 11am-2pm",
         // Nikki 2026-10-15), else built from the date and time pickers.

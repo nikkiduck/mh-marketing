@@ -5117,6 +5117,22 @@ licensed track cannot be baked in; it is added in Instagram.
   `own_logo_team`), shown in white when it was uploaded as dark. A
   listing's own brokers or team are picked to start with (`data-by` /
   `data-by2` on the listing's option, `pickPresenters()`).
+- **Photo overlay, Headline size, Text size** (2026-12-25, Nikki, on the
+  General template: "control the strength of the background photo overlay
+  and the size of all the text"): three sliders, each a percentage with 100
+  = the picture as it was. `social_render()` reads `overlay` (0 to 200: the
+  look's own shade over the photo times that, through
+  `social_shade_scale()`: the veil behind centered text, the fade behind
+  lower left text, the fade behind the logo and badge up top) and
+  `head_scale` / `text_scale` (50 to 200: the headline, and the texts under
+  it; a text made larger wraps and is never cut at the edge). The fields
+  are `overlay`, `head_size`, `text_size`, on the admin's General Social
+  (inc/social_body.php: Photo overlay under the photo's Zoom, the two sizes
+  under the texts) and in the post builder (inc/plan_body.php, beside Text
+  shadow: admin and agents, the General and Listing post, a set's cover and
+  closing card; hidden on the split layout, not on the Broker Feature). The
+  badge and an open house's date keep their own sizes. A piece saved before
+  posts none of the three and is drawn as it was.
 - **An open house's date and time is one look wherever it sits**
   (2026-12-23, Nikki: larger under an upper right badge, "just too small"
   above the headline, with the badge upper left it "doesn't follow the

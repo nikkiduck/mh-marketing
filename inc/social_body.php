@@ -27,6 +27,13 @@ if (!$sp_general && $listings) {
 <?php if (!$listings && !$sp_general): ?>
   <div class="pt-flash err"><?= $tp_no_listings ?? 'We do not see any live listings under your name yet. If that is wrong, email <a href="mailto:' . PORTAL_MARKETING_EMAIL . '">' . PORTAL_MARKETING_EMAIL . '</a>.' ?></div>
 <?php else: ?>
+  <style>
+    .sp-ranges { display:grid; grid-template-columns:1fr; gap:4px 18px; margin-top:12px; padding:10px 12px 8px; background:#f6f7f9; border-radius:10px; }
+    @media (min-width:640px) { .sp-ranges { grid-template-columns:1fr 1fr; } }
+    .sp-range { display:flex; align-items:center; gap:10px; font-size:12.5px; color:#6b7a8f; margin:0; white-space:nowrap; }
+    .sp-range input[type=range] { flex:1; min-width:0; accent-color:#4a5569; }
+    .sp-range output { min-width:44px; text-align:right; color:#1f242c; font-variant-numeric:tabular-nums; }
+  </style>
   <div class="sp-grid">
     <form id="spForm" class="sp-form" method="post" action="<?= ph($export_url) ?>" autocomplete="off">
       <input type="hidden" name="csrf_token" value="<?= ph($_SESSION['csrf_token']) ?>">
@@ -146,6 +153,10 @@ if (!$sp_general && $listings) {
           <label class="sp-zoom">Zoom <input type="range" name="zoom" min="1" max="3" step="0.02" value="1"></label>
           <small>Drag the photo to choose what shows; zoom in to crop closer.</small>
         </div>
+        <?php // The shade over the photo, as a percentage of the look's own (2026-12-25, Nikki; social_render()). ?>
+        <div class="sp-ranges">
+          <label class="sp-range">Photo overlay <input type="range" name="overlay" min="0" max="200" step="5" value="100"><output>100%</output></label>
+        </div>
       </section>
 
       <section class="sp-step">
@@ -186,6 +197,11 @@ if (!$sp_general && $listings) {
             </label>
           </div>
           <?php endforeach; ?>
+        </div>
+        <?php // The headline's size and the texts' under it, as percentages of the size they would have had (2026-12-25, Nikki). ?>
+        <div class="sp-ranges">
+          <label class="sp-range">Headline size <input type="range" name="head_size" min="50" max="200" step="5" value="100"><output>100%</output></label>
+          <label class="sp-range">Text size <input type="range" name="text_size" min="50" max="200" step="5" value="100"><output>100%</output></label>
         </div>
       </section>
 
@@ -491,6 +507,7 @@ if (!$sp_general && $listings) {
     if (n === 'label') showGroups();
     if (n === 'photo') framerSet(e.target.dataset.large);
     if (n === 'zoom') framerApply();
+    if (n === 'overlay' || n === 'head_size' || n === 'text_size') e.target.parentElement.querySelector('output').textContent = e.target.value + '%';
     update();
   });
   form.addEventListener('keydown', e => {
