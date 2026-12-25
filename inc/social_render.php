@@ -157,7 +157,7 @@ function social_stock_region(string $name): string {
         'silverton' => 'Telluride, Ridgway & the San Juans', 'million-dollar-highway' => 'Telluride, Ridgway & the San Juans',
         'cimarron' => 'Telluride, Ridgway & the San Juans',
         'denver' => 'Front Range', 'red-rocks' => 'Front Range', 'golden' => 'Front Range', 'boulder' => 'Front Range',
-        'fort-collins' => 'Front Range', 'colorado-springs' => 'Front Range',
+        'fort-collins' => 'Front Range', 'colorado-springs' => 'Front Range', 'evergreen' => 'Front Range',
         'grand-valley' => 'Grand Valley', 'grand-junction' => 'Grand Valley', 'palisade' => 'Grand Valley', 'fruita' => 'Grand Valley', 'clifton' => 'Grand Valley',   // the site's tenth area (2026-12-23); the group added 2026-12-25
         'southeast-colorado' => 'Southeast Colorado', 'pueblo' => 'Southeast Colorado', 'trinidad' => 'Southeast Colorado', 'walsenburg' => 'Southeast Colorado', 'la-veta' => 'Southeast Colorado',
         'la-junta' => 'Southeast Colorado', 'spanish-peaks' => 'Southeast Colorado',   // the site's ninth area (2026-12-03, with the Pueblo board)
