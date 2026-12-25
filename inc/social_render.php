@@ -161,7 +161,7 @@ function social_stock_region(string $name): string {
         'grand-valley' => 'Grand Valley', 'grand-junction' => 'Grand Valley', 'palisade' => 'Grand Valley', 'fruita' => 'Grand Valley', 'clifton' => 'Grand Valley',   // the site's tenth area (2026-12-23); the group added 2026-12-25
         'southeast-colorado' => 'Southeast Colorado', 'pueblo' => 'Southeast Colorado', 'trinidad' => 'Southeast Colorado', 'walsenburg' => 'Southeast Colorado', 'la-veta' => 'Southeast Colorado',
         'la-junta' => 'Southeast Colorado', 'spanish-peaks' => 'Southeast Colorado',   // the site's ninth area (2026-12-03, with the Pueblo board)
-        'colorado' => 'Colorado', 'mountain-highway' => 'Colorado', 'twin-lakes' => 'Colorado', 'winter-park' => 'Colorado',
+        'colorado' => 'Colorado', 'mountain-highway' => 'Colorado', 'twin-lakes' => 'Colorado', 'leadville' => 'Colorado', 'winter-park' => 'Colorado',
         'lifestyle' => 'Lifestyle',   // people and things rather than a place (Nikki, 2026-11-14)
         'branded' => 'Mont Haus Branded',   // corporate images with the logo already on them (Nikki, 2026-11-14)
     ];
