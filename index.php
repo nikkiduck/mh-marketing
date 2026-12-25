@@ -68,6 +68,7 @@ $cards = [
     ['Blog',             'https://send.monthaus.com/blog.php', 'news',      'Every blog on monthaus.com, the company\'s and each agent\'s: write, publish and manage posts. Opens in MH Send.', true, $super],   // straight to MH Send's Blog page (Nikki, 2026-11-28: "so I don't have to go through MH Send first")
     ['Market Reports',   'market_report.php',          'chart-bar',       'The monthly market report and the snapshot cards.', false, true],
     ['Hot Sheets',       'hot_sheet_preview.php',      'mail',            'This week\'s Hot Sheets by area, the subscribers and the Pipeline deals to review.', false, true],
+    ['Client Hot Sheets', 'template_hotsheets.php',    'list-search',     'A saved search of every listing on the MLS for an agent\'s clients: its page, its recipients and its emails.', false, $super],   // Nikki, 2026-12-25; super admins while it is being built (chs_open())
     ['QR Codes',         'qr_codes.php',               'qrcode',          'Make a code, change where it points and see its scans.', false, true],
     ['Agent Billing',    'billing.php',                'receipt-2',       'What each agent owes, month by month, and the invoices to split.', false, true],
     ['Brand Guidelines', '/brand-guidelines/',         'palette',         'The public brand guidelines page.', true, true],
