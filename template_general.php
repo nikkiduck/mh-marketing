@@ -31,7 +31,7 @@ $ctx = social_context($conn);
 social_gate();
 $listings   = [];
 $sp_general = true;
-$sp_from     = array_map(fn($l) => ['id' => (string)$l['id'], 'label' => ((string)$l['address'] !== '' ? (string)$l['address'] : 'Address withheld') . ', ' . (string)$l['city']], array_values(plan_listings($conn)));
+$sp_from     = array_map(fn($l) => ['id' => (string)$l['id'], 'label' => ((string)$l['address'] !== '' ? (string)$l['address'] : 'Address withheld') . ', ' . (string)$l['city'] . (!empty($l['closed']) ? ' (' . social_status_words((string)$l['status']) . ')' : '')], array_values(plan_listings($conn)));
 $sp_from_url = '/template_general.php';
 $templates  = social_templates_offered();
 $themes     = social_themes();

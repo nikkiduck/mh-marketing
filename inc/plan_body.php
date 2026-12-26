@@ -413,7 +413,7 @@ if ($pk_portal) $default_badge = $default_layout === 'center' ? 'center' : 'bott
         <label class="sp-field pt-from" id="spFromWrap"<?= $pk_from ? '' : ' hidden' ?>>
           <select name="photo_from" id="spFrom" aria-label="Choose a listing">
             <option value="">Choose a listing…</option>
-            <?php foreach ($pk_from as $l): ?><option value="<?= $e($l['id']) ?>"><?= $e(($l['address'] !== '' ? $l['address'] : 'Address withheld') . ', ' . $l['city']) ?></option><?php endforeach; ?>
+            <?php foreach ($pk_from as $l): ?><option value="<?= $e($l['id']) ?>"><?= $e(($l['address'] !== '' ? $l['address'] : 'Address withheld') . ', ' . $l['city'] . (!empty($l['closed']) ? ' (' . social_status_words((string)$l['status']) . ')' : '')) ?></option><?php endforeach; ?>
           </select>
         </label>
         <?php endif; ?>

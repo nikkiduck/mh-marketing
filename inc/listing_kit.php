@@ -55,7 +55,7 @@ function kit_case(string $a): string {
 
 /**
  * The account's listings a kit can be opened for, the MLS ones first (as the
- * templates list them: live, and closed within the week), then the pocket
+ * templates list them: live, and closed within SOCIAL_CLOSED_DAYS), then the pocket
  * ones. [kit id => ['id', 'ids' => every id a builder may have saved it
  * under, 'pocket', 'address', 'city', 'price', 'status', 'rental', 'closed',
  * 'thumb', 'url' (its page on monthaus.com, '' when it has none), 'market',

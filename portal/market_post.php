@@ -29,7 +29,7 @@ $upload_url   = portal_url($ctx, '/portal/social_upload.php');
 $delete_url   = portal_url($ctx, '/portal/social_delete.php');
 $upload_thumb = fn(string $id) => social_upload_url($ctx, $id, 400);
 // The chooser's Listing Photos tab (2026-12-16): the person's own listings, and where one's photos are asked for.
-$mp_listings = array_map(fn($l) => ['id' => (string)$l['id'], 'label' => ((string)$l['address'] !== '' ? (string)$l['address'] : 'Address withheld') . ', ' . (string)$l['city']], array_values(social_listings($conn, $ctx)));
+$mp_listings = array_map(fn($l) => ['id' => (string)$l['id'], 'label' => ((string)$l['address'] !== '' ? (string)$l['address'] : 'Address withheld') . ', ' . (string)$l['city'] . (!empty($l['closed']) ? ' (' . social_status_words((string)$l['status']) . ')' : '')], array_values(social_listings($conn, $ctx)));
 $mp_listing_url = portal_url($ctx, '/portal/social_photos.php');
 $board_names = [];   // the picker's groups, from the month's boards.json
 foreach (($data['boards'] ?? []) as $b) $board_names[(string)$b['market']] = (string)$b['name'];

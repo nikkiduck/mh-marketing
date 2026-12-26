@@ -3665,14 +3665,20 @@ mechanics: `docs/HANDOFF-social-posts.md`. The rules that must hold:
   page's Badge has "Custom…" with `label_custom` too, 2026-12-04; the Listing
   Flyer's banners are their own list, `flyer_banners()`); line styles from
   `social_line_styles()`; lengths capped.
-- **A closing stays in the listing dropdowns for a week (Nikki, 2026-10-24).**
+- **A closing stays in the listing dropdowns for 30 days (a week from 2026-10-24;
+  30 since 2026-12-25, Nikki: "show recently closed (last 30 days) in the
+  Listing Photos picker across the board for MH Send and for Marketing
+  Templates"; MH Send's picker asks the site's feed for the same 30).** A
+  "Choose a listing" box above a Listing Photos tab (General Social, Market
+  Post, Market Snapshot) says "(Sold)" or "(Leased)" after a closed one.
   Allison Decent's Brett Trl closed in the MLS the morning she wanted its
   Just Sold post, and the dropdown (live statuses only) had already dropped
   it. `social_live_sql($alias)` in inc/social.php is the one definition of
   what the Templates tools offer: in the feed and Active / Active Under
   Contract / Pending / Coming Soon, OR closed (Closed, Sold, Leased) with a
   `closed` row in hs_listing_changes, or a close_date, within
-  `SOCIAL_CLOSED_DAYS` (7; the Hot Sheet's own sold window is 14). Used by
+  `SOCIAL_CLOSED_DAYS` (30, the same as the admin tools' PLAN_CLOSED_DAYS; the
+  Hot Sheet's own sold window is 14). Used by
   `social_listings()` (Instagram and flyer, portal and admin) and the admin
   picker's counts. The hs_listing_state table MUST be aliased in that SQL:
   hs_listing_changes has market and listing_key too, so an unqualified name

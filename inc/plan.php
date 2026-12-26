@@ -50,7 +50,7 @@ require_once __DIR__ . '/presenters.php';      // a headshot on the opening card
 require_once __DIR__ . '/linkinbio.php';       // the Link in Bio store: the covers on monthaus.com/linkinbio (2026-11-12)
 
 const PLAN_NEW_DAYS    = 21;   // a listing is "new" this long after the feed first saw it (or its new_listing change)
-const PLAN_CLOSED_DAYS = 30;   // a closing stays in the Just Sold list this long (the agents' tools keep 7)
+const PLAN_CLOSED_DAYS = 30;   // a closing stays in the Just Sold list this long (the agents' tools keep the same since 2026-12-25: SOCIAL_CLOSED_DAYS)
 const PLAN_MAX_FRAMES  = 10;   // photos in a set: the cover plus up to 9 more, the end card extra (9 until 2026-11-28; ten is a video's limit, so a video opened as a post keeps every photo)
 const PLAN_FRAME_TEXT_MAX = 140;  // a set photo's own text (2026-12-13), as a video photo's
 const PLAN_TEXT1_MAX   = 160;  // Text 1 takes line breaks since 2026-11-11 (up to four rows); the other lines stay one line of 90

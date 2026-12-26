@@ -40,7 +40,7 @@ $uploads      = social_uploads($ctx);
 $upload_url   = social_url($ctx, '/portal/social_upload.php');
 $delete_url   = social_url($ctx, '/portal/social_delete.php');
 $upload_thumb = fn(string $id) => social_upload_url($ctx, $id, 400);
-$mp_listings = array_map(fn($l) => ['id' => (string)$l['id'], 'label' => ((string)$l['address'] !== '' ? (string)$l['address'] : 'Address withheld') . ', ' . (string)$l['city']], array_values(plan_listings($conn)));
+$mp_listings = array_map(fn($l) => ['id' => (string)$l['id'], 'label' => ((string)$l['address'] !== '' ? (string)$l['address'] : 'Address withheld') . ', ' . (string)$l['city'] . (!empty($l['closed']) ? ' (' . social_status_words((string)$l['status']) . ')' : '')], array_values(plan_listings($conn)));
 $mp_listing_url = '/market_snapshot.php';
 $board_names = [];   // the picker's groups, from the month's boards.json
 foreach (($data['boards'] ?? []) as $b) $board_names[(string)$b['market']] = (string)$b['name'];

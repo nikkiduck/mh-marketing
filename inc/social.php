@@ -28,7 +28,7 @@
  * hourly) whose list or co-list agent id is one of the account's board
  * identities in agent_mls_ids (team aliases such as WebBoxGrp included) or
  * whose agent name is the account's, live statuses plus anything closed in
- * the last SOCIAL_CLOSED_DAYS (Nikki, 2026-10-24: a "Just Sold" post the day
+ * the last SOCIAL_CLOSED_DAYS (30; Nikki, 2026-10-24: a "Just Sold" post the day
  * of the closing, as the Hot Sheet keeps a sale in view), cross-board copies
  * collapsed. Photos: the site's api/listings.php?scope=photos, through its
  * img.php proxy; the list is kept in the session so a posted photo URL is
@@ -133,10 +133,14 @@ function social_img(string $raw, int $w): string {
 /**
  * How long a closed listing stays in the Templates dropdowns after the sync
  * saw it close (Nikki, 2026-10-24: Allison's Brett Trl closing was gone the
- * day of, so the Just Sold post could not be made). A week, as she asked; the
- * Hot Sheet's own sold window is HS_SOLD_WINDOW_DAYS.
+ * day of, so the Just Sold post could not be made). A week at first, as she
+ * asked then; 30 days since 2026-12-25 (Nikki: "show recently closed (last 30
+ * days) in the Listing Photos picker across the board for MH Send and for
+ * Marketing Templates"), which is also what the admin tools keep
+ * (PLAN_CLOSED_DAYS) and about as long as the site's feed carries a closing.
+ * The Hot Sheet's own sold window is HS_SOLD_WINDOW_DAYS.
  */
-const SOCIAL_CLOSED_DAYS = 7;
+const SOCIAL_CLOSED_DAYS = 30;
 
 /** True for a status that means the listing closed (sold, or leased for a rental). Same words as hs_is_closed(). */
 function social_is_closed(string $s): bool { return in_array(strtolower(trim($s)), ['closed', 'sold', 'leased'], true); }
