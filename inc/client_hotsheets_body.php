@@ -19,7 +19,7 @@
   <section class="pt-section">
     <div class="chs-head">
       <h2 class="pt-h2"><?= !empty($chs_admin) ? 'Hot Sheets' : 'Your Hot Sheets' ?></h2>
-      <a class="pt-btn main chs-new" href="#form">New Hot Sheet</a>
+      <a class="pt-btn main chs-new" href="#form">Create New</a>
     </div>
     <?php if (!$sheets): ?><p class="pt-none">None yet.</p><?php else: ?>
     <div class="chs-cols" aria-hidden="true"><span>Name</span><span>Properties</span><span>Recipients</span><span>Visits</span><span>Status</span><span></span></div>
