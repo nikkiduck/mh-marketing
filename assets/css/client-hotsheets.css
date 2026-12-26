@@ -111,3 +111,6 @@
 /* On the admin page (template_hotsheets.php) portal.css is not loaded: its rows of buttons */
 .chs-admin .pt-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 14px; }
 .chs-admin .pt-row form { margin: 0; }
+
+/* The name box: its hint clears on a click inside (Nikki, 2026-12-25) */
+.chs-form input[name=name]:focus::placeholder { color: transparent; }

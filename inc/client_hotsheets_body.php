@@ -151,7 +151,7 @@
         <input type="hidden" name="id" value="<?= (int)$form['id'] ?>">
 
         <label>Name
-          <input type="text" name="name" maxlength="120" required value="<?= ph($form['name']) ?>" placeholder="Aspen Core condos under $12M">
+          <input type="text" name="name" maxlength="120" required value="<?= ph($form['name']) ?>" placeholder="Enter Hot Sheet name">
         </label>
 
         <div class="chs-pills">

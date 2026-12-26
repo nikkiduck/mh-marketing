@@ -78,7 +78,7 @@ d9f72aa9f47112411135021176c372cc  inc/auth.php
 1146dc1070d51e9918bfa7581a8611c5  inc/campaign_share.php
 830ec16ff1d928f81f7f730a16c98324  inc/captions.php
 1ce7589135faa6ef57c7b09bfb0c9a9f  inc/client_hotsheets.php
-8880034d89e4754fcc9e43622e5f98a4  inc/client_hotsheets_body.php
+24d6abcac9969988ff9ba219bd7fcd2d  inc/client_hotsheets_body.php
 449887d14b21bce48a2458c59c60af4e  inc/client_hotsheets_ctl.php
 09c83368682fc7801133aeca74807acd  inc/feedback.php
 a353cffd8c36336710b16e82024e1389  inc/feedback_body.php
