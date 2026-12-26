@@ -114,3 +114,7 @@
 
 /* The name box: its hint clears on a click inside (Nikki, 2026-12-25) */
 .chs-form input[name=name]:focus::placeholder { color: transparent; }
+
+/* Editing a sheet: the way back to the list (Nikki, 2026-12-25) */
+.chs-back { display: inline-block; margin: 0 0 14px; font-size: 15px; font-weight: 500; color: var(--slate-deep); text-decoration: none; }
+.chs-back:hover { text-decoration: underline; }

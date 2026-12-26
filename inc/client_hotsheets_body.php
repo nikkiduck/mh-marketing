@@ -142,6 +142,7 @@
   <?php endif; ?>
 
   <section class="pt-section" id="form">
+    <?php if ($form['id']): ?><a class="chs-back" href="<?= ph($self) ?>">&lsaquo; Back to Hot Sheets</a><?php endif; ?>
     <h2 class="pt-h2"><?= $form['id'] ? 'Edit Hot Sheet' : 'New Hot Sheet' ?></h2>
     <?php if ($form_err !== ''): ?><div class="pt-flash err"><?= ph($form_err) ?></div><?php endif; ?>
     <div class="chs-grid">
