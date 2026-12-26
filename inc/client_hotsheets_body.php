@@ -159,6 +159,37 @@
           <label><input type="radio" name="mode" value="rental" <?= $form['mode'] === 'rental' ? 'checked' : '' ?>><span>For rent</span></label>
         </div>
 
+        <h3 class="pt-h3">Property type</h3>
+        <div class="chs-ticks chs-open">
+          <?php foreach ((array)$facets['kinds'] as $k): ?>
+          <label data-rental="<?= !empty($k['rental']) ? '1' : '0' ?>"><input type="checkbox" name="kind[]" value="<?= ph($k['key']) ?>" <?= $has('kind', (string)$k['key']) ? 'checked' : '' ?>> <?= ph($k['label']) ?></label>
+          <?php endforeach; ?>
+        </div>
+
+        <h3 class="pt-h3">Price</h3>
+        <div class="chs-pair">
+          <label>Min <input type="text" name="minp" inputmode="numeric" class="chs-money" value="<?= ph($numv('minp')) ?>"></label>
+          <label>Max <input type="text" name="maxp" inputmode="numeric" class="chs-money" value="<?= ph($numv('maxp')) ?>"></label>
+        </div>
+
+        <div class="chs-pair">
+          <label>Beds, at least <input type="text" name="beds" inputmode="decimal" value="<?= ph($numv('beds')) ?>"></label>
+          <label>Baths, at least <input type="text" name="baths" inputmode="decimal" value="<?= ph($numv('baths')) ?>"></label>
+        </div>
+
+        <h3 class="pt-h3">Square feet</h3>
+        <div class="chs-pair">
+          <label>Min <input type="text" name="minsf" inputmode="numeric" value="<?= ph($numv('minsf')) ?>"></label>
+          <label>Max <input type="text" name="maxsf" inputmode="numeric" value="<?= ph($numv('maxsf')) ?>"></label>
+        </div>
+
+        <h3 class="pt-h3">Status</h3>
+        <div class="chs-ticks chs-open">
+          <?php foreach ((array)$facets['statuses'] as $st): ?>
+          <label><input type="checkbox" name="status[]" value="<?= ph($st['key']) ?>" <?= (!isset($q['status']) || $has('status', (string)$st['key'])) ? 'checked' : '' ?>> <?= ph($st['label']) ?></label>
+          <?php endforeach; ?>
+        </div>
+
         <h3 class="pt-h3">Location</h3>
         <?php
         $tree = chs_tree($facets, mk_areas());
@@ -205,37 +236,6 @@
         <?php foreach ((array)($q['loc'] ?? []) as $L): if (!isset($shown[(string)$L])): /* a place saved earlier that the list no longer offers: kept */ ?>
         <input type="hidden" name="loc[]" value="<?= ph((string)$L) ?>">
         <?php endif; endforeach; ?>
-
-        <h3 class="pt-h3">Property type</h3>
-        <div class="chs-ticks chs-open">
-          <?php foreach ((array)$facets['kinds'] as $k): ?>
-          <label data-rental="<?= !empty($k['rental']) ? '1' : '0' ?>"><input type="checkbox" name="kind[]" value="<?= ph($k['key']) ?>" <?= $has('kind', (string)$k['key']) ? 'checked' : '' ?>> <?= ph($k['label']) ?></label>
-          <?php endforeach; ?>
-        </div>
-
-        <h3 class="pt-h3">Price</h3>
-        <div class="chs-pair">
-          <label>Min <input type="text" name="minp" inputmode="numeric" value="<?= ph($numv('minp')) ?>"></label>
-          <label>Max <input type="text" name="maxp" inputmode="numeric" value="<?= ph($numv('maxp')) ?>"></label>
-        </div>
-
-        <div class="chs-pair">
-          <label>Beds, at least <input type="text" name="beds" inputmode="decimal" value="<?= ph($numv('beds')) ?>"></label>
-          <label>Baths, at least <input type="text" name="baths" inputmode="decimal" value="<?= ph($numv('baths')) ?>"></label>
-        </div>
-
-        <h3 class="pt-h3">Square feet</h3>
-        <div class="chs-pair">
-          <label>Min <input type="text" name="minsf" inputmode="numeric" value="<?= ph($numv('minsf')) ?>"></label>
-          <label>Max <input type="text" name="maxsf" inputmode="numeric" value="<?= ph($numv('maxsf')) ?>"></label>
-        </div>
-
-        <h3 class="pt-h3">Status</h3>
-        <div class="chs-ticks chs-open">
-          <?php foreach ((array)$facets['statuses'] as $st): ?>
-          <label><input type="checkbox" name="status[]" value="<?= ph($st['key']) ?>" <?= (!isset($q['status']) || $has('status', (string)$st['key'])) ? 'checked' : '' ?>> <?= ph($st['label']) ?></label>
-          <?php endforeach; ?>
-        </div>
 
         <div class="pt-row">
           <button type="submit" class="pt-btn main"><?= $form['id'] ? 'Save changes' : 'Save Hot Sheet' ?></button>
@@ -303,6 +303,15 @@
       form.querySelectorAll('input[name="loc[]"][data-town="' + t.value + '"]').forEach(i => { i.checked = false; });
     }
   });
+  // A price gets its commas as it is typed
+  form.querySelectorAll('.chs-money').forEach(i => i.addEventListener('input', () => {
+    const digitsLeft = i.value.slice(0, i.selectionStart).replace(/\D/g, '').length;
+    const d = i.value.replace(/\D/g, '').replace(/^0+(?=\d)/, '');
+    i.value = d.replace(/\B(?=(\d{3})+$)/g, ',');
+    let pos = 0, seen = 0;
+    while (pos < i.value.length && seen < digitsLeft) { if (/\d/.test(i.value[pos])) seen++; pos++; }
+    i.setSelectionRange(pos, pos);
+  }));
   form.addEventListener('change', later);
   form.addEventListener('input', e => { if (e.target.type === 'text' && e.target.name !== 'name') later(); });
   tidy(); preview();

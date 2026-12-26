@@ -2742,6 +2742,12 @@ no table.
   and Property type from the site's facets, price, beds, baths, square
   feet, status). `portal/client_hotsheets_preview.php` answers the form's
   live count and six listings. `assets/css/client-hotsheets.css`.
+- **The sheets are a list** (Nikki, 2026-12-25): one row each (name,
+  properties, recipients, visits, status, Edit), opened on a click for
+  the numbers, link, recipients and buttons; New Hot Sheet on top jumps to
+  the form. The sheet a POST worked on comes back open
+  (`$_SESSION['pt_chs_open']`). In the form Location is last, and a price
+  gets its commas as it is typed (`.chs-money`).
 - **The admin side: `template_hotsheets.php`** (2026-12-25; a card on
   Admin Home, super admins): the same page in the admin frame for the
   agent chosen in the picker (`?agent=<account id>`). Both pages are
