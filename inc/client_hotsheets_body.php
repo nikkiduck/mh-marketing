@@ -2,7 +2,8 @@
 /**
  * inc/client_hotsheets_body.php: a Client Hot Sheets page's body, after
  * inc/client_hotsheets_ctl.php: the flash, the agent's sheets with their
- * recipients, and the form with its live preview. $chs_admin is true on the
+ * recipients (a list: one row each, opened on a click; Nikki, 2026-12-25),
+ * and the form with its live preview. $chs_admin is true on the
  * admin page (template_hotsheets.php).
  */
 ?>
@@ -16,17 +17,28 @@
 
   <?php if (!$form['id'] && $form_err === ''): ?>
   <section class="pt-section">
-    <h2 class="pt-h2"><?= !empty($chs_admin) ? 'Hot Sheets' : 'Your Hot Sheets' ?></h2>
-    <?php if (!$sheets): ?><p class="pt-none">None yet. Make your first one below.</p><?php endif; ?>
-    <?php foreach ($sheets as $s): $on = $s['status'] === 'active'; ?>
-    <div class="pt-card chs-sheet">
-      <div class="chs-sheet-top">
-        <h3 class="pt-card-h"><?= ph($s['name']) ?></h3>
-        <span class="chs-top-r">
-          <span class="pt-status <?= $on ? '' : 'off' ?>"><?= $on ? 'On' : 'Paused' ?></span>
+    <div class="chs-head">
+      <h2 class="pt-h2"><?= !empty($chs_admin) ? 'Hot Sheets' : 'Your Hot Sheets' ?></h2>
+      <a class="pt-btn main chs-new" href="#form">New Hot Sheet</a>
+    </div>
+    <?php if (!$sheets): ?><p class="pt-none">None yet.</p><?php else: ?>
+    <div class="chs-cols" aria-hidden="true"><span>Name</span><span>Properties</span><span>Recipients</span><span>Visits</span><span>Status</span><span></span></div>
+    <?php endif; ?>
+    <?php foreach ($sheets as $s): $on = $s['status'] === 'active';
+        $n_rcpt = count(array_filter((array)($s['recipients'] ?? []), fn($p) => ($p['status'] ?? '') === 'active')); ?>
+    <details class="pt-card chs-sheet" <?= (int)$s['id'] === $chs_open_id ? 'open' : '' ?>>
+      <summary class="chs-row">
+        <span class="chs-row-n"><?= ph($s['name']) ?></span>
+        <span class="chs-row-v" data-l="Properties"><?= $s['matches'] === null ? '&ndash;' : number_format((int)$s['matches']) ?></span>
+        <span class="chs-row-v" data-l="Recipients"><?= $email_ready ? number_format($n_rcpt) : '&ndash;' ?></span>
+        <span class="chs-row-v" data-l="Visits"><?= number_format((int)$s['visits']) ?></span>
+        <span class="chs-row-v"><span class="pt-status <?= $on ? '' : 'off' ?>"><?= $on ? 'On' : 'Paused' ?></span></span>
+        <span class="chs-row-r">
           <a class="pt-btn main chs-edit" href="<?= ph($chs_edit((int)$s['id'])) ?>#form">Edit</a>
+          <span class="chs-chev" aria-hidden="true"></span>
         </span>
-      </div>
+      </summary>
+      <div class="chs-body">
       <p class="chs-sum"><?= ph($s['summary']) ?></p>
       <dl class="chs-nums">
         <div><dt>Properties now</dt><dd><?= $s['matches'] === null ? '&ndash;' : number_format((int)$s['matches']) ?></dd></div>
@@ -123,7 +135,8 @@
           <button type="submit" class="pt-btn quiet">Delete</button>
         </form>
       </div>
-    </div>
+      </div>
+    </details>
     <?php endforeach; ?>
   </section>
   <?php endif; ?>

@@ -72,12 +72,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $r = chs_call([], ['action' => 'send_test', 'agent' => $slug, 'id' => (int)($_POST['id'] ?? 0), 'to' => $by], 40);
         $_SESSION['pt_chs_flash'] = isset($r['error']) ? ['err', (string)$r['error']] : ['ok', 'A test is on its way to ' . $by . '.'];
     }
+    // The sheet worked on stays open in the list when the page comes back
+    if ($action !== 'save' && ($_POST['status'] ?? '') !== 'deleted') $_SESSION['pt_chs_open'] = (int)($_POST['id'] ?? 0);
     if ($form === null) { header('Location: ' . $self); exit; }
 }
 
 // ── What the page shows ─────────────────────────────────────────────────────
 $flash = $_SESSION['pt_chs_flash'] ?? null;
 unset($_SESSION['pt_chs_flash']);
+
+$chs_open_id = (int)($_SESSION['pt_chs_open'] ?? 0);   // the one sheet shown open in the list
+unset($_SESSION['pt_chs_open']);
 
 $sheets = []; $load_err = ''; $email_ready = false; $max_rcpt = 10; $my_email = '';
 if ($slug !== '' && !$team) {
