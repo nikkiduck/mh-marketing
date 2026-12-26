@@ -59,6 +59,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($action === 'recipient_remove') {
         $r = chs_call([], ['action' => 'recipient_remove', 'agent' => $slug, 'id' => (int)($_POST['id'] ?? 0), 'recipient' => (int)($_POST['recipient'] ?? 0)]);
         $_SESSION['pt_chs_flash'] = isset($r['error']) ? ['err', (string)$r['error']] : ['ok', 'Taken off.'];
+    } elseif ($action === 'schedule') {
+        // How often the sheet sends itself: the website's sender reads it at 8:00 Mountain
+        $r = chs_call([], ['action' => 'schedule', 'agent' => $slug, 'id' => (int)($_POST['id'] ?? 0), 'frequency' => (string)($_POST['frequency'] ?? ''), 'send_day' => (int)($_POST['send_day'] ?? 1)]);
+        $_SESSION['pt_chs_flash'] = isset($r['error']) ? ['err', (string)$r['error']] : ['ok', 'Saved.'];
     } elseif ($action === 'send') {
         $r = chs_call([], ['action' => 'send', 'agent' => $slug, 'id' => (int)($_POST['id'] ?? 0)], 90);
         if (isset($r['error'])) $_SESSION['pt_chs_flash'] = ['err', (string)$r['error']];

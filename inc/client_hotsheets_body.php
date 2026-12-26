@@ -102,6 +102,27 @@
           <label class="chs-asked"><input type="checkbox" name="asked" value="1" required> They asked to receive this from me</label>
         </form>
         <?php endif; ?>
+        <?php $fq = (string)($s['frequency'] ?? 'none'); $sd = (int)($s['send_day'] ?? 1); ?>
+        <form method="post" action="<?= ph($self) ?>" class="chs-sched">
+          <?= $csrf ?><input type="hidden" name="action" value="schedule">
+          <label>Send automatically
+            <select name="frequency" onchange="this.form.submit()">
+              <option value="none" <?= $fq === 'none' ? 'selected' : '' ?>>Off</option>
+              <option value="updates" <?= $fq === 'updates' ? 'selected' : '' ?>>When there are updates, 8:00 am</option>
+              <option value="daily" <?= $fq === 'daily' ? 'selected' : '' ?>>Daily, 8:00 am</option>
+              <option value="weekly" <?= $fq === 'weekly' ? 'selected' : '' ?>>Weekly, 8:00 am</option>
+            </select>
+          </label>
+          <?php if ($fq === 'weekly'): ?>
+          <label>On
+            <select name="send_day" onchange="this.form.submit()">
+              <?php foreach (['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] as $di => $dn): ?>
+              <option value="<?= $di ?>" <?= $sd === $di ? 'selected' : '' ?>><?= $dn ?></option>
+              <?php endforeach; ?>
+            </select>
+          </label>
+          <?php endif; ?>
+        </form>
         <div class="pt-row chs-acts">
           <?php if ($on && $active): ?>
           <form method="post" action="<?= ph($self) ?>" onsubmit="return confirm('Send this Hot Sheet now to <?= count($active) ?> <?= count($active) === 1 ? 'person' : 'people' ?>?');">

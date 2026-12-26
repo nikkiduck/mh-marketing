@@ -2748,6 +2748,10 @@ no table.
   the form. The sheet a POST worked on comes back open
   (`$_SESSION['pt_chs_open']`). In the form Location is last, and a price
   gets its commas as it is typed (`.chs-money`).
+- **Send automatically** (stage 4, 2026-12-25): a select in each sheet's
+  Recipients block (Off, When there are updates, Daily, Weekly + the day),
+  saved on change through the site's `schedule` action. The website's
+  `send_hot_sheets.php` does the sending at 8:00 Mountain.
 - **The admin side: `template_hotsheets.php`** (2026-12-25; a card on
   Admin Home, super admins): the same page in the admin frame for the
   agent chosen in the picker (`?agent=<account id>`). Both pages are

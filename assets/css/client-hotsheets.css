@@ -118,3 +118,8 @@
 /* Editing a sheet: the way back to the list (Nikki, 2026-12-25) */
 .chs-back { display: inline-block; margin: 0 0 14px; font-size: 15px; font-weight: 500; color: var(--slate-deep); text-decoration: none; }
 .chs-back:hover { text-decoration: underline; }
+
+/* How often a sheet sends itself (stage 4, 2026-12-25) */
+.chs-sched { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin: 16px 0 0; }
+.chs-sched label { display: flex; align-items: center; gap: 10px; margin: 0; font-weight: 500; font-size: 15px; }
+.chs-sched select { font: 15px var(--sans); padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--text); }
